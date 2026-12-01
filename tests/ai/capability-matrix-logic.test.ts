@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   buildQuestionSet,
+  CAPABILITY_REFS_MAX,
   carryOverAnswers,
+  draftedQuestionSchema,
   parseVersionOf,
   STANDING_QUESTIONS,
   type CapabilityAnswer,
@@ -37,6 +39,35 @@ describe("buildQuestionSet", () => {
     const qs = buildQuestionSet(many, known).filter((q) => q.kind !== "standing");
     expect(qs.length).toBe(20);
     expect(new Set(qs.map((q) => q.text)).size).toBe(20);
+  });
+
+  it("BL-STAB-13 — an answer over the limits is trimmed, not thrown away", () => {
+    // What a long solicitation produces: more than 20 lines, one citing every requirement, a long area label, a stray stub.
+    const manyRefs = Array.from({ length: 30 }, (_, i) => `C.${i + 1}`);
+    const answer = {
+      questions: [
+        { text: "Can we staff every labor category the PWS names, at the stated clearance levels?", refs: [...manyRefs, "C.1"], kind: "shall" as const, area: "Staffing, key personnel and clearance requirements across all task areas" },
+        { text: "Yes?", refs: [], kind: "may" as const, area: "" },
+        { text: `Can we ${"deliver the platform ".repeat(40)}?`, refs: ["C.2"], kind: "should" as const, area: " " },
+        ...drafted(40),
+      ],
+    };
+    const parsed = draftedQuestionSchema.safeParse(answer);
+    expect(parsed.success).toBe(true);
+    const allKnown = new Set(manyRefs);
+    const qs = buildQuestionSet(parsed.data!.questions, allKnown).filter((q) => q.kind !== "standing");
+    expect(qs.length).toBe(20);
+    expect(qs[0]!.refs).toHaveLength(CAPABILITY_REFS_MAX);
+    expect(new Set(qs[0]!.refs).size).toBe(CAPABILITY_REFS_MAX);
+    expect(qs[0]!.area.length).toBeLessThanOrEqual(40);
+    expect(qs.some((q) => q.text === "Yes?")).toBe(false);
+    expect(qs[1]!.text.length).toBeLessThanOrEqual(400);
+    expect(qs[1]!.area).toBe("General");
+  });
+
+  it("still refuses an answer with no lines, or a kind it does not know", () => {
+    expect(draftedQuestionSchema.safeParse({ questions: [] }).success).toBe(false);
+    expect(draftedQuestionSchema.safeParse({ questions: [{ text: "Can we do the work?", refs: [], kind: "must", area: "Technical" }] }).success).toBe(false);
   });
 
   it("drops a drafted question that repeats a standing one", () => {

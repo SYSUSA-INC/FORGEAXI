@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-01, `main` at `f898b69`, through PR #526, plus the plan for ForgeAXI's own state, local and commercial sources (PR #527, the backlog only).** Checked
+**As of 2026-12-01, `main` at `3a501d5`, through PR #527, plus the capability matrix's Build fix (PR #528).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -61,7 +61,9 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 
 | Entry | What remains | Waits on |
 |---|---|---|
-| BL-SCOUT-SOURCES | ForgeAXI reads state, local, education and commercial procurement sites itself, with no aggregator in between (owner, 2026-12-01). Planned in PR #527: research R1 to R6, a design S1 to S10, then one PR per piece. Nothing built | The research (the owner runs it in Claude Chat from `docs/design/SCOUT_SOURCES_RESEARCH_PROMPT.md`), then the owner's approval of the design; four open questions in the entry |
+| BL-STAB-13 | The capability matrix against FORGE II (owner, 2026-12-01). 13a, Build no longer fails on a long answer, is in PR #528. Planned: 13b the names (capability matrix, not questionnaire; the questionnaire is the questions to the agency), 13c every requirement covered, 13d one table with a column per partner, 13e Excel export, 13f one capability matrix | Two owner answers: partners by link or in the table; Excel re-import |
+| BL-STAB-14 | A sweep for older functionality that conflicts with the new (owner, 2026-12-01): the inventory first, for the owner to mark keep, merge or remove | The inventory, then the owner's marks |
+| BL-SCOUT-SOURCES | ForgeAXI reads state, local, education and commercial procurement sites itself, with no aggregator in between (owner, 2026-12-01). Planned (PR #527): research R1 to R6, a design S1 to S10, then one PR per piece. Nothing built | The research (the owner runs it in Claude Chat from `docs/design/SCOUT_SOURCES_RESEARCH_PROMPT.md`), then the owner's approval of the design; four open questions in the entry |
 | BL-STAB-12 | "Sync from SAM.gov" leaves fields empty (owner, 2026-11-30). 12a, a sync never erases what the company has and says what SAM.gov did not send, shipped (PR #523). 12b: read NAICS codes, designations and contacts from where SAM.gov really puts them | SAM.gov's documentation or one real answer for a UEI (the session's network blocks both) |
 | BL-STAB-3 | 3c: the AI check for labels the rules leave weak, and saying which labels are rule-based when AI is off. Waits on one owner answer: whether that check counts against the company's monthly AI requests. (3a, the rules and the server side, is in PR #515; 3b, the page, is in PR #516.) | Nothing; the owner's decisions are recorded (2026-10-21) |
 | BL-BRAND-FORGEAXI | The ForgeAXI rebrand (owner, 2026-11-26). The brand standard and the owner's logo artwork are in `docs/brand/` (PR #517). The look (Ice / Midnight colours, Inter, the logo in the product) is in PR #518. The name on every screen shipped (PR #521); emails with the logo shipped (PR #522); AI prompts, reports and PDFs shipped (PR #524); both manuals shipped (PR #525), which completes the name. Left: type sizes and labels to the standard | The vector logo (SVG), in the entry |
@@ -1894,6 +1896,97 @@ mind. Bandage will come off but a true fix will stay."
     API key. It needs the documentation or one real answer for a UEI
     (asked of the owner 2026-12-01), then tests that pin that shape.
     The same parsing feeds company search, company sync and import.
+
+- **BL-STAB-13 — The capability matrix does not deliver what FORGE II describes.**
+  🔄 13a (Build no longer fails on a long answer) is in PR #528; 13b to
+  13f planned, not started.
+  - **Found (owner, 2026-12-01):** on a Navy solicitation with three
+    parsed documents, **Capability → Build questionnaire** answered "AI
+    returned an unexpected format. Try again." and built nothing. The
+    owner had first pressed the older **Capability matrix** button under
+    Documents & AI review on the Overview, which builds a different,
+    per-document matrix and showed nothing where it was expected.
+  - **The owner's definitions (2026-12-01), which the product must use.**
+    The **capability matrix** is what the RFP, RFI or Sources Sought
+    requires of a bidder, extracted into a table: "what capabilities
+    are required to win the opportunity. The customer then evaluates
+    themselves against the capability metrics to assess if they have
+    all the necessary skills, knowledge, and resources... and if they
+    don't, then this is where they will send it to partners." The
+    **questionnaire** is a different thing: "a questionnaire we need to
+    develop to ask the agency... a clarification of requirements that
+    we either don't understand, need additional clarification on, or
+    may have multiple interpretations of", sent to the agency, whose
+    answer is the Q&A it releases. The Capability page today calls the
+    capability matrix a "questionnaire" ("Build questionnaire", "No
+    questionnaire yet") and words each row as a question: that is
+    wrong and is 13b.
+  - **The owner's samples** (five workbooks, 2026-12-01): rows grouped
+    by area, one required capability per row, a column per company
+    (ours and each partner's), answers as Yes, No or a sentence, a
+    comments column, 15 to 60 rows, kept in Excel.
+  - **13a (PR #528), the failure.** Certain from the code: the AI's
+    whole answer was refused if any one line broke a limit (a 21st
+    line, more than 12 requirement references on a line, an area label
+    over 40 characters, a line under 8 characters), and a long
+    solicitation makes that likely; an answer cut off at the output
+    limit was refused the same way with the same message. Not
+    confirmed: which of these hit the owner's opportunity (the reason
+    is in `ai_call_log.parse_error` for that call; no session can read
+    production). Now the answer is accepted and each line trimmed to
+    the limits (`buildQuestionSet`), the output limit is 4,000 tokens
+    (it was 2,500), and the two failures have their own messages. A
+    failed build still refunds the AI request.
+  - **13b. Names.** The Capability page says "capability matrix" and
+    "required capability" throughout, never "questionnaire"; partner
+    invitations and the partner page follow. "Questionnaire" is kept
+    for the questions to the agency (today "question sets" under
+    Documents & AI review, AI feature `question_generator`), which
+    gets its own place on the opportunity, linked to the Q&A the
+    agency releases (`solicitation_qa`).
+  - **13c. Comprehensive.** Every requirement is covered, grouped by
+    area, with no ceiling of 20 lines, drafted in several passes so
+    nothing is cut off; from whatever the opportunity has (a parsed
+    solicitation, else the notice text and its attachments), with a
+    plain message when there is nothing to read. Each pass spends one
+    AI request; the design states how many a 200-requirement document
+    costs.
+  - **13d. One table.** A column for the company and one per partner,
+    each cell an answer and a short comment, filled in place by a
+    writer, a capture lead or a partner. Yes / Partial / No stays the
+    scored answer, so the coverage score and PWin keep working. OPEN:
+    whether partners keep the emailed link (no account) or edit the
+    shared table.
+  - **13e. Excel.** Export in the layout of the owner's samples. OPEN:
+    re-import of a filled workbook.
+  - **13f. One capability matrix.** The older per-document matrix under
+    Documents & AI review (`solicitation_capability_matrix`, AI feature
+    `capability_matrix`) is folded into this one or removed; see
+    BL-STAB-14.
+
+- **BL-STAB-14 — Sweep the platform for older functionality that conflicts with the new.**
+  📋 planned (owner, 2026-12-01); the inventory first, nothing removed.
+  - **Ask:** "why is older functionality still there when we are making
+    changes? So do a full platform sweep and identify older
+    functionalities. Any older functionality that conflicts with new
+    functionality should be removed or updated to integrate with the
+    new functionality. There are many older functionalities we are
+    still retaining and using, so they should not be impacted."
+  - **14a. The inventory**, as a document under `docs/design/` for the
+    owner to mark: every place where two screens, buttons or AI
+    features do the same job or carry the same name, with for each
+    what it does, where it is reached from, whether data exists in it,
+    and a proposal: keep, merge into the newer one, or remove. Known
+    already: the two capability matrices (BL-STAB-13f); the question
+    sets under Documents & AI review against the Q&A panel; the
+    Evaluation tab's five scores against the Capability page's
+    coverage score; the old pipeline stage names against the lifecycle
+    stages (BL-NAV-LIFECYCLE phase 9); Getting started's proposed
+    target agencies against the Scout's focus agencies.
+  - **14b. The removals and merges**, one PR each, only what the owner
+    marked, each saying what happens to data already stored and
+    updating both manuals. Nothing is removed on a session's own
+    judgement.
 
 ### BL-AIX — AI platform, next generation (2026-10-04)
 **Priority:** P0  ·  **Effort:** XL (phased, one PR per slice)  ·  **Status:** ✅ Phase 0a shipped (PR #335) · ✅ Phase 0b shipped (PR #336) · ✅ Phase 0c-1 shipped (PR #337) · ✅ Phase 0c-2 shipped (PR #338) · ✅ Phase 0d-1 shipped (PR #339) · ✅ Phase 0d-2 shipped (PR #340) · ✅ Phase 1a shipped (PR #341) · ✅ Phase 1b shipped (PR #342) · ✅ Phase 1c shipped (PR #343) · ✅ Phase 1d shipped (PR #344) · ✅ Phase 1e-1 shipped (PR #345) · ✅ Phase 1e-2 shipped (PR #346) · ✅ Phase 1e-3 shipped (PR #347) · ✅ Phase 1f shipped (PR #348) · ✅ Phase 1g-1 shipped (PR #349) · ✅ Phase 1g-2 shipped (PR #350) · ✅ Phase 1h-1 shipped (PR #351) · ✅ Phase 1h-2 shipped (PR #352) · ✅ Phase 1i-1 shipped (PR #353) · ✅ Phase 1i-2 shipped (PR #354) · ✅ Phase 2a shipped (PR #355) · ✅ Phase 2b shipped (PR #356) · ✅ Phase 2c-1 shipped (PR #357) · ✅ 2c-1 review fixes shipped (PR #358) · ⏸ the rest parked (owner, 2026-10-08: stabilization first — see BL-STAB)
