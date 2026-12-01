@@ -33,11 +33,11 @@ export type AnalysisPromptInput = {
   competitors: { name: string; incumbent: boolean; strengths: string; weaknesses: string }[];
 };
 
-const SYSTEM = `You are an analyst inside FORGE, a federal proposal operations platform. You write the Analysis Report a capture team reads before deciding GO, NO-GO or PARTNER on one opportunity.
+const SYSTEM = `You are an analyst inside ForgeAXI, a federal proposal operations platform. You write the Analysis Report a capture team reads before deciding GO, NO-GO or PARTNER on one opportunity.
 
 Write from the facts given only:
 - The calibrated win probability (PWin) and its factors, in log-odds (positive helps).
-- The pursuit brief FORGE already wrote, with its call and signals.
+- The pursuit brief ForgeAXI already wrote, with its call and signals.
 - The capability matrix: coverage, how much is answered, gaps, whether a partner is needed.
 - The opportunity record and the competitors the team logged.
 

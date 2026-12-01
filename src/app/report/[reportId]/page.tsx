@@ -64,7 +64,7 @@ export default async function ReportPage({ params }: { params: { reportId: strin
           </header>
           <AnalysisReportView body={analysis} />
           <footer className="mt-6 border-t border-layer/10 pt-3 font-mono text-[10px] text-muted">
-            FORGE · {REPORT_LABELS.analysis} v{report.version} saved {new Date(report.createdAt).toISOString().slice(0, 16).replace("T", " ")} UTC{analysis.model ? ` · ${analysis.model}` : ""}. Running the analysis again keeps this version.
+            ForgeAXI · {REPORT_LABELS.analysis} v{report.version} saved {new Date(report.createdAt).toISOString().slice(0, 16).replace("T", " ")} UTC{analysis.model ? ` · ${analysis.model}` : ""}. Running the analysis again keeps this version.
           </footer>
         </div>
       </main>
@@ -174,7 +174,7 @@ export default async function ReportPage({ params }: { params: { reportId: strin
         ))}
 
         <footer className="mt-6 border-t border-layer/10 pt-3 font-mono text-[10px] text-muted">
-          FORGE · {REPORT_LABELS.matrix} v{report.version} saved {new Date(report.createdAt).toISOString().slice(0, 16).replace("T", " ")} UTC. A later change to the matrix does not change this report.
+          ForgeAXI · {REPORT_LABELS.matrix} v{report.version} saved {new Date(report.createdAt).toISOString().slice(0, 16).replace("T", " ")} UTC. A later change to the matrix does not change this report.
         </footer>
       </div>
     </main>
