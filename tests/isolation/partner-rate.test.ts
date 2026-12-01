@@ -127,7 +127,7 @@ describe("BL-NAV-LIFECYCLE 3c-2 — partner rating", () => {
 
   it("needs answered partners, and never rates another tenant's opportunity", async () => {
     await db.delete(opportunityPartners).where(eq(opportunityPartners.organizationId, fx.orgA.organizationId));
-    expect(await ratePartners(a())).toEqual({ ok: false, error: "No partner has answered the questions yet." });
+    expect(await ratePartners(a())).toEqual({ ok: false, error: "No partner has answered the capability matrix yet." });
     const res = await ratePartners({ ...a(), opportunityId: fx.orgB.opportunityId });
     expect(res).toEqual({ ok: false, error: "Opportunity not found." });
     expect(prompts).toHaveLength(0);

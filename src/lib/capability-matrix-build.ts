@@ -83,14 +83,14 @@ export async function buildCapabilityQuestions(input: {
     await refundQuota(organizationId, "aiRequestsPerMonth");
     return {
       ok: false,
-      error: `Question-drafting limit reached (10/hour). Retry in ${Math.ceil(limit.retryAfter / 60)} min.`,
+      error: `Capability matrix build limit reached (10/hour). Retry in ${Math.ceil(limit.retryAfter / 60)} min.`,
     };
   }
 
   const reqs = await loadOpportunityRequirements({ organizationId, opportunityId: opp.id });
   if (reqs.requirements.length === 0) {
     await refundQuota(organizationId, "aiRequestsPerMonth");
-    return { ok: false, error: "Parse a solicitation on this opportunity first; the questions come from its requirements." };
+    return { ok: false, error: "Parse a solicitation on this opportunity first; the required capabilities come from its requirements." };
   }
 
   const prompt = buildCapabilityQuestionsPrompt({
@@ -104,7 +104,7 @@ export async function buildCapabilityQuestions(input: {
     feature: "capability_questions",
     schema: draftedQuestionSchema,
     toolName: "record_capability_questions",
-    toolDescription: "Record the drafted capability questions, each with the requirement references it covers.",
+    toolDescription: "Record the required capabilities, each with the requirement references it covers.",
     system: prompt.system,
     messages: prompt.messages,
     maxTokens: 4000,
@@ -113,7 +113,7 @@ export async function buildCapabilityQuestions(input: {
   });
   if (res.stubbed) {
     await refundQuota(organizationId, "aiRequestsPerMonth");
-    return { ok: false, error: "AI provider is in stub mode — configure a provider to draft questions." };
+    return { ok: false, error: "AI provider is in stub mode — configure a provider to build the capability matrix." };
   }
   if (!res.data) {
     await refundQuota(organizationId, "aiRequestsPerMonth");
@@ -185,9 +185,9 @@ export async function suggestCapabilityAnswers(input: {
   const opp = await loadOwned(input.opportunityId, organizationId);
   if (!opp) return { ok: false, error: "Opportunity not found." };
   const row = await loadMatrix(opp.id, organizationId);
-  if (!row) return { ok: false, error: "Build the questionnaire first." };
+  if (!row) return { ok: false, error: "Build the capability matrix first." };
   const open = row.questions.filter((q) => !row.answers[q.id]);
-  if (open.length === 0) return { ok: false, error: "Every question is answered; nothing to suggest." };
+  if (open.length === 0) return { ok: false, error: "Every capability is answered; nothing to suggest." };
 
   const limit = await enforceRateLimit({
     key: `capability-suggestions:${organizationId}`,
@@ -288,7 +288,7 @@ export async function suggestCapabilityAnswers(input: {
         feature: "capability_suggestions",
         schema: aiSuggestionSchema,
         toolName: "record_capability_suggestions",
-        toolDescription: "Record a suggested answer, with its evidence and sources, for each question the evidence supports.",
+        toolDescription: "Record a suggested answer, with its evidence and sources, for each required capability the evidence supports.",
         system: prompt.system,
         messages: prompt.messages,
         maxTokens: 3000,

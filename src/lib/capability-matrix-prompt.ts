@@ -32,16 +32,16 @@ export function buildCapabilityQuestionsPrompt(input: {
     .join("\n");
   const standing = STANDING_QUESTIONS.map((q) => `- ${q.text}`).join("\n");
 
-  const system = `You are a capture analyst for a US government contractor. From a solicitation's requirements you draft the capability questions a bid team must answer honestly before deciding to bid.
+  const system = `You are a capture analyst for a US government contractor. From a solicitation's requirements you extract the capability matrix: the capabilities the solicitation requires of a bidder, which a bid team assesses its company against before deciding to bid.
 
 Rules:
-- Draft between ${CAPABILITY_DRAFTED_MIN} and ${CAPABILITY_DRAFTED_MAX} questions. Each asks whether the company can do or provide one concrete thing the solicitation requires, phrased "Can we ...?" or "Do we ...?", answerable by a bid team.
-- Group near-duplicate requirements into one question. Cite every requirement reference the question covers in "refs", using the references exactly as given in brackets.
-- "kind" is the strongest requirement kind the question covers: shall over should over may.
+- List between ${CAPABILITY_DRAFTED_MIN} and ${CAPABILITY_DRAFTED_MAX} required capabilities in "questions". Each "text" states one concrete thing the bidder must have or be able to do, as a short statement (for example "ServiceNow administrators certified as CSA, with 5 years of experience"), never as a question, and answerable Yes, Partial or No by a bid team.
+- Group near-duplicate requirements into one required capability. Cite every requirement reference it covers in "refs", using the references exactly as given in brackets.
+- "kind" is the strongest requirement kind it covers: shall over should over may.
 - "area" is a short grouping label such as Security, Staffing, Technical, Delivery, Reporting, Past performance, Transition.
-- Do not repeat these standing questions, which are asked separately:
+- Do not repeat these standing capabilities, which are on every matrix already:
 ${standing}
-- Do not invent requirements. If the text gives too little to draft ${CAPABILITY_DRAFTED_MIN} questions, draft fewer.`;
+- Do not invent requirements. If the text gives too little to list ${CAPABILITY_DRAFTED_MIN}, list fewer.`;
 
   const user = `Opportunity: ${input.opportunity.title}
 Agency: ${input.opportunity.agency || "unknown"}
@@ -60,7 +60,7 @@ ${input.sectionMSummary.slice(0, SUMMARY_MAX) || "(none)"}
 Requirements (${input.requirements.length} total; shall first):
 ${reqLines || "(none)"}
 
-Draft the capability questions.`;
+Extract the required capabilities.`;
 
   return { system, messages: [{ role: "user", content: user }] };
 }

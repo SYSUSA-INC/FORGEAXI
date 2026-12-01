@@ -115,7 +115,7 @@ export function suggestFromMatrixCells(input: {
     out[q.id] = {
       value: weakest.value,
       evidence: (strongest.cell.citation || strongest.cell.narrative).trim().slice(0, CAPABILITY_EVIDENCE_MAX),
-      reason: `The solicitation's capability matrix scored ${matched.length} requirement${matched.length === 1 ? "" : "s"} this question covers: ${counts.strong} strong, ${counts.partial} partial, ${counts.gap} gap.`,
+      reason: `The solicitation's requirement scoring found ${matched.length} requirement${matched.length === 1 ? "" : "s"} this capability covers: ${counts.strong} strong, ${counts.partial} partial, ${counts.gap} gap.`,
       sources,
       suggestedAt: input.now,
     };
@@ -150,7 +150,7 @@ export function suggestFromPriorAnswers(input: {
       value: a.value,
       evidence: a.evidence,
       reason: `Answered on ${hit.title || "an earlier opportunity"} on ${a.updatedAt.slice(0, 10)}; company facts like this one usually carry over.`,
-      sources: [{ kind: "prior", ref: hit.opportunityId, label: hit.title || "Earlier questionnaire" }],
+      sources: [{ kind: "prior", ref: hit.opportunityId, label: hit.title || "Earlier capability matrix" }],
       suggestedAt: input.now,
     };
   }

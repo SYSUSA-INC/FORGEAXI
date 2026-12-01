@@ -299,14 +299,14 @@ function OppRow({ o }: { o: Opp }) {
 function CoverageCell({ c }: { c: NonNullable<Opp["capability"]> | null }) {
   if (!c || c.coverage === null) {
     return (
-      <div className="font-mono text-[11px] text-muted" title={c ? "Questionnaire built, nothing answered yet" : "No capability questionnaire yet"}>
+      <div className="font-mono text-[11px] text-muted" title={c ? "Capability matrix built, nothing answered yet" : "No capability matrix yet"}>
         <div className="text-muted">Coverage</div>
         <div className="text-muted">—</div>
       </div>
     );
   }
   return (
-    <div className="font-mono text-[11px] text-muted" title={`${c.answered} of ${c.total} questions answered`}>
+    <div className="font-mono text-[11px] text-muted" title={`${c.answered} of ${c.total} required capabilities answered`}>
       <div className="text-muted">Coverage</div>
       <div className={c.partnerNeeded ? "text-brass" : "text-text"}>
         {Math.round(c.coverage * 100)}%{c.partnerNeeded ? " · partner" : ""}

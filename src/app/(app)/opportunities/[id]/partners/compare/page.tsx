@@ -48,7 +48,7 @@ export default async function ComparePartnersPage({ params }: { params: { id: st
     <div className="flex flex-col gap-4">
       <Panel
         title="Compare partners"
-        eyebrow={`${questions.length} questions · ${cmp.gaps} gaps · ${partners.length} ${partners.length === 1 ? "partner" : "partners"} answered`}
+        eyebrow={`${questions.length} required capabilities · ${cmp.gaps} gaps · ${partners.length} ${partners.length === 1 ? "partner" : "partners"} answered`}
         actions={
           <Link href={back} className="font-mono text-[11px] uppercase tracking-label text-cobalt hover:underline">
             ← Partners
@@ -56,19 +56,19 @@ export default async function ComparePartnersPage({ params }: { params: { id: st
         }
       >
         {questions.length === 0 ? (
-          <p className="font-body text-[13px] leading-[1.5] text-muted">Build the capability questions under Evaluate first.</p>
+          <p className="font-body text-[13px] leading-[1.5] text-muted">Build the capability matrix under Evaluate first.</p>
         ) : partners.length === 0 ? (
           <p className="font-body text-[13px] leading-[1.5] text-muted">No partner has answered yet. Invite partners from the Partners tab; their answers appear here beside yours as they come in.</p>
         ) : (
           <>
             <p className="mb-3 font-body text-[13px] leading-[1.5] text-muted">
-              Your answer first, then each partner&apos;s. A gap is a question you answered No or Partial; a partner <span className="text-cobalt">closes</span> it when it covers more than you do (Yes, or a Partial with a higher share). Where you named a company yourself on a gap under Evaluate, the row says so, and that partner&apos;s cell is marked <span className="text-cobalt">named</span>. Each partner saw the questions only, never your answers.
+              Your answer first, then each partner&apos;s. A gap is a required capability you answered No or Partial; a partner <span className="text-cobalt">closes</span> it when it covers more than you do (Yes, or a Partial with a higher share). Where you named a company yourself on a gap under Evaluate, the row says so, and that partner&apos;s cell is marked <span className="text-cobalt">named</span>. Each partner saw the questions only, never your answers.
             </p>
             <div className="overflow-x-auto">
               <table className="aur-table">
                 <thead>
                   <tr>
-                    <th className="px-3">Question</th>
+                    <th className="px-3">Required capability</th>
                     <th className="px-3">Us</th>
                     {cmp.partners.map((p) => (
                       <th key={p.id} className="px-3">

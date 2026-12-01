@@ -16,7 +16,7 @@ export default async function PartnerMatrixPage({ params }: { params: { token: s
       <div className="mx-auto max-w-3xl p-6 sm:p-8">
         <div className="flex items-center gap-3">
           <Logo height={34} priority />
-          <div className="font-mono text-[10px] uppercase tracking-label text-muted">Capability questions</div>
+          <div className="font-mono text-[10px] uppercase tracking-label text-muted">Capability matrix</div>
         </div>
         {res.ok ? (
           <PartnerMatrixClient token={params.token} view={res.view} />

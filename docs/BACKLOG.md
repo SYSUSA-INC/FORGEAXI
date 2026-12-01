@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-01, `main` at `866de14`, through PR #528, plus two owner findings recorded (PR #529, the backlog only).** Checked
+**As of 2026-12-01, `main` at `d6193d3`, through PR #529, plus BL-STAB-13b part 1 (PR #530).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -61,7 +61,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 
 | Entry | What remains | Waits on |
 |---|---|---|
-| BL-STAB-13 | The capability matrix against FORGE II (owner, 2026-12-01). 13a, Build no longer fails on a long answer, shipped (PR #528). Planned: 13b the names (capability matrix, not questionnaire; the questionnaire is the questions to the agency), 13c every requirement covered, 13d one table with a column per partner, 13e Excel export, 13f one capability matrix | Two owner answers: partners by link or in the table; Excel re-import |
+| BL-STAB-13 | The capability matrix against FORGE II (owner, 2026-12-01). 13a, Build no longer fails on a long answer, shipped (PR #528). 13b part 1, the names (capability matrix and required capability, not questionnaire), and the Evaluate row's Capability Matrix button building the matrix as it opens, shipped with the design `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md` (PR #530). Left, in order: 13c every requirement covered, 13d one table with a column per partner, 13e Excel export, 13f + 13g one capability matrix behind every button, 13b part 2 the Questionnaire (questions to the agency) in its own place | Nothing to start 13c. Three owner answers, each with a default in the design: an AI request per 40 requirements or one per Build; partners by link or in the table; Excel re-import |
 | BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | A design for the owner's approval |
 | BL-STAB-14 | A sweep for older functionality that conflicts with the new (owner, 2026-12-01): the inventory first, for the owner to mark keep, merge or remove | The inventory, then the owner's marks |
 | BL-SCOUT-SOURCES | ForgeAXI reads state, local, education and commercial procurement sites itself, with no aggregator in between (owner, 2026-12-01). Planned (PR #527): research R1 to R6, a design S1 to S10, then one PR per piece. Nothing built | The research (the owner runs it in Claude Chat from `docs/design/SCOUT_SOURCES_RESEARCH_PROMPT.md`), then the owner's approval of the design; four open questions in the entry |
@@ -1899,8 +1899,24 @@ mind. Bandage will come off but a true fix will stay."
     The same parsing feeds company search, company sync and import.
 
 - **BL-STAB-13 — The capability matrix does not deliver what FORGE II describes.**
-  🔄 13a (Build no longer fails on a long answer) shipped (PR #528); 13b
-  to 13g planned, not started.
+  🔄 13a (Build no longer fails on a long answer) shipped (PR #528). 13b
+  part 1 (the names) and the Evaluate button building the matrix
+  shipped (PR #530), with the design
+  `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md`. 13c to 13g and 13b
+  part 2 not started.
+  - **Shipped in PR #530.** Every screen, email and message says
+    capability matrix and required capability; the standing rows and
+    the AI's rows are statements, not questions (prompt version
+    `capability_questions` 2026-12-01.2; a matrix built before keeps
+    its wording until rebuilt). **Capability Matrix** on a Pipeline →
+    Evaluate row, and **Build the Capability Matrix** on the Evaluation
+    tab, open the Capability page with `?build=1`, which builds at once
+    when there is no matrix (one AI request, refunded on failure).
+    Internal names (the table, the audit actions, the AI feature keys)
+    are unchanged. Not done here: the limit of 20 rows, the older
+    per-document matrix under Documents & AI review (still there, still
+    called "Create capability matrix"), and "question sets" renamed to
+    Questionnaire.
   - **Found (owner, 2026-12-01):** on a Navy solicitation with three
     parsed documents, **Capability → Build questionnaire** answered "AI
     returned an unexpected format. Try again." and built nothing. The

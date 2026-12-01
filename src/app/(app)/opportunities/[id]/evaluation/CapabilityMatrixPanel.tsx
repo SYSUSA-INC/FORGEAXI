@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Panel } from "@/components/ui/Panel";
 import {
@@ -57,6 +57,7 @@ export function CapabilityMatrixPanel({
   hasRequirements,
   partners,
   latestReport = null,
+  autoBuild = false,
 }: {
   opportunityId: string;
   matrix: CapabilityMatrixView | null;
@@ -65,6 +66,8 @@ export function CapabilityMatrixPanel({
   partners: { id: string; name: string; relationship: string }[];
   /** BL-NAV-LIFECYCLE 2b-2 — the latest saved Matrix Report. */
   latestReport?: { id: string; version: number; createdAt: string } | null;
+  /** BL-STAB-13g — arrived from a "Capability Matrix" button: build at once when there is none. */
+  autoBuild?: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -101,11 +104,24 @@ export function CapabilityMatrixPanel({
         return;
       }
       setNotice(
-        `${res.questions} questions drafted${res.carried > 0 ? `; ${res.carried} earlier answers kept` : ""}.`,
+        `${res.questions} required capabilities listed${res.carried > 0 ? `; ${res.carried} earlier answers kept` : ""}.`,
       );
       router.refresh();
     });
   }
+
+  // BL-STAB-13g (owner, 2026-12-01) — "once you click Capability Matrix,
+  // it should generate the capability matrix". The address loses
+  // ?build=1 first, so a reload or Back never builds a second time.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!autoBuild || autoStarted.current) return;
+    autoStarted.current = true;
+    router.replace(`/opportunities/${opportunityId}/capability`, { scroll: false });
+    if (!matrix && hasRequirements) build();
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function suggest() {
     setError(null);
@@ -118,12 +134,12 @@ export function CapabilityMatrixPanel({
       }
       const parts = [
         res.fromMatrix > 0 ? `${res.fromMatrix} from the solicitation's matrix` : "",
-        res.fromPrior > 0 ? `${res.fromPrior} from earlier questionnaires` : "",
+        res.fromPrior > 0 ? `${res.fromPrior} from earlier capability matrices` : "",
         res.fromAi > 0 ? `${res.fromAi} from past performance and the knowledge base` : "",
       ].filter(Boolean);
       setNotice(
         res.suggested === 0
-          ? `Nothing to suggest${res.aiSkipped ? ` (${res.aiSkipped})` : ""}; answer the questions yourself.`
+          ? `Nothing to suggest${res.aiSkipped ? ` (${res.aiSkipped})` : ""}; answer each capability yourself.`
           : `${res.suggested} answer${res.suggested === 1 ? "" : "s"} suggested (${parts.join("; ")}). Confirm or change each one; none counts until you do.`,
       );
       router.refresh();
@@ -144,7 +160,7 @@ export function CapabilityMatrixPanel({
   return (
     <Panel
       title="Capability matrix"
-      eyebrow={matrix ? `${answered} of ${total} answered${suggested > 0 ? ` · ${suggested} suggested` : ""}` : "Questionnaire"}
+      eyebrow={matrix ? `${answered} of ${total} answered${suggested > 0 ? ` · ${suggested} suggested` : ""}` : "Not built yet"}
       actions={
         <div className="flex flex-wrap items-center gap-2">
           {latestReport ? (
@@ -169,7 +185,7 @@ export function CapabilityMatrixPanel({
               className="aur-btn"
               disabled={pending}
               onClick={suggest}
-              title="ForgeAXI pre-fills the unanswered questions from the solicitation's scored matrix, earlier questionnaires, past performance and the knowledge base. You confirm each one."
+              title="ForgeAXI pre-fills the unanswered capabilities from the solicitation's scored requirements, earlier capability matrices, past performance and the knowledge base. You confirm each one."
             >
               {pending ? "Working…" : "Suggest answers"}
             </button>
@@ -181,18 +197,18 @@ export function CapabilityMatrixPanel({
             onClick={build}
             title={
               hasRequirements
-                ? "ForgeAXI drafts the questions from the parsed solicitation's requirements."
+                ? "ForgeAXI lists the required capabilities from the parsed solicitation's requirements."
                 : "Parse a solicitation on this opportunity first."
             }
           >
-            {pending ? "Drafting…" : matrix ? "Rebuild questions" : "Build questionnaire"}
+            {pending ? "Building the capability matrix…" : matrix ? "Rebuild matrix" : "Build capability matrix"}
           </button>
         </div>
       }
     >
       <p className="mb-3 font-body text-[13px] leading-[1.5] text-muted">
-        ForgeAXI drafts the questions from the solicitation&apos;s requirements and Section M, plus the standing
-        questions every bid gets. Review them, drop or reword any, and answer each one honestly: <strong className="font-medium text-text">Yes</strong> (tick
+        The capability matrix lists what the solicitation requires of a bidder: ForgeAXI extracts the required capabilities from
+        its requirements and Section M, plus the standing ones every bid needs. Review them, drop or reword any, and assess the company against each one honestly: <strong className="font-medium text-text">Yes</strong> (tick
         proven when past performance shows it), <strong className="font-medium text-text">Partial</strong> with how much you cover, or{" "}
         <strong className="font-medium text-text">No</strong> (tick when a partner could cover it). The answers are what the coverage score, the
         partner decision and PWin read. <strong className="font-medium text-text">Suggest answers</strong> pre-fills
@@ -200,8 +216,8 @@ export function CapabilityMatrixPanel({
       </p>
       {stale ? (
         <p className="mb-3 font-body text-[13px] text-brass">
-          The solicitation was re-parsed since these questions were drafted. Rebuild to refresh them; answers
-          to questions that did not change are kept.
+          The solicitation was re-parsed since this matrix was built. Rebuild to refresh it; answers
+          to capabilities that did not change are kept.
         </p>
       ) : null}
       {error ? <p className="mb-3 font-body text-[13px] text-rose">{error}</p> : null}
@@ -242,7 +258,7 @@ export function CapabilityMatrixPanel({
             <div className="font-mono text-[10px] text-subtle">
               {pwinActive
                 ? "capability coverage is a PWin factor"
-                : `answer ${CAPABILITY_PWIN_MIN_ANSWERED}+ and ${Math.round(CAPABILITY_PWIN_MIN_ANSWERED_SHARE * 100)}% of the questions`}
+                : `answer ${CAPABILITY_PWIN_MIN_ANSWERED}+ and ${Math.round(CAPABILITY_PWIN_MIN_ANSWERED_SHARE * 100)}% of the capabilities`}
             </div>
           </div>
           {coverage.gaps.length > 0 ? (
@@ -265,9 +281,11 @@ export function CapabilityMatrixPanel({
 
       {!matrix ? (
         <p className="font-body text-[13px] text-muted">
-          {hasRequirements
-            ? "No questionnaire yet."
-            : "No parsed solicitation on this opportunity yet, so there is nothing to draft questions from."}
+          {pending
+            ? "Reading the solicitation and listing what it requires of a bidder. This takes up to a minute; stay on this page."
+            : hasRequirements
+            ? "No capability matrix yet. Build it to list what the solicitation requires of a bidder."
+            : "No parsed solicitation on this opportunity yet, so there is nothing to read the required capabilities from."}
         </p>
       ) : (
         <div className="flex flex-col gap-5">

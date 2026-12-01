@@ -110,7 +110,7 @@ export function daysUntil(date: Date | null, now: Date): number | null {
   return Math.ceil((date.getTime() - now.getTime()) / DAY);
 }
 
-const n = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const n = (count: number, word: string, plural = `${word}s`) => `${count} ${count === 1 ? word : plural}`;
 const oppHref = (s: PursuitState, tab = "") => `/opportunities/${s.opportunityId}${tab}`;
 const propHref = (s: PursuitState, tab = "") => `/proposals/${s.proposal?.id}${tab}`;
 const isActive = (s: PursuitState) => !CLOSED.includes(s.stage);
@@ -149,7 +149,7 @@ export const NEXT_ACTION_RULES: Rule[] = [
       isActive(s) && s.solicitation && s.solicitation.parseStatus !== "parsed" && s.solicitation.parseStatus !== "parsing"
         ? {
             title: "Parse the solicitation",
-            reason: s.solicitation.parseStatus === "failed" ? "The last parse failed; the questionnaire, the outline and compliance all read the parsed solicitation." : "A solicitation is attached but not parsed; the questionnaire, the outline and compliance all read the parsed solicitation.",
+            reason: s.solicitation.parseStatus === "failed" ? "The last parse failed; the capability matrix, the outline and compliance all read the parsed solicitation." : "A solicitation is attached but not parsed; the capability matrix, the outline and compliance all read the parsed solicitation.",
             href: `/solicitations/${s.solicitation.id}`,
             evidence: [`solicitation:${s.solicitation.id}`],
           }
@@ -179,7 +179,7 @@ export const NEXT_ACTION_RULES: Rule[] = [
     priority: "this_week",
     holds: (s) =>
       s.stage === "sources_sought" && s.solicitation?.parseStatus === "parsed" && !s.questionnaire?.built
-        ? { title: "Build the capability questionnaire", reason: "The solicitation is parsed and no questionnaire exists; its answers give coverage, the partner call and a PWin factor.", href: oppHref(s, "/capability"), evidence: [`solicitation:${s.solicitation.id}`] }
+        ? { title: "Build the capability matrix", reason: "The solicitation is parsed and no capability matrix exists; its answers give coverage, the partner call and a PWin factor.", href: oppHref(s, "/capability"), evidence: [`solicitation:${s.solicitation.id}`] }
         : null,
     done: (s) => !!s.questionnaire?.built,
   },
@@ -192,7 +192,7 @@ export const NEXT_ACTION_RULES: Rule[] = [
       const open = q.total - q.answered;
       if (open <= 0) return null;
       const waiting = q.suggestionsWaiting > 0 ? `; ${n(q.suggestionsWaiting, "suggested answer")} waiting to be confirmed` : "";
-      return { title: `Answer the ${n(open, "open questionnaire question")}`, reason: `${q.answered} of ${q.total} answered${waiting}. Coverage, the partner call and PWin read confirmed answers only.`, href: oppHref(s, "/capability"), evidence: ["questionnaire"] };
+      return { title: `Answer the ${n(open, "open capability", "open capabilities")}`, reason: `${q.answered} of ${q.total} answered${waiting}. Coverage, the partner call and PWin read confirmed answers only.`, href: oppHref(s, "/capability"), evidence: ["questionnaire"] };
     },
     done: (s) => !!s.questionnaire && s.questionnaire.answered >= s.questionnaire.total,
   },
@@ -204,7 +204,7 @@ export const NEXT_ACTION_RULES: Rule[] = [
         return { title: "Take the bid / no-bid decision", reason: `Due in ${n(daysUntil(s.responseDueDate, now)!, "day")} and still at Identified: decide, with the reasoning on the timeline.`, href: oppHref(s, "/evaluation"), evidence: ["due"], priority: "now" };
       }
       if (s.stage === "sources_sought" && s.evaluationSaved && s.questionnaire?.counting) {
-        return { title: "Take the bid / no-bid decision", reason: "The evaluation is saved and the questionnaire counts toward PWin: the gate has what it needs.", href: oppHref(s, "/evaluation"), evidence: ["evaluation", "questionnaire"] };
+        return { title: "Take the bid / no-bid decision", reason: "The evaluation is saved and the capability matrix counts toward PWin: the gate has what it needs.", href: oppHref(s, "/evaluation"), evidence: ["evaluation", "questionnaire"] };
       }
       return null;
     },
@@ -215,7 +215,7 @@ export const NEXT_ACTION_RULES: Rule[] = [
     priority: "this_week",
     holds: (s) =>
       s.stage === "qualification" && s.questionnaire?.partnerNeeded
-        ? { title: "Find a teaming partner", reason: `The questionnaire says a partner is needed (${n(s.questionnaire.shallGapsOpen, "shall-level gap")} with none named). Name one on the gap, or record a company to team with.`, href: "/companies", evidence: ["questionnaire"] }
+        ? { title: "Find a teaming partner", reason: `The capability matrix says a partner is needed (${n(s.questionnaire.shallGapsOpen, "shall-level gap")} with none named). Name one on the gap, or record a company to team with.`, href: "/companies", evidence: ["questionnaire"] }
         : null,
     done: (s) => !!s.questionnaire && !s.questionnaire.partnerNeeded,
   },
@@ -484,12 +484,12 @@ export type PreparedRecord = {
 /** The sentence the panels show for a prepared row. */
 export function preparedSummary(p: PreparedRecord | null | undefined): string | null {
   if (!p) return null;
-  const n = (c: number | undefined, w: string) => `${c ?? 0} ${w}${(c ?? 0) === 1 ? "" : "s"}`;
+  const n = (c: number | undefined, w: string, plural = `${w}s`) => `${c ?? 0} ${(c ?? 0) === 1 ? w : plural}`;
   switch (p.kind) {
     case "outline":
       return `ForgeAXI built the outline overnight (${n(p.sections, "section")}); review it.`;
     case "questionnaire":
-      return `ForgeAXI built the questionnaire overnight (${n(p.questions, "question")}${p.suggested ? `, ${n(p.suggested, "suggested answer")}` : ""}); confirm the answers.`;
+      return `ForgeAXI built the capability matrix overnight (${n(p.questions, "required capability", "required capabilities")}${p.suggested ? `, ${n(p.suggested, "suggested answer")}` : ""}); confirm the answers.`;
     case "compliance":
       return `ForgeAXI mapped ${n(p.applied, "requirement")} overnight; check the matrix.`;
     case "drafts":

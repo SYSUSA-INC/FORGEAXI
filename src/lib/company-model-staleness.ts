@@ -22,7 +22,7 @@ export type StalenessSignals = {
 export function computeStaleReasons(sources: CompanyModelSources | null, s: StalenessSignals): string[] {
   const reasons: string[] = [];
   if (s.outcomesSince > 0) reasons.push(`${s.outcomesSince} bid${s.outcomesSince === 1 ? "" : "s"} decided`);
-  if (s.questionnairesSince > 0) reasons.push(`${s.questionnairesSince} questionnaire${s.questionnairesSince === 1 ? "" : "s"} confirmed`);
+  if (s.questionnairesSince > 0) reasons.push(`${s.questionnairesSince} capability ${s.questionnairesSince === 1 ? "matrix" : "matrices"} answered`);
   if (s.capabilityEntriesSince > 0) reasons.push(`${s.capabilityEntriesSince} capability entr${s.capabilityEntriesSince === 1 ? "y" : "ies"} added or edited`);
   if (sources) {
     const before = new Set(sources.pastPerformanceIds);

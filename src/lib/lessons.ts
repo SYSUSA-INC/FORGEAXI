@@ -27,7 +27,7 @@ export const LESSON_SOURCE_LABELS: Record<LessonSource, string> = {
   debrief: "Debrief",
   winner_analysis: "Winner analysis",
   review: "Review",
-  questionnaire: "Questionnaire",
+  questionnaire: "Capability matrix",
   manual: "Written by hand",
 };
 

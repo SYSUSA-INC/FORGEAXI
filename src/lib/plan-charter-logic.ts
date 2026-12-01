@@ -259,10 +259,10 @@ export function charterFacts(input: CharterFactsInput): string[] {
     const parts = Object.entries(m.answered)
       .filter(([, n]) => n > 0)
       .map(([k, n]) => `${n} ${k.replace(/_/g, " ")}`);
-    out.push(`The capability matrix has ${m.questions} questions${parts.length ? `; our answers: ${parts.join(", ")}` : ""}.`);
+    out.push(`The capability matrix has ${m.questions} required capabilities${parts.length ? `; our answers: ${parts.join(", ")}` : ""}.`);
   }
   for (const p of input.partners) {
-    out.push(`Chosen partner ${p.name} (${p.relationship || "partner"}) answered ${p.answerCount} capability questions${p.certifications.length ? ` and lists certifications ${p.certifications.slice(0, 8).join(", ")}` : ""}.`);
+    out.push(`Chosen partner ${p.name} (${p.relationship || "partner"}) answered ${p.answerCount} required capabilities${p.certifications.length ? ` and lists certifications ${p.certifications.slice(0, 8).join(", ")}` : ""}.`);
     if (p.reason.trim()) out.push(`Why ${p.name} was considered: ${p.reason.trim().slice(0, 300)}`);
   }
   for (const t of input.winThemes) out.push(`A win theme already on the proposal: ${t.title}${t.statement ? ` — ${t.statement}` : ""}`);
