@@ -27,6 +27,73 @@ export const SOCIO_LABELS: Record<keyof OnboardingSocio, string> = {
   hubzone: "HUBZone",
 };
 
+/**
+ * What a SAM.gov sync writes over the profile. SAM.gov's answer often
+ * lacks a field (the owner's sync of 2026-11-30 came back with no phone,
+ * email, NAICS codes or most designations), and a blank from SAM.gov is
+ * "not sent", never "erase this": a field it did not send keeps what the
+ * company has, and a designation is only ever switched on by a sync.
+ * `notSent` names the blanks so the page can say what to fill in by hand.
+ */
+export type SamSyncFields = {
+  name: string;
+  website: string;
+  cageCode: string;
+  dunsNumber: string;
+  address: { line1: string; line2: string; city: string; state: string; zip: string; country: string };
+  contactName: string;
+  contactTitle: string;
+  phone: string;
+  email: string;
+  primaryNaics: string;
+  naicsList: string[];
+  socioEconomic: OnboardingSocio;
+};
+
+const SAM_SYNC_LABELS = [
+  ["contactName", "contact name"],
+  ["phone", "phone"],
+  ["email", "email"],
+  ["primaryNaics", "primary NAICS"],
+] as const;
+
+export function samSyncPatch(sam: SamSyncFields, currentSocio: Partial<OnboardingSocio> | null | undefined) {
+  const text = (v: string) => v.trim() || undefined;
+  const notSent: string[] = SAM_SYNC_LABELS.filter(([key]) => !sam[key].trim()).map(([, label]) => label);
+  const naicsList = sam.naicsList.map((n) => n.trim()).filter(Boolean);
+  if (naicsList.length === 0) notSent.push("NAICS list");
+  const socioEconomic = { sba8a: false, smallBusiness: false, sdb: false, wosb: false, sdvosb: false, hubzone: false, ...(currentSocio ?? {}) };
+  for (const key of Object.keys(sam.socioEconomic) as (keyof OnboardingSocio)[]) if (sam.socioEconomic[key]) socioEconomic[key] = true;
+  return {
+    set: {
+      name: text(sam.name),
+      website: text(sam.website),
+      cageCode: text(sam.cageCode),
+      dunsNumber: text(sam.dunsNumber),
+      addressLine1: text(sam.address.line1),
+      addressLine2: text(sam.address.line2),
+      city: text(sam.address.city),
+      state: text(sam.address.state),
+      zip: text(sam.address.zip),
+      country: text(sam.address.country),
+      contactName: text(sam.contactName),
+      contactTitle: text(sam.contactTitle),
+      phone: text(sam.phone),
+      email: text(sam.email),
+      primaryNaics: text(sam.primaryNaics),
+      naicsList: naicsList.length > 0 ? naicsList : undefined,
+      socioEconomic,
+    },
+    notSent,
+  };
+}
+
+/** The line under "Sync from SAM.gov" once a sync has saved. */
+export function samSyncMessage(notSent: readonly string[]): string {
+  if (notSent.length === 0) return "Imported entity data from SAM.gov.";
+  return `Imported from SAM.gov. SAM.gov did not send: ${notSent.join(", ")}. What you had there is kept; fill in anything missing and Save changes.`;
+}
+
 export function socioLabels(socio: Partial<OnboardingSocio> | null | undefined): string[] {
   if (!socio) return [];
   return (Object.keys(SOCIO_LABELS) as (keyof OnboardingSocio)[])

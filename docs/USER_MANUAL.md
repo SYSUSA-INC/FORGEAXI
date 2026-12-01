@@ -35,6 +35,7 @@ This manual covers what each role can do and where to find the trail FORGE leave
 
 A short tour of what arrived recently; each line points to the section that explains it.
 
+- **Sync from SAM.gov no longer erases what you typed** — when SAM.gov's answer lacks a field (phone, email, NAICS codes, a designation), the sync keeps what your profile already has and says which fields it did not receive, on **Settings** and on Getting started's **Pull from SAM.gov** (§4.2).
 - **Emails carry the ForgeAXI logo and name** — every email from the product opens with the ForgeAXI logo and says ForgeAXI in its subject, its text and its sender name (subjects that began "[FORGE]" now begin "[ForgeAXI]": update any inbox rule that looked for the old tag). The payment-failed email has the same frame as the rest. A new authenticator-app entry is labelled ForgeAXI; one you already set up keeps its old label and keeps working.
 - **The name on every screen is ForgeAXI** — buttons, messages, page titles and the menu now say ForgeAXI where they said FORGE, and the assistant that was called FORGE AI is simply ForgeAXI (**Draft with ForgeAXI**, **Send from ForgeAXI**, **ForgeAXI Brain**, tracked changes "by ForgeAXI"). Nothing moved and nothing works differently. Tracked changes and review comments made before the change keep the old name. AI-written reports and the rest of this manual still say FORGE until their own updates.
 - **FORGE is now ForgeAXI: a new logo and a new look** — the ForgeAXI logo is in the side menu, on the sign-in pages and in the browser tab. The colours are Midnight (a deep navy) and Ice (a bright cyan), the text is set in Inter, and dark mode has a Midnight ground instead of black. Nothing moved and nothing works differently. The name in the product's own words still reads "FORGE" in most places; that changes next (§2.0).
@@ -349,7 +350,7 @@ At the top: your organization's name, UEI, CAGE code, data source (Manual / SAM.
 
 ### 4.2 SAM.gov sync (admin only)
 
-Paste a **UEI** and click **Sync from SAM.gov**. We pull the registered entity's name, address, registration IDs, primary NAICS, NAICS list, socio-economic certifications, and contact POC — then overwrite those fields in your org profile.
+Paste a **UEI** and click **Sync from SAM.gov**. We pull the registered entity's name, address, registration IDs, primary NAICS, NAICS list, socio-economic certifications, and contact POC — then overwrite those fields in your org profile. A field SAM.gov does not send is left as you had it, never blanked, and a sync only ever ticks a designation, it does not untick one; the line under the button names what SAM.gov did not send (often the phone, the email and the NAICS codes) so you can fill those in and **Save changes**.
 
 ![SAM.gov sync](docs/images/settings-samgov-sync.png)
 

@@ -17,6 +17,7 @@ import {
   validateOrgProfile,
   type OrgProfileErrors,
 } from "@/lib/validators";
+import { samSyncMessage } from "@/lib/onboarding-logic";
 import {
   applySamGovSyncAction,
   saveOrgProfileAction,
@@ -500,7 +501,7 @@ function SamGovSyncPanel({
         return;
       }
       setStatus("ok");
-      setMessage(`Imported entity data from SAM.gov.`);
+      setMessage(samSyncMessage(res.notSent));
       router.refresh();
     });
   }

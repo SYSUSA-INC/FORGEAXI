@@ -33,6 +33,7 @@ import {
   type OnboardingProfile,
   type OnboardingProposal,
   type OnboardingStatus,
+  samSyncPatch,
 } from "@/lib/onboarding-logic";
 import { fetchSamGovByUei } from "@/lib/samgov";
 import { getSamKeyStatus, resolveSamCredential } from "@/lib/samgov-key";
@@ -108,7 +109,7 @@ export async function getOnboardingState(input: { organizationId: string }): Pro
   };
 }
 
-export type SamGovApplyResult = { ok: true; profile: OnboardingProfile } | { ok: false; error: string };
+export type SamGovApplyResult = { ok: true; profile: OnboardingProfile; notSent: string[] } | { ok: false; error: string };
 
 /**
  * Pull the SAM.gov registration for a UEI and write it onto the
@@ -129,27 +130,16 @@ export async function applySamGovProfile(input: {
   if (!result.ok) return { ok: false, error: result.error };
   const p = result.profile;
 
+  // A blank from SAM.gov never erases what the company has (samSyncPatch).
+  const [current] = await db.select({ socioEconomic: organizations.socioEconomic }).from(organizations).where(eq(organizations.id, organizationId)).limit(1);
+  if (!current) return { ok: false, error: "Organization not found." };
+  const patch = samSyncPatch(p, current.socioEconomic);
+
   await db
     .update(organizations)
     .set({
-      name: p.name || undefined,
-      website: p.website,
-      uei: p.uei,
-      cageCode: p.cageCode,
-      dunsNumber: p.dunsNumber,
-      addressLine1: p.address.line1,
-      addressLine2: p.address.line2,
-      city: p.address.city,
-      state: p.address.state,
-      zip: p.address.zip,
-      country: p.address.country,
-      contactName: p.contactName,
-      contactTitle: p.contactTitle,
-      phone: p.phone,
-      email: p.email,
-      primaryNaics: p.primaryNaics,
-      naicsList: p.naicsList,
-      socioEconomic: p.socioEconomic,
+      ...patch.set,
+      uei: p.uei || undefined,
       syncSource: "samgov",
       lastSyncedAt: new Date(),
       updatedAt: new Date(),
@@ -162,12 +152,12 @@ export async function applySamGovProfile(input: {
     action: "settings.samgov_sync",
     resourceType: "organization",
     resourceId: organizationId,
-    metadata: { uei, via: input.via },
+    metadata: { uei, via: input.via, notSent: patch.notSent },
   });
 
   const profile = await readProfile(organizationId);
   if (!profile) return { ok: false, error: "Organization not found." };
-  return { ok: true, profile: { ...profile, sbaDescriptions: p.sbaDescriptions } };
+  return { ok: true, profile: { ...profile, sbaDescriptions: p.sbaDescriptions }, notSent: patch.notSent };
 }
 
 export type ProposeResult =

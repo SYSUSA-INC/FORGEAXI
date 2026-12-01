@@ -163,7 +163,7 @@ export async function setAuditRetentionDaysAction(
 }
 
 export async function applySamGovSyncAction(uei: string): Promise<
-  | { ok: true }
+  | { ok: true; notSent: string[] }
   | { ok: false; error: string }
 > {
   const actor = await requireAuth();
@@ -183,7 +183,7 @@ export async function applySamGovSyncAction(uei: string): Promise<
 
     revalidatePath("/settings");
     revalidatePath("/");
-    return { ok: true };
+    return { ok: true, notSent: result.notSent };
   } catch (err) {
     log.error("[applySamGovSyncAction]", "failed", { error: err });
     return {
