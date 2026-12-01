@@ -5365,6 +5365,10 @@ export const scoutProfiles = pgTable("scout_profile", {
   keywords: text("keywords").array().notNull().default(sql`ARRAY[]::text[]`),
   extraNaics: text("extra_naics").array().notNull().default(sql`ARRAY[]::text[]`),
   postedDaysBack: integer("posted_days_back").notNull().default(3),
+  /** BL-SCOUT-AGENCY — the agencies the company wants finds from (drizzle/0182). */
+  focusAgencies: text("focus_agencies").array().notNull().default(sql`ARRAY[]::text[]`),
+  /** BL-SCOUT-AGENCY — "prefer": focus agencies rank higher; "only": other agencies' notices are left out. */
+  agencyMode: text("agency_mode").notNull().default("prefer"),
   lastRunAt: timestamp("last_run_at", { withTimezone: true }),
   /** BL-SCOUT-LEARN — an org admin can switch learning from outcomes off (drizzle/0169). */
   learningEnabled: boolean("learning_enabled").notNull().default(true),

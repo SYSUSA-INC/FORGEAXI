@@ -11,8 +11,11 @@ import {
   isWeakFit,
   SCOUT_LIST_FILTERS,
   scoutFoundShown,
+  AGENCY_SUGGESTIONS,
+  MAX_FOCUS_AGENCIES,
   SCOUT_RECOMMENDATION_LABELS,
   scoutKeywordQuery,
+  type ScoutAgencyMode,
   type ScoutCandidateView,
   type ScoutDecision,
   type ScoutListFilter,
@@ -107,13 +110,16 @@ function SearchBar({ profile, orgCodes, lastRun, track, learning, isAdmin }: { p
   const [keywords, setKeywords] = useState(profile.keywords.join(", "));
   const [extraNaics, setExtraNaics] = useState(profile.extraNaics.join(", "));
   const [days, setDays] = useState(profile.postedDaysBack);
+  // BL-SCOUT-AGENCY — one agency per line or split by semicolons (agency names hold commas).
+  const [agencies, setAgencies] = useState(profile.focusAgencies.join("; "));
+  const [agencyMode, setAgencyMode] = useState<ScoutAgencyMode>(profile.agencyMode);
   const [busy, start] = useTransition();
   const [doing, setDoing] = useState<"search" | "save" | "backfill" | null>(null);
   const [note, setNote] = useState<string | null>(null);
   // BL-STAB-10d — what the scout makes of the keywords ("“IT” is in almost every notice").
   const keywordNotes = useMemo(() => scoutKeywordQuery(keywords.split(/[,;\n]+/).map((k) => k.trim()).filter(Boolean))?.notes ?? [], [keywords]);
   const changed =
-    enabled !== profile.enabled || keywords !== profile.keywords.join(", ") || extraNaics !== profile.extraNaics.join(", ") || days !== profile.postedDaysBack;
+    enabled !== profile.enabled || keywords !== profile.keywords.join(", ") || extraNaics !== profile.extraNaics.join(", ") || days !== profile.postedDaysBack || agencies !== profile.focusAgencies.join("; ") || agencyMode !== profile.agencyMode;
 
   function search() {
     setNote(null);
@@ -143,7 +149,7 @@ function SearchBar({ profile, orgCodes, lastRun, track, learning, isAdmin }: { p
     setNote(null);
     setDoing("save");
     start(async () => {
-      const res = await saveScoutProfileAction({ enabled, keywords, extraNaics, postedDaysBack: days });
+      const res = await saveScoutProfileAction({ enabled, keywords, extraNaics, postedDaysBack: days, focusAgencies: agencies, agencyMode });
       setDoing(null);
       setNote(res.ok ? "Saved: the nightly scout searches with these from tonight." : res.error);
       if (res.ok) router.refresh();
@@ -185,7 +191,49 @@ function SearchBar({ profile, orgCodes, lastRun, track, learning, isAdmin }: { p
           </div>
         ) : null}
       </div>
+      <div className="mt-3 grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] md:items-end">
+        <label className="block">
+          <span className="aur-label">Focus agencies</span>
+          <input
+            className="aur-input mt-1 font-body text-sm"
+            value={agencies}
+            onChange={(e) => setAgencies(e.target.value)}
+            disabled={!isAdmin}
+            placeholder="Department of Veterans Affairs; Department of the Army"
+            title={`Up to ${MAX_FOCUS_AGENCIES}, separated by semicolons. A department's name covers its components; a component's name ("Defense Information Systems Agency") narrows it.`}
+          />
+        </label>
+        {isAdmin ? (
+          <label className="block">
+            <span className="aur-label">Add an agency</span>
+            <select
+              className="aur-input mt-1 font-body text-sm"
+              value=""
+              onChange={(e) => {
+                const name = e.target.value;
+                if (!name) return;
+                setAgencies((cur) => (cur.split(";").some((a) => a.trim().toLowerCase() === name.toLowerCase()) ? cur : [cur.trim().replace(/;$/, ""), name].filter(Boolean).join("; ")));
+              }}
+            >
+              <option value="">Choose…</option>
+              {AGENCY_SUGGESTIONS.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        <label className="block">
+          <span className="aur-label">Other agencies</span>
+          <select className="aur-input mt-1 font-body text-sm" value={agencyMode} onChange={(e) => setAgencyMode(e.target.value === "only" ? "only" : "prefer")} disabled={!isAdmin || agencies.trim() === ""}>
+            <option value="prefer">Show them, ranked lower</option>
+            <option value="only">Leave them out</option>
+          </select>
+        </label>
+      </div>
       <p className="mt-2 font-body text-[12px] leading-[1.5] text-muted">
+        {agencies.trim() !== "" ? (agencyMode === "only" ? "The scout keeps SAM.gov notices from your focus agencies only (save first: Search uses the saved agencies). Your watchlist and portal emails are not filtered. " : "Notices from your focus agencies score higher (save first: Search uses the saved agencies). ") : null}
         Every open notice in your NAICS codes{orgCodes.length > 0 ? ` (these, then your organization's: ${orgCodes.join(", ")})` : ""} is a find; your keywords raise its score. With no codes, a find must mention a keyword.{" "}
         {keywordNotes.length > 0 ? <span className="text-gold">{keywordNotes.join(" ")} </span> : null}
         {isAdmin ? null : "An org admin changes what the scout looks for; the SAM.gov tab searches for anything."}

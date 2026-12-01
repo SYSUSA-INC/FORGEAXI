@@ -5,6 +5,8 @@
 import { describe, expect, it } from "vitest";
 import {
   awardExpiresWithin,
+  cleanFocusAgencies,
+  focusAgencyOf,
   EMPTY_SCOUT_TRACK,
   gradeTriage,
   keywordStrength,
@@ -397,5 +399,35 @@ describe("BL-SCOUT-SHOWN — found N, shown M, and where notices went", () => {
       "Where notices went: 2 waiting finds no longer in the codes and keywords or past due; 1 already past the response date; 4 mentioning a keyword only in passing; 3 mentioning an excluded word; 1200 past the 500-find cap; 30 matching nothing you do (Weak fit); 10 the AI said Skip to (Skipped).".replace("1200", "1,200"),
     );
     expect(scoutDispositionLine({ ...none, cleared: 1 })).toBe("Where notices went: 1 waiting find no longer in the codes and keywords or past due.");
+  });
+});
+
+describe("BL-SCOUT-AGENCY — focus agencies", () => {
+  it("matches an agency however SAM.gov or the company writes it", () => {
+    const focus = ["Department of the Army", "Veterans Affairs", "General Services Administration"];
+    expect(focusAgencyOf("DEPT OF DEFENSE · DEPT OF THE ARMY", focus)).toBe("Department of the Army");
+    expect(focusAgencyOf("VETERANS AFFAIRS, DEPARTMENT OF · VA NETWORK CONTRACT OFFICE 6", focus)).toBe("Veterans Affairs");
+    expect(focusAgencyOf("U.S. General Services Administration", focus)).toBe("General Services Administration");
+    expect(focusAgencyOf("DEPT OF DEFENSE · DEPT OF THE NAVY", focus)).toBeNull();
+    expect(focusAgencyOf("", focus)).toBeNull();
+    // A department covers its components; a word inside another word does not match.
+    expect(focusAgencyOf("DEPT OF DEFENSE · DEFENSE LOGISTICS AGENCY", ["Dept. of Defense"])).toBe("Dept. of Defense");
+    expect(focusAgencyOf("DEPARTMENT OF STATE", ["Interstate Commission"])).toBeNull();
+    expect(focusAgencyOf("ENERGY, DEPARTMENT OF", ["Department of Energy"])).toBe("Department of Energy");
+  });
+
+  it("tidies what was typed: trims, drops duplicates and empties, caps the list", () => {
+    expect(cleanFocusAgencies(["  Department of   Energy ", "department of energy", "", "the", 7, "NASA"])).toEqual(["Department of Energy", "NASA"]);
+    expect(cleanFocusAgencies(Array.from({ length: 40 }, (_, i) => `Agency ${i}`))).toHaveLength(15);
+    expect(cleanFocusAgencies("Department of Energy")).toEqual([]);
+  });
+
+  it("adds 15 points and a reason for a focus agency, and nothing otherwise", () => {
+    const plain = scoutFit(base, ctx);
+    const focused = scoutFit(base, { ...ctx, focusAgencies: ["Department of Energy"] });
+    expect(focused.score).toBe(Math.min(100, plain.score + 15));
+    expect(focused.signals).toContain("Department of Energy is one of your focus agencies");
+    expect(scoutFit(base, { ...ctx, focusAgencies: ["Department of State"] })).toEqual(plain);
+    expect(scoutFit(base, { ...ctx, focusAgencies: [] })).toEqual(plain);
   });
 });
