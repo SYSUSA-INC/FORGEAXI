@@ -135,4 +135,28 @@ describe("BL-SCOUT-QUALITY — one card per solicitation, no passing mentions, s
     const other = await db.select({ id: scoutCandidates.id }).from(scoutCandidates).where(eq(scoutCandidates.organizationId, fx.orgB.organizationId));
     expect(other).toHaveLength(0);
   });
+
+  it("BL-SCOUT-AGENCY — focus agencies rank a notice higher, and with \"only\" other agencies are left out", async () => {
+    const org = fx.orgA.organizationId;
+    const actor = { userId: fx.orgA.userId };
+    const finds = () => db.select({ title: scoutCandidates.title, signals: scoutCandidates.signals }).from(scoutCandidates).where(eq(scoutCandidates.organizationId, org));
+
+    // Every notice in this search is the Department of Defense's: a company that wants only the VA gets none of them.
+    const saved = await saveScoutProfile({ organizationId: org, patch: { focusAgencies: ["Department of Veterans Affairs", " department of veterans affairs "], agencyMode: "only" }, actor });
+    expect(saved.focusAgencies).toEqual(["Department of Veterans Affairs"]);
+    expect(saved.agencyMode).toBe("only");
+    const none = await runScoutForOrganization({ organizationId: org, trigger: "manual" });
+    expect(none.errors).toBe(0);
+    expect(await finds()).toHaveLength(0);
+    expect(none.note).toContain("from agencies outside your focus (Department of Veterans Affairs)");
+
+    // The same search for a company focused on Defense keeps them and says why they rank higher.
+    await saveScoutProfile({ organizationId: org, patch: { focusAgencies: ["Department of Defense"], agencyMode: "only" }, actor });
+    const kept = await runScoutForOrganization({ organizationId: org, trigger: "manual" });
+    expect(kept.errors).toBe(0);
+    const rows = await finds();
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) expect(r.signals).toContain("Department of Defense is one of your focus agencies");
+    expect(kept.note ?? "").not.toContain("outside your focus");
+  });
 });

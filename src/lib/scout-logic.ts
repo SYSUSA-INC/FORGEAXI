@@ -50,11 +50,16 @@ export type ScoutCandidateView = {
   createdAt: string;
 };
 
+export type ScoutAgencyMode = "prefer" | "only";
+
 export type ScoutProfileView = {
   enabled: boolean;
   keywords: string[];
   extraNaics: string[];
   postedDaysBack: number;
+  /** BL-SCOUT-AGENCY — the agencies the company wants finds from; empty means every agency. */
+  focusAgencies: string[];
+  agencyMode: ScoutAgencyMode;
   lastRunAt: string | null;
 };
 
@@ -63,8 +68,90 @@ export const DEFAULT_SCOUT_PROFILE: ScoutProfileView = {
   keywords: [],
   extraNaics: [],
   postedDaysBack: 3,
+  focusAgencies: [],
+  agencyMode: "prefer",
   lastRunAt: null,
 };
+
+export const MAX_FOCUS_AGENCIES = 15;
+
+/**
+ * BL-SCOUT-AGENCY — SAM.gov's top-level departments and the independent
+ * agencies that post most, offered as suggestions. A company may type any
+ * name: a sub-agency ("Defense Information Systems Agency") matches the
+ * same way.
+ */
+export const AGENCY_SUGGESTIONS: readonly string[] = [
+  "Department of Defense",
+  "Department of the Army",
+  "Department of the Navy",
+  "Department of the Air Force",
+  "Defense Logistics Agency",
+  "Defense Information Systems Agency",
+  "Department of Homeland Security",
+  "Department of Veterans Affairs",
+  "Department of Health and Human Services",
+  "Department of State",
+  "Department of Justice",
+  "Department of Energy",
+  "Department of the Interior",
+  "Department of Transportation",
+  "Department of the Treasury",
+  "Department of Agriculture",
+  "Department of Commerce",
+  "Department of Labor",
+  "Department of Education",
+  "Department of Housing and Urban Development",
+  "General Services Administration",
+  "National Aeronautics and Space Administration",
+  "Environmental Protection Agency",
+  "Social Security Administration",
+  "Agency for International Development",
+  "Small Business Administration",
+];
+
+/** Agency names compared loosely: case, punctuation, "Dept" / "Dept." / "Department", "U.S.", "the" and "of" aside. */
+function agencyWords(name: string): string[] {
+  return name
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/\bdept\b\.?/g, "department")
+    .replace(/\bu\.?\s?s\.?\b/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .split(" ")
+    .filter((w) => w && w !== "the" && w !== "of" && w !== "and" && w !== "department");
+}
+
+/**
+ * BL-SCOUT-AGENCY — the focus agency a notice's agency belongs to, or null.
+ * A notice's agency reads "DEPT OF DEFENSE · DEPT OF THE ARMY"; a focus
+ * entry matches when all of its words appear, in order, in that text, so
+ * "Department of the Army" and "Army" both match it and "Defense" matches
+ * every Defense component.
+ */
+export function focusAgencyOf(agency: string, focus: readonly string[]): string | null {
+  const hay = ` ${agencyWords(agency).join(" ")} `;
+  if (hay.trim() === "") return null;
+  for (const f of focus) {
+    const needle = agencyWords(f).join(" ");
+    if (needle && hay.includes(` ${needle} `)) return f;
+  }
+  return null;
+}
+
+/** What the company typed, tidied: trimmed, no duplicates, capped. */
+export function cleanFocusAgencies(list: unknown): string[] {
+  if (!Array.isArray(list)) return [];
+  const out: string[] = [];
+  for (const raw of list) {
+    const name = typeof raw === "string" ? raw.replace(/\s+/g, " ").trim().slice(0, 120) : "";
+    if (!name || agencyWords(name).length === 0) continue;
+    if (out.some((o) => agencyWords(o).join(" ") === agencyWords(name).join(" "))) continue;
+    out.push(name);
+    if (out.length >= MAX_FOCUS_AGENCIES) break;
+  }
+  return out;
+}
 
 export type ScoutRunSummary = {
   runId: string | null;
@@ -130,6 +217,8 @@ export type FitContext = {
   keyword?: string | null;
   recompete: { outcome: "won" | "lost"; confidence: string; hasLessons: boolean } | null;
   customer: { pursuits: number; won: number; lost: number } | null;
+  /** BL-SCOUT-AGENCY — the company's focus agencies; a notice from one scores higher. */
+  focusAgencies?: readonly string[];
   now: Date;
 };
 
@@ -281,6 +370,12 @@ export function scoutFit(c: FitInput, ctx: FitContext): FitResult {
           : "Looks like a recompete of a pursuit you lost",
       );
     }
+  }
+
+  const focus = ctx.focusAgencies && ctx.focusAgencies.length > 0 ? focusAgencyOf(c.agency, ctx.focusAgencies) : null;
+  if (focus) {
+    score += 15;
+    signals.push(`${focus} is one of your focus agencies`);
   }
 
   if (ctx.customer && ctx.customer.pursuits > 0) {

@@ -109,6 +109,8 @@ import { scoutSourceFields } from "@/lib/opportunity-source";
 import {
   awardExpiresWithin,
   DEFAULT_SCOUT_PROFILE,
+  cleanFocusAgencies,
+  focusAgencyOf,
   gradeTriage,
   isScoutRecommendation,
   learningExamples,
@@ -227,6 +229,8 @@ export async function getScoutProfile(input: { organizationId: string }): Promis
     keywords: row.keywords,
     extraNaics: row.extraNaics,
     postedDaysBack: row.postedDaysBack,
+    focusAgencies: row.focusAgencies,
+    agencyMode: row.agencyMode === "only" ? "only" : "prefer",
     lastRunAt: row.lastRunAt ? row.lastRunAt.toISOString() : null,
   };
 }
@@ -243,6 +247,8 @@ export async function saveScoutProfile(input: {
     keywords: input.patch.keywords ? cleanTerms(input.patch.keywords, 10, 60) : current.keywords,
     extraNaics: input.patch.extraNaics ? cleanNaics(input.patch.extraNaics, 10) : current.extraNaics,
     postedDaysBack: clampInt(input.patch.postedDaysBack ?? current.postedDaysBack, 1, 14),
+    focusAgencies: input.patch.focusAgencies ? cleanFocusAgencies(input.patch.focusAgencies) : current.focusAgencies,
+    agencyMode: input.patch.agencyMode === "only" || input.patch.agencyMode === "prefer" ? input.patch.agencyMode : current.agencyMode,
   };
   const [existing] = await db
     .select({ organizationId: scoutProfiles.organizationId })
@@ -641,8 +647,11 @@ export async function runScoutForOrganization(input: {
     naicsList: codes.all,
     socio: org.socio,
     keywords: profile.keywords,
+    focusAgencies: profile.focusAgencies,
     now,
   };
+  // BL-SCOUT-AGENCY — with "only", a SAM.gov notice from another agency is not a find.
+  const onlyFocus = profile.agencyMode === "only" && profile.focusAgencies.length > 0 ? profile.focusAgencies : null;
 
   // BL-SCOUT-FIT — what the company can do, embedded once for this run.
   const fitKit = await loadFitKit(organizationId, notes);
@@ -720,8 +729,13 @@ export async function runScoutForOrganization(input: {
   const staged: Staged[] = [];
   let passing = 0;
   let excluded = 0;
+  let offFocus = 0;
   for (const f of freshSam) {
     const draft = fromSam(f.sam, f.source, f.keyword);
+    if (onlyFocus && !focusAgencyOf(draft.agency ?? "", onlyFocus)) {
+      offFocus += 1;
+      continue;
+    }
     if (excludedOnly && mentionsExcluded({ title: draft.title ?? "", agency: draft.agency ?? "" }, excludedOnly, { text: escapeHtml(draft.description ?? "") })) {
       excluded += 1;
       continue;
@@ -788,6 +802,7 @@ export async function runScoutForOrganization(input: {
   }
   gone.excluded += excluded;
   gone.passing += passing;
+  if (offFocus > 0) notes.push(`Left out ${offFocus} notice${offFocus === 1 ? "" : "s"} from agencies outside your focus (${onlyFocus!.join(", ")}).`);
   if (excluded > 0) notes.push(`Left out ${excluded} notice${excluded === 1 ? "" : "s"} that mention${excluded === 1 ? "s" : ""} a word you excluded.`);
   if (passing > 0) notes.push(`Left out ${passing} notice${passing === 1 ? "" : "s"} that only mention${passing === 1 ? "s" : ""} a keyword in passing.`);
 

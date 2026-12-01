@@ -31,6 +31,8 @@ export async function saveScoutProfileAction(input: {
   keywords: string;
   extraNaics: string;
   postedDaysBack: number;
+  focusAgencies?: string;
+  agencyMode?: string;
 }): Promise<{ ok: true; profile: ScoutProfileView } | { ok: false; error: string }> {
   const { organizationId } = await requireCurrentOrg();
   const actor = await requireOrgAdmin(organizationId);
@@ -42,6 +44,9 @@ export async function saveScoutProfileAction(input: {
         keywords: splitTerms(String(input.keywords ?? "")),
         extraNaics: splitTerms(String(input.extraNaics ?? "")),
         postedDaysBack: Number(input.postedDaysBack) || 3,
+        // Agency names hold commas ("Defense, Department of"), so the list is split on semicolons and lines only.
+        ...(typeof input.focusAgencies === "string" ? { focusAgencies: input.focusAgencies.split(/[;\n]+/).map((s) => s.trim()).filter(Boolean) } : {}),
+        ...(input.agencyMode === "only" || input.agencyMode === "prefer" ? { agencyMode: input.agencyMode } : {}),
       },
       actor: { userId: actor.id, email: actor.email },
     });
