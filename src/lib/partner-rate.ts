@@ -53,8 +53,8 @@ export async function ratePartners(input: { organizationId: string; opportunityI
   try {
     const [opp, matrix, partners] = await Promise.all([loadOwnedOpportunity(opportunityId, organizationId), loadCapabilityMatrix(opportunityId, organizationId), listPartnerAnswerSheets(organizationId, opportunityId)]);
     if (!opp) return fail("Opportunity not found.");
-    if (!matrix || matrix.questions.length === 0) return fail("Build the capability questions under Evaluate first.");
-    if (partners.length === 0) return fail("No partner has answered the questions yet.");
+    if (!matrix || matrix.questions.length === 0) return fail("Build the capability matrix under Evaluate first.");
+    if (partners.length === 0) return fail("No partner has answered the capability matrix yet.");
     const scored = scorePartners(matrix.questions, matrix.answers, partners);
     const gaps = scored[0]?.gaps ?? 0;
     const prompt = buildPartnerRatePrompt({ opportunity: { title: opp.title, agency: opp.agency }, gaps, scored });

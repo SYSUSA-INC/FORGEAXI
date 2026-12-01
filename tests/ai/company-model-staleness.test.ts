@@ -20,7 +20,7 @@ describe("computeStaleReasons", () => {
   it("names each kind of change with its count", () => {
     expect(
       computeStaleReasons(sources, { outcomesSince: 2, questionnairesSince: 1, capabilityEntriesSince: 3, currentPastPerformanceIds: ["p1", "p3"], currentNaicsCodes: ["541512"] }),
-    ).toEqual(["2 bids decided", "1 questionnaire confirmed", "3 capability entries added or edited", "past performance changed (1 added, 1 removed)", "NAICS codes changed"]);
+    ).toEqual(["2 bids decided", "1 capability matrix answered", "3 capability entries added or edited", "past performance changed (1 added, 1 removed)", "NAICS codes changed"]);
   });
   it("skips the NAICS check for a build that did not record codes, and the profile checks without sources", () => {
     expect(computeStaleReasons({ ...sources, naicsCodes: undefined }, { ...quiet, currentNaicsCodes: ["1"] })).toEqual([]);

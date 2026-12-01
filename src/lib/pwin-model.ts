@@ -256,7 +256,7 @@ export function scoreFeatures(
       "capability",
       "Capability coverage",
       (f.capability.coverage - 0.5) * 2.0,
-      `${Math.round(f.capability.coverage * 100)}% covered across ${f.capability.answered} of ${f.capability.total} answered questions`,
+      `${Math.round(f.capability.coverage * 100)}% covered across ${f.capability.answered} of ${f.capability.total} answered capabilities`,
     );
     if (f.capability.shallGapsOpen > 0) {
       add(

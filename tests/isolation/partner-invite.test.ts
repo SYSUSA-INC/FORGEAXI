@@ -119,7 +119,7 @@ describe("BL-NAV-LIFECYCLE 3c — partner invites", () => {
 
   it("needs the questions built, and never reaches another tenant's partner", async () => {
     await db.delete(opportunityCapabilityMatrices).where(eq(opportunityCapabilityMatrices.opportunityId, fx.orgA.opportunityId));
-    expect(await invitePartner({ ...a(), partnerId, email: "pat@alpha.example" })).toMatchObject({ ok: false, error: expect.stringContaining("Build the capability questions") });
+    expect(await invitePartner({ ...a(), partnerId, email: "pat@alpha.example" })).toMatchObject({ ok: false, error: expect.stringContaining("Build the capability matrix") });
     expect(await invitePartner({ ...a(), organizationId: fx.orgB.organizationId, opportunityId: fx.orgB.opportunityId, partnerId, email: "pat@alpha.example" })).toEqual({ ok: false, error: "Partner not found on this opportunity." });
     expect((await db.select().from(opportunityPartners).where(eq(opportunityPartners.id, partnerId)))[0]!.status).toBe("candidate");
   });

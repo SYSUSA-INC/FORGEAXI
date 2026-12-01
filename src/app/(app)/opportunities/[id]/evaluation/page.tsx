@@ -93,7 +93,7 @@ export default async function OpportunityEvaluationPage({
           title="Capability Matrix"
           eyebrow={matrix && matrix.questions.length > 0 ? `${answeredCount(matrix.questions, matrix.answers)} of ${matrix.questions.length} answered` : "Not built yet"}
           actions={
-            <Link href={`/opportunities/${params.id}/capability`} className="aur-btn aur-btn-ghost">
+            <Link href={matrix && matrix.questions.length > 0 ? `/opportunities/${params.id}/capability` : `/opportunities/${params.id}/capability?build=1`} className="aur-btn aur-btn-ghost">
               {matrix && matrix.questions.length > 0 ? "Open the Capability Matrix" : "Build the Capability Matrix"}
             </Link>
           }
@@ -105,7 +105,7 @@ export default async function OpportunityEvaluationPage({
               {coverage?.partnerNeeded ? " · partner needed" : ""}
             </p>
           ) : (
-            <p className="font-body text-[13px] leading-[1.5] text-muted">ForgeAXI drafts the questions from the solicitation&apos;s requirements; you answer each Yes, Partial with a percentage, or No.</p>
+            <p className="font-body text-[13px] leading-[1.5] text-muted">ForgeAXI lists the capabilities the solicitation requires of a bidder; you assess the company against each: Yes, Partial with a percentage, or No.</p>
           )}
         </Panel>
       </div>

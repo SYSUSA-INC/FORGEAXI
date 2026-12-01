@@ -102,7 +102,7 @@ export async function invitePartner(input: { organizationId: string; opportunity
     .from(opportunityCapabilityMatrices)
     .where(and(eq(opportunityCapabilityMatrices.opportunityId, opportunityId), eq(opportunityCapabilityMatrices.organizationId, organizationId)))
     .limit(1);
-  if (!matrix) return { ok: false, error: "Build the capability questions under Evaluate first; the partner answers those." };
+  if (!matrix) return { ok: false, error: "Build the capability matrix under Evaluate first; the partner answers that." };
   const [sender] = await db.select({ name: users.name }).from(users).where(eq(users.id, input.actor.userId)).limit(1);
 
   const now = new Date();
@@ -301,7 +301,7 @@ export async function savePartnerAnswersByToken(input: { token: string; answers:
  */
 async function notifyInviter(input: { organizationId: string; opportunityId: string; recipientUserId: string | null; partnerName: string; summary: PartnerAnswerSummary }) {
   if (!input.recipientUserId) return;
-  const subject = `${input.partnerName} answered the capability questions`;
+  const subject = `${input.partnerName} answered the capability matrix`;
   try {
     const [dup] = await db
       .select({ id: notifications.id })

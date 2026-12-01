@@ -174,9 +174,9 @@ export function PartnersClient(props: {
                         <input className="aur-input mt-1" value={inviting.name} maxLength={120} onChange={(e) => setInviting({ ...inviting, name: e.target.value })} />
                       </label>
                       <button type="button" className="aur-btn aur-btn-primary" disabled={pending || !inviting.email || props.questionCount === 0} onClick={sendInvite}>
-                        Send the questions
+                        Send the capability matrix
                       </button>
-                      {props.questionCount === 0 ? <span className="font-mono text-[11px] text-muted">Build the capability questions under Evaluate first.</span> : null}
+                      {props.questionCount === 0 ? <span className="font-mono text-[11px] text-muted">Build the capability matrix under Evaluate first.</span> : null}
                     </div>
                   ) : null}
                   {issued?.partnerId === p.id ? (

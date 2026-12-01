@@ -76,7 +76,7 @@ export function CompanyModelPanel({
       }
       setNotice(
         res.registrationOnly
-          ? "Drafted from the registration alone: add past performance, knowledge entries or a questionnaire and rebuild for a grounded model."
+          ? "Drafted from the registration alone: add past performance, knowledge entries or an answered capability matrix and rebuild for a grounded model."
           : `Drafted ${res.capabilities} capabilities from the evidence. Correct anything, then approve.`,
       );
       router.refresh();
@@ -112,7 +112,7 @@ export function CompanyModelPanel({
                     className="aur-btn aur-btn-primary"
                     disabled={pending}
                     onClick={() =>
-                      run("Approved. The scout, the questionnaire's suggested answers, the drafter and the pursuit brief read this version from here on.", async () => {
+                      run("Approved. The scout, the capability matrix's suggested answers, the drafter and the pursuit brief read this version from here on.", async () => {
                         const res = await approveCompanyModelAction({ body: draft });
                         if (res.ok) setDraft(null);
                         return res;

@@ -92,7 +92,7 @@ export async function EvaluateSection({ rows, filter }: { rows: StageListRow[]; 
                       {s?.coverage == null ? `${s?.answered ?? 0} of ${s?.questions ?? 0} answered` : `Coverage ${Math.round(s.coverage * 100)}%`}
                     </Link>
                   ) : (
-                    <Link href={`/opportunities/${r.id}/capability`} className="aur-btn aur-btn-ghost justify-self-start whitespace-nowrap">
+                    <Link href={`/opportunities/${r.id}/capability?build=1`} className="aur-btn aur-btn-ghost justify-self-start whitespace-nowrap" title="Opens the capability matrix and builds it from the solicitation (one AI request)">
                       Capability Matrix
                     </Link>
                   )}

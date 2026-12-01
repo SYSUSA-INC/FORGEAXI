@@ -388,7 +388,7 @@ export const PROMPT_RENDERERS: Record<PromptedFeature, () => RenderedPrompt[]> =
         incumbent: "Acme Federal",
       },
       questions: [
-        { id: "s2", text: "Do we hold the facility and personnel clearances the work needs?", refs: [], kind: "standing", area: "Security" },
+        { id: "s2", text: "The facility and personnel clearances the work needs", refs: [], kind: "standing", area: "Security" },
         { id: "q1", text: "Can we migrate 40 ITSM workflows within 12 months?", refs: ["C.3.1"], kind: "shall", area: "Technical" },
       ],
       pastPerformance: [

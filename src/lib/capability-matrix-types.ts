@@ -143,17 +143,21 @@ export const CAPABILITY_QUESTION_TEXT_MAX = 400;
 export const CAPABILITY_DRAFTED_MAX = 20;
 export const CAPABILITY_DRAFTED_MIN = 10;
 
-/** Asked on every opportunity, before the drafted questions. */
+/**
+ * On every opportunity's matrix, before the extracted rows. BL-STAB-13b:
+ * worded as required capabilities, not questions (a matrix built before
+ * keeps its wording until it is rebuilt; answers carry over by id).
+ */
 export const STANDING_QUESTIONS: ReadonlyArray<Omit<CapabilityQuestion, "refs" | "kind">> = [
-  { id: "s1", area: "Position", text: "Are we the incumbent, or a subcontractor on the incumbent contract?" },
-  { id: "s2", area: "Security", text: "Do we hold the facility and personnel clearances the work needs?" },
-  { id: "s3", area: "Staffing", text: "Can we name the key personnel the solicitation asks for, with the required experience?" },
-  { id: "s4", area: "Past performance", text: "Do we have relevant past performance from the last 3 to 5 years, at a similar size and scope?" },
-  { id: "s5", area: "Certifications", text: "Do we hold the certifications named or implied (CMMC, ISO, FedRAMP, or others)?" },
-  { id: "s6", area: "Facilities", text: "Do we have the facility, equipment and systems the work needs?" },
-  { id: "s7", area: "Financial", text: "Can we fund the start-up and carry the cash flow for a contract of this size?" },
-  { id: "s8", area: "Geography", text: "Can we perform at the place of performance, with the on-site presence required?" },
-  { id: "s9", area: "Eligibility", text: "Are we eligible for the set-aside, and is the NAICS code one we perform under?" },
+  { id: "s1", area: "Position", text: "Incumbent on the current contract, or a subcontractor on it" },
+  { id: "s2", area: "Security", text: "The facility and personnel clearances the work needs" },
+  { id: "s3", area: "Staffing", text: "The key personnel the solicitation asks for, named, with the required experience" },
+  { id: "s4", area: "Past performance", text: "Relevant past performance from the last 3 to 5 years, at a similar size and scope" },
+  { id: "s5", area: "Certifications", text: "The certifications named or implied (CMMC, ISO, FedRAMP, or others)" },
+  { id: "s6", area: "Facilities", text: "The facility, equipment and systems the work needs" },
+  { id: "s7", area: "Financial", text: "The funds to start up and carry the cash flow for a contract of this size" },
+  { id: "s8", area: "Geography", text: "Performance at the place of performance, with the on-site presence required" },
+  { id: "s9", area: "Eligibility", text: "Eligibility for the set-aside, under a NAICS code the company performs under" },
 ];
 
 /** What the model returns: drafted questions only (standing ones are added here). */

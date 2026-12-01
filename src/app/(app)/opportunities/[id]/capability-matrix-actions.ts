@@ -81,9 +81,9 @@ export async function answerCapabilityQuestionAction(input: {
   const evidence = input.evidence.trim().slice(0, CAPABILITY_EVIDENCE_MAX);
 
   const row = await loadMatrix(input.opportunityId, organizationId);
-  if (!row) return { ok: false, error: "Build the questionnaire first." };
+  if (!row) return { ok: false, error: "Build the capability matrix first." };
   if (!row.questions.some((q) => q.id === input.questionId)) {
-    return { ok: false, error: "That question is no longer in the questionnaire." };
+    return { ok: false, error: "That capability is no longer in the matrix." };
   }
 
   let partnerCompanyId: string | null = null;
@@ -139,11 +139,11 @@ export async function updateCapabilityQuestionAction(input: {
   const actor = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   const text = input.text.trim().slice(0, CAPABILITY_QUESTION_TEXT_MAX);
-  if (text.length < 8) return { ok: false, error: "Write the question out." };
+  if (text.length < 8) return { ok: false, error: "Write the required capability out." };
 
   const row = await loadMatrix(input.opportunityId, organizationId);
-  if (!row) return { ok: false, error: "Build the questionnaire first." };
-  if (!row.questions.some((q) => q.id === input.questionId)) return { ok: false, error: "Question not found." };
+  if (!row) return { ok: false, error: "Build the capability matrix first." };
+  if (!row.questions.some((q) => q.id === input.questionId)) return { ok: false, error: "Capability not found." };
 
   const questions = row.questions.map((q) => (q.id === input.questionId ? { ...q, text } : q));
   await db
@@ -175,8 +175,8 @@ export async function removeCapabilityQuestionAction(input: {
   const { organizationId } = await requireCurrentOrg();
 
   const row = await loadMatrix(input.opportunityId, organizationId);
-  if (!row) return { ok: false, error: "Build the questionnaire first." };
-  if (!row.questions.some((q) => q.id === input.questionId)) return { ok: false, error: "Question not found." };
+  if (!row) return { ok: false, error: "Build the capability matrix first." };
+  if (!row.questions.some((q) => q.id === input.questionId)) return { ok: false, error: "Capability not found." };
 
   const questions = row.questions.filter((q) => q.id !== input.questionId);
   const answers = { ...row.answers };
@@ -232,7 +232,7 @@ export async function dismissCapabilitySuggestionAction(input: {
   const { organizationId } = await requireCurrentOrg();
 
   const row = await loadMatrix(input.opportunityId, organizationId);
-  if (!row) return { ok: false, error: "Build the questionnaire first." };
+  if (!row) return { ok: false, error: "Build the capability matrix first." };
   if (!row.suggestions[input.questionId]) return { ok: true };
 
   const suggestions = { ...row.suggestions };

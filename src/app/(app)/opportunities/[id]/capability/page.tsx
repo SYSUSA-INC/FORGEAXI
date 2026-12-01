@@ -12,11 +12,13 @@ export const dynamic = "force-dynamic";
 
 /**
  * BL-NAV-LIFECYCLE phase 2b (FORGE II footnote 5, E-5 to E-8) — the
- * Capability Matrix on a page of its own: the questionnaire drafted from
- * the solicitation's requirements, answered Yes / Partial % / No, its
- * coverage and gaps. Evaluate's "Capability Matrix" opens it.
+ * Capability Matrix on a page of its own: the required capabilities
+ * extracted from the solicitation's requirements, answered Yes /
+ * Partial % / No, its coverage and gaps. Evaluate's "Capability Matrix"
+ * opens it with `?build=1`, which starts the build when there is none
+ * (BL-STAB-13g, owner 2026-12-01).
  */
-export default async function OpportunityCapabilityPage({ params }: { params: { id: string } }) {
+export default async function OpportunityCapabilityPage({ params, searchParams }: { params: { id: string }; searchParams?: { build?: string } }) {
   await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   const [opp] = await db
@@ -59,6 +61,7 @@ export default async function OpportunityCapabilityPage({ params }: { params: { 
       }
       currentParseVersion={parseVersionOf(reqs)}
       hasRequirements={reqs.requirements.length > 0}
+      autoBuild={searchParams?.build === "1"}
       partners={partners}
       latestReport={matrixReport ? { id: matrixReport.id, version: matrixReport.version, createdAt: matrixReport.createdAt } : null}
     />
