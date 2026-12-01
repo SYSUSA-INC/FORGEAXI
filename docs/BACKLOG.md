@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-01, `main` at `2e43068`, through PR #525, plus the Scout's focus agencies (PR #526).** Checked
+**As of 2026-12-01, `main` at `f898b69`, through PR #526, plus the plan for ForgeAXI's own state, local and commercial sources (PR #527, the backlog only).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -61,7 +61,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 
 | Entry | What remains | Waits on |
 |---|---|---|
-| BL-SCOUT-AGENCY | The Scout's focus agencies (owner, 2026-12-01) are in PR #526. With it the owner asked for state, local, education and commercial opportunities to arrive automatically, as part of the product | The owner's choice among the options for automatic state, local and commercial data |
+| BL-SCOUT-SOURCES | ForgeAXI reads state, local, education and commercial procurement sites itself, with no aggregator in between (owner, 2026-12-01). Planned in PR #527: research R1 to R6, a design S1 to S10, then one PR per piece. Nothing built | The research (the owner runs it in Claude Chat from `docs/design/SCOUT_SOURCES_RESEARCH_PROMPT.md`), then the owner's approval of the design; four open questions in the entry |
 | BL-STAB-12 | "Sync from SAM.gov" leaves fields empty (owner, 2026-11-30). 12a, a sync never erases what the company has and says what SAM.gov did not send, shipped (PR #523). 12b: read NAICS codes, designations and contacts from where SAM.gov really puts them | SAM.gov's documentation or one real answer for a UEI (the session's network blocks both) |
 | BL-STAB-3 | 3c: the AI check for labels the rules leave weak, and saying which labels are rule-based when AI is off. Waits on one owner answer: whether that check counts against the company's monthly AI requests. (3a, the rules and the server side, is in PR #515; 3b, the page, is in PR #516.) | Nothing; the owner's decisions are recorded (2026-10-21) |
 | BL-BRAND-FORGEAXI | The ForgeAXI rebrand (owner, 2026-11-26). The brand standard and the owner's logo artwork are in `docs/brand/` (PR #517). The look (Ice / Midnight colours, Inter, the logo in the product) is in PR #518. The name on every screen shipped (PR #521); emails with the logo shipped (PR #522); AI prompts, reports and PDFs shipped (PR #524); both manuals shipped (PR #525), which completes the name. Left: type sizes and labels to the standard | The vector logo (SVG), in the entry |
@@ -93,7 +93,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 |---|---|---|
 | BL-AIX 2c-2 onward | Section L/M verdicts, learning from a company's corrections, structured Section C, the crosswalk, phases 3 to 6 | Owner, 2026-10-08: stabilization first |
 | BL-16 API Slice 2c | Outbound webhooks | Owner, 2026-10-04: parked |
-| BL-SCOUT-PORTALS | Connectors to commercial and state portals | The owner choosing the first connectors |
+| BL-SCOUT-PORTALS | Nothing: the aggregator connectors are dropped (owner, 2026-12-01) and the work moved to BL-SCOUT-SOURCES. BL-SCOUT-INBOX phases 3 and 4 stay under their own entry | — |
 | BL-9 Slice 6 | GovCloud | The move to AWS and a federal or CUI customer (2026-10-04) |
 | BL-17 Slice 5 | Enterprise wire invoices: built, paused | Launch readiness (2026-06-20) |
 | BL-ENV-SEP | Separate production and staging | Operator: `docs/ENVIRONMENTS.md` §10, steps 1 to 9 |
@@ -120,8 +120,9 @@ Asked and not answered. A merge is not an answer.
 5. **Phase 5d:** is the computed style note enough, or is a summary
    written by the model wanted as well?
 6. **BL-STAB-8c:** which text-message provider.
-7. **BL-SCOUT-PORTALS and BL-SCOUT-GWAC:** which connectors and which
-   vehicles first.
+7. **BL-SCOUT-GWAC:** which vehicles first. (BL-SCOUT-PORTALS'
+   connectors were dropped, owner, 2026-12-01; BL-SCOUT-SOURCES has
+   its own four questions.)
 8. **BL-AIX (2026-10-04):** CUI or ITAR companies within twelve months;
    logging prompts and responses with consent; a provider key for an
    accuracy job in CI.
@@ -3464,7 +3465,7 @@ source with Add to pipeline on each row.
 ---
 
 ### BL-SCOUT-AGENCY — Scout: choose the agencies to receive opportunities from
-**Priority:** P1  ·  **Effort:** S  ·  **Status:** 🔄 in PR #526
+**Priority:** P1  ·  **Effort:** S  ·  **Status:** ✅ shipped (PR #526)
 
 **Ask (owner, 2026-12-01):** "Some customers focus on specific agencies,
 so we should provide an option to search for opportunities for those
@@ -3490,11 +3491,137 @@ saving.
 
 **Asked with it and open (owner, 2026-12-01):** bringing state, local,
 education and commercial opportunities in automatically, as part of the
-product and not through each customer's registrations. The options are
-with the owner; see BL-SCOUT-PORTALS.
+product and not through each customer's registrations. The owner
+chose ForgeAXI's own readers over aggregator feeds: BL-SCOUT-SOURCES.
+
+### BL-SCOUT-SOURCES — ForgeAXI's own state, local, education and commercial sources
+**Priority:** P1  ·  **Effort:** XL (a programme: research, a design, then one PR per piece)  ·  **Status:** 📋 planned (owner, 2026-12-01); research first, nothing built
+
+**Ask (owner, 2026-12-01).** "We need to find a more automated way that
+is not customer-dependent but part of our system offering." And, on the
+aggregators (HigherGov, GovSpend, BidPrime, BidNet and the like): "They
+are competitors, not providers or partners. We need to explore how they
+got the opportunity data into their platform and do the same for ours.
+Dependencies on third parties are a risk, as they can change their
+policies or licensing, which can kill our platform. So all capabilities
+should be part of our platform. SAM.gov and other government data
+portals are exceptions." The owner's examples of sources to read:
+`mmp.delaware.gov/Bids/`, Trident Technical College's solicitations
+page, `broward.bonfirehub.com`, `nyscr.ny.gov` and, for enterprises,
+`supplier.ariba.com`.
+
+**Decided by the owner.**
+
+- **No aggregator feeds or connectors.** This replaces the connector
+  proposals in BL-SCOUT-PORTALS (HigherGov, GovWin IQ, GovTribe,
+  GovSpend).
+- **ForgeAXI reads the original public sources itself.** This reverses
+  the earlier position recorded in BL-SCOUT-PORTALS and
+  BL-VISION-AUTOPILOT ("no scraping"; "each needs its own adapter and
+  terms-of-use check"). The terms check stays; see S2.
+- **Platform-level, not per customer.** A source is read once for
+  everyone; a customer chooses which states and source types reach its
+  Scout.
+- **Official government data and APIs are acceptable dependencies.**
+
+**What is known (2026-12-01, from web searches, not from the sites).**
+The aggregators describe their own method as crawling public pages,
+reading the shared procurement platforms, relationships with agencies
+and public-records requests (GovSpend: 1,400+ bid sources and 9,500+
+daily scrapers; HigherGov: 60,000+ agencies and thousands of
+public-records requests a year). Most agencies publish through a few
+shared platforms (Bonfire / Euna, OpenGov, Periscope, PlanetBids,
+Public Purchase, Jaggaer, IonWave, Tyler), so one reader per platform
+covers many agencies. US courts have held that reading a public page
+without signing in is likely not a federal computer crime (hiQ v.
+LinkedIn after Van Buren); that does not settle a site's terms of use
+or state law. SAP Ariba appears to offer a Discovery API for public
+sourcing events through a registered developer application; who may
+use it, its terms and its fee are unconfirmed, and most enterprise
+events are invitation-only behind a supplier login.
+
+**Not known, and the first work.** None of the owner's example sites
+could be opened from a cloud session (its network blocks them), so for
+every source it is still unknown whether the list is public without
+sign-in, whether a data endpoint, feed or export sits behind it, what
+its robots.txt and terms say, and whether an official API exists and at
+what fee.
+
+**Tasks.**
+
+*Research (the owner runs these in parallel in Claude Chat; the session
+script is `docs/design/SCOUT_SOURCES_RESEARCH_PROMPT.md`).*
+
+- **R1. The platforms.** Every procurement platform SLED agencies use:
+  how its public portals are addressed (for example
+  `<agency>.bonfirehub.com`), whether listings are public, any feed,
+  export or documented API, its robots.txt and terms on automated
+  reading, and how to enumerate the agencies on it.
+- **R2. The 50 states, DC and the territories.** Each one's central
+  procurement site and any official open-data set of open
+  solicitations, with the same facts.
+- **R3. Local government and education.** Per state, the largest
+  counties, cities, school districts, colleges and universities,
+  transit and other authorities: where each posts solicitations and on
+  which platform.
+- **R4. Enterprise portals.** Ariba, Coupa, Jaggaer, Oracle, Workday
+  and the largest primes' and utilities' supplier portals: what is
+  public without a supplier login, any official API, its terms and fee.
+- **R5. How the competitors collect**, beyond their marketing: public
+  statements, job postings, terms, court cases and public-records
+  practice.
+- **R6. The law.** A lawyer's review of reading public procurement
+  pages and showing the listings to customers (terms of use, state
+  computer laws, copyright in listings and attached documents). OPEN:
+  before building, or before launch.
+
+*Design (one document under `docs/design/`, owner approval before code).*
+
+- **S1. The source registry**: one record per site (owner, state, level,
+  platform, address, how it is read, how often, its terms status, last
+  read and last failure), platform-wide, managed by platform admins.
+- **S2. The reading rules**: respect robots.txt, a named user agent
+  with a contact address, a request budget per site, no sign-in and no
+  bypassing of access controls, and what to do when a site says no.
+- **S3. Platform readers**: one per shared platform, the first chosen
+  from R1 by agencies covered and by its terms.
+- **S4. The generic reader**: for one-off pages (a college's
+  solicitations page): fetch, have the AI extract the solicitations,
+  re-read only when the page changes. Its AI cost is the platform's,
+  not a customer's; the design must give the cost per site per month.
+- **S5. Official data first**: where a government offers an API or an
+  open-data set, use it in preference to reading pages.
+- **S6. Discovery**: finding procurement pages for jurisdictions not yet
+  in the registry and proposing them to a platform admin.
+- **S7. A shared store of non-federal notices**, read once and matched
+  to every customer's profile, as `sam_notice` is for SAM.gov.
+- **S8. Scout for non-federal finds**: a source type per level (state,
+  local, education, commercial), a state on every find, a state picker
+  and source filter in the Scout's settings, and scoring that does not
+  expect federal fields (NAICS, set-asides, agencies).
+- **S9. Documents**: fetching a solicitation's attachments where they
+  are public, into the existing document parsing.
+- **S10. Operations**: an admin page of sources with their health, a
+  failed-read alert, and the cost of the programme per month.
+
+*Build order proposed (each its own PR, after the design).* The
+registry and reading rules; one platform reader and the generic reader
+proven on the owner's four SLED examples; the shared store and Scout's
+state picker; discovery; further readers by coverage; commercial last
+and only what is public or offered through an official API.
+
+**Open for the owner.**
+
+1. Allow the example hosts in the cloud environment's network settings
+   (so a session can inspect and later test against them), or keep all
+   site inspection in Claude Chat?
+2. The lawyer's review (R6): before building, or before launch?
+3. Which states and which enterprise portals first.
+4. Whether the customer-registered bid address (BL-SCOUT-INBOX) stays
+   as it is beside this, or is retired once coverage is good.
 
 ### BL-SCOUT-PORTALS — Enterprise portals as Scout sources
-**Priority:** P1  ·  **Effort:** L  ·  **Status:** 🟡 the email route shipped as BL-SCOUT-INBOX (PR #460 to #462); connectors to commercial and state portals not started, waiting on the owner's choice of the first ones
+**Priority:** P1  ·  **Effort:** L  ·  **Status:** 🟡 the email route shipped as BL-SCOUT-INBOX (PR #460 to #462); the connectors to aggregators proposed below are dropped (owner, 2026-12-01: "they are competitors, not providers or partners"); ForgeAXI's own readers are BL-SCOUT-SOURCES
 
 **Owner, 2026-11-06:** first state portals, primes' supplier portals and
 commercial aggregators. **Research (2026-11-06; from search results of
