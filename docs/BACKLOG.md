@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-01, `main` at `3a501d5`, through PR #527, plus the capability matrix's Build fix (PR #528).** Checked
+**As of 2026-12-01, `main` at `866de14`, through PR #528, plus two owner findings recorded (PR #529, the backlog only).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -61,7 +61,8 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 
 | Entry | What remains | Waits on |
 |---|---|---|
-| BL-STAB-13 | The capability matrix against FORGE II (owner, 2026-12-01). 13a, Build no longer fails on a long answer, is in PR #528. Planned: 13b the names (capability matrix, not questionnaire; the questionnaire is the questions to the agency), 13c every requirement covered, 13d one table with a column per partner, 13e Excel export, 13f one capability matrix | Two owner answers: partners by link or in the table; Excel re-import |
+| BL-STAB-13 | The capability matrix against FORGE II (owner, 2026-12-01). 13a, Build no longer fails on a long answer, shipped (PR #528). Planned: 13b the names (capability matrix, not questionnaire; the questionnaire is the questions to the agency), 13c every requirement covered, 13d one table with a column per partner, 13e Excel export, 13f one capability matrix | Two owner answers: partners by link or in the table; Excel re-import |
+| BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | A design for the owner's approval |
 | BL-STAB-14 | A sweep for older functionality that conflicts with the new (owner, 2026-12-01): the inventory first, for the owner to mark keep, merge or remove | The inventory, then the owner's marks |
 | BL-SCOUT-SOURCES | ForgeAXI reads state, local, education and commercial procurement sites itself, with no aggregator in between (owner, 2026-12-01). Planned (PR #527): research R1 to R6, a design S1 to S10, then one PR per piece. Nothing built | The research (the owner runs it in Claude Chat from `docs/design/SCOUT_SOURCES_RESEARCH_PROMPT.md`), then the owner's approval of the design; four open questions in the entry |
 | BL-STAB-12 | "Sync from SAM.gov" leaves fields empty (owner, 2026-11-30). 12a, a sync never erases what the company has and says what SAM.gov did not send, shipped (PR #523). 12b: read NAICS codes, designations and contacts from where SAM.gov really puts them | SAM.gov's documentation or one real answer for a UEI (the session's network blocks both) |
@@ -1898,8 +1899,8 @@ mind. Bandage will come off but a true fix will stay."
     The same parsing feeds company search, company sync and import.
 
 - **BL-STAB-13 — The capability matrix does not deliver what FORGE II describes.**
-  🔄 13a (Build no longer fails on a long answer) is in PR #528; 13b to
-  13f planned, not started.
+  🔄 13a (Build no longer fails on a long answer) shipped (PR #528); 13b
+  to 13g planned, not started.
   - **Found (owner, 2026-12-01):** on a Navy solicitation with three
     parsed documents, **Capability → Build questionnaire** answered "AI
     returned an unexpected format. Try again." and built nothing. The
@@ -1963,6 +1964,12 @@ mind. Bandage will come off but a true fix will stay."
     Documents & AI review (`solicitation_capability_matrix`, AI feature
     `capability_matrix`) is folded into this one or removed; see
     BL-STAB-14.
+  - **13g. Every "Capability Matrix" button leads to it** (owner,
+    2026-12-01, of the button on Pipeline → Evaluate: "when I click
+    Capability Matrix, it should result in the capability matrix we
+    discussed above"). The button on each Evaluate row, the one under
+    Documents & AI review and any other open the one capability matrix
+    of 13b to 13e, and "Needs matrix" on that page counts that matrix.
 
 - **BL-STAB-14 — Sweep the platform for older functionality that conflicts with the new.**
   📋 planned (owner, 2026-12-01); the inventory first, nothing removed.
@@ -1987,6 +1994,37 @@ mind. Bandage will come off but a true fix will stay."
     marked, each saying what happens to data already stored and
     updating both manuals. Nothing is removed on a session's own
     judgement.
+
+- **BL-STAB-15 — AI work runs in the background; the page is never held.**
+  📋 planned (owner, 2026-12-01); not started.
+  - **Found (owner, 2026-12-01):** "when I am on the capability page or
+    any other page running any of those analysis or questionnaire
+    tools, I cannot navigate off the page. I can click on any other
+    link, but the page doesn't change. Things should be able to run in
+    the background while I am doing other things, and a banner should
+    pop up like a ribbon on top of the page when they are completed."
+    Seen on an opportunity's Analysis tab while the button read
+    "Analyzing... (up to a minute)".
+  - **Cause, from how the pages are written (not measured):** these
+    buttons call a server action and wait for it inside a React
+    transition; Next.js holds further navigation until a running
+    server action returns, so a click on another link waits for the AI.
+  - **To build.** (a) An inventory of every button that waits on AI or
+    another long call (Analyze, the capability matrix's Build and
+    Suggest, the pursuit brief's Regenerate, Documents & AI review,
+    the charter draft, partner ranking and rating, the scout's Search,
+    auto-draft and others). (b) Each starts a job and returns at once:
+    the existing durable `background_job` rows where the work must
+    survive a restart, `runInBackground` where it need not; the design
+    says which, and how soon a job starts (the jobs cron runs every 15
+    minutes, too slow on its own for a person waiting). (c) A status
+    the page can read, so the button shows "running" on return and on
+    any other tab. (d) A ribbon at the top of every page when a job the
+    person started finishes or fails, linking to the result, and an
+    inbox notification for when they are away. (e) No double start, and
+    a failed job refunds its AI request as today.
+  - **Design first** (`docs/design/`), for the owner's approval: it
+    changes how many AI features start and report.
 
 ### BL-AIX — AI platform, next generation (2026-10-04)
 **Priority:** P0  ·  **Effort:** XL (phased, one PR per slice)  ·  **Status:** ✅ Phase 0a shipped (PR #335) · ✅ Phase 0b shipped (PR #336) · ✅ Phase 0c-1 shipped (PR #337) · ✅ Phase 0c-2 shipped (PR #338) · ✅ Phase 0d-1 shipped (PR #339) · ✅ Phase 0d-2 shipped (PR #340) · ✅ Phase 1a shipped (PR #341) · ✅ Phase 1b shipped (PR #342) · ✅ Phase 1c shipped (PR #343) · ✅ Phase 1d shipped (PR #344) · ✅ Phase 1e-1 shipped (PR #345) · ✅ Phase 1e-2 shipped (PR #346) · ✅ Phase 1e-3 shipped (PR #347) · ✅ Phase 1f shipped (PR #348) · ✅ Phase 1g-1 shipped (PR #349) · ✅ Phase 1g-2 shipped (PR #350) · ✅ Phase 1h-1 shipped (PR #351) · ✅ Phase 1h-2 shipped (PR #352) · ✅ Phase 1i-1 shipped (PR #353) · ✅ Phase 1i-2 shipped (PR #354) · ✅ Phase 2a shipped (PR #355) · ✅ Phase 2b shipped (PR #356) · ✅ Phase 2c-1 shipped (PR #357) · ✅ 2c-1 review fixes shipped (PR #358) · ⏸ the rest parked (owner, 2026-10-08: stabilization first — see BL-STAB)
