@@ -1,6 +1,6 @@
-# FORGE
+# ForgeAXI
 
-**Framework for Optimized Response Generation & Execution** — a workspace for
+**Proposal Lifecycle Platform** — a workspace for
 responding to government and commercial procurement solicitations
 (RFP / RFI / RFQ / Sources Sought).
 
