@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-01, `main` at `e717bc0`, through PR #523, plus the name in AI prompts, reports and PDFs (PR #524).** Checked
+**As of 2026-12-01, `main` at `a7db0b9`, through PR #524, plus the name in both manuals (PR #525).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -63,7 +63,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 |---|---|---|
 | BL-STAB-12 | "Sync from SAM.gov" leaves fields empty (owner, 2026-11-30). 12a, a sync never erases what the company has and says what SAM.gov did not send, shipped (PR #523). 12b: read NAICS codes, designations and contacts from where SAM.gov really puts them | SAM.gov's documentation or one real answer for a UEI (the session's network blocks both) |
 | BL-STAB-3 | 3c: the AI check for labels the rules leave weak, and saying which labels are rule-based when AI is off. Waits on one owner answer: whether that check counts against the company's monthly AI requests. (3a, the rules and the server side, is in PR #515; 3b, the page, is in PR #516.) | Nothing; the owner's decisions are recorded (2026-10-21) |
-| BL-BRAND-FORGEAXI | The ForgeAXI rebrand (owner, 2026-11-26). The brand standard and the owner's logo artwork are in `docs/brand/` (PR #517). The look (Ice / Midnight colours, Inter, the logo in the product) is in PR #518. The name on every screen shipped (PR #521); emails with the logo shipped (PR #522); AI prompts, reports and PDFs are in PR #524. Left: the name in both manuals; type sizes and labels to the standard | The vector logo (SVG), in the entry |
+| BL-BRAND-FORGEAXI | The ForgeAXI rebrand (owner, 2026-11-26). The brand standard and the owner's logo artwork are in `docs/brand/` (PR #517). The look (Ice / Midnight colours, Inter, the logo in the product) is in PR #518. The name on every screen shipped (PR #521); emails with the logo shipped (PR #522); AI prompts, reports and PDFs shipped (PR #524); both manuals are in PR #525, which completes the name. Left: type sizes and labels to the standard | The vector logo (SVG), in the entry |
 | BL-STAB-4b | Each amendment compared with the one before it | Nothing |
 | BL-STAB-5 | Contracting officer Q&A uploaded in the format it was released | Nothing |
 | BL-STAB-8c | A verified mobile phone | The number can be captured now; the text-message step waits on the owner choosing a provider |
@@ -298,7 +298,7 @@ above.
 | 3az | **BL-STAB-6** — Several companion documents uploaded in one go, each typed from its file name, straight to storage | P0 | S | ✅ shipped (PR #369, with BL-STAB-2d-1) |
 | 3bd | **BL-PIPE-DRILL** — The pipeline's In window, Active, Win rate and Pipeline value tiles, and each funnel stage, open the opportunities behind them (owner, 2026-10-13); one rule set (`pipeline-drill.ts`: window, views, weighted value) makes the numbers and the lists, so a count equals its list, a rate its won and lost, a total its sum; the stage picked shows its count, the way back keeps the window and view | P1 | S | ✅ shipped (#387) |
 | 3be | **BL-UI-ENABLENOW** — FORGE takes the EnableNow design system's look: its colours (supporting colours included), Host Grotesk and Geist Mono, hairline cards, its buttons and radius, the diamond mark, its dark theme (owner, 2026-10-21) | P1 | M | ✅ shipped (#398) |
-| 3be-1 | **BL-BRAND-FORGEAXI** — the ForgeAXI brand replaces the EnableNow look: Ice / Midnight colours, Inter, the ForgeAXI logo, then the name in the product's words and type sizes to the standard (owner, 2026-11-26) | P1 | L | 🔄 the standard recorded (PR #517); the look (PR #518); the name on every screen (PR #521); emails with the logo (PR #522); prompts, reports and PDFs in PR #524; the name in the manuals, then the type sizes, follow |
+| 3be-1 | **BL-BRAND-FORGEAXI** — the ForgeAXI brand replaces the EnableNow look: Ice / Midnight colours, Inter, the ForgeAXI logo, then the name in the product's words and type sizes to the standard (owner, 2026-11-26) | P1 | L | 🔄 the standard recorded (PR #517); the look (PR #518); the name on every screen (PR #521); emails with the logo (PR #522); prompts, reports and PDFs (PR #524); both manuals in PR #525; the type sizes follow |
 | 3bf | **BL-UI-UNIFORM** — One accent, readable ink and status tones, no leftover chrome; palette moved to `theme.colors` so stock Tailwind hex cannot leak (owner, 2026-10-22) | P1 | M | ✅ shipped: A (#400, #401), B (#402), C1–C10, D (emails), the manuals and the Command Center pass (#400–#417); C11 tables (#481); C12 secondary actions as links, one button scale, boxed rows onto hairlines (#482) |
 | 3bg | **BL-PIPE-FUNNEL** — The pipeline as a clickable funnel: one tapering segment per stage from Identified to Won, width = how many reached the stage, the conversion between stages, the win rate and a way into lessons from lost bids (owner, 2026-10-24) | P1 | S | ✅ shipped (#418, #419) |
 | 3bh | **BL-VISION-AUTOPILOT** — FORGE learns each customer's business and, step by step, owns more of the proposal lifecycle: scouts every publishing site, prioritises with reasons, builds a capability matrix on request, and feeds lessons from every outcome into the next proposal (owner vision, 2026-10-24) | P1 | XL | 🔄 phases 1 (BL-COMPANY-MODEL), 3 (BL-CAP-MATRIX) and 4 (BL-LESSONS-LOOP) shipped; phase 5 (BL-NEXT-ACTION) shipped; phase 2 partly delivered through the Scout work (#458 to #462, #492); connectors for other portals are BL-SCOUT-PORTALS |
@@ -5617,7 +5617,7 @@ proposal's chances. Over time FORGE owns the proposal lifecycle.
 
 ### BL-BRAND-FORGEAXI — The ForgeAXI brand: Ice / Midnight, Inter, the logo
 
-**Priority:** P1  ·  **Effort:** L (three PRs after the standard)  ·  **Status:** 🔄 the standard is recorded (PR #517); the look shipped (PR #518); the name on every screen shipped (PR #521); emails with the logo shipped (PR #522); prompts, reports and PDFs are in PR #524; the name in the manuals, then the type sizes, follow
+**Priority:** P1  ·  **Effort:** L (three PRs after the standard)  ·  **Status:** 🔄 the standard is recorded (PR #517); the look shipped (PR #518); the name on every screen shipped (PR #521); emails with the logo shipped (PR #522); prompts, reports and PDFs shipped (PR #524); both manuals are in PR #525; the type sizes follow
 
 **Ask (owner, 2026-11-26):** "Here is your ForgeAXI logo and brand guide,
 please update your information and follow this to rebrand the platform
@@ -5733,10 +5733,16 @@ supplied it, kept untouched.
      "FORGE" left in `src` outside code comments is the help page's
      link to the docs folder, the calendar invite's PRODID and the old
      review-comment prefix that `parseReviewBody` still reads.
-   - **2d and 2e, the manuals.** `docs/USER_MANUAL.md` (146 places)
-     and `docs/ADMIN_MANUAL.md` (72). Until then the manuals say FORGE
-     where the screens say ForgeAXI; the user manual's "What's new"
-     says so.
+   - **2d and 2e, the manuals, together (PR #525).** Both fit one
+     PR: `docs/USER_MANUAL.md` (149 lines) and `docs/ADMIN_MANUAL.md`
+     (65) say ForgeAXI throughout, the expansion is gone (the user
+     manual's subtitle is "Proposal Lifecycle Platform"), §9's heading
+     and its link are "What ForgeAXI records", and the user manual's
+     "What's new" keeps "FORGE" only where it says what the name was.
+     `README.md`'s title and first line follow. Left as written:
+     environment variables, "FORGE II" (the requirements document's
+     name), `PLAN.md` (the original plan, history) and this backlog.
+     That completes the name.
 3. **Type to the standard.** §10 asks for 12 px at the least and Inter
    labels of 13 to 14 px; the product's small labels are 10 px
    monospace capitals in several hundred places. Its own PR.
