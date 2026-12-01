@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   buildQuestionSet,
+  CAPABILITY_BATCH_SIZE,
   CAPABILITY_REFS_MAX,
+  capabilityBatches,
+  capabilityBuildCost,
+  uncoveredRequirements,
   carryOverAnswers,
   draftedQuestionSchema,
   parseVersionOf,
@@ -34,15 +38,32 @@ describe("buildQuestionSet", () => {
     expect(q1.refs).toEqual(["C.1"]);
   });
 
-  it("de-duplicates by text and caps the drafted questions at 20", () => {
-    const many = [...drafted(25), ...drafted(2)];
+  it("BL-STAB-13c — de-duplicates by text and keeps every row: no ceiling of 20", () => {
+    const many = [...drafted(65), ...drafted(2)];
     const qs = buildQuestionSet(many, known).filter((q) => q.kind !== "standing");
-    expect(qs.length).toBe(20);
-    expect(new Set(qs.map((q) => q.text)).size).toBe(20);
+    expect(qs.length).toBe(65);
+    expect(new Set(qs.map((q) => q.text)).size).toBe(65);
+    expect(qs.map((q) => q.id)).toEqual(qs.map((_, i) => `q${i + 1}`));
+  });
+
+  it("BL-STAB-13c — two batches saying the same thing make one row citing both, at the stronger kind", () => {
+    const qs = buildQuestionSet(
+      [
+        { text: "ServiceNow administrators with CSA certification", refs: ["C.1"], kind: "should", area: "Staffing" },
+        { text: "Monthly status reports", refs: ["C.3"], kind: "may", area: "Reporting" },
+        { text: "ServiceNow administrators, with CSA certification.", refs: ["C.2"], kind: "shall", area: "staffing" },
+        { text: "Cleared help-desk staff on site", refs: ["C.4"], kind: "shall", area: "STAFFING" },
+      ],
+      known,
+    ).filter((q) => q.kind !== "standing");
+    expect(qs.map((q) => q.text)).toEqual(["ServiceNow administrators with CSA certification", "Cleared help-desk staff on site", "Monthly status reports"]);
+    expect(qs[0]).toMatchObject({ id: "q1", refs: ["C.1", "C.2"], kind: "shall", area: "Staffing" });
+    // Areas that differ only in case are one area, and its rows sit together.
+    expect(qs.map((q) => q.area)).toEqual(["Staffing", "Staffing", "Reporting"]);
   });
 
   it("BL-STAB-13 — an answer over the limits is trimmed, not thrown away", () => {
-    // What a long solicitation produces: more than 20 lines, one citing every requirement, a long area label, a stray stub.
+    // What a long solicitation produces: dozens of lines, one citing every requirement, a long area label, a stray stub.
     const manyRefs = Array.from({ length: 30 }, (_, i) => `C.${i + 1}`);
     const answer = {
       questions: [
@@ -56,7 +77,7 @@ describe("buildQuestionSet", () => {
     expect(parsed.success).toBe(true);
     const allKnown = new Set(manyRefs);
     const qs = buildQuestionSet(parsed.data!.questions, allKnown).filter((q) => q.kind !== "standing");
-    expect(qs.length).toBe(20);
+    expect(qs.length).toBe(42);
     expect(qs[0]!.refs).toHaveLength(CAPABILITY_REFS_MAX);
     expect(new Set(qs[0]!.refs).size).toBe(CAPABILITY_REFS_MAX);
     expect(qs[0]!.area.length).toBeLessThanOrEqual(40);
@@ -87,6 +108,43 @@ describe("carryOverAnswers", () => {
     expect(carried.q1?.value).toBe("partial");
     expect(carried.q2?.value).toBe("gap_none");
     expect(Object.keys(carried).length).toBe(3);
+  });
+});
+
+describe("BL-STAB-13c — batches, cost and coverage", () => {
+  const reqs = (n: number) => Array.from({ length: n }, (_, i) => ({ ref: `R.${i + 1}`, text: `Requirement ${i + 1}`, kind: "shall" as const }));
+
+  it("reads every requirement, in order, 40 at a time", () => {
+    const batches = capabilityBatches(reqs(95));
+    expect(batches.map((b) => b.length)).toEqual([CAPABILITY_BATCH_SIZE, CAPABILITY_BATCH_SIZE, 15]);
+    expect(batches.flat().map((r) => r.ref)).toEqual(reqs(95).map((r) => r.ref));
+    expect(capabilityBatches([])).toEqual([]);
+  });
+
+  it("costs one AI request per batch, and one when only the notice text is read", () => {
+    expect([0, 1, 40, 41, 100, 200, 400].map(capabilityBuildCost)).toEqual([1, 1, 1, 2, 3, 5, 10]);
+  });
+
+  it("names the requirements no row cites", () => {
+    const left = uncoveredRequirements(reqs(5), [{ refs: ["R.1", "R.2"] }, { refs: [] }, { refs: ["R.4"] }]);
+    expect(left.map((r) => r.ref)).toEqual(["R.3", "R.5"]);
+  });
+});
+
+describe("carryOverAnswers by requirement", () => {
+  it("BL-STAB-13c — keeps an answer when the row is reworded but covers the same requirements", () => {
+    const prev = buildQuestionSet([{ text: "Can we migrate the ITSM workflows?", refs: ["C.2", "C.1"], kind: "shall", area: "Technical" }, { text: "Can we staff the help desk?", refs: ["C.3"], kind: "shall", area: "Staffing" }], known);
+    const next = buildQuestionSet([{ text: "Migration of the ITSM workflows", refs: ["C.1", "C.2"], kind: "shall", area: "Technical" }, { text: "Help desk staffing and reporting", refs: ["C.3", "C.4"], kind: "shall", area: "Staffing" }], known);
+    const carried = carryOverAnswers(prev, { q1: answer("have_proven"), q2: answer("partial") }, next);
+    expect(carried.q1?.value).toBe("have_proven");
+    // A row that now covers more is a different row: its answer is not assumed.
+    expect(carried.q2).toBeUndefined();
+  });
+
+  it("does not guess between two earlier rows over the same requirements", () => {
+    const prev = buildQuestionSet([{ text: "First wording of it", refs: ["C.1"], kind: "shall", area: "Technical" }, { text: "Second wording of it", refs: ["C.1"], kind: "shall", area: "Technical" }], known);
+    const next = buildQuestionSet([{ text: "A third wording of it", refs: ["C.1"], kind: "shall", area: "Technical" }], known);
+    expect(carryOverAnswers(prev, { q1: answer("have_proven"), q2: answer("gap_none") }, next)).toEqual({});
   });
 });
 

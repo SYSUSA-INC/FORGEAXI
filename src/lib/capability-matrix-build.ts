@@ -6,7 +6,7 @@ import { knowledgeEntries, opportunities, opportunityCapabilityMatrices, organiz
 import { completeStructuredForTenant } from "@/lib/ai";
 import { recordAudit } from "@/lib/audit-log";
 import { buildCapabilityQuestionsPrompt } from "@/lib/capability-matrix-prompt";
-import { buildQuestionSet, carryOverAnswers, draftedQuestionSchema, parseVersionOf } from "@/lib/capability-matrix-types";
+import { buildQuestionSet, CAPABILITY_BATCH_SIZE, CAPABILITY_DESCRIPTION_MIN, capabilityBatches, carryOverAnswers, draftedQuestionSchema, parseVersionOf, uncoveredRequirements, type DraftedQuestions } from "@/lib/capability-matrix-types";
 import { acceptAiSuggestions, aiSuggestionSchema, CAPABILITY_SUGGESTION_KNOWLEDGE_LIMIT, mergeSuggestions, suggestFromMatrixCells, suggestFromPriorAnswers, type AllowedSource, type MatrixRequirement } from "@/lib/capability-suggestions";
 import { buildCapabilitySuggestionsPrompt } from "@/lib/capability-suggestions-prompt";
 import { modelCapabilityRef } from "@/lib/company-model";
@@ -24,6 +24,9 @@ import { enforceQuota, ensureFeature, FeatureGateError, QuotaExceededError, refu
  * auth and revalidation; `actor.userId` is null when FORGE ran it.
  */
 type Actor = { userId: string | null; email?: string | null };
+
+/** AI calls a Build runs at once. */
+const BUILD_CONCURRENCY = 3;
 
 export async function loadOwnedOpportunity(opportunityId: string, organizationId: string) {
   const [opp] = await db
@@ -59,17 +62,26 @@ export async function buildCapabilityQuestions(input: {
   organizationId: string;
   opportunityId: string;
   actor: Actor;
-}): Promise<{ ok: true; questions: number; carried: number } | { ok: false; error: string }> {
+}): Promise<{ ok: true; questions: number; carried: number; requirements: number; uncovered: number; aiRequests: number; failedBatches: number } | { ok: false; error: string }> {
   const { organizationId, actor } = input;
   const opp = await loadOwned(input.opportunityId, organizationId);
   if (!opp) return { ok: false, error: "Opportunity not found." };
 
+  const reqs = await loadOpportunityRequirements({ organizationId, opportunityId: opp.id });
+  // BL-STAB-13c — from whatever the opportunity has: its parsed requirements, else the notice text.
+  if (reqs.requirements.length === 0 && opp.description.trim().length < CAPABILITY_DESCRIPTION_MIN) {
+    return { ok: false, error: "There is nothing to read yet: no solicitation on this opportunity has been parsed and the notice has no description. Add the solicitation's files and parse them, then build. No AI request was used." };
+  }
+  // One AI request per batch of requirements; the page states the number before the click.
+  const batches = reqs.requirements.length > 0 ? capabilityBatches(reqs.requirements) : [[]];
+  const cost = batches.length;
+
   try {
     await ensureFeature(organizationId, "aiAutoDraft");
-    await enforceQuota(organizationId, "aiRequestsPerMonth");
+    await enforceQuota(organizationId, "aiRequestsPerMonth", cost);
   } catch (err) {
     if (err instanceof FeatureGateError || err instanceof QuotaExceededError) {
-      return { ok: false, error: err.message };
+      return { ok: false, error: err instanceof QuotaExceededError && cost > 1 ? `${err.message} This build needs ${cost} AI requests (one per ${CAPABILITY_BATCH_SIZE} requirements).` : err.message };
     }
     throw err;
   }
@@ -80,60 +92,87 @@ export async function buildCapabilityQuestions(input: {
     windowSeconds: 3600,
   });
   if (!limit.ok) {
-    await refundQuota(organizationId, "aiRequestsPerMonth");
+    await refundQuota(organizationId, "aiRequestsPerMonth", cost);
     return {
       ok: false,
       error: `Capability matrix build limit reached (10/hour). Retry in ${Math.ceil(limit.retryAfter / 60)} min.`,
     };
   }
 
-  const reqs = await loadOpportunityRequirements({ organizationId, opportunityId: opp.id });
-  if (reqs.requirements.length === 0) {
-    await refundQuota(organizationId, "aiRequestsPerMonth");
-    return { ok: false, error: "Parse a solicitation on this opportunity first; the required capabilities come from its requirements." };
-  }
-
-  const prompt = buildCapabilityQuestionsPrompt({
-    opportunity: opp,
-    requirements: reqs.requirements,
-    sectionLSummary: reqs.sectionLSummary,
-    sectionMSummary: reqs.sectionMSummary,
-  });
-  const res = await completeStructuredForTenant({
-    organizationId,
-    feature: "capability_questions",
-    schema: draftedQuestionSchema,
-    toolName: "record_capability_questions",
-    toolDescription: "Record the required capabilities, each with the requirement references it covers.",
-    system: prompt.system,
-    messages: prompt.messages,
-    maxTokens: 4000,
-    temperature: 0.2,
-    cacheSystem: true,
-  });
-  if (res.stubbed) {
-    await refundQuota(organizationId, "aiRequestsPerMonth");
-    return { ok: false, error: "AI provider is in stub mode — configure a provider to build the capability matrix." };
-  }
-  if (!res.data) {
-    await refundQuota(organizationId, "aiRequestsPerMonth");
-    log.warn("[buildCapabilityQuestions]", "structured parse failed", {
-      parseError: res.parseError,
-      viaTool: res.viaTool,
-      truncated: !!res.truncated,
-      requirements: reqs.requirements.length,
+  type Batch = { rows: DraftedQuestions["questions"] } | { failed: "stubbed" | "truncated" | "unreadable" };
+  const runBatch = async (index: number): Promise<Batch> => {
+    const prompt = buildCapabilityQuestionsPrompt({
+      opportunity: opp,
+      requirements: batches[index]!,
+      batch: { index, count: batches.length, total: reqs.requirements.length },
+      sectionLSummary: reqs.sectionLSummary,
+      sectionMSummary: reqs.sectionMSummary,
     });
+    let last: Batch = { failed: "unreadable" };
+    // A batch that fails is asked once more before it is given up.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await completeStructuredForTenant({
+        organizationId,
+        feature: "capability_questions",
+        schema: draftedQuestionSchema,
+        toolName: "record_capability_questions",
+        toolDescription: "Record the required capabilities, each with the requirement references it covers.",
+        system: prompt.system,
+        messages: prompt.messages,
+        maxTokens: 6000,
+        temperature: 0.2,
+        cacheSystem: true,
+      });
+      if (res.stubbed) return { failed: "stubbed" };
+      if (res.data) return { rows: res.data.questions };
+      log.warn("[buildCapabilityQuestions]", "structured parse failed", {
+        parseError: res.parseError,
+        viaTool: res.viaTool,
+        truncated: !!res.truncated,
+        batch: index + 1,
+        batches: batches.length,
+        attempt: attempt + 1,
+        requirements: batches[index]!.length,
+      });
+      last = { failed: res.truncated ? "truncated" : "unreadable" };
+    }
+    return last;
+  };
+
+  // Three at a time: a 200-requirement solicitation is five calls, and one after another would outlast the page.
+  const results: Batch[] = new Array(batches.length);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(BUILD_CONCURRENCY, batches.length) }, async () => {
+      while (next < batches.length) {
+        const i = next++;
+        try {
+          results[i] = await runBatch(i);
+        } catch (err) {
+          log.warn("[buildCapabilityQuestions]", "batch threw", { batch: i + 1, error: err instanceof Error ? err.message : String(err) });
+          results[i] = { failed: "unreadable" };
+        }
+      }
+    }),
+  );
+
+  const failed = results.filter((r): r is Extract<Batch, { failed: string }> => "failed" in r);
+  if (failed.length > 0) await refundQuota(organizationId, "aiRequestsPerMonth", failed.length);
+  const drafted = results.flatMap((r) => ("rows" in r ? r.rows : []));
+  if (drafted.length === 0) {
+    if (failed.some((f) => f.failed === "stubbed")) return { ok: false, error: "AI provider is in stub mode — configure a provider to build the capability matrix." };
     // BL-STAB-13 — say which of the two it was; "try again" does not help when the answer ran out of room.
     return {
       ok: false,
-      error: res.truncated
+      error: failed.some((f) => f.failed === "truncated")
         ? "The AI's answer was cut off before it finished, so nothing was saved and no AI request was used. This has been logged; trying again is unlikely to help until it is fixed."
         : "The AI's answer could not be read, so nothing was saved and no AI request was used. Try once more; if it happens again it has been logged for support.",
     };
   }
 
   const knownRefs = new Set(reqs.requirements.map((r) => r.ref));
-  const questions = buildQuestionSet(res.data.questions, knownRefs);
+  const questions = buildQuestionSet(drafted, knownRefs);
+  const uncovered = uncoveredRequirements(reqs.requirements, questions).length;
   const parseVersion = parseVersionOf(reqs);
   const previous = await loadMatrix(opp.id, organizationId);
   const answers = previous ? carryOverAnswers(previous.questions, previous.answers, questions) : {};
@@ -166,11 +205,15 @@ export async function buildCapabilityQuestions(input: {
       questions: questions.length,
       carried: Object.keys(answers).length,
       requirements: reqs.requirements.length,
+      uncovered,
+      aiRequests: cost - failed.length,
+      failedBatches: failed.length,
+      fromDescription: reqs.requirements.length === 0,
       rebuild: !!previous,
       actorKind: actor.userId ? "user" : "forge",
     },
   });
-  return { ok: true, questions: questions.length, carried: Object.keys(answers).length };
+  return { ok: true, questions: questions.length, carried: Object.keys(answers).length, requirements: reqs.requirements.length, uncovered, aiRequests: cost - failed.length, failedBatches: failed.length };
 }
 
 export async function suggestCapabilityAnswers(input: {

@@ -55,6 +55,9 @@ export function CapabilityMatrixPanel({
   matrix,
   currentParseVersion,
   hasRequirements,
+  requirementCount = 0,
+  buildCost = 1,
+  uncovered = [],
   partners,
   latestReport = null,
   autoBuild = false,
@@ -62,7 +65,12 @@ export function CapabilityMatrixPanel({
   opportunityId: string;
   matrix: CapabilityMatrixView | null;
   currentParseVersion: string;
+  /** There is something to build from: parsed requirements, or a notice description long enough to read. */
   hasRequirements: boolean;
+  /** BL-STAB-13c — the parsed requirements on the opportunity, what a Build costs, and those no row cites. */
+  requirementCount?: number;
+  buildCost?: number;
+  uncovered?: { ref: string; text: string }[];
   partners: { id: string; name: string; relationship: string }[];
   /** BL-NAV-LIFECYCLE 2b-2 — the latest saved Matrix Report. */
   latestReport?: { id: string; version: number; createdAt: string } | null;
@@ -104,7 +112,15 @@ export function CapabilityMatrixPanel({
         return;
       }
       setNotice(
-        `${res.questions} required capabilities listed${res.carried > 0 ? `; ${res.carried} earlier answers kept` : ""}.`,
+        [
+          `${res.questions} required capabilities listed`,
+          res.requirements > 0 ? `${res.requirements - res.uncovered} of ${res.requirements} requirements covered` : "read from the notice text (no solicitation is parsed)",
+          res.carried > 0 ? `${res.carried} earlier answers kept` : "",
+          `${res.aiRequests} AI request${res.aiRequests === 1 ? "" : "s"} used`,
+          res.failedBatches > 0 ? `${res.failedBatches} part${res.failedBatches === 1 ? "" : "s"} of the solicitation could not be read and ${res.failedBatches === 1 ? "was" : "were"} not charged: press Rebuild matrix to try again` : "",
+        ]
+          .filter(Boolean)
+          .join("; ") + ".",
       );
       router.refresh();
     });
@@ -197,11 +213,13 @@ export function CapabilityMatrixPanel({
             onClick={build}
             title={
               hasRequirements
-                ? "ForgeAXI lists the required capabilities from the parsed solicitation's requirements."
-                : "Parse a solicitation on this opportunity first."
+                ? requirementCount > 0
+                  ? `ForgeAXI reads all ${requirementCount} parsed requirements, 40 at a time. This uses ${buildCost} AI request${buildCost === 1 ? "" : "s"}; a part that fails is not charged.`
+                  : "No solicitation is parsed, so ForgeAXI reads the notice's description. This uses 1 AI request."
+                : "Add and parse a solicitation on this opportunity first."
             }
           >
-            {pending ? "Building the capability matrix…" : matrix ? "Rebuild matrix" : "Build capability matrix"}
+            {pending ? "Building the capability matrix…" : `${matrix ? "Rebuild matrix" : "Build capability matrix"}${hasRequirements ? ` · ${buildCost} AI request${buildCost === 1 ? "" : "s"}` : ""}`}
           </button>
         </div>
       }
@@ -214,6 +232,26 @@ export function CapabilityMatrixPanel({
         partner decision and PWin read. <strong className="font-medium text-text">Suggest answers</strong> pre-fills
         what ForgeAXI can show evidence for; a suggestion counts only once you confirm it.
       </p>
+      {matrix && requirementCount > 0 ? (
+        uncovered.length === 0 ? (
+          <p className="mb-3 font-mono text-[11px] text-muted">All {requirementCount} requirements of the solicitation are covered by a row.</p>
+        ) : (
+          <details className="mb-3 font-body text-[13px] text-text">
+            <summary className="cursor-pointer text-brass">
+              {requirementCount - uncovered.length} of {requirementCount} requirements are covered; {uncovered.length} {uncovered.length === 1 ? "is" : "are"} in no row. Show {uncovered.length === 1 ? "it" : "them"}
+            </summary>
+            <ul className="mt-2 flex flex-col divide-y divide-layer/10">
+              {uncovered.slice(0, 100).map((r) => (
+                <li key={r.ref} className="flex gap-2 py-1.5">
+                  <span className="aur-tag shrink-0 text-muted">{r.ref}</span>
+                  <span className="min-w-0 text-muted">{r.text}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 font-mono text-[11px] text-muted">Rebuild matrix reads the solicitation again; answers to rows that still cover the same requirements are kept.</p>
+          </details>
+        )
+      ) : null}
       {stale ? (
         <p className="mb-3 font-body text-[13px] text-brass">
           The solicitation was re-parsed since this matrix was built. Rebuild to refresh it; answers
@@ -282,10 +320,10 @@ export function CapabilityMatrixPanel({
       {!matrix ? (
         <p className="font-body text-[13px] text-muted">
           {pending
-            ? "Reading the solicitation and listing what it requires of a bidder. This takes up to a minute; stay on this page."
+            ? "Reading the solicitation and listing what it requires of a bidder. A long solicitation takes a minute or two; stay on this page."
             : hasRequirements
             ? "No capability matrix yet. Build it to list what the solicitation requires of a bidder."
-            : "No parsed solicitation on this opportunity yet, so there is nothing to read the required capabilities from."}
+            : "There is nothing to read yet: no solicitation on this opportunity is parsed and the notice has no description. Add the solicitation's files on the Overview and parse them."}
         </p>
       ) : (
         <div className="flex flex-col gap-5">
