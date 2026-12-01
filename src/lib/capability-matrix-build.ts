@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { db } from "@/db";
-import { knowledgeEntries, opportunities, opportunityCapabilityMatrices, organizations, solicitationCapabilityMatrices, solicitationReviews, solicitations } from "@/db/schema";
+import { knowledgeEntries, opportunities, opportunityCapabilityMatrices, opportunityPartners, organizations, solicitationCapabilityMatrices, solicitationReviews, solicitations } from "@/db/schema";
 import { completeStructuredForTenant } from "@/lib/ai";
 import { recordAudit } from "@/lib/audit-log";
 import { buildCapabilityQuestionsPrompt } from "@/lib/capability-matrix-prompt";
@@ -62,7 +62,7 @@ export async function buildCapabilityQuestions(input: {
   organizationId: string;
   opportunityId: string;
   actor: Actor;
-}): Promise<{ ok: true; questions: number; carried: number; requirements: number; uncovered: number; aiRequests: number; failedBatches: number } | { ok: false; error: string }> {
+}): Promise<{ ok: true; questions: number; carried: number; partnerCarried: number; partnerDropped: number; requirements: number; uncovered: number; aiRequests: number; failedBatches: number } | { ok: false; error: string }> {
   const { organizationId, actor } = input;
   const opp = await loadOwned(input.opportunityId, organizationId);
   if (!opp) return { ok: false, error: "Opportunity not found." };
@@ -176,6 +176,7 @@ export async function buildCapabilityQuestions(input: {
   const parseVersion = parseVersionOf(reqs);
   const previous = await loadMatrix(opp.id, organizationId);
   const answers = previous ? carryOverAnswers(previous.questions, previous.answers, questions) : {};
+  const rowComments = previous ? carryOverAnswers(previous.questions, previous.rowComments ?? {}, questions) : {};
   const now = new Date();
 
   await db
@@ -186,14 +187,38 @@ export async function buildCapabilityQuestions(input: {
       parseVersion,
       questions,
       answers,
+      rowComments,
       builtByUserId: actor.userId,
       builtAt: now,
       updatedAt: now,
     })
     .onConflictDoUpdate({
       target: opportunityCapabilityMatrices.opportunityId,
-      set: { parseVersion, questions, answers, suggestions: {}, builtByUserId: actor.userId, builtAt: now, updatedAt: now },
+      set: { parseVersion, questions, answers, rowComments, suggestions: {}, builtByUserId: actor.userId, builtAt: now, updatedAt: now },
     });
+
+  // BL-STAB-13d — a rebuild re-numbers the rows, and each partner's
+  // answers are kept by row id: move them with their rows (the rule our
+  // own answers follow), so none is read against a different capability.
+  let partnerCarried = 0;
+  let partnerDropped = 0;
+  if (previous) {
+    const sheets = await db
+      .select({ id: opportunityPartners.id, answers: opportunityPartners.partnerAnswers, enteredBy: opportunityPartners.answersEnteredBy })
+      .from(opportunityPartners)
+      .where(and(eq(opportunityPartners.organizationId, organizationId), eq(opportunityPartners.opportunityId, opp.id)));
+    for (const s of sheets) {
+      const before = Object.keys(s.answers ?? {}).length;
+      if (before === 0) continue;
+      const kept = carryOverAnswers(previous.questions, s.answers ?? {}, questions);
+      partnerCarried += Object.keys(kept).length;
+      partnerDropped += before - Object.keys(kept).length;
+      await db
+        .update(opportunityPartners)
+        .set({ partnerAnswers: kept, answersEnteredBy: carryOverAnswers(previous.questions, s.enteredBy ?? {}, questions) })
+        .where(and(eq(opportunityPartners.id, s.id), eq(opportunityPartners.organizationId, organizationId)));
+    }
+  }
 
   await recordAudit({
     organizationId,
@@ -204,6 +229,8 @@ export async function buildCapabilityQuestions(input: {
     metadata: {
       questions: questions.length,
       carried: Object.keys(answers).length,
+      partnerCarried,
+      partnerDropped,
       requirements: reqs.requirements.length,
       uncovered,
       aiRequests: cost - failed.length,
@@ -213,7 +240,7 @@ export async function buildCapabilityQuestions(input: {
       actorKind: actor.userId ? "user" : "forge",
     },
   });
-  return { ok: true, questions: questions.length, carried: Object.keys(answers).length, requirements: reqs.requirements.length, uncovered, aiRequests: cost - failed.length, failedBatches: failed.length };
+  return { ok: true, questions: questions.length, carried: Object.keys(answers).length, partnerCarried, partnerDropped, requirements: reqs.requirements.length, uncovered, aiRequests: cost - failed.length, failedBatches: failed.length };
 }
 
 export async function suggestCapabilityAnswers(input: {

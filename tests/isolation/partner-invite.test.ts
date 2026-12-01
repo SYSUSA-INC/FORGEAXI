@@ -100,7 +100,7 @@ describe("BL-NAV-LIFECYCLE 3c — partner invites", () => {
     expect(await listPartnerAnswerSheets(fx.orgA.organizationId, fx.orgA.opportunityId)).toMatchObject([{ id: partnerId, name: "Alpha Partner", answers: { q1: { answer: "yes" }, q2: { answer: "no" } } }]);
     await savePartnerAnswersByToken({ token: raw, answers: { q1: { answer: "yes", evidence: "SOC in Reston" } }, certifications: {}, submit: true });
     const inbox = await db.select({ kind: notifications.kind, recipientUserId: notifications.recipientUserId, linkPath: notifications.linkPath }).from(notifications).where(eq(notifications.organizationId, fx.orgA.organizationId));
-    expect(inbox).toEqual([{ kind: "partner_answered", recipientUserId: fx.orgA.userId, linkPath: `/opportunities/${fx.orgA.opportunityId}/partners/compare` }]);
+    expect(inbox).toEqual([{ kind: "partner_answered", recipientUserId: fx.orgA.userId, linkPath: `/opportunities/${fx.orgA.opportunityId}/capability` }]);
     expect((await loadPartnerMatrixByToken(raw))).toMatchObject({ ok: true, view: { state: "submitted", answers: { q1: { answer: "yes", percent: null } } } });
 
     const again = await invitePartner({ ...a(), partnerId, email: "pat@alpha.example" });

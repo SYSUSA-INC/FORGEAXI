@@ -9,7 +9,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { opportunities, opportunityCapabilityMatrices, solicitations } from "@/db/schema";
+import { companies, opportunities, opportunityCapabilityMatrices, opportunityPartners, solicitations } from "@/db/schema";
 import { STANDING_QUESTIONS, uncoveredRequirements } from "@/lib/capability-matrix-types";
 import { createTwoTenants, type TwoTenantFixture } from "../helpers/fixtures";
 
@@ -115,5 +115,27 @@ describe("BL-STAB-13c — capability matrix build in passes", () => {
     expect(res).toEqual({ ok: false, error: "Opportunity not found." });
     expect(charged).toEqual([]);
     expect(prompts).toEqual([]);
+  });
+  it("BL-STAB-13d — a rebuild moves each partner's answers, the entered-by notes and the row comments with their rows", async () => {
+    await parsed(3);
+    expect(await buildCapabilityQuestions(a())).toMatchObject({ ok: true, partnerCarried: 0, partnerDropped: 0 });
+    const [co] = await db.insert(companies).values({ organizationId: fx.orgA.organizationId, name: "Alpha Partner", relationship: "teaming_partner" }).returning({ id: companies.id });
+    const ans = (evidence: string) => ({ answer: "yes" as const, percent: null, evidence, updatedAt: "" });
+    const by = { userId: fx.orgA.userId, name: "Lee", at: "2026-12-01T00:00:00.000Z" };
+    const [partner] = await db
+      .insert(opportunityPartners)
+      .values({ organizationId: fx.orgA.organizationId, opportunityId: fx.orgA.opportunityId, companyId: co!.id, partnerAnswers: { s2: ans("cleared"), q1: ans("item 1"), q2: ans("item 2") }, answersEnteredBy: { q1: by, q2: by } })
+      .returning({ id: opportunityPartners.id });
+    await db.update(opportunityCapabilityMatrices).set({ rowComments: { q2: "ask for the CPARS", q3: "third" } }).where(and(eq(opportunityCapabilityMatrices.opportunityId, fx.orgA.opportunityId), eq(opportunityCapabilityMatrices.organizationId, fx.orgA.organizationId)));
+    // The solicitation is re-parsed without C.1: the row for C.2 becomes q1 and the one for C.3 becomes q2.
+    await db.update(solicitations).set({ extractedRequirements: reqs(3).slice(1) }).where(and(eq(solicitations.opportunityId, fx.orgA.opportunityId), eq(solicitations.organizationId, fx.orgA.organizationId)));
+    expect(await buildCapabilityQuestions(a())).toMatchObject({ ok: true, partnerCarried: 2, partnerDropped: 1 });
+    const row = await matrix();
+    expect(row!.questions.find((q) => q.id === "q1")!.refs).toEqual(["C.2"]);
+    expect(row!.rowComments).toEqual({ q1: "ask for the CPARS", q2: "third" });
+    const [after] = await db.select().from(opportunityPartners).where(and(eq(opportunityPartners.id, partner!.id), eq(opportunityPartners.organizationId, fx.orgA.organizationId)));
+    expect(after!.partnerAnswers).toMatchObject({ s2: { evidence: "cleared" }, q1: { evidence: "item 2" } });
+    expect(Object.keys(after!.partnerAnswers).sort()).toEqual(["q1", "s2"]);
+    expect(after!.answersEnteredBy).toEqual({ q1: by });
   });
 });

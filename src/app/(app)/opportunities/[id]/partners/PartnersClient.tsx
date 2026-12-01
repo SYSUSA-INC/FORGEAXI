@@ -102,7 +102,7 @@ export function PartnersClient(props: {
           actions={
             props.questionCount > 0 && props.partners.some((p) => p.answerCount > 0) ? (
               <Link href={`/opportunities/${props.opportunityId}/partners/compare`} className="font-mono text-[11px] uppercase tracking-label text-cobalt hover:underline">
-                Compare answers →
+                Compare and rate →
               </Link>
             ) : null
           }

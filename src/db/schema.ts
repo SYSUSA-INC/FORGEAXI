@@ -1,4 +1,4 @@
-import type { PartnerAnswer, PartnerCertifications } from "@/lib/partner-invite-logic";
+import type { PartnerAnswer, PartnerAnswersEnteredBy, PartnerCertifications } from "@/lib/partner-invite-logic";
 import type { CapabilityAnswer, CapabilityQuestion, CapabilitySuggestion } from "@/lib/capability-matrix-types";
 import type { CompanyModelBody, CompanyModelSources } from "@/lib/company-model";
 import type { LessonAppliesTo } from "@/lib/lessons";
@@ -609,6 +609,8 @@ export const opportunityCapabilityMatrices = pgTable(
     answers: jsonb("answers").$type<Record<string, CapabilityAnswer>>().notNull().default({}),
     // Phase C — FORGE's suggested answers, keyed by question id; never read by coverage or PWin.
     suggestions: jsonb("suggestions").$type<Record<string, CapabilitySuggestion>>().notNull().default({}),
+    // BL-STAB-13d — the Comments column: one note per row, by question id. Ours; never sent to a partner.
+    rowComments: jsonb("row_comments").$type<Record<string, string>>().notNull().default({}),
     builtByUserId: text("built_by_user_id").references(() => users.id, { onDelete: "set null" }),
     builtAt: timestamp("built_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -5758,6 +5760,8 @@ export const opportunityPartners = pgTable(
     /** BL-NAV-LIFECYCLE 3c — the partner's own answers to the matrix questions (by question id), its certifications, and when it submitted. */
     partnerAnswers: jsonb("partner_answers").$type<Record<string, PartnerAnswer>>().notNull().default({}),
     certifications: jsonb("certifications").$type<PartnerCertifications>().notNull().default({}),
+    /** BL-STAB-13d — which of the answers one of our own people entered for the partner (by question id): who and when. */
+    answersEnteredBy: jsonb("answers_entered_by").$type<PartnerAnswersEnteredBy>().notNull().default({}),
     answeredAt: timestamp("answered_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

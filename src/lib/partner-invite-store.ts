@@ -10,6 +10,8 @@ import { log } from "@/lib/log";
 import {
   certificationLabels,
   inviteState,
+  keepEnteredBy,
+  normalizePartnerAnswer,
   normalizeCertifications,
   normalizeInviteEmail,
   normalizePartnerAnswers,
@@ -257,7 +259,7 @@ export async function savePartnerAnswersByToken(input: { token: string; answers:
   const answers = normalizePartnerAnswers(input.answers, questions.map((q) => q.id), now);
   const certifications = normalizeCertifications(input.certifications);
   const [partner] = await db
-    .select({ id: opportunityPartners.id, status: opportunityPartners.status, name: companies.name })
+    .select({ id: opportunityPartners.id, status: opportunityPartners.status, name: companies.name, answers: opportunityPartners.partnerAnswers, enteredBy: opportunityPartners.answersEnteredBy })
     .from(opportunityPartners)
     .innerJoin(companies, and(eq(companies.id, opportunityPartners.companyId), eq(companies.organizationId, organizationId)))
     .where(and(eq(opportunityPartners.id, invite.partnerId), eq(opportunityPartners.organizationId, organizationId)))
@@ -268,6 +270,7 @@ export async function savePartnerAnswersByToken(input: { token: string; answers:
     .update(opportunityPartners)
     .set({
       partnerAnswers: answers,
+      answersEnteredBy: keepEnteredBy(partner.answers ?? {}, answers, partner.enteredBy ?? {}),
       certifications,
       updatedAt: now,
       ...(submit ? { answeredAt: now } : {}),
@@ -314,10 +317,64 @@ async function notifyInviter(input: { organizationId: string; opportunityId: str
       recipientUserId: input.recipientUserId,
       kind: "partner_answered",
       subject,
-      body: `${input.summary.answered} of ${input.summary.total} answered: ${input.summary.yes} yes, ${input.summary.partial} partial, ${input.summary.no} no. Compare the answers beside yours.`,
-      linkPath: `/opportunities/${input.opportunityId}/partners/compare`,
+      body: `${input.summary.answered} of ${input.summary.total} answered: ${input.summary.yes} yes, ${input.summary.partial} partial, ${input.summary.no} no. Its column on the capability matrix sits beside yours.`,
+      linkPath: `/opportunities/${input.opportunityId}/capability`,
     });
   } catch (err) {
     log.warn("[partner-invite]", "inviter notification failed", { opportunityId: input.opportunityId, error: err });
   }
+}
+
+/**
+ * BL-STAB-13d — one of our own people enters (or clears) one answer in a
+ * partner's column of the capability matrix on the partner's behalf: a
+ * phone call, an emailed workbook. The answer is stored with the
+ * partner's own, and `answers_entered_by` says who entered it and when.
+ * The partner's status and its "submitted" time are left alone: only the
+ * partner's own link says it answered. Callers own auth.
+ */
+export async function enterPartnerAnswer(input: { organizationId: string; opportunityId: string; partnerId: string; questionId: string; answer: unknown; actor: Actor }): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { organizationId, opportunityId } = input;
+  const [partner] = await db
+    .select({ id: opportunityPartners.id, status: opportunityPartners.status, name: companies.name, answers: opportunityPartners.partnerAnswers, enteredBy: opportunityPartners.answersEnteredBy })
+    .from(opportunityPartners)
+    .innerJoin(companies, and(eq(companies.id, opportunityPartners.companyId), eq(companies.organizationId, organizationId)))
+    .where(and(eq(opportunityPartners.id, input.partnerId), eq(opportunityPartners.organizationId, organizationId), eq(opportunityPartners.opportunityId, opportunityId)))
+    .limit(1);
+  if (!partner) return { ok: false, error: "Partner not found on this opportunity." };
+  if (partner.status === "declined") return { ok: false, error: "This partner was declined. Reconsider it on the Partners tab first." };
+  const [matrix] = await db
+    .select({ questions: opportunityCapabilityMatrices.questions })
+    .from(opportunityCapabilityMatrices)
+    .where(and(eq(opportunityCapabilityMatrices.opportunityId, opportunityId), eq(opportunityCapabilityMatrices.organizationId, organizationId)))
+    .limit(1);
+  if (!matrix?.questions?.some((q) => q.id === input.questionId)) return { ok: false, error: "That capability is no longer in the matrix." };
+
+  const now = new Date();
+  const answers = { ...(partner.answers ?? {}) };
+  const enteredBy = { ...(partner.enteredBy ?? {}) };
+  const cleared = input.answer === null;
+  if (cleared) {
+    delete answers[input.questionId];
+    delete enteredBy[input.questionId];
+  } else {
+    const answer = normalizePartnerAnswer(input.answer, now);
+    if (!answer) return { ok: false, error: "Pick Yes, Partial or No." };
+    const [me] = await db.select({ name: users.name }).from(users).where(eq(users.id, input.actor.userId)).limit(1);
+    answers[input.questionId] = answer;
+    enteredBy[input.questionId] = { userId: input.actor.userId, name: (me?.name || input.actor.email || "A colleague").slice(0, 120), at: now.toISOString() };
+  }
+  await db
+    .update(opportunityPartners)
+    .set({ partnerAnswers: answers, answersEnteredBy: enteredBy, updatedAt: now })
+    .where(and(eq(opportunityPartners.id, partner.id), eq(opportunityPartners.organizationId, organizationId)));
+  await recordAudit({
+    organizationId,
+    actor: input.actor,
+    action: cleared ? "opportunity.partner.answers.clear_on_behalf" : "opportunity.partner.answers.enter_on_behalf",
+    resourceType: "opportunity",
+    resourceId: opportunityId,
+    metadata: { partnerId: partner.id, company: partner.name, questionId: input.questionId, answer: cleared ? null : answers[input.questionId]!.answer, percent: cleared ? null : answers[input.questionId]!.percent },
+  });
+  return { ok: true };
 }

@@ -140,6 +140,8 @@ export type CapabilitySuggestion = {
 
 export const CAPABILITY_EVIDENCE_MAX = 1_000;
 export const CAPABILITY_QUESTION_TEXT_MAX = 400;
+/** BL-STAB-13d — the Comments column: one note per row, ours, never shown to a partner. */
+export const CAPABILITY_ROW_COMMENT_MAX = 500;
 /**
  * BL-STAB-13c — no ceiling of 20 rows any more: every requirement lands
  * in a row. This is only a guard against a runaway answer.
@@ -261,19 +263,22 @@ const KIND_RANK: Record<CapabilityQuestionKind, number> = { shall: 0, should: 1,
  * After a rebuild, keep an answer when its row still exists: standing
  * rows by id; extracted rows by text (ids are re-numbered), and
  * (BL-STAB-13c) failing that by covering exactly the same requirements,
- * since the AI rarely words a row the same way twice.
+ * since the AI rarely words a row the same way twice. BL-STAB-13d: the
+ * same rule carries whatever else is kept per row (a partner's answers,
+ * who entered them, the row's comment), so nothing lands on another row
+ * when the ids are re-numbered.
  */
-export function carryOverAnswers(
-  previousQuestions: CapabilityQuestion[],
-  previousAnswers: Record<string, CapabilityAnswer>,
-  nextQuestions: CapabilityQuestion[],
-): Record<string, CapabilityAnswer> {
-  const byText = new Map<string, CapabilityAnswer>();
+export function carryOverAnswers<A = CapabilityAnswer>(
+  previousQuestions: readonly CapabilityQuestion[],
+  previousAnswers: Readonly<Record<string, A>>,
+  nextQuestions: readonly CapabilityQuestion[],
+): Record<string, A> {
+  const byText = new Map<string, A>();
   for (const q of previousQuestions) {
     const a = previousAnswers[q.id];
     if (a) byText.set(q.kind === "standing" ? q.id : normalise(q.text), a);
   }
-  const byRefs = new Map<string, CapabilityAnswer | null>();
+  const byRefs = new Map<string, A | null>();
   for (const q of previousQuestions) {
     const a = previousAnswers[q.id];
     if (!a || q.kind === "standing" || q.refs.length === 0) continue;
@@ -281,7 +286,7 @@ export function carryOverAnswers(
     // Two earlier rows over the same requirements: no telling which answer is meant.
     byRefs.set(key, byRefs.has(key) ? null : a);
   }
-  const out: Record<string, CapabilityAnswer> = {};
+  const out: Record<string, A> = {};
   for (const q of nextQuestions) {
     const a = byText.get(q.kind === "standing" ? q.id : normalise(q.text)) ?? (q.kind !== "standing" && q.refs.length > 0 ? byRefs.get(refsKey(q.refs)) : null);
     if (a) out[q.id] = a;
