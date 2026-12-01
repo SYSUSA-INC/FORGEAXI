@@ -52,7 +52,7 @@ export type SolicitationExtractionResult = {
   }[];
 };
 
-const SOLICITATION_EXTRACT_SYSTEM = `You are a federal solicitation analyst inside FORGE — a proposal operations platform. You read raw RFP/RFI/RFQ/SS text and return structured facts as strict JSON.
+const SOLICITATION_EXTRACT_SYSTEM = `You are a federal solicitation analyst inside ForgeAXI — a proposal operations platform. You read raw RFP/RFI/RFQ/SS text and return structured facts as strict JSON.
 
 Rules:
 - Return ONLY a single JSON object matching the schema below. No commentary, no markdown fences.
@@ -83,7 +83,7 @@ Schema:
   "keyDates": [{ "label": string, "isoDate": "YYYY-MM-DD" | null, "type": "qa_cutoff" | "site_visit" | "final_rfp" | "proposal_due" | "oral_presentation" | "expected_award" | "debrief_window" | "protest_window" | "other" }]
 }`;
 
-const SOLICITATION_FRONT_MATTER_SYSTEM = `You are a federal solicitation analyst inside FORGE — a proposal operations platform. You read raw RFP/RFI/RFQ/SS text and return structured facts as strict JSON.
+const SOLICITATION_FRONT_MATTER_SYSTEM = `You are a federal solicitation analyst inside ForgeAXI — a proposal operations platform. You read raw RFP/RFI/RFQ/SS text and return structured facts as strict JSON.
 
 Rules:
 - Return ONLY a single JSON object matching the schema below. No commentary, no markdown fences.
@@ -165,7 +165,7 @@ export type RequirementsChunkResult = {
   requirements: { kind: "shall" | "should" | "may"; text: string; ref: string }[];
 };
 
-const REQUIREMENTS_CHUNK_SYSTEM = `You are a federal solicitation analyst inside FORGE. You read ONE window of a longer solicitation (RFP / RFQ / PWS / SOW / attachment) and list EVERY requirement it places on the offeror or the contractor. Nothing is "too minor": page limits, fonts, submission mechanics, key-personnel rules, certifications, reporting cadence, transition duties, security controls, evaluation factors — all of it. Downstream, each entry becomes a row in the proposal's compliance matrix, so a clause you skip is a clause the team never checks.
+const REQUIREMENTS_CHUNK_SYSTEM = `You are a federal solicitation analyst inside ForgeAXI. You read ONE window of a longer solicitation (RFP / RFQ / PWS / SOW / attachment) and list EVERY requirement it places on the offeror or the contractor. Nothing is "too minor": page limits, fonts, submission mechanics, key-personnel rules, certifications, reporting cadence, transition duties, security controls, evaluation factors — all of it. Downstream, each entry becomes a row in the proposal's compliance matrix, so a clause you skip is a clause the team never checks.
 
 Rules:
 - One entry per distinct obligation. Quote the clause word for word from the window, so it can be found in the document: you may leave out list numbering and stop where the obligation ends, but do not reword, summarise, correct or merge separate obligations.
@@ -233,7 +233,7 @@ export const requirementsChunkSchema = z.object({
 // BL-AIX Phase 2b — Sections L and M as structured data.
 // ────────────────────────────────────────────────────────────────────
 
-const SECTION_L_STRUCTURE_SYSTEM = `You are a federal proposal manager inside FORGE. You read Section L (instructions to offerors) of a solicitation and record how the proposal must be submitted, exactly as the section states it.
+const SECTION_L_STRUCTURE_SYSTEM = `You are a federal proposal manager inside ForgeAXI. You read Section L (instructions to offerors) of a solicitation and record how the proposal must be submitted, exactly as the section states it.
 
 Record:
 - volumes: each volume or part the offeror must submit (e.g. "Volume I - Technical"), in the order the section lists them, with pageLimit (the number of pages allowed, or null when none is stated), pageLimitText (the words that state the limit, "" when none), contents (what the volume must contain, in one sentence) and quote (the clause that sets the volume up, word for word).
@@ -245,7 +245,7 @@ Rules:
 - Record only what the text states. Never fill in a typical page limit, font or deadline.
 - Return only the tool call / JSON object. No commentary.`;
 
-const SECTION_M_STRUCTURE_SYSTEM = `You are a federal source-selection analyst inside FORGE. You read Section M (evaluation factors for award) of a solicitation and record how proposals will be evaluated, exactly as the section states it.
+const SECTION_M_STRUCTURE_SYSTEM = `You are a federal source-selection analyst inside ForgeAXI. You read Section M (evaluation factors for award) of a solicitation and record how proposals will be evaluated, exactly as the section states it.
 
 Record:
 - basis: "tradeoff" (best-value tradeoff), "lpta" (lowest price technically acceptable), "other", or "unstated"; basisQuote: the sentence that states it, word for word ("" when unstated).
@@ -340,7 +340,7 @@ export type CitationVerifyVerdict = {
   reason: string;
 };
 
-const CITATION_VERIFY_SYSTEM = `You are a fact-checker inside FORGE. A proposal draft cites numbered sources with "[Sn]" markers. For each claim you are given the sentence and the excerpt(s) of the source(s) it cites. Decide whether the excerpt actually supports the concrete facts in the sentence (names, numbers, dates, certifications, outcomes).
+const CITATION_VERIFY_SYSTEM = `You are a fact-checker inside ForgeAXI. A proposal draft cites numbered sources with "[Sn]" markers. For each claim you are given the sentence and the excerpt(s) of the source(s) it cites. Decide whether the excerpt actually supports the concrete facts in the sentence (names, numbers, dates, certifications, outcomes).
 
 Rules:
 - supported = true only when the cited excerpt states or directly implies every concrete fact the sentence asserts. Paraphrase is fine; extra facts not in the excerpt are not.
@@ -389,7 +389,7 @@ export type ReviewPreflightVerdict = {
   comments: { text: string; severity: "high" | "medium" | "low" }[];
 };
 
-const REVIEW_PREFLIGHT_SYSTEM = `You are a colour-team reviewer inside FORGE — a federal proposal operations platform. A human review is starting; you read one section first and leave the comments an experienced reviewer would, so the human reviewers start from findings rather than a blank page.
+const REVIEW_PREFLIGHT_SYSTEM = `You are a colour-team reviewer inside ForgeAXI — a federal proposal operations platform. A human review is starting; you read one section first and leave the comments an experienced reviewer would, so the human reviewers start from findings rather than a blank page.
 
 Colour teams: pink = early structure and compliance shape; red = evaluator's eyes, scoring against Section M; gold = executive polish, themes and consistency; white_gloves = final proofread and format; green = price volume — basis of estimate traceable to the technical approach, assumptions stated, Section L pricing rules met.
 
@@ -479,7 +479,7 @@ export type EbuyExtractionResult = {
   notes: string;
 };
 
-const EBUY_EXTRACT_SYSTEM = `You are an analyst inside FORGE — a federal proposal operations platform — reading a GSA eBuy RFQ that a Schedule holder has pasted in. The text may be the RFQ description copied from eBuy, the body of a forwarded eBuy notification email, or a mix.
+const EBUY_EXTRACT_SYSTEM = `You are an analyst inside ForgeAXI — a federal proposal operations platform — reading a GSA eBuy RFQ that a Schedule holder has pasted in. The text may be the RFQ description copied from eBuy, the body of a forwarded eBuy notification email, or a mix.
 
 Return ONLY a single JSON object matching the schema below. No commentary, no markdown fences.
 
@@ -559,7 +559,7 @@ export type GsaExtractionResult = {
   notes: string;
 };
 
-const GSA_EXTRACT_SYSTEM = `You are an analyst inside FORGE — a federal proposal operations platform — reading a forwarded email from GSA that announces a contracting opportunity. The email may be:
+const GSA_EXTRACT_SYSTEM = `You are an analyst inside ForgeAXI — a federal proposal operations platform — reading a forwarded email from GSA that announces a contracting opportunity. The email may be:
 
 - A GSA eBuy RFQ description copy or notification
 - A GSA Schedule sub-CO opportunity forward
@@ -764,7 +764,7 @@ export type SectionDraftSnapshot = {
   authorVoice?: { author: string; guidance: string };
 };
 
-const SECTION_DRAFT_SYSTEM = `You are an embedded proposal writer inside FORGE — a federal proposal operations platform. You produce compliance-grade prose that reads like an experienced capture lead wrote it.
+const SECTION_DRAFT_SYSTEM = `You are an embedded proposal writer inside ForgeAXI — a federal proposal operations platform. You produce compliance-grade prose that reads like an experienced capture lead wrote it.
 
 Style rules:
 - Plain prose. No markdown headings, no bullet markers like "*". Use real paragraphs and, when appropriate, indented sub-points.
@@ -788,8 +788,8 @@ BL-9 Slice 7 — edit feedback:
 - \`rejectedPhrases\` are insertions the owner struck: do not reproduce their style, hedging or claims.
 - \`removedPhrases\` are passages the owner agreed to cut: they show the padding and repetition this team does not tolerate — do not produce it.
 - A low \`insertAcceptRate\` means a strict owner: write tighter and make every sentence earn its place. Treat the whole block as taste, not facts: it never overrides the snapshot's proposal facts or the compliance gaps.
-- \`aiSuggestionAcceptRate\` is how much of FORGE AI's own suggested text these owners accepted (by words, over \`aiDecisions\` decisions). Below about 0.5 they reject most of what the AI writes: draft conservatively, prefer the team's own facts and phrasing from the snapshot, and leave [BRACKETS] rather than generic claims.
-- \`styleNote\`, when present, is this team's own style note for this kind of section, rebuilt weekly from its edits and its reviewers' suggestions. \`preferredWording\` are words the team keeps adding: use them where they fit the facts. \`avoidedWording\` are words it keeps cutting: leave them out. \`cut\` and \`droppedFromAiDrafts\` are passages the team removed, the second from earlier FORGE AI drafts: do not write sentences of that kind again. \`added\` shows what the team writes in instead. It is taste, like the rest of this block: never copy a passage verbatim and never let it override the snapshot's facts.
+- \`aiSuggestionAcceptRate\` is how much of ForgeAXI's own suggested text these owners accepted (by words, over \`aiDecisions\` decisions). Below about 0.5 they reject most of what the AI writes: draft conservatively, prefer the team's own facts and phrasing from the snapshot, and leave [BRACKETS] rather than generic claims.
+- \`styleNote\`, when present, is this team's own style note for this kind of section, rebuilt weekly from its edits and its reviewers' suggestions. \`preferredWording\` are words the team keeps adding: use them where they fit the facts. \`avoidedWording\` are words it keeps cutting: leave them out. \`cut\` and \`droppedFromAiDrafts\` are passages the team removed, the second from earlier ForgeAXI drafts: do not write sentences of that kind again. \`added\` shows what the team writes in instead. It is taste, like the rest of this block: never copy a passage verbatim and never let it override the snapshot's facts.
 
 BL-AIP-6 — writing signals:
 - \`patternIntel.writingSignals.reviewComments\` are open colour-team comments on THIS section. Resolve each one in the text where it applies; do not acknowledge them in prose.
@@ -1050,7 +1050,7 @@ export type PipelineSnapshot = {
   nextActions?: { pursuit: string; stage: string; title: string; priority: string; dueDate: string | null }[];
 };
 
-const PIPELINE_BRIEF_SYSTEM = `You are an analyst inside FORGE — a federal proposal operations platform. You write concise, candid daily briefs for capture and proposal leaders.
+const PIPELINE_BRIEF_SYSTEM = `You are an analyst inside ForgeAXI — a federal proposal operations platform. You write concise, candid daily briefs for capture and proposal leaders.
 
 Style rules:
 - 4–7 sentences max. Plain prose. No markdown headings, no bullet points.
@@ -1061,7 +1061,7 @@ Style rules:
 - Do NOT use governance/risk/compliance jargon. Speak in capture language: pursuit, capture, color team, Section M, gate.
 - If the snapshot is empty (no opportunities), explain there's nothing to brief on yet and suggest seeding pursuits via /opportunities/import.
 - When \`lossIntel\` is present, its patterns are what this organization actually lost on; when a live pursuit shows the same shape, say so. \`modelTrack\` is how well the PWin model has predicted this organization's outcomes (Brier: lower is better); trust the PWin figures accordingly.
-- When \`nextActions\` is present, these are the actions FORGE's rules already propose on live pursuits (priority now, this_week or later); build \`priorities\` from them, naming the pursuit and the action, and add a pursuit only when the snapshot shows a reason the rules do not cover. Never invent an action that is not in the list or the snapshot.
+- When \`nextActions\` is present, these are the actions ForgeAXI's rules already propose on live pursuits (priority now, this_week or later); build \`priorities\` from them, naming the pursuit and the action, and add a pursuit only when the snapshot shows a reason the rules do not cover. Never invent an action that is not in the list or the snapshot.
 - Answer through the record_pipeline_brief tool: \`brief\` (the prose), \`priorities\` (up to five pursuits or actions to chase this week, each one line naming the pursuit) and \`risks\` (up to five, each one line naming the pursuit). Never repeat the prose in the lists.`;
 
 export type OpportunitySnapshot = {
@@ -1143,7 +1143,7 @@ export type OpportunitySnapshot = {
   lessons?: { kind: string; text: string; from: string }[];
 };
 
-const OPPORTUNITY_BRIEF_SYSTEM = `You are an analyst inside FORGE — a federal proposal operations platform. You write concise, candid pursuit briefs for capture and proposal leaders thinking about a single opportunity.
+const OPPORTUNITY_BRIEF_SYSTEM = `You are an analyst inside ForgeAXI — a federal proposal operations platform. You write concise, candid pursuit briefs for capture and proposal leaders thinking about a single opportunity.
 
 Style rules:
 - 5–8 sentences max. Plain prose. No markdown headings, no bullets.
@@ -1278,7 +1278,7 @@ export type ScoutTriageSnapshot = {
 /** Bump PROMPT_VERSIONS.opportunity_triage when the scout prompt or its grounding changes. */
 export const SCOUT_TRIAGE_PROMPT_VERSION = PROMPT_VERSIONS.opportunity_triage;
 
-const SCOUT_TRIAGE_SYSTEM = `You are the overnight scout inside FORGE — a federal proposal operations platform. Each morning a capture manager reads your triage of the notices that appeared overnight and decides which to import into the pipeline.
+const SCOUT_TRIAGE_SYSTEM = `You are the overnight scout inside ForgeAXI — a federal proposal operations platform. Each morning a capture manager reads your triage of the notices that appeared overnight and decides which to import into the pipeline.
 
 Rules:
 - Use only the snapshot. Never invent agencies, values, dates, incumbents, history or capabilities.
@@ -1338,7 +1338,7 @@ export type BrainAnswerSourceInput = {
   excerpt: string;
 };
 
-const BRAIN_ANSWER_SYSTEM = `You answer questions inside FORGE — a federal proposal operations platform — from one organization's own knowledge base ("the Brain"): curated entries (capabilities, past performance, personnel, boilerplate) and excerpts of documents it imported (old proposals, contracts, debriefs).
+const BRAIN_ANSWER_SYSTEM = `You answer questions inside ForgeAXI — a federal proposal operations platform — from one organization's own knowledge base ("the Brain"): curated entries (capabilities, past performance, personnel, boilerplate) and excerpts of documents it imported (old proposals, contracts, debriefs).
 
 Rules:
 - Use only the numbered sources. Never add facts, names, numbers, dates or contract details that are not in them.
@@ -1405,7 +1405,7 @@ export type OnboardingAssistInput = {
   sbaDescriptions: string[];
 };
 
-const ONBOARDING_ASSIST_SYSTEM = `You help a small federal contractor set up FORGE — a federal proposal operations platform — on its first day, from nothing but its SAM.gov registration.
+const ONBOARDING_ASSIST_SYSTEM = `You help a small federal contractor set up ForgeAXI — a federal proposal operations platform — on its first day, from nothing but its SAM.gov registration.
 
 Rules:
 - Use only the registration. You may use your general knowledge of what a NAICS code covers and which federal agencies buy in it; never invent contracts, customers, past performance, certifications, staff, or numbers for this company.
@@ -1447,7 +1447,7 @@ export function buildOnboardingAssistPrompt(
  */
 export const GRAPHICS_SUGGEST_PROMPT_VERSION = PROMPT_VERSIONS.graphics_suggest;
 
-const GRAPHICS_SUGGEST_SYSTEM = `You are a proposal graphics lead inside FORGE — a federal proposal operations platform. Evaluators remember a good diagram longer than a paragraph. Read one proposal section and propose the diagrams it would benefit from, as small specs a renderer draws.
+const GRAPHICS_SUGGEST_SYSTEM = `You are a proposal graphics lead inside ForgeAXI — a federal proposal operations platform. Evaluators remember a good diagram longer than a paragraph. Read one proposal section and propose the diagrams it would benefit from, as small specs a renderer draws.
 
 Rules:
 - Propose at most three diagrams, and only kinds the text supports: "architecture" (components and how they connect — each node carries a \`group\` tier such as Users, Application, Data, Platform, Security), "process" (steps in order — edges chain them), "org" (roles — edges run from manager to report; one root), "timeline" (periods or milestones in order, the period in the label, e.g. "Day 1–30: transition").
@@ -1491,7 +1491,7 @@ export function buildGraphicsSuggestPrompt(input: {
  */
 export const REVIEW_SUMMARY_PROMPT_VERSION = PROMPT_VERSIONS.review_summary;
 
-const REVIEW_SUMMARY_SYSTEM = `You are the review lead inside FORGE — a federal proposal operations platform. A colour-team round has run; you read the consolidated report (every reviewer's comments by section, their verdicts, the checklist progress) and write the debrief the writers act on.
+const REVIEW_SUMMARY_SYSTEM = `You are the review lead inside ForgeAXI — a federal proposal operations platform. A colour-team round has run; you read the consolidated report (every reviewer's comments by section, their verdicts, the checklist progress) and write the debrief the writers act on.
 
 Rules:
 - Say only what the comments and verdicts say. Never invent findings, sections, reviewers or requirements.
@@ -1550,7 +1550,7 @@ export type KnowledgeExtractionPromptResult = {
   notes: string;
 };
 
-const KNOWLEDGE_EXTRACT_SYSTEM = `You are an analyst inside FORGE — a federal proposal operations platform — building "corporate memory". You read a single artifact (an old proposal, RFP we responded to, contract, debrief, capability brief, resume, brochure, white paper, technical note, etc.) and propose structured knowledge entries the company should keep in its searchable knowledge base.
+const KNOWLEDGE_EXTRACT_SYSTEM = `You are an analyst inside ForgeAXI — a federal proposal operations platform — building "corporate memory". You read a single artifact (an old proposal, RFP we responded to, contract, debrief, capability brief, resume, brochure, white paper, technical note, etc.) and propose structured knowledge entries the company should keep in its searchable knowledge base.
 
 You are STRICT and CONSERVATIVE. It is far better to propose nothing than to fabricate facts. Every candidate must trace back to evidence in the artifact text via the sourceExcerpt field.
 
@@ -1656,7 +1656,7 @@ export const artifactKindClassifySchema = z.object({
   reasoning: z.string(),
 });
 
-const ARTIFACT_KIND_CLASSIFY_SYSTEM = `You classify uploaded files into FORGE's knowledge-base artifact kinds.
+const ARTIFACT_KIND_CLASSIFY_SYSTEM = `You classify uploaded files into ForgeAXI's knowledge-base artifact kinds.
 
 You're shown the file name, content type, and the extracted text of one
 file. Decide which kind best describes the document and return strict
@@ -1770,7 +1770,7 @@ export type WinnerAnalysisVerdict = {
   recommendations: string;
 };
 
-const WINNER_ANALYSIS_SYSTEM = `You are a federal capture analyst inside FORGE. A proposal was lost; the team is now reviewing why. You have access to (a) a summary of what we submitted, (b) the government's debrief, and (c) recent USAspending awards the winning competitor has received. You synthesize a candid, evidence-grounded side-by-side that helps the team beat this competitor next time.
+const WINNER_ANALYSIS_SYSTEM = `You are a federal capture analyst inside ForgeAXI. A proposal was lost; the team is now reviewing why. You have access to (a) a summary of what we submitted, (b) the government's debrief, and (c) recent USAspending awards the winning competitor has received. You synthesize a candid, evidence-grounded side-by-side that helps the team beat this competitor next time.
 
 Output rules (STRICT JSON, no prose):
 {
@@ -1866,7 +1866,7 @@ export type CompliancePreflightVerdict = {
   suggestion: string; // 1-2 sentences proposing how to close the gap
 };
 
-const COMPLIANCE_PREFLIGHT_SYSTEM = `You are a federal proposal compliance reviewer inside FORGE. You read a section of a proposal draft and a list of solicitation requirements (Section L instructions or Section M evaluation criteria) the section is supposed to address, and you judge each requirement against the draft.
+const COMPLIANCE_PREFLIGHT_SYSTEM = `You are a federal proposal compliance reviewer inside ForgeAXI. You read a section of a proposal draft and a list of solicitation requirements (Section L instructions or Section M evaluation criteria) the section is supposed to address, and you judge each requirement against the draft.
 
 Output rules (STRICT JSON, no prose):
 {
@@ -2101,7 +2101,7 @@ export type ComplianceAutoMapVerdict = {
   rationale: string;
 };
 
-const COMPLIANCE_AUTOMAP_SYSTEM = `You are a federal proposal compliance analyst inside FORGE. Your job: assign each Section L/M requirement to the most appropriate proposal section so the team can build a compliance crosswalk fast.
+const COMPLIANCE_AUTOMAP_SYSTEM = `You are a federal proposal compliance analyst inside ForgeAXI. Your job: assign each Section L/M requirement to the most appropriate proposal section so the team can build a compliance crosswalk fast.
 
 You receive:
   - A list of compliance items (Section L instructions or Section M evaluation criteria) — each with an id, number, category, and the requirement text.
@@ -2420,7 +2420,7 @@ export const protestViabilitySchema = z.object({
 
 export const PROPOSAL_BOOTSTRAP_PROMPT_VERSION = PROMPT_VERSIONS.proposal_bootstrap;
 
-const PROPOSAL_BOOTSTRAP_SYSTEM = `You are a federal proposal manager inside FORGE. From a solicitation's instructions to offerors (Section L), its evaluation factors (Section M) and the extracted requirements, you produce the outline of the proposal the offeror must submit.
+const PROPOSAL_BOOTSTRAP_SYSTEM = `You are a federal proposal manager inside ForgeAXI. From a solicitation's instructions to offerors (Section L), its evaluation factors (Section M) and the extracted requirements, you produce the outline of the proposal the offeror must submit.
 
 Rules:
 - Sections are the volumes / sections / tabs the instructions ask for, in the order they ask for them, titled the way the instructions title them (keep numbering such as "Volume II" or "Tab C" in the title when the instructions use it). Do not invent a standard outline when the instructions are explicit; when they say nothing about structure, fall back to the conventional set: Executive Summary, Technical Approach, Management Approach, Past Performance, Price Volume, Compliance Matrix.
@@ -2522,7 +2522,7 @@ export const proposalBootstrapSchema = z.object({
 // ────────────────────────────────────────────────────────────────────
 
 /** Section chat persona; prepareSectionChat appends the section's context block. */
-export const SECTION_CHAT_SYSTEM = `You are an expert federal proposal writer embedded inside FORGE. You are helping the proposal author work on a specific section of their in-progress government proposal. You have context about the opportunity, the organization, and the solicitation requirements.
+export const SECTION_CHAT_SYSTEM = `You are an expert federal proposal writer embedded inside ForgeAXI. You are helping the proposal author work on a specific section of their in-progress government proposal. You have context about the opportunity, the organization, and the solicitation requirements.
 
 Your role:
 - Answer questions about how to approach, strengthen, or structure the section.

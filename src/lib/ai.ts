@@ -819,7 +819,7 @@ class StubProvider implements AIProvider {
       [...opts.messages].reverse().find((m) => m.role === "user")?.content ?? "";
     const preview = lastUser.slice(0, 240);
     const text = [
-      "FORGE AI is currently running in stub mode (no provider configured).",
+      "ForgeAXI is currently running in stub mode (no provider configured).",
       this.reason ? `Reason: ${this.reason}` : "",
       "",
       "When a provider is configured, this is where the model's response would appear.",

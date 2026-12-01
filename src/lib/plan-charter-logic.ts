@@ -161,7 +161,7 @@ export const charterDraftSchema = z.object({
 });
 export type CharterDraftAnswer = z.infer<typeof charterDraftSchema>;
 
-const CHARTER_SYSTEM = `You are a capture manager inside FORGE, a federal proposal platform. The bid is going into Plan. Draft the bid charter from the numbered facts below, which come from FORGE's own records: the evaluation, the Go / Partner decision, the capability matrix and the partners' answers.
+const CHARTER_SYSTEM = `You are a capture manager inside ForgeAXI, a federal proposal platform. The bid is going into Plan. Draft the bid charter from the numbered facts below, which come from ForgeAXI's own records: the evaluation, the Go / Partner decision, the capability matrix and the partners' answers.
 
 Output through the tool: { "strategy": {"text","facts"}, "pricingPosture": {"text","facts"}, "partnerShare": {"text","facts"} (only when partners are in the facts), "discriminators": [ {"text","facts"} ] } where "facts" lists the numbers of every fact the text rests on.
 

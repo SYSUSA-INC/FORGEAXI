@@ -32,7 +32,7 @@ export function AnalysisReportView({ body }: { body: AnalysisReportBody }) {
       <section aria-label="Summary" className="py-3">
         <p className={`font-mono text-[12px] uppercase tracking-widest ${CALL_TONE[body.call]} print:text-black`}>{ANALYSIS_CALL_LABELS[body.call]}</p>
         <p className="mt-1 font-body text-[14px] leading-[1.6] text-text print:text-black">{body.summary}</p>
-        {body.stubbed ? <p className="mt-1 font-mono text-[11px] text-brass">Written from FORGE&apos;s facts only: no AI provider was configured.</p> : null}
+        {body.stubbed ? <p className="mt-1 font-mono text-[11px] text-brass">Written from ForgeAXI&apos;s facts only: no AI provider was configured.</p> : null}
       </section>
       <section aria-label="Win probability" className="break-inside-avoid border-t border-layer/10 py-3">
         <h2 className="mb-1.5 font-mono text-[11px] uppercase tracking-label text-muted">Win probability</h2>
@@ -60,11 +60,11 @@ export function AnalysisReportView({ body }: { body: AnalysisReportBody }) {
           <p className="font-body text-[13px] text-muted">The PWin model couldn&apos;t score this opportunity.</p>
         )}
       </section>
-      <Section title="Fit" lines={body.fit} empty="Nothing to say on fit from what FORGE holds." />
+      <Section title="Fit" lines={body.fit} empty="Nothing to say on fit from what ForgeAXI holds." />
       <Section title="Competition" lines={body.competition} empty="No incumbent or competitors known." />
-      <Section title="Risks" lines={body.risks} empty="No risks found in what FORGE holds." />
+      <Section title="Risks" lines={body.risks} empty="No risks found in what ForgeAXI holds." />
       <Section title="What would raise PWin" lines={body.raisePwin} empty="Nothing specific." />
-      <Section title="What FORGE read" lines={body.sources} empty="—" />
+      <Section title="What ForgeAXI read" lines={body.sources} empty="—" />
     </div>
   );
 }

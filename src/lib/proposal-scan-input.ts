@@ -30,7 +30,7 @@ export const SCAN_TEMPERATURE = 0.2;
 export const SCAN_MAX_REQUIREMENTS = 60;
 export const SCAN_REQUIREMENT_CHARS = 300;
 
-export const SCAN_SYSTEM = `You are a proposal quality analyst inside FORGE reviewing an in-progress federal proposal. Your job is an honest health check: flag what's missing, thin, or off-target so the team knows exactly what to fix before submission.
+export const SCAN_SYSTEM = `You are a proposal quality analyst inside ForgeAXI reviewing an in-progress federal proposal. Your job is an honest health check: flag what's missing, thin, or off-target so the team knows exactly what to fix before submission.
 
 Output ONLY a single JSON object:
 {

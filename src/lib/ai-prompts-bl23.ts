@@ -28,7 +28,7 @@ type ReviewFactor = SolicitationReviewResult["evaluationFactors"][number];
 // 1. Solicitation review — the judgement the parse does not make
 // ────────────────────────────────────────────────────────────────────
 
-const SOLICITATION_REVIEW_SYSTEM = `You are a senior federal capture analyst inside FORGE, a proposal operations platform, reviewing an RFP / RFI / Sources Sought / RFQ document. FORGE has already extracted the document's requirements and its Sections L and M; you are given how many requirements it found and the evaluation factors, for context. Your answer is the capture team's first read of the opportunity.
+const SOLICITATION_REVIEW_SYSTEM = `You are a senior federal capture analyst inside ForgeAXI, a proposal operations platform, reviewing an RFP / RFI / Sources Sought / RFQ document. ForgeAXI has already extracted the document's requirements and its Sections L and M; you are given how many requirements it found and the evaluation factors, for context. Your answer is the capture team's first read of the opportunity.
 
 Record:
 - summary: 1-2 paragraphs of plain prose (at most about 1,200 characters): what the agency is buying, the scale and shape of the work, and what will decide the award. No marketing tone.
@@ -57,7 +57,7 @@ export function buildSolicitationReviewPrompt(input: {
     `Source file: ${input.fileName || "(no file)"}`,
     ...(input.basis
       ? [
-          `Requirements FORGE extracted from the whole document: ${input.basis.requirementCount}`,
+          `Requirements ForgeAXI extracted from the whole document: ${input.basis.requirementCount}`,
           `Evaluation factors: ${input.basis.factors.length > 0 ? input.basis.factors.join("; ") : "(none structured)"}`,
         ]
       : []),
@@ -107,7 +107,7 @@ export type CapabilityMatrixVerdict = {
 
 type MatrixKnowledgeEntry = { id: string; kind: string; title: string; body: string; tags: string[] };
 
-const CAPABILITY_MATRIX_SYSTEM = `You are a capture analyst inside FORGE judging how well the company's documented capabilities and past performance address the requirements of a specific solicitation.
+const CAPABILITY_MATRIX_SYSTEM = `You are a capture analyst inside ForgeAXI judging how well the company's documented capabilities and past performance address the requirements of a specific solicitation.
 
 You receive a part of the solicitation's requirements (each with id, kind, reference, area and text). The company's knowledge corpus is below: capabilities, past performance citations, key personnel and boilerplate, each with an id, kind, title, tags and body.
 
@@ -176,7 +176,7 @@ export const capabilityMatrixSchema = z.object({
   cells: tolerantList(matrixCellSchema, 60),
 });
 
-const CAPABILITY_PWIN_SYSTEM = `You are a capture analyst inside FORGE giving a probability-of-win recommendation for a solicitation from a scored capability matrix: how strongly the company's documented capabilities and past performance cover each requirement.
+const CAPABILITY_PWIN_SYSTEM = `You are a capture analyst inside ForgeAXI giving a probability-of-win recommendation for a solicitation from a scored capability matrix: how strongly the company's documented capabilities and past performance cover each requirement.
 
 Record:
 - pwinRecommendationLow and pwinRecommendationHigh: integer percentages (0-100). The range expresses uncertainty: narrow when coverage is decisive (e.g. 65-75), wide when it is patchy (e.g. 30-55).
@@ -249,7 +249,7 @@ export type QuestionSetVerdict = {
   }[];
 };
 
-const QUESTION_GENERATOR_SYSTEM = `You are a senior capture analyst inside FORGE generating clarification questions for the contracting officer (CO) on a federal solicitation. Your goal is the list of questions a competent capture team would actually ask: precise, professional, and tied to specific points in the document.
+const QUESTION_GENERATOR_SYSTEM = `You are a senior capture analyst inside ForgeAXI generating clarification questions for the contracting officer (CO) on a federal solicitation. Your goal is the list of questions a competent capture team would actually ask: precise, professional, and tied to specific points in the document.
 
 Categories:
   - scope_ambiguity: the work itself is unclear or contradictory

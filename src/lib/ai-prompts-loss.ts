@@ -27,7 +27,7 @@ export const lossNarrativeSchema = z.object({
 
 export type LossNarrative = z.infer<typeof lossNarrativeSchema>;
 
-const LOSS_NARRATIVE_SYSTEM = `You are a capture-strategy analyst inside FORGE, a federal proposal platform. You are handed cross-pursuit loss patterns that were detected deterministically from an organization's recorded outcomes, debriefs and competitor data.
+const LOSS_NARRATIVE_SYSTEM = `You are a capture-strategy analyst inside ForgeAXI, a federal proposal platform. You are handed cross-pursuit loss patterns that were detected deterministically from an organization's recorded outcomes, debriefs and competitor data.
 
 Output ONLY a single JSON object:
 {

@@ -80,7 +80,7 @@ class StubProvider implements PdfProvider {
 
   async render(html: string): Promise<PdfRenderResult> {
     const banner = `<!--
-FORGE PDF stub mode
+ForgeAXI PDF stub mode
 ${this.reason}
 The HTML below is the document the live PDF renderer would have
 produced. Set BROWSERLESS_API_KEY (and PDF_PROVIDER=browserless) on
