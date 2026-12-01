@@ -35,7 +35,7 @@ export const PROMPT_VERSIONS: Record<PromptedFeature, string> = {
   solicitation_extract: "2026-12-01.1",
   solicitation_review: "2026-12-01.1",
   capability_matrix: "2026-12-01.1",
-  capability_questions: "2026-12-01.2",
+  capability_questions: "2026-12-01.3",
   capability_suggestions: "2026-12-01.1",
   company_model: "2026-10-27.1",
   lessons_extract: "2026-10-27.1",

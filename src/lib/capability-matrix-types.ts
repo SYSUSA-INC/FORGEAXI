@@ -140,8 +140,33 @@ export type CapabilitySuggestion = {
 
 export const CAPABILITY_EVIDENCE_MAX = 1_000;
 export const CAPABILITY_QUESTION_TEXT_MAX = 400;
-export const CAPABILITY_DRAFTED_MAX = 20;
-export const CAPABILITY_DRAFTED_MIN = 10;
+/**
+ * BL-STAB-13c — no ceiling of 20 rows any more: every requirement lands
+ * in a row. This is only a guard against a runaway answer.
+ */
+export const CAPABILITY_DRAFTED_MAX = 400;
+/** Requirements read per AI call; a Build makes one call per batch. */
+export const CAPABILITY_BATCH_SIZE = 40;
+/** The notice text is read when no solicitation is parsed, if it says this much. */
+export const CAPABILITY_DESCRIPTION_MIN = 200;
+
+/** The requirements in batches, in the solicitation's own order. Pure. */
+export function capabilityBatches<T>(requirements: readonly T[]): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < requirements.length; i += CAPABILITY_BATCH_SIZE) out.push(requirements.slice(i, i + CAPABILITY_BATCH_SIZE));
+  return out;
+}
+
+/** How many AI requests a Build spends: one per batch, and one when it reads the notice text instead. */
+export function capabilityBuildCost(requirementCount: number): number {
+  return Math.max(1, Math.ceil(requirementCount / CAPABILITY_BATCH_SIZE));
+}
+
+/** The requirements no row of the matrix cites, in the given order. Pure. */
+export function uncoveredRequirements<R extends { ref: string }>(requirements: readonly R[], questions: readonly Pick<CapabilityQuestion, "refs">[]): R[] {
+  const cited = new Set(questions.flatMap((q) => q.refs));
+  return requirements.filter((r) => !cited.has(r.ref));
+}
 
 /**
  * On every opportunity's matrix, before the extracted rows. BL-STAB-13b:
@@ -188,9 +213,12 @@ export const draftedQuestionSchema = z.object({
 export type DraftedQuestions = z.infer<typeof draftedQuestionSchema>;
 
 /**
- * The full question set: standing questions first, then the drafted ones
- * with ids q1.., de-duplicated by text, capped, and with refs trimmed to
- * ones the requirement list actually has (the model may invent a ref).
+ * The full set of rows: the standing ones first, then the extracted ones
+ * with ids q1.., and with refs trimmed to ones the requirement list
+ * actually has (the model may invent a ref). BL-STAB-13c: rows that say
+ * the same thing (two batches can) become one row citing both sets of
+ * requirements, areas that differ only in case are one area, and the
+ * rows of an area sit together, areas in the order they first appear.
  */
 export function buildQuestionSet(
   drafted: DraftedQuestions["questions"],
@@ -198,29 +226,42 @@ export function buildQuestionSet(
 ): CapabilityQuestion[] {
   const standing: CapabilityQuestion[] = STANDING_QUESTIONS.map((q) => ({ ...q, refs: [], kind: "standing" }));
   const seen = new Set<string>(standing.map((q) => normalise(q.text)));
-  const out: CapabilityQuestion[] = [];
+  const rows: CapabilityQuestion[] = [];
+  const byKey = new Map<string, CapabilityQuestion>();
+  const areas = new Map<string, string>();
   for (const q of drafted) {
     const text = q.text.replace(/\s+/g, " ").trim().slice(0, CAPABILITY_QUESTION_TEXT_MAX);
     const key = normalise(text);
-    // Too short to be a capability ("Yes?"), or said already.
+    // Too short to be a capability ("Yes?"), or a standing row said again.
     if (text.length < 8 || !key || seen.has(key)) continue;
-    seen.add(key);
-    out.push({
-      id: `q${out.length + 1}`,
-      text,
-      refs: [...new Set(q.refs.map((r) => r.trim()).filter((r) => r && knownRefs.has(r)))].slice(0, CAPABILITY_REFS_MAX),
-      kind: q.kind,
-      area: q.area.replace(/\s+/g, " ").trim().slice(0, CAPABILITY_AREA_MAX).trim() || "General",
-    });
-    if (out.length >= CAPABILITY_DRAFTED_MAX) break;
+    const refs = [...new Set(q.refs.map((r) => r.trim()).filter((r) => r && knownRefs.has(r)))];
+    const same = byKey.get(key);
+    if (same) {
+      same.refs = [...new Set([...same.refs, ...refs])].slice(0, CAPABILITY_REFS_MAX);
+      if (KIND_RANK[q.kind] < KIND_RANK[same.kind]) same.kind = q.kind;
+      continue;
+    }
+    if (rows.length >= CAPABILITY_DRAFTED_MAX) continue;
+    const rawArea = q.area.replace(/\s+/g, " ").trim().slice(0, CAPABILITY_AREA_MAX).trim() || "General";
+    const areaKey = rawArea.toLowerCase();
+    if (!areas.has(areaKey)) areas.set(areaKey, rawArea);
+    const row: CapabilityQuestion = { id: "", text, refs: refs.slice(0, CAPABILITY_REFS_MAX), kind: q.kind, area: areas.get(areaKey)! };
+    byKey.set(key, row);
+    rows.push(row);
   }
+  const areaOrder = [...areas.values()];
+  const out = areaOrder.flatMap((area) => rows.filter((r) => r.area === area));
+  out.forEach((r, i) => (r.id = `q${i + 1}`));
   return [...standing, ...out];
 }
 
+const KIND_RANK: Record<CapabilityQuestionKind, number> = { shall: 0, should: 1, may: 2, standing: 3 };
+
 /**
- * After a rebuild, keep an answer when its question still exists with the
- * same text (standing questions always carry over; drafted ones carry over
- * by text, not id, since ids are re-numbered).
+ * After a rebuild, keep an answer when its row still exists: standing
+ * rows by id; extracted rows by text (ids are re-numbered), and
+ * (BL-STAB-13c) failing that by covering exactly the same requirements,
+ * since the AI rarely words a row the same way twice.
  */
 export function carryOverAnswers(
   previousQuestions: CapabilityQuestion[],
@@ -232,9 +273,17 @@ export function carryOverAnswers(
     const a = previousAnswers[q.id];
     if (a) byText.set(q.kind === "standing" ? q.id : normalise(q.text), a);
   }
+  const byRefs = new Map<string, CapabilityAnswer | null>();
+  for (const q of previousQuestions) {
+    const a = previousAnswers[q.id];
+    if (!a || q.kind === "standing" || q.refs.length === 0) continue;
+    const key = refsKey(q.refs);
+    // Two earlier rows over the same requirements: no telling which answer is meant.
+    byRefs.set(key, byRefs.has(key) ? null : a);
+  }
   const out: Record<string, CapabilityAnswer> = {};
   for (const q of nextQuestions) {
-    const a = byText.get(q.kind === "standing" ? q.id : normalise(q.text));
+    const a = byText.get(q.kind === "standing" ? q.id : normalise(q.text)) ?? (q.kind !== "standing" && q.refs.length > 0 ? byRefs.get(refsKey(q.refs)) : null);
     if (a) out[q.id] = a;
   }
   return out;
@@ -253,6 +302,10 @@ export function parseVersionOf(input: {
 
 export function answeredCount(questions: CapabilityQuestion[], answers: Record<string, CapabilityAnswer>): number {
   return questions.filter((q) => answers[q.id]).length;
+}
+
+function refsKey(refs: readonly string[]): string {
+  return [...refs].sort().join("|");
 }
 
 function normalise(text: string): string {

@@ -55,7 +55,7 @@ function revalidateMatrix(opportunityId: string): void {
 
 export async function buildCapabilityQuestionsAction(input: {
   opportunityId: string;
-}): Promise<{ ok: true; questions: number; carried: number } | { ok: false; error: string }> {
+}): Promise<Awaited<ReturnType<typeof buildCapabilityQuestions>>> {
   const actor = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   const res = await buildCapabilityQuestions({ organizationId, opportunityId: input.opportunityId, actor: { userId: actor.id, email: actor.email } });

@@ -2,7 +2,9 @@
 
 **Status:** design for the owner, 2026-12-01. 13a shipped (PR #528).
 13b part 1 (the names) and the first half of 13g (the Evaluate button
-builds the matrix) ship with this document, PR #530. The rest follows in
+builds the matrix) shipped with this document, PR #530. 13c shipped in
+PR #531, charging per batch (the default below; the owner can still
+choose one request per Build). The rest follows in
 the order of §8, one PR each.
 
 ## 1. The two things, in the owner's words

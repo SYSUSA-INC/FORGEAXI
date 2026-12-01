@@ -3,12 +3,14 @@ import { notFound } from "next/navigation";
 import { db } from "@/db";
 import { companies, opportunities, opportunityCapabilityMatrices } from "@/db/schema";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
-import { parseVersionOf } from "@/lib/capability-matrix-types";
+import { CAPABILITY_DESCRIPTION_MIN, capabilityBuildCost, parseVersionOf, uncoveredRequirements } from "@/lib/capability-matrix-types";
 import { latestReports } from "@/lib/opportunity-report-store";
 import { loadOpportunityRequirements } from "@/lib/solicitation-requirements";
 import { CapabilityMatrixPanel } from "../evaluation/CapabilityMatrixPanel";
 
 export const dynamic = "force-dynamic";
+// BL-STAB-13c — a Build is one AI call per 40 requirements, three at a time; the action runs under this page's limit.
+export const maxDuration = 300;
 
 /**
  * BL-NAV-LIFECYCLE phase 2b (FORGE II footnote 5, E-5 to E-8) — the
@@ -22,7 +24,7 @@ export default async function OpportunityCapabilityPage({ params, searchParams }
   await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   const [opp] = await db
-    .select({ id: opportunities.id })
+    .select({ id: opportunities.id, description: opportunities.description })
     .from(opportunities)
     .where(and(eq(opportunities.id, params.id), eq(opportunities.organizationId, organizationId)))
     .limit(1);
@@ -60,7 +62,10 @@ export default async function OpportunityCapabilityPage({ params, searchParams }
           : null
       }
       currentParseVersion={parseVersionOf(reqs)}
-      hasRequirements={reqs.requirements.length > 0}
+      hasRequirements={reqs.requirements.length > 0 || opp.description.trim().length >= CAPABILITY_DESCRIPTION_MIN}
+      requirementCount={reqs.requirements.length}
+      buildCost={capabilityBuildCost(reqs.requirements.length)}
+      uncovered={matrix ? uncoveredRequirements(reqs.requirements, matrix.questions).map((r) => ({ ref: r.ref, text: r.text.slice(0, 240) })) : []}
       autoBuild={searchParams?.build === "1"}
       partners={partners}
       latestReport={matrixReport ? { id: matrixReport.id, version: matrixReport.version, createdAt: matrixReport.createdAt } : null}

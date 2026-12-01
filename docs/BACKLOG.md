@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-01, `main` at `d6193d3`, through PR #529, plus BL-STAB-13b part 1 (PR #530).** Checked
+**As of 2026-12-01, `main` at `c4ed060`, through PR #530, plus BL-STAB-13c (PR #531).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -61,7 +61,8 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 
 | Entry | What remains | Waits on |
 |---|---|---|
-| BL-STAB-13 | The capability matrix against FORGE II (owner, 2026-12-01). 13a, Build no longer fails on a long answer, shipped (PR #528). 13b part 1, the names (capability matrix and required capability, not questionnaire), and the Evaluate row's Capability Matrix button building the matrix as it opens, shipped with the design `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md` (PR #530). Left, in order: 13c every requirement covered, 13d one table with a column per partner, 13e Excel export, 13f + 13g one capability matrix behind every button, 13b part 2 the Questionnaire (questions to the agency) in its own place | Nothing to start 13c. Three owner answers, each with a default in the design: an AI request per 40 requirements or one per Build; partners by link or in the table; Excel re-import |
+| BL-STAB-13 | The capability matrix against FORGE II (owner, 2026-12-01). 13a, Build no longer fails on a long answer, shipped (PR #528). 13b part 1, the names (capability matrix and required capability, not questionnaire), and the Evaluate row's Capability Matrix button building the matrix as it opens, shipped with the design `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md` (PR #530). 13c, every requirement covered in passes of 40 with no limit of 20 rows, shipped (PR #531). Left, in order: 13d one table with a column per partner, 13e Excel export, 13f + 13g one capability matrix behind every button, 13b part 2 the Questionnaire (questions to the agency) in its own place | Nothing to start 13d. Three owner answers, each with a default in the design: an AI request per 40 requirements or one per Build; partners by link or in the table; Excel re-import |
+| BL-AI-COST | An admin dashboard for AI usage and cost with controls (owner, 2026-12-01). Settings → AI engine already has a token and request budget with a hard stop and a per-feature table; missing are dollars, use per person, limits per feature or person, warnings and notices, longer history | A design, then three owner answers in the entry |
 | BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | A design for the owner's approval |
 | BL-STAB-14 | A sweep for older functionality that conflicts with the new (owner, 2026-12-01): the inventory first, for the owner to mark keep, merge or remove | The inventory, then the owner's marks |
 | BL-SCOUT-SOURCES | ForgeAXI reads state, local, education and commercial procurement sites itself, with no aggregator in between (owner, 2026-12-01). Planned (PR #527): research R1 to R6, a design S1 to S10, then one PR per piece. Nothing built | The research (the owner runs it in Claude Chat from `docs/design/SCOUT_SOURCES_RESEARCH_PROMPT.md`), then the owner's approval of the design; four open questions in the entry |
@@ -1902,8 +1903,25 @@ mind. Bandage will come off but a true fix will stay."
   🔄 13a (Build no longer fails on a long answer) shipped (PR #528). 13b
   part 1 (the names) and the Evaluate button building the matrix
   shipped (PR #530), with the design
-  `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md`. 13c to 13g and 13b
-  part 2 not started.
+  `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md`. 13c shipped (PR #531).
+  13d to 13g and 13b part 2 not started.
+  - **Shipped in PR #531 (13c).** A Build reads every parsed
+    requirement, 40 per AI call, three calls at a time
+    (`capabilityBatches`; before, one call read at most 150 and kept at
+    most 20 rows). Rows from different calls that say the same thing
+    are merged, areas are grouped. The page states how many
+    requirements are covered and lists those in no row. Cost: one
+    monthly AI request per 40 requirements, shown on the button; a
+    failed part is retried once, then refunded and reported. With no
+    parsed solicitation the notice's description is read (1 request);
+    the attachments' own text is NOT read yet. A rebuild keeps an
+    answer by text or by identical requirement references. The
+    Capability page now allows 300 seconds (it had no limit set, so the
+    platform default applied; whether that default ever cut a build
+    short is not known). Prompt version `capability_questions`
+    2026-12-01.3. Not tested against a real AI provider: the session
+    has none. OPEN (owner): keep per-batch charging or one request per
+    Build.
   - **Shipped in PR #530.** Every screen, email and message says
     capability matrix and required capability; the standing rows and
     the AI's rows are statements, not questions (prompt version
@@ -1986,6 +2004,32 @@ mind. Bandage will come off but a true fix will stay."
     discussed above"). The button on each Evaluate row, the one under
     Documents & AI review and any other open the one capability matrix
     of 13b to 13e, and "Needs matrix" on that page counts that matrix.
+
+- **BL-AI-COST — An admin dashboard for AI usage and cost, with controls.**
+  📋 planned (owner, 2026-12-01); a design first, nothing built.
+  - **Asked (owner, 2026-12-01):** "an admin dashboard component to
+    monitor AI token usage and costs. The admin should be able to
+    control the amount of token usage/cost for running their company's
+    proposal shop."
+  - **What exists already (read from the code, 2026-12-01), which this
+    extends and must not duplicate:** Settings → AI engine has a
+    monthly budget in tokens and in requests (it can only lower the
+    plan's cap; the gateway refuses calls past it: a hard stop), meters
+    that turn "Approaching" at 80%, tokens per day and a per-feature
+    table of calls, tokens, errors and refusals; `/admin/usage` shows
+    the platform owner every company's use with a dollar estimate at
+    one flat rate (9 dollars per million tokens, `AI_COST_PER_MTOK`).
+    `ai_call_log` records feature, model and tokens per call, kept 90
+    days; it has no user and no cost.
+  - **Missing:** cost in dollars from a price per model (with cached
+    and batch prices); a budget in dollars; use per person; limits per
+    feature or per person; a warning before the hard stop and an email
+    or inbox notice at a threshold; months of history beyond 90 days;
+    CSV export.
+  - **OPEN (owner):** whether the dollar figure is ForgeAXI's provider
+    cost or the price the company pays ForgeAXI; whether limits per
+    person are wanted or per company is enough; who is told at the
+    threshold.
 
 - **BL-STAB-14 — Sweep the platform for older functionality that conflicts with the new.**
   📋 planned (owner, 2026-12-01); the inventory first, nothing removed.
