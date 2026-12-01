@@ -107,7 +107,7 @@ export async function buildCapabilityQuestions(input: {
     toolDescription: "Record the drafted capability questions, each with the requirement references it covers.",
     system: prompt.system,
     messages: prompt.messages,
-    maxTokens: 2500,
+    maxTokens: 4000,
     temperature: 0.2,
     cacheSystem: true,
   });
@@ -120,8 +120,16 @@ export async function buildCapabilityQuestions(input: {
     log.warn("[buildCapabilityQuestions]", "structured parse failed", {
       parseError: res.parseError,
       viaTool: res.viaTool,
+      truncated: !!res.truncated,
+      requirements: reqs.requirements.length,
     });
-    return { ok: false, error: "AI returned an unexpected format. Try again." };
+    // BL-STAB-13 — say which of the two it was; "try again" does not help when the answer ran out of room.
+    return {
+      ok: false,
+      error: res.truncated
+        ? "The AI's answer was cut off before it finished, so nothing was saved and no AI request was used. This has been logged; trying again is unlikely to help until it is fixed."
+        : "The AI's answer could not be read, so nothing was saved and no AI request was used. Try once more; if it happens again it has been logged for support.",
+    };
   }
 
   const knownRefs = new Set(reqs.requirements.map((r) => r.ref));

@@ -157,18 +157,29 @@ export const STANDING_QUESTIONS: ReadonlyArray<Omit<CapabilityQuestion, "refs" |
 ];
 
 /** What the model returns: drafted questions only (standing ones are added here). */
+/** How many requirement references one line keeps. */
+export const CAPABILITY_REFS_MAX = 12;
+const CAPABILITY_AREA_MAX = 40;
+
+/**
+ * BL-STAB-13 — what is accepted from the model is deliberately wider than
+ * what is kept. One line citing 13 requirements, a 41-character area or
+ * a 21st line used to fail the whole answer ("AI returned an unexpected
+ * format"), which a long solicitation produced every time (owner,
+ * 2026-12-01). `buildQuestionSet` trims each line to the limits instead.
+ */
 export const draftedQuestionSchema = z.object({
   questions: z
     .array(
       z.object({
-        text: z.string().min(8).max(CAPABILITY_QUESTION_TEXT_MAX),
-        refs: z.array(z.string().max(40)).max(12),
+        text: z.string().max(4_000),
+        refs: z.array(z.string().max(200)).max(300),
         kind: z.enum(["shall", "should", "may"]),
-        area: z.string().min(2).max(40),
+        area: z.string().max(200),
       }),
     )
     .min(1)
-    .max(CAPABILITY_DRAFTED_MAX),
+    .max(300),
 });
 export type DraftedQuestions = z.infer<typeof draftedQuestionSchema>;
 
@@ -185,15 +196,17 @@ export function buildQuestionSet(
   const seen = new Set<string>(standing.map((q) => normalise(q.text)));
   const out: CapabilityQuestion[] = [];
   for (const q of drafted) {
-    const key = normalise(q.text);
-    if (!key || seen.has(key)) continue;
+    const text = q.text.replace(/\s+/g, " ").trim().slice(0, CAPABILITY_QUESTION_TEXT_MAX);
+    const key = normalise(text);
+    // Too short to be a capability ("Yes?"), or said already.
+    if (text.length < 8 || !key || seen.has(key)) continue;
     seen.add(key);
     out.push({
       id: `q${out.length + 1}`,
-      text: q.text.trim(),
-      refs: q.refs.map((r) => r.trim()).filter((r) => r && knownRefs.has(r)),
+      text,
+      refs: [...new Set(q.refs.map((r) => r.trim()).filter((r) => r && knownRefs.has(r)))].slice(0, CAPABILITY_REFS_MAX),
       kind: q.kind,
-      area: q.area.trim() || "General",
+      area: q.area.replace(/\s+/g, " ").trim().slice(0, CAPABILITY_AREA_MAX).trim() || "General",
     });
     if (out.length >= CAPABILITY_DRAFTED_MAX) break;
   }

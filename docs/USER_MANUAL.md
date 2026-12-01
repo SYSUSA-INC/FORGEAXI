@@ -35,6 +35,7 @@ This manual covers what each role can do and where to find the trail ForgeAXI le
 
 A short tour of what arrived recently; each line points to the section that explains it.
 
+- **Capability: Build no longer fails on a long solicitation** — building the capability matrix used to stop with "AI returned an unexpected format" when the AI's answer was longer than expected; it now keeps the answer and trims it. If a build still fails, the message says whether the answer was cut off or could not be read, and no AI request is used.
 - **Scout: choose the agencies you want finds from** — under the Scout's search bar, **Focus agencies** lists the agencies your company sells to. Their notices rank higher, or, with **Leave them out**, the scout keeps SAM.gov notices from those agencies only (§5.2).
 - **Reports and AI output say ForgeAXI** — saved reports' footers, the Analysis Report's headings ("What ForgeAXI read") and the compliance crosswalk's footer carry the new name, and the AI is told it works inside ForgeAXI, so text it writes names the product correctly. Text the AI wrote before this change is not rewritten, so an older brief or report can still say FORGE in its own words.
 - **Sync from SAM.gov no longer erases what you typed** — when SAM.gov's answer lacks a field (phone, email, NAICS codes, a designation), the sync keeps what your profile already has and says which fields it did not receive, on **Settings** and on Getting started's **Pull from SAM.gov** (§4.2).
