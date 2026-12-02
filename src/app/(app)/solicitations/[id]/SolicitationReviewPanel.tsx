@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Panel } from "@/components/ui/Panel";
 import { StubModeBanner } from "@/components/ui/StubModeBanner";
+import { QuestionnaireList } from "@/components/solicitation/QuestionnaireList";
 import {
   runQuestionGeneratorAction,
   runSolicitationReviewAction,
@@ -31,15 +32,6 @@ const STATUS_TONE: Record<SolicitationReviewStatus | "none", string> = {
   failed: "border-rose/40 bg-rose/10 text-rose",
 };
 
-const CATEGORY_LABEL: Record<SolicitationQuestion["category"], string> = {
-  scope_ambiguity: "Scope ambiguity",
-  evaluation_criteria: "Evaluation criteria",
-  submission_logistics: "Submission logistics",
-  technical_constraints: "Technical constraints",
-  security_clearance: "Security / clearance",
-  subcontracting: "Subcontracting / set-aside",
-};
-
 type ReviewState = {
   status: SolicitationReviewStatus | "none";
   result: SolicitationReviewResult | null;
@@ -58,7 +50,7 @@ type QuestionState = {
 /**
  * BL-23 orchestrator panel — surfaces the three-button workflow on
  * a solicitation detail page (Initiate Review / Open the capability
- * matrix / Generate Questions) plus collapsible result sections for
+ * matrix / Generate questionnaire) plus collapsible result sections for
  * the review and the questions. BL-STAB-13f: the capability matrix is
  * the opportunity's one matrix on the Capability page; this panel
  * links to it and no longer scores or shows a matrix of its own.
@@ -151,8 +143,8 @@ export function SolicitationReviewPanel({
       <div className="flex flex-col gap-3">
         <p className="font-body text-[13px] leading-relaxed text-muted">
           Run a deep AI read of this solicitation. Once the review is
-          complete you can generate clarification questions for the
-          contracting officer. What the solicitation requires of a
+          complete you can generate the questionnaire: the clarification
+          questions to send to the contracting officer. What the solicitation requires of a
           bidder is answered on the opportunity&apos;s capability matrix.
         </p>
 
@@ -201,14 +193,14 @@ export function SolicitationReviewPanel({
                 ? "Run the document review first."
                 : questioning
                   ? "Running…"
-                  : "Generate clarification questions for the contracting officer."
+                  : "Draft the questionnaire: the clarification questions to send to the contracting officer."
             }
           >
             {questioning
               ? "Generating…"
               : questions
-                ? "Re-generate questions"
-                : "Generate questions"}
+                ? "Re-generate questionnaire"
+                : "Generate questionnaire"}
           </button>
         </div>
 
@@ -277,7 +269,7 @@ export function SolicitationReviewPanel({
 
           {questions ? (
             <Section
-              title="Clarification questions"
+              title="Questionnaire"
               eyebrow={`${questions.questions.length} questions${questions.stubbed ? " · stub mode" : ""}`}
               open={openSection === "questions"}
               onToggle={() =>
@@ -286,7 +278,7 @@ export function SolicitationReviewPanel({
                 )
               }
             >
-              <QuestionList questions={questions.questions} />
+              <QuestionnaireList questions={questions.questions} />
             </Section>
           ) : null}
         </div>
@@ -481,80 +473,6 @@ function ReviewView({ result }: { result: SolicitationReviewResult }) {
           ) : null}
         </div>
       )}
-    </div>
-  );
-}
-
-function QuestionList({ questions }: { questions: SolicitationQuestion[] }) {
-  // Group by category for readability.
-  const byCategory = useMemo(() => {
-    const groups = new Map<string, SolicitationQuestion[]>();
-    for (const q of questions) {
-      const list = groups.get(q.category) ?? [];
-      list.push(q);
-      groups.set(q.category, list);
-    }
-    return groups;
-  }, [questions]);
-
-  function copyAll() {
-    const text = questions
-      .map(
-        (q) =>
-          `[${CATEGORY_LABEL[q.category]}] ${q.sectionRef ? `(${q.sectionRef}) ` : ""}${q.text}`,
-      )
-      .join("\n\n");
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText(text);
-    }
-  }
-
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={copyAll}
-          className="aur-btn aur-btn-ghost"
-        >
-          Copy all
-        </button>
-      </div>
-
-      {Array.from(byCategory.entries()).map(([category, list]) => (
-        <div key={category}>
-          <div className="mb-1 font-mono text-[10px] uppercase tracking-label text-cobalt">
-            {CATEGORY_LABEL[category as SolicitationQuestion["category"]] ??
-              category}{" "}
-            · {list.length}
-          </div>
-          <ul className="flex flex-col">
-            {list.map((q) => (
-              <li
-                key={q.id}
-                className="border-t border-layer/10 py-2"
-              >
-                <div className="font-body text-[13px] leading-relaxed text-text">
-                  {q.text}
-                </div>
-                {q.rationale ? (
-                  <div className="mt-1 font-body text-[12px] leading-relaxed text-muted">
-                    <span className="font-mono text-[10px] uppercase tracking-widest text-subtle">
-                      Why:
-                    </span>{" "}
-                    {q.rationale}
-                  </div>
-                ) : null}
-                {q.sectionRef ? (
-                  <div className="mt-1 font-mono text-[10px] uppercase tracking-widest text-subtle">
-                    Source: {q.sectionRef}
-                  </div>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
     </div>
   );
 }

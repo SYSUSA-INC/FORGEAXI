@@ -169,7 +169,7 @@ export async function OpportunityDocsAndAIPanel({
         rows.length > 1 ? (
           <div className="font-mono text-[10px] uppercase tracking-widest text-muted">
             {reviewsComplete}/{rows.length} reviews ·{" "}
-            {questionsGenerated} question set
+            {questionsGenerated} questionnaire
             {questionsGenerated === 1 ? "" : "s"}
           </div>
         ) : null

@@ -696,7 +696,7 @@ export async function runQuestionGeneratorAction(
         createdByUserId: actor.id,
       })
       .returning({ id: solicitationQuestionSets.id });
-    if (!row) return { ok: false, error: "Could not save question set." };
+    if (!row) return { ok: false, error: "Could not save the questionnaire." };
     questionSetId = row.id;
   }
 
