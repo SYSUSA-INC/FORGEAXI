@@ -92,6 +92,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 
 | Entry | What it is | Waits on |
 |---|---|---|
+| BL-SCOUT-WHY | "Not for us" on a Scout find asks why, with a list of reasons, so Scout learns what the company wants (owner, 2026-12-02). Nothing built | The owner's confirmation, in session 33, of the answers relayed by session 32 (required; suggest; the list as proposed) |
 | BL-SCOUT-GWAC (I-7) | Task orders from the contract vehicles a company holds | The owner: which vehicles first, API or email, how a company records its vehicles |
 | FORGE II C-8, C-9, C-10 | Agreements, templates and e-signature with partners | Phase 8 |
 | FORGE II S-5 | Submission to a portal by FORGE | The owner recorded it for later |
@@ -164,6 +165,13 @@ Asked and not answered. A merge is not an answer.
     both". Recorded in the design (§5a): the screens stay separate and
     the build uses AI, run once. Still to confirm: which two screens
     "both" means, and whether the two keep the same name.
+25. **BL-SCOUT-WHY, the reasons for "Not for us":** the owner's
+    answer of 2026-12-02 ("1- required, 2 suggest, 3 list") reached
+    session 33 through session 32, not from the owner directly. Taken
+    as decided: a reason is required; after repeats Scout suggests a
+    settings change and never makes it by itself. To confirm: that
+    "3 list" means the proposed list of reasons unchanged (see the
+    entry). Asked 2026-12-02.
 24. **BL-EVAL-ORDER, expired opportunities "removed from the system
     after 2 weeks":** what removed means. Close it automatically as No
     bid with the reason "Expired" (it leaves Evaluate, stays under
@@ -4292,6 +4300,48 @@ and only what is public or offered through an official API.
 3. Which states and which enterprise portals first.
 4. Whether the customer-registered bid address (BL-SCOUT-INBOX) stays
    as it is beside this, or is retired once coverage is good.
+
+### BL-SCOUT-WHY — "Not for us" asks why, and Scout learns from it
+
+📋 planned (owner, 2026-12-02); nothing built. Recorded by session 33
+from two notes sent by session 32, which the owner wrote to after the
+handoff; session 33 did not hear these from the owner directly.
+
+- **Asked (owner, 2026-12-02, with a screenshot of Scout → Best
+  first):** "In our Scout screen, we have two options: 1. Add to
+  Pipeline 2. Not for Us. If a person selects Not for Us, we should ask
+  for the reason and maybe provide options so we can enhance the
+  platform's search capabilities based on customer preferences. So
+  compile a list of feedback options our platform AI and Scout will
+  need from the customer when they select #2 to enhance search
+  capabilities and improve what is captured. What do you think?"
+- **Proposed to the owner by session 32:** on "Not for us", one click
+  on a reason, with an optional one-line note.
+  - Reasons that teach Scout: not the kind of work we do; a product or
+    licence purchase, not services; NAICS code is not really ours;
+    set-aside we do not qualify for; agency or customer we do not
+    pursue; too large or too small for us; location or on-site
+    requirement; needs a clearance, certification or contract vehicle
+    we lack; incumbent too strong.
+  - Reasons about this one notice only, which must not teach Scout:
+    not enough time to respond; already known to us or a duplicate;
+    notice type not useful (an award notice, a cancellation); other,
+    with a short note.
+  - The reason goes into the audit entry (convention 16) and into the
+    nightly AI review as examples (a prompt change). The same reason
+    three times for the same code, agency or set-aside makes Scout
+    suggest a settings change.
+- **Answered (owner, 2026-12-02, to session 32):** "1- required, 2
+  suggest, 3 list". Certain: a reason is **required**; Scout
+  **suggests** a settings change and never applies one by itself.
+  Session 32's reading, told to the owner: "3 list" means the proposed
+  list, unchanged. Open owner decision 25 asks the owner to confirm it.
+- **Read from the code by session 32 (a search, not a full read):** a
+  dismissed find is stored with the status "dismissed" and used as a
+  learning example; no reason is stored today. So the build needs a
+  place for the reason and the note (a migration, additive and
+  idempotent) and a prompt version bump. To check before designing:
+  whether finds from other sources on the same page share the button.
 
 ### BL-SCOUT-PORTALS — Enterprise portals as Scout sources
 **Priority:** P1  ·  **Effort:** L  ·  **Status:** 🟡 the email route shipped as BL-SCOUT-INBOX (PR #460 to #462); the connectors to aggregators proposed below are dropped (owner, 2026-12-01: "they are competitors, not providers or partners"); ForgeAXI's own readers are BL-SCOUT-SOURCES
