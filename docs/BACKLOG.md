@@ -157,8 +157,11 @@ Asked and not answered. A merge is not an answer.
 20. **BL-COMPLIANCE-OPP:** the design's six questions
     (`docs/design/BL-COMPLIANCE-OPP.md` §5). The owner answered "2-B"
     (2026-12-02) to a question that had two parts (how the list is
-    built; what the old proposal screen is called): which part "B"
-    answers was asked the same day and is not yet known.
+    built; what the old proposal screen is called), then, the same
+    day: "I need separate screens, but AI runs once and populates
+    both". Recorded in the design (§5a): the screens stay separate and
+    the build uses AI, run once. Still to confirm: which two screens
+    "both" means, and whether the two keep the same name.
 22. **BL-NAV-DECIDE, the empty Decide page:** answered (owner,
     2026-12-02: "1 - A"): keep the rule. An opportunity is listed under
     Decide only when every row of its matrix has an answer.

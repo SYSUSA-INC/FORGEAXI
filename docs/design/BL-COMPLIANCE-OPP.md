@@ -162,6 +162,23 @@ database, so the migration can reach production before the merge.
   anything behind sign-in in a browser, unless the owner tries a
   preview.
 
+## 5a. The owner's answers so far (2026-12-02)
+
+- To question 1 and 2 together: "2-B", then "I need separate screens,
+  but AI runs once and populates both."
+- **Taken as decided:** the screens stay **separate** (nothing is
+  removed or merged), and the build **uses AI, run once** (not the free
+  build §2.2 recommends; §2.2 and §4 change accordingly before any
+  code: a Build spends AI requests from the plan, about one per 40
+  source statements, not measured on a real solicitation).
+- **Not yet clear, asked the same day:** which two screens "both"
+  means. Reading 1: the opportunity's compliance matrix and the
+  proposal's existing Compliance screen, so the proposal's screen is
+  filled from the same AI run when the proposal is created, with no
+  second run. Reading 2: the capability matrix and the compliance
+  matrix, so one Build on an opportunity fills the two matrices. Also
+  open: whether two screens keep the one name "Compliance".
+
 ## 5. Questions for the owner
 
 1. **Build without AI (recommended), or with it?** Without: free,
