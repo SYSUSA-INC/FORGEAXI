@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { Panel } from "@/components/ui/Panel";
-import { ResultHead, ResultRow, type ResultCall } from "@/components/scout/ResultRow";
+import { ResultHead, ResultRow, type ResultCall, issuedLabel } from "@/components/scout/ResultRow";
 import {
   defaultFindsFilter,
   filterFinds,
@@ -429,6 +429,7 @@ function FindRow({ candidate: c, decided, onDecided }: { candidate: ScoutCandida
       href={c.uiLink || null}
       meta={[c.agency, c.noticeType, c.setAside, c.naicsCode ? `NAICS ${c.naicsCode}` : ""].filter(Boolean).join(" · ")}
       source={c.source === "watchlist_award" ? "Watchlist" : c.source === "portal_email" ? "Portal email" : "SAM.gov"}
+      issued={issuedLabel(c.postedAt)}
       due={due}
       dueSoon={c.daysToDue !== null && c.daysToDue < 5}
       fit={c.fitScore}
