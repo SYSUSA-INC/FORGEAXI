@@ -94,8 +94,8 @@
       "sha256": "33c8a6d044315434e01a0ff946335e5918ab78bf8ca62f7cc65cb84564724707"
     },
     "opportunity_triage": {
-      "version": "2026-12-01.1",
-      "sha256": "0565ab46044ad1c0eef739ac49d5b18b8d66eb0075605d667ecd2f71a17b6d9d"
+      "version": "2026-12-02.1",
+      "sha256": "8e455cc3251d477e390945cede9b512cf55f74a13065c7cb4cd949d2529dafec"
     },
     "partner_rank": {
       "version": "2026-12-01.1",

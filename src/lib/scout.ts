@@ -106,6 +106,7 @@ import {
 } from "@/lib/samgov-match";
 import { DESCRIPTION_READS, findSamOpportunities } from "@/lib/samgov-search";
 import { scoutSourceFields } from "@/lib/opportunity-source";
+import { checkDismissReason, scoutDismissReason, scoutReasonGroup } from "@/lib/scout-reasons";
 import {
   awardExpiresWithin,
   DEFAULT_SCOUT_PROFILE,
@@ -128,6 +129,7 @@ import {
   staleReason,
   summarizeScoutTrack,
   SCOUT_FOUND_CAP,
+  type LearningExamples,
   type NoticeDisposition,
   type ScoutCandidateView,
   type ScoutDecision,
@@ -1191,7 +1193,7 @@ async function loadLearnExamples(organizationId: string): Promise<{ examples: Le
   const enabled = profile?.enabled ?? true;
   const [finds, opps, decisions, outcomes] = await Promise.all([
     db
-      .select({ id: scoutCandidates.id, title: scoutCandidates.title, agency: scoutCandidates.agency, description: scoutCandidates.description, status: scoutCandidates.status, opportunityId: scoutCandidates.opportunityId, at: scoutCandidates.decidedAt })
+      .select({ id: scoutCandidates.id, title: scoutCandidates.title, agency: scoutCandidates.agency, description: scoutCandidates.description, status: scoutCandidates.status, reason: scoutCandidates.dismissReason, opportunityId: scoutCandidates.opportunityId, at: scoutCandidates.decidedAt })
       .from(scoutCandidates)
       .where(and(eq(scoutCandidates.organizationId, organizationId), inArray(scoutCandidates.status, ["imported", "dismissed"])))
       .orderBy(desc(scoutCandidates.decidedAt))
@@ -1311,7 +1313,7 @@ function buildSnapshot(
   row: ScoutCandidate,
   flag: RecompeteFlag | null,
   customer: CustomerCounts | null,
-  history: { imported: string[]; dismissed: string[] },
+  history: LearningExamples,
   track: ScoutTrack,
   now: Date,
 ): ScoutTriageSnapshot {
@@ -1352,22 +1354,25 @@ function buildSnapshot(
       ? { title: flag.title, outcome: flag.outcome, awardedTo: flag.awardedTo, lessons: flag.lessons.slice(0, 400) }
       : null,
     customer,
-    history: { imported: history.imported, dismissed: history.dismissed, track: { n: track.n, accuracy: track.accuracy } },
+    history: { imported: history.imported, dismissed: history.dismissed, fitButNotNow: history.fitButNotNow, track: { n: track.n, accuracy: track.accuracy } },
   };
 }
 
-async function learningHistory(organizationId: string): Promise<{ imported: string[]; dismissed: string[] }> {
+async function learningHistory(organizationId: string): Promise<LearningExamples> {
   const rows = await db
     .select({
       title: scoutCandidates.title,
       agency: scoutCandidates.agency,
       status: scoutCandidates.status,
       recommendation: scoutCandidates.recommendation,
+      dismissReason: scoutCandidates.dismissReason,
+      dismissNote: scoutCandidates.dismissNote,
     })
     .from(scoutCandidates)
     .where(and(eq(scoutCandidates.organizationId, organizationId), ne(scoutCandidates.status, "new")))
     .orderBy(desc(scoutCandidates.decidedAt))
-    .limit(12);
+    // BL-SCOUT-WHY — three lists of up to six now, and finds set aside for a reason about the notice alone are left out.
+    .limit(24);
   return learningExamples(rows);
 }
 
@@ -1692,6 +1697,8 @@ function toView(row: ScoutCandidate, now: Date): ScoutCandidateView {
     nextActions: row.nextActions ?? [],
     stubbed: row.stubbed,
     grade: row.grade === "correct" || row.grade === "wrong" || row.grade === "inconclusive" ? row.grade : null,
+    dismissReason: row.dismissReason,
+    dismissNote: row.dismissNote,
     decidedAt: row.decidedAt ? row.decidedAt.toISOString() : null,
     opportunityId: row.opportunityId,
     createdAt: row.createdAt.toISOString(),
@@ -1762,14 +1769,26 @@ function stageFor(noticeType: string): "identified" | "sources_sought" {
 /**
  * A person imports (the candidate becomes an opportunity) or dismisses
  * a new candidate. The decision grades the scout's call.
+ *
+ * BL-SCOUT-WHY — setting a find aside needs a reason (and takes a short
+ * note); both are stored on the find and in the audit entry.
  */
 export async function decideScoutCandidate(input: {
   organizationId: string;
   candidateId: string;
   decision: ScoutDecision;
+  /** Required with "dismissed": a key of SCOUT_DISMISS_REASONS. */
+  reason?: string;
+  note?: string;
   actor: Actor;
 }): Promise<ScoutDecideResult> {
   const { organizationId } = input;
+  let why: { reason: string; note: string } | null = null;
+  if (input.decision === "dismissed") {
+    const checked = checkDismissReason(input.reason, input.note);
+    if (!checked.ok) return { ok: false, error: checked.error };
+    why = { reason: checked.reason, note: checked.note };
+  }
   const [c] = await db
     .select()
     .from(scoutCandidates)
@@ -1784,7 +1803,7 @@ export async function decideScoutCandidate(input: {
   if (!c) return { ok: false, error: "Candidate not found, or already decided." };
 
   const recommendation = isScoutRecommendation(c.recommendation) ? c.recommendation : null;
-  const grade = gradeTriage(recommendation, input.decision);
+  const grade = gradeTriage(recommendation, input.decision, why?.reason ?? null);
   const now = new Date();
   let opportunityId: string | null = null;
 
@@ -1839,7 +1858,7 @@ export async function decideScoutCandidate(input: {
     }
   }
 
-  const decided = { status: input.decision, grade, decidedByUserId: input.actor.userId, decidedAt: now, opportunityId, updatedAt: now };
+  const decided = { status: input.decision, grade, dismissReason: why?.reason ?? null, dismissNote: why?.note ?? "", decidedByUserId: input.actor.userId, decidedAt: now, opportunityId, updatedAt: now };
   const updated = await db
     .update(scoutCandidates)
     .set(decided)
@@ -1861,6 +1880,8 @@ export async function decideScoutCandidate(input: {
       grade,
       fitScore: c.fitScore,
       opportunityId,
+      // Convention 16 — what the person gave when asked why, with the step it covered.
+      ...(why ? { step: "scout.not_for_us", reason: why.reason, reasonLabel: scoutDismissReason(why.reason)?.label ?? "", reasonGroup: scoutReasonGroup(why.reason), note: why.note } : {}),
     },
   });
   return { ok: true, status: input.decision, opportunityId };

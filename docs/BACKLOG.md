@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-02, `main` at `cf29428`, through PR #546, plus the owner's answers of 2026-12-02 (PR #547, records only).** Checked
+**As of 2026-12-02, `main` at `209b366`, through PR #547, plus BL-SCOUT-WHY part 1 (PR #548).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -93,7 +93,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | Entry | What it is | Waits on |
 |---|---|---|
 | BL-SCOUT-ALIGN | Scout asks the company what it pursues (a pursuit profile) and reads a notice's attachments, so a find is tied to the business and not to a code, a set-aside or one keyword (owner, 2026-12-02). Nothing built | The owner's choice of what the profile asks, and whether Scout reads attachments before a find is added (a cost) |
-| BL-SCOUT-WHY | "Not for us" on a Scout find asks why, with a list of reasons, so Scout learns what the company wants (owner, 2026-12-02). Approved 2026-12-02: a reason is required, Scout suggests and never changes settings itself, the list as proposed plus "a good fit, but not now" reasons. Nothing built | Nothing: next to build |
+| BL-SCOUT-WHY | "Not for us" on a Scout find asks why, with a list of reasons, so Scout learns what the company wants (owner, 2026-12-02). Approved 2026-12-02: a reason is required, Scout suggests and never changes settings itself, the list as proposed plus "a good fit, but not now" reasons. Part 1 built (PR #548): the reason is asked, required, stored, audited and read by both of Scout's learning paths. Left: part 2, Scout suggesting a settings change after the same reason repeats | Part 2: nothing, next to build. The owner may still change the two choices named in the entry |
 | BL-SCOUT-GWAC (I-7) | Task orders from the contract vehicles a company holds | The owner: which vehicles first, API or email, how a company records its vehicles |
 | FORGE II C-8, C-9, C-10 | Agreements, templates and e-signature with partners | Phase 8 |
 | FORGE II S-5 | Submission to a portal by FORGE | The owner recorded it for later |
@@ -2428,6 +2428,19 @@ mind. Bandage will come off but a true fix will stay."
     (Deliver, `src/lib/deliver-pipeline.ts`); the AI cost of a build.
 
 - **BL-EVAL-ORDER — The Evaluate list: "Expired", questions first, and expired opportunities removed after two weeks.**
+  - **Added (owner, 2026-12-02, session 34, with a screenshot of the
+    Opportunities list, Stage 2 · Evaluated, two rows with due dates
+    of 11/11/2026 and 10/9/2026 highlighted):** "These ones should be
+    purged from the list; maybe create a section for Expired. As soon
+    as dates have passed, it moves to expired unless there was an
+    amendment that changed the date or the customer changed the date."
+    Recorded, not built. Session 34's reading, to confirm with the
+    owner before building: an opportunity whose response date has
+    passed leaves its stage's list and count and is shown in an
+    **Expired** section; if the date is moved to the future (an
+    amendment, or an edit) it returns to its stage by itself; nothing
+    is deleted by this. Which stages it covers, and how it meets the
+    two-week deletion (open owner decision 24), are asked.
   🟡 asked (owner, 2026-12-02, with a screenshot of Pipeline →
   Evaluate after PR #542: nine rows, seven "past due"); part 1 built
   (PR #544), the removal waits on the owner (open owner decision 24).
@@ -4386,9 +4399,67 @@ and only what is public or offered through an official API.
 
 ### BL-SCOUT-WHY — "Not for us" asks why, and Scout learns from it
 
-📋 planned (owner, 2026-12-02); nothing built. Recorded by session 33
-from two notes sent by session 32, which the owner wrote to after the
-handoff; session 33 did not hear these from the owner directly.
+🟡 part 1 built (PR #548); part 2, the suggestions after repeats, not
+started. Asked by the owner 2026-12-02; first recorded by session 33
+from two notes sent by session 32, then confirmed by the owner to
+session 33 (below).
+
+- **Part 1, built (PR #548). Design note.**
+  - **On screen:** **Not for us** opens the reasons under the find;
+    one reason is required, a note of up to 200 characters is optional
+    ("Other" needs one), then **Set aside**; **Cancel** leaves the find
+    waiting. The reason and note show under **Recently decided**.
+    The one button is on every Scout find; finds on the other source
+    tabs (SAM.gov search, a pasted RFQ) have no "Not for us" and are
+    unchanged. There is still no undo of a set-aside.
+  - **Three groups** (one list, `src/lib/scout-reasons.ts`): *Not a
+    fit* (the nine proposed reasons); *A good fit, but not now* (no
+    bandwidth: too much workload; not enough time to respond; other
+    pursuits come first); *About this notice only* (already known or a
+    duplicate; notice type not useful; other).
+  - **Two choices made by session 34 and told to the owner
+    2026-12-02, for the owner to change if wrong:** "Not enough time
+    to respond" moved from the one-notice group into "a good fit, but
+    not now", as session 33 proposed; and "Other pursuits come first
+    right now" was added to that group under the owner's "etc.".
+  - **Stored:** `scout_candidate.dismiss_reason` and `dismiss_note`
+    (migration 0185, additive and idempotent). Audited in
+    `scout.candidate.dismiss` with the step, the reason, its group and
+    the note (convention 16).
+  - **What Scout learns.** The learned fit adjustment weighs a
+    set-aside find by its reason: about the work (not our work, a
+    product purchase, NAICS) −0.6, as before; agency, size, a missing
+    qualification, incumbent −0.3; set-aside, location −0.15 (the
+    adjustment compares the text of finds, so a reason that is not
+    about the work says little; the same scale as No-Go reasons); "a
+    good fit, but not now" +0.2, the same as a find added to the
+    pipeline; a one-notice reason is not an example. The nightly AI
+    review sees the reason on each dismissed line, a separate list of
+    good-fit finds it is told to count as wanted work, and no
+    one-notice finds (prompt `opportunity_triage` 2026-12-02.1). The
+    grade of Scout's call follows: a good-fit set-aside agrees with a
+    Pursue; a one-notice reason grades nothing.
+  - **Cost:** no new AI requests, no new SAM.gov requests; the nightly
+    review's prompt grows by a few lines.
+  - **Finds set aside before this** have no reason and count exactly
+    as they did.
+  - **Tested:** unit and database tests (reason required and checked,
+    stored, audited, each group's effect on both learning paths and on
+    the grade); the picker rendered with sample finds, light and dark,
+    screenshots sent to the owner. **Not tested:** on a real Scout
+    list behind sign-in; a real nightly AI review.
+- **Part 2, not started:** after the same reason three times for the
+  same code, agency or set-aside, Scout suggests a settings change and
+  never makes it itself.
+- **Asked in passing (owner, 2026-12-02, session 34):** "in the Scout
+  screen, when I click on an opportunity to 'Add to Pipeline,' it
+  disappears from the screen. My question is: where does it go?"
+  Answered in chat from the code: it becomes an opportunity under
+  Pipeline → Evaluate; the Scout list shows only finds still waiting;
+  a strip above the finds links to it until the page is reloaded, and
+  "Recently decided" below lists it with a link. Nothing changed. If
+  the owner finds this unclear on screen, a lasting "Added" view is a
+  small follow-up.
 
 - **Asked (owner, 2026-12-02, with a screenshot of Scout → Best
   first):** "In our Scout screen, we have two options: 1. Add to

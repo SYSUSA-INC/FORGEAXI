@@ -54,7 +54,7 @@ export const PROMPT_VERSIONS: Record<PromptedFeature, string> = {
   plan_charter_draft: "2026-12-01.1",
   review_preflight: "2026-12-01.1",
   proposal_bootstrap: "2026-12-01.1",
-  opportunity_triage: "2026-12-01.1",
+  opportunity_triage: "2026-12-02.1",
   brain_answer: "2026-12-01.1",
   onboarding_assist: "2026-12-01.1",
   graphics_suggest: "2026-12-01.1",

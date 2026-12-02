@@ -201,6 +201,21 @@ describe("gradeTriage", () => {
     expect(gradeTriage("watch", "imported")).toBe("inconclusive");
     expect(gradeTriage(null, "dismissed")).toBe("inconclusive");
   });
+
+  it("BL-SCOUT-WHY: the reason for setting a find aside changes the grade", () => {
+    // A fit reason, and no reason (a find set aside before reasons existed), grade as before.
+    expect(gradeTriage("pursue", "dismissed", "not_our_work")).toBe("wrong");
+    expect(gradeTriage("skip", "dismissed", "set_aside")).toBe("correct");
+    expect(gradeTriage("pursue", "dismissed", null)).toBe("wrong");
+    // "A good fit, but not now" agrees with a pursue and refutes a skip.
+    expect(gradeTriage("pursue", "dismissed", "no_bandwidth")).toBe("correct");
+    expect(gradeTriage("skip", "dismissed", "no_time")).toBe("wrong");
+    // A reason about the one notice says nothing about the call.
+    expect(gradeTriage("pursue", "dismissed", "duplicate")).toBe("inconclusive");
+    expect(gradeTriage("skip", "dismissed", "other")).toBe("inconclusive");
+    // A reason never changes what an import says.
+    expect(gradeTriage("pursue", "imported", "no_bandwidth")).toBe("correct");
+  });
 });
 
 describe("summarizeScoutTrack", () => {
@@ -229,8 +244,25 @@ describe("learningExamples", () => {
     expect(learningExamples(rows, 1)).toEqual({
       imported: ["A — DOE (scout said pursue)"],
       dismissed: ["B"],
+      fitButNotNow: [],
     });
     expect(learningExamples(rows).dismissed).toEqual(["B", "D — VA (scout said skip)"]);
+  });
+
+  it("BL-SCOUT-WHY: carries the reason, keeps a good fit apart and leaves out reasons about the one notice", () => {
+    const out = learningExamples([
+      { title: "Laptops", agency: "GSA", status: "dismissed", recommendation: "watch", dismissReason: "product_purchase", dismissNote: " hardware only " },
+      { title: "Zero trust", agency: "DHS", status: "dismissed", recommendation: "pursue", dismissReason: "no_bandwidth", dismissNote: "" },
+      { title: "Seen twice", agency: "VA", status: "dismissed", recommendation: null, dismissReason: "duplicate", dismissNote: "" },
+      { title: "Odd one", agency: "VA", status: "dismissed", recommendation: null, dismissReason: "other", dismissNote: "wrong link" },
+      { title: "Old", agency: "", status: "dismissed", recommendation: null, dismissReason: null },
+      { title: "Unknown key", agency: "", status: "dismissed", recommendation: null, dismissReason: "no_such_reason" },
+      { title: "Added", agency: "DOE", status: "imported", recommendation: null, dismissReason: "no_bandwidth" },
+    ]);
+    expect(out.dismissed).toEqual(["Laptops — GSA (scout said watch) — reason given: A product or licence purchase, not services: hardware only", "Old", "Unknown key"]);
+    expect(out.fitButNotNow).toEqual(["Zero trust — DHS (scout said pursue) — reason given: No bandwidth: too much workload right now"]);
+    expect(out.imported).toEqual(["Added — DOE"]);
+    expect(JSON.stringify(out)).not.toMatch(/Seen twice|Odd one/);
   });
 });
 

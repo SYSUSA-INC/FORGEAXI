@@ -5,6 +5,7 @@
  * the next prompt is shown, and the expiring-award window. Unit-tested.
  */
 import { setAsideEligibility, type SocioEconomic } from "@/lib/pwin-model";
+import { scoutDismissReason, scoutReasonGroup } from "@/lib/scout-reasons";
 import { hasKeyword, matchNotice, matchStored, mentionsExcluded, parseKeyword, plainText, type DescriptionState, type KeywordQuery, type KeywordSearchCounts } from "@/lib/samgov-match";
 
 export type ScoutRecommendation = "pursue" | "watch" | "skip";
@@ -45,6 +46,9 @@ export type ScoutCandidateView = {
   nextActions: string[];
   stubbed: boolean;
   grade: ScoutGrade | null;
+  /** BL-SCOUT-WHY — why it was set aside; null when added, or set aside before reasons existed. */
+  dismissReason: string | null;
+  dismissNote: string;
   decidedAt: string | null;
   opportunityId: string | null;
   createdAt: string;
@@ -437,13 +441,22 @@ export function scoutFit(c: FitInput, ctx: FitContext): FitResult {
  * The human decision grades the model's triage: importing confirms a
  * "pursue" and refutes a "skip"; dismissing does the reverse. "Watch" and
  * an untriaged candidate are never right or wrong.
+ *
+ * BL-SCOUT-WHY — the reason for setting a find aside changes what it says
+ * about the scout's call. "A good fit, but not now" agrees with a pursue
+ * (the work did suit the company) and refutes a skip; a reason about the
+ * one notice (a duplicate, a notice type) says nothing either way.
  */
 export function gradeTriage(
   recommendation: ScoutRecommendation | null,
   decision: ScoutDecision,
+  dismissReason: string | null = null,
 ): ScoutGrade {
-  if (recommendation === "pursue") return decision === "imported" ? "correct" : "wrong";
-  if (recommendation === "skip") return decision === "dismissed" ? "correct" : "wrong";
+  const group = decision === "dismissed" ? scoutReasonGroup(dismissReason) : null;
+  if (group === "notice") return "inconclusive";
+  const tookIt = decision === "imported" || group === "fit_not_now";
+  if (recommendation === "pursue") return tookIt ? "correct" : "wrong";
+  if (recommendation === "skip") return tookIt ? "wrong" : "correct";
   return "inconclusive";
 }
 
@@ -485,22 +498,32 @@ export function summarizeScoutTrack(rows: { status: string; grade: string | null
   return t;
 }
 
-export type LearningExamples = { imported: string[]; dismissed: string[] };
+export type LearningExamples = { imported: string[]; dismissed: string[]; fitButNotNow: string[] };
 
 /**
  * What this team did with earlier finds, one line each, newest first —
  * the next night's prompt learns the team's taste from them.
+ *
+ * BL-SCOUT-WHY — a find set aside with a reason carries it. One set aside
+ * as "a good fit, but not now" goes in its own list (the work suited the
+ * company), and one set aside for a reason about the notice alone (a
+ * duplicate, a notice type, "other") is left out: it says nothing about
+ * taste. A find set aside before reasons existed stays in `dismissed`.
  */
 export function learningExamples(
-  rows: { title: string; agency: string; status: string; recommendation: string | null }[],
+  rows: { title: string; agency: string; status: string; recommendation: string | null; dismissReason?: string | null; dismissNote?: string | null }[],
   max = 6,
 ): LearningExamples {
-  const out: LearningExamples = { imported: [], dismissed: [] };
+  const out: LearningExamples = { imported: [], dismissed: [], fitButNotNow: [] };
   for (const r of rows) {
-    const bucket = r.status === "imported" ? out.imported : r.status === "dismissed" ? out.dismissed : null;
+    const reason = r.status === "dismissed" ? scoutDismissReason(r.dismissReason) : null;
+    if (reason?.group === "notice") continue;
+    const bucket = r.status === "imported" ? out.imported : r.status !== "dismissed" ? null : reason?.group === "fit_not_now" ? out.fitButNotNow : out.dismissed;
     if (!bucket || bucket.length >= max) continue;
     const said = isScoutRecommendation(r.recommendation) ? ` (scout said ${r.recommendation})` : "";
-    bucket.push(`${r.title.trim().slice(0, 120)}${r.agency ? ` — ${r.agency.trim().slice(0, 80)}` : ""}${said}`);
+    const note = reason && r.dismissNote?.trim() ? `: ${r.dismissNote.trim().slice(0, 120)}` : "";
+    const why = reason ? ` — reason given: ${reason.label}${note}` : "";
+    bucket.push(`${r.title.trim().slice(0, 120)}${r.agency ? ` — ${r.agency.trim().slice(0, 80)}` : ""}${said}${why}`);
   }
   return out;
 }

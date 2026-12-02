@@ -24,6 +24,7 @@ import {
   type ScoutRunView,
   type ScoutTrack,
 } from "@/lib/scout-logic";
+import { SCOUT_DISMISS_REASONS, SCOUT_NOTE_MAX, SCOUT_REASON_GROUPS, scoutDismissReason } from "@/lib/scout-reasons";
 import { decideScoutCandidateAction, resetScoutLearningAction, runScoutNowAction, saveScoutProfileAction, setScoutLearningAction } from "./actions";
 
 /**
@@ -85,6 +86,12 @@ export function ScoutClient({
                 ) : (
                   <span className="min-w-0 truncate font-display text-[13px] text-text">{c.title}</span>
                 )}
+                {c.status === "dismissed" && scoutDismissReason(c.dismissReason) ? (
+                  <span className="min-w-0 truncate font-body text-[12px] text-muted" title={c.dismissNote || undefined}>
+                    {scoutDismissReason(c.dismissReason)!.label}
+                    {c.dismissNote ? `: ${c.dismissNote}` : ""}
+                  </span>
+                ) : null}
                 <span className="ml-auto shrink-0 font-mono text-[10px] uppercase tracking-widest text-muted">
                   {c.recommendation ? `scout said ${SCOUT_RECOMMENDATION_LABELS[c.recommendation]}` : "not reviewed"} · fit {c.fitScore}
                 </span>
@@ -407,12 +414,15 @@ function FindRow({ candidate: c, onDecided }: { candidate: ScoutCandidateView; o
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ status: ScoutDecision; opportunityId: string | null } | null>(null);
+  // BL-SCOUT-WHY — "Not for us" opens the reasons; the find is set aside only once one is chosen.
+  const [asking, setAsking] = useState(false);
 
-  function decide(decision: ScoutDecision) {
+  function decide(decision: ScoutDecision, why?: { reason: string; note: string }) {
     setError(null);
     startTransition(async () => {
-      const res = await decideScoutCandidateAction(c.id, decision);
+      const res = await decideScoutCandidateAction(c.id, decision, why);
       if (!res.ok) return setError(res.error);
+      setAsking(false);
       setDone({ status: res.status, opportunityId: res.opportunityId });
       onDecided?.({ status: res.status, opportunityId: res.opportunityId });
       router.refresh();
@@ -469,14 +479,72 @@ function FindRow({ candidate: c, onDecided }: { candidate: ScoutCandidateView; o
             <button type="button" className="aur-btn aur-btn-primary" disabled={pending} onClick={() => decide("imported")}>
               {pending ? "…" : "Add to pipeline"}
             </button>
-            <button type="button" className="aur-btn aur-btn-ghost" disabled={pending} onClick={() => decide("dismissed")}>
+            <button type="button" className="aur-btn aur-btn-ghost" disabled={pending} aria-expanded={asking} onClick={() => setAsking((v) => !v)}>
               Not for us
             </button>
-            {error ? <span className="font-mono text-[11px] text-rose-300">{error}</span> : null}
+            {error && !asking ? <span className="font-mono text-[11px] text-red">{error}</span> : null}
           </>
         )
       }
+      below={asking && !done ? <NotForUsReason title={c.title} pending={pending} error={error} onCancel={() => setAsking(false)} onConfirm={(why) => decide("dismissed", why)} /> : null}
     />
+  );
+}
+
+/**
+ * BL-SCOUT-WHY — the reason asked when a find is set aside: one click on a
+ * reason, an optional one-line note (needed for "Other"), then Set aside.
+ */
+function NotForUsReason({ title, pending, error, onCancel, onConfirm }: { title: string; pending: boolean; error: string | null; onCancel: () => void; onConfirm: (why: { reason: string; note: string }) => void }) {
+  const [reason, setReason] = useState("");
+  const [note, setNote] = useState("");
+  const needsNote = reason === "other" && !note.trim();
+  return (
+    <form
+      aria-label={`Why ${title} is not for us`}
+      className="rounded-md border border-layer/15 bg-paper px-3 py-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (reason && !needsNote) onConfirm({ reason, note: note.trim() });
+      }}
+    >
+      <p className="font-display text-[13px] text-text">Why is this one not for us?</p>
+      <p className="mt-0.5 font-body text-[12px] leading-relaxed text-muted">Pick the closest reason. Scout uses it to choose what it shows you next; it never changes your settings by itself.</p>
+      <div className="mt-2 grid gap-3 md:grid-cols-3">
+        {SCOUT_REASON_GROUPS.map((g) => (
+          <fieldset key={g.key} className="min-w-0">
+            <legend className="font-mono text-[10px] uppercase tracking-label text-text">{g.title}</legend>
+            <p className="mb-1 font-body text-[11px] text-muted">{g.hint}</p>
+            <div className="flex flex-col gap-1">
+              {SCOUT_DISMISS_REASONS.filter((r) => r.group === g.key).map((r) => (
+                <label key={r.key} className={`flex cursor-pointer items-start gap-2 rounded border px-2 py-1 font-body text-[12px] leading-snug text-text ${reason === r.key ? "border-cobalt bg-cobalt/10" : "border-layer/10 hover:border-layer/30"}`}>
+                  <input type="radio" name="scout-reason" className="mt-0.5" value={r.key} checked={reason === r.key} onChange={() => setReason(r.key)} />
+                  <span>{r.label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ))}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <input
+          type="text"
+          className="aur-input min-w-0 flex-1"
+          aria-label="A note on why (optional)"
+          placeholder={reason === "other" ? "Say why in a few words" : "A note, if it helps (optional)"}
+          maxLength={SCOUT_NOTE_MAX}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+        <button type="submit" className="aur-btn aur-btn-primary" disabled={pending || !reason || needsNote}>
+          {pending ? "…" : "Set aside"}
+        </button>
+        <button type="button" className="aur-btn aur-btn-ghost" disabled={pending} onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+      {error ? <p role="alert" className="mt-2 font-mono text-[11px] text-red">{error}</p> : !reason ? <p className="mt-2 font-mono text-[11px] text-muted">A reason is needed to set a find aside.</p> : needsNote ? <p className="mt-2 font-mono text-[11px] text-muted">“Other” needs a few words.</p> : null}
+    </form>
   );
 }
 

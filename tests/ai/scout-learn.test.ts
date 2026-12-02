@@ -65,6 +65,30 @@ describe("buildLearningExamples — weights by how far it got", () => {
     expect(weightOf({ opportunities: [opp("a", "identified")], finds: [{ id: "f", title: "t", agency: "", description: "d", status: "imported", opportunityId: "a", at: null }] })).toBe(WEIGHTS.imported);
   });
 
+  it("BL-SCOUT-WHY: the reason decides what a set-aside find teaches", () => {
+    const find = (id: string, reason: string | null) => ({ id, title: `Find ${id}`, agency: "GSA", description: "Some services", status: "dismissed" as const, reason, opportunityId: null, at: D("2026-10-03") });
+    const out = buildLearningExamples({
+      finds: [find("scope", "not_our_work"), find("setaside", "set_aside"), find("busy", "no_bandwidth"), find("late", "no_time"), find("dup", "duplicate"), find("other", "other"), find("old", null), find("unknown", "no_such_reason")],
+      opportunities: [],
+      decisions: [],
+      outcomes: [],
+      resetAt: null,
+    });
+    const w = (id: string) => out.find((e) => e.key === `find:${id}`)?.weight;
+    expect(w("scope")).toBe(-0.6);
+    expect(w("setaside")).toBe(-0.15);
+    // A good fit, but not now: counts FOR similar finds, as much as an import does.
+    expect(w("busy")).toBe(WEIGHTS.imported);
+    expect(w("late")).toBeGreaterThan(0);
+    expect(out.find((e) => e.key === "find:busy")!.why).toBe("which you said was a good fit, but not now");
+    // About the one notice: not an example at all.
+    expect(w("dup")).toBeUndefined();
+    expect(w("other")).toBeUndefined();
+    // No reason on record, or a key this version doesn't know: as before.
+    expect(w("old")).toBe(WEIGHTS.dismissed);
+    expect(w("unknown")).toBe(WEIGHTS.dismissed);
+  });
+
   it("a dismissed find is negative; an import is read through its opportunity, not twice", () => {
     const out = buildLearningExamples({
       ...empty,
