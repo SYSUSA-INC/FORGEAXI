@@ -50,6 +50,8 @@ export type AiCallRecord = {
   parseError?: string | null;
   /** BL-STAB-9 — the provider's stop reason ("end_turn", "tool_use", "max_tokens", "length"…). */
   stopReason?: string | null;
+  /** BL-AI-COST — who made the call; null for scheduled work. */
+  userId?: string | null;
 };
 
 const ERROR_CAP = 500;
@@ -78,6 +80,7 @@ export async function recordAiCall(rec: AiCallRecord): Promise<void> {
       cacheSystem: rec.cacheSystem ?? false,
       hasDocuments: rec.hasDocuments ?? false,
       viaTool: rec.viaTool ?? false,
+      userId: rec.userId ?? null,
       batched: rec.batched ?? false,
       parseOk: rec.parseOk ?? null,
       parseError: rec.parseError ? rec.parseError.slice(0, ERROR_CAP) : null,
@@ -198,4 +201,42 @@ export async function pruneAiCallLogs(
     .where(lt(aiCallLogs.createdAt, cutoff))
     .returning({ id: aiCallLogs.id });
   return { rowsDeleted: deleted.length, retentionDays };
+}
+
+/**
+ * BL-AI-COST — provider cost since `since`, priced per model
+ * (`src/lib/ai-pricing.ts`), keyed by feature or by organization.
+ * `unpricedTokens` counts tokens of models not in the price table, which
+ * are priced at the flat blended rate. Cross-tenant: for the platform
+ * owner's usage page.
+ */
+export async function getAiCostBreakdown(
+  since: Date,
+  by: "feature" | "organization",
+): Promise<Map<string, { usd: number; unpricedTokens: number }>> {
+  const { callCostUsd } = await import("@/lib/ai-pricing");
+  const key = by === "feature" ? aiCallLogs.feature : aiCallLogs.organizationId;
+  const rows = await db
+    .select({
+      key,
+      model: aiCallLogs.model,
+      batched: aiCallLogs.batched,
+      inputTokens: sql<string>`coalesce(sum(${aiCallLogs.inputTokens}), 0)`,
+      outputTokens: sql<string>`coalesce(sum(${aiCallLogs.outputTokens}), 0)`,
+      cacheReadTokens: sql<string>`coalesce(sum(${aiCallLogs.cacheReadTokens}), 0)`,
+      cacheWriteTokens: sql<string>`coalesce(sum(${aiCallLogs.cacheWriteTokens}), 0)`,
+    })
+    .from(aiCallLogs)
+    .where(gte(aiCallLogs.createdAt, since))
+    .groupBy(key, aiCallLogs.model, aiCallLogs.batched);
+  const out = new Map<string, { usd: number; unpricedTokens: number }>();
+  for (const r of rows) {
+    const t = { model: r.model, batched: r.batched, inputTokens: Number(r.inputTokens), outputTokens: Number(r.outputTokens), cacheReadTokens: Number(r.cacheReadTokens), cacheWriteTokens: Number(r.cacheWriteTokens) };
+    const c = callCostUsd(t);
+    const cur = out.get(String(r.key)) ?? { usd: 0, unpricedTokens: 0 };
+    cur.usd += c.usd;
+    if (!c.priced) cur.unpricedTokens += t.inputTokens + t.outputTokens;
+    out.set(String(r.key), cur);
+  }
+  return out;
 }
