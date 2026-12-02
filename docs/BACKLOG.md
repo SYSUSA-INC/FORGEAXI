@@ -92,6 +92,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 
 | Entry | What it is | Waits on |
 |---|---|---|
+| BL-SCOUT-ALIGN | Scout asks the company what it pursues (a pursuit profile) and reads a notice's attachments, so a find is tied to the business and not to a code, a set-aside or one keyword (owner, 2026-12-02). Nothing built | The owner's choice of what the profile asks, and whether Scout reads attachments before a find is added (a cost) |
 | BL-SCOUT-WHY | "Not for us" on a Scout find asks why, with a list of reasons, so Scout learns what the company wants (owner, 2026-12-02). Nothing built | The owner's confirmation, in session 33, of the answers relayed by session 32 (required; suggest; the list as proposed) |
 | BL-SCOUT-GWAC (I-7) | Task orders from the contract vehicles a company holds | The owner: which vehicles first, API or email, how a company records its vehicles |
 | FORGE II C-8, C-9, C-10 | Agreements, templates and e-signature with partners | Phase 8 |
@@ -165,6 +166,12 @@ Asked and not answered. A merge is not an answer.
     both". Recorded in the design (§5a): the screens stay separate and
     the build uses AI, run once. Still to confirm: which two screens
     "both" means, and whether the two keep the same name.
+26. **BL-SCOUT-ALIGN:** which questions the pursuit profile asks the
+    company (session 33 proposed a list, 2026-12-02), and whether Scout
+    reads a notice's attachments for its best finds before anyone adds
+    them (downloads from SAM.gov and a longer AI review per find: a
+    cost to be sized in the design), or only lists and links them.
+    Asked 2026-12-02.
 25. **BL-SCOUT-WHY, the reasons for "Not for us":** the owner's
     answer of 2026-12-02 ("1- required, 2 suggest, 3 list") reached
     session 33 through session 32, not from the owner directly. Taken
@@ -4300,6 +4307,42 @@ and only what is public or offered through an official API.
 3. Which states and which enterprise portals first.
 4. Whether the customer-registered bid address (BL-SCOUT-INBOX) stays
    as it is beside this, or is retired once coverage is good.
+
+### BL-SCOUT-ALIGN — Scout finds what the company really pursues
+
+📋 planned (owner, 2026-12-02); nothing built, a design first.
+
+- **Asked (owner, 2026-12-02, with a screenshot of two Scout finds,
+  the chips "Set-aside you qualify for" and "Your keyword ServiceNow
+  is mentioned once, in passing" marked, and the description "SEE
+  ATTACHED RFQ AND SOW" highlighted):** "I want to enhance our Scout
+  capabilities, as statements like 'set aside you qualify for' or
+  'your keyword ServiceNow is mentioned' are not enough to ensure full
+  alignment with the company's business. So my first question to you:
+  what do you need from the customer to make your search rock-solid
+  and ensure every opportunity Scout finds is closely aligned with the
+  company's objectives? I know we cannot get to 100% alignment, but
+  the closest we can get will be preferred. Secondly, see the green
+  highlighted; where are the attachments?"
+- **Answered in chat by session 33 (a proposal, NOT approved):** a
+  pursuit profile the company fills once and Scout reads: what it
+  sells (services, products or both) and what it never bids; contract
+  size range; role (prime, subcontractor, either); where it can work
+  and whether on site; clearances, certifications and contract
+  vehicles held; agencies pursued and avoided; notice types wanted;
+  the least time needed to respond; and three to five past wins it
+  wants more of. A notice failing a hard limit is kept out; the rest
+  shape the fit score and the AI review. BL-SCOUT-WHY's reasons are
+  the same facts learned one click at a time, so the two share one
+  design.
+- **The attachments, read from the code 2026-12-02:** a Scout find
+  shows the notice's title (a link to SAM.gov) and its description
+  text; Scout neither lists nor reads the attachments. They are
+  downloaded and read only after **Add to pipeline** (BL-SCOUT-FILES).
+  So a notice whose description is "see attached" is judged on its
+  title, code and set-aside alone. Proposed: list the attachments on
+  the find, and for the best finds read them before the AI review
+  (open owner decision 26, a cost).
 
 ### BL-SCOUT-WHY — "Not for us" asks why, and Scout learns from it
 
