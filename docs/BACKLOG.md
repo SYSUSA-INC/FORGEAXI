@@ -94,7 +94,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 
 | Entry | What it is | Waits on |
 |---|---|---|
-| BL-PLATFORM-MAP | One document of what the platform does today and how it is put together: every function by lifecycle stage, its data, the AI and outside services it uses and what they cost, the background jobs, how companies are kept apart (owner, 2026-12-02). Approved; documentation only | Written, parts 1 to 3 (PR #550, #552, #PRNUM): the platform, its data, its jobs, AI, outside services, the gates, every function, and 110 overlaps and gaps in section 8. None of the 110 is acted on: they wait for the owner to rank |
+| BL-PLATFORM-MAP | One document of what the platform does today and how it is put together: every function by lifecycle stage, its data, the AI and outside services it uses and what they cost, the background jobs, how companies are kept apart (owner, 2026-12-02). Approved; documentation only | Written, parts 1 to 3 (PR #550, #552, #554): the platform, its data, its jobs, AI, outside services, the gates, every function, and 110 overlaps and gaps in section 8. None of the 110 is acted on: they wait for the owner to rank |
 | BL-EVAL-EXPIRED | An **Expired** section: an opportunity whose response date has passed leaves its stage's list and count and returns by itself when the date moves (owner, 2026-12-02; recorded under BL-EVAL-ORDER). Nothing built, nothing deleted by it | The owner: which stages it covers (asked 2026-12-02; recommended: every stage before Submitted) |
 | BL-SCOUT-ALIGN | Scout asks the company what it pursues (a pursuit profile) and reads a notice's attachments, so a find is tied to the business and not to a code, a set-aside or one keyword (owner, 2026-12-02). Nothing built | The owner's choice of what the profile asks, and whether Scout reads attachments before a find is added (a cost) |
 | BL-SCOUT-WHY | "Not for us" on a Scout find asks why, with a list of reasons, so Scout learns what the company wants (owner, 2026-12-02). Approved 2026-12-02: a reason is required, Scout suggests and never changes settings itself, the list as proposed plus "a good fit, but not now" reasons. Part 1 built (PR #548): the reason is asked, required, stored, audited and read by both of Scout's learning paths. Left: part 2, Scout suggesting a settings change after the same reason repeats | Part 2: nothing, next to build. The owner may still change the two choices named in the entry |
@@ -4530,7 +4530,7 @@ and only what is public or offered through an official API.
   a browser (same component; typecheck and lint only).
 
 ### BL-PLATFORM-MAP — One document of what the platform does and how it is built
-**Priority:** P1  ·  **Effort:** L  ·  **Status:** ✅ written, parts 1 to 3 (PR #550, #552, #PRNUM)
+**Priority:** P1  ·  **Effort:** L  ·  **Status:** ✅ written, parts 1 to 3 (PR #550, #552, #554)
 
 - **Asked (owner, 2026-12-02, session 34):** "I am giving you lots of
   things to change; please make sure we have a rule in all our
@@ -4593,7 +4593,7 @@ and only what is public or offered through an official API.
     request; interactive AI drafts, chat turns and section saves leave
     no audit entry; twelve exported actions have no caller, the
     BL-STAB-14 one confirmed among them.
-- **Part 3, written (PR #PRNUM, session 37).** Sections 2.9 to 2.16
+- **Part 3, written (PR #554, sessions 37 and 38).** Sections 2.9 to 2.16
   and section 8 of the map, read from the code at `69205e0f`. The
   functions around the lifecycle: customer relations and market
   intelligence; the knowledge base, the Brain, the company model, next
@@ -4618,6 +4618,12 @@ and only what is public or offered through an official API.
     its second step (read, not run); two addresses for signed-out
     people are missing from the public list (read, not run); the
     platform's own promo codes are never redeemed.
+  - **Who did what:** session 37 read the code and wrote the text;
+    session 38 had three independent readers check sections 2.9 to
+    2.16 and section 8 against the code at `c29f6d46`, re-read the
+    findings a reader would act on first (deleting a company, the
+    second sign-in step, payment status, the starting plan) and
+    corrected what was wrong.
   - **What this did not do:** change any code. Every item is a
     statement of what the code does, for the owner and the product
     session to rank; none is a backlog item yet.

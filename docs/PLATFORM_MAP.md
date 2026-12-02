@@ -6,7 +6,9 @@ What the platform does today and how it is put together.
   Checked again at `712be869` (PR #549): no table, scheduled job, AI
   gateway or gate changed between the two. Sections 2.0 to 2.8 were
   read at `712be869`; sections 2.9 to 2.16 and the new items in
-  section 8 at `69205e0f` (PR #550).
+  section 8 at `69205e0f` (PR #550), and checked a second time
+  against the code at `c29f6d46` (PR #551, which changed only the
+  layout of the Scout list).
 - **Written from the code**, not from the backlog or the manuals. Those
   say what was intended and what a screen looks like; this says what the
   code does.
@@ -24,7 +26,7 @@ What the platform does today and how it is put together.
 |---|---|---|
 | 1 | 1 The platform in one page · 3 Data · 4 Background jobs · 5 AI · 6 Outside services and secrets · 7 Quality gates | written (PR #550) |
 | 2 | 2 Every function, by lifecycle stage (Identify to Measure), with solicitations and compliance | written (PR #552) |
-| 3 | 2.9 to 2.16 The functions around the lifecycle (customer relations, platform intelligence, notifications, operations, administration, billing, platform staff, sign-in) · 8 Overlaps, retired code and gaps | written (PR #PRNUM) |
+| 3 | 2.9 to 2.16 The functions around the lifecycle (customer relations, platform intelligence, notifications, operations, administration, billing, platform staff, sign-in) · 8 Overlaps, retired code and gaps | written (PR #554) |
 
 Section 8 collects every overlap and gap found while reading, in one
 place, grouped by kind. Each is a statement of what the code does;
@@ -872,7 +874,7 @@ firms hold a certification.
 | Star an award or a firm; note it; remove it | `/intelligence/watchlist` · `app/intelligence/watchlist/actions.ts` | `bd_watchlist_item` (shared by the company; a hard delete) | none | `watchlist.award.add`, `.remove`, `.update_notes`; the same three for `watchlist.firm` |
 | Save a search; share it; delete it | `/intelligence/saved-searches` · `app/intelligence/saved-searches/actions.ts` | `bd_saved_search` (a hard delete) | none | `saved_search.awards.create`, `.update`, `.delete`; the same three for `saved_search.firms` |
 | Write the pipeline brief; mark it useful or not | `/intelligence` · `app/intelligence/actions.ts` · `lib/briefs.ts` | `ai_brief` | `pipeline_brief` **not charged** | `pipeline.brief.generate`, `ai_brief.feedback` |
-| (Automatic) Remind a contact's owner that a follow-up is due | the 08:00 key-dates schedule · `lib/crm-reminders.ts` | `customer_contact.touch_reminder_for` | none | none |
+| (Automatic) Remind a contact's owner that a follow-up is due | the 08:00 key-dates schedule · `lib/crm-reminders.ts` | `customer_contact.touch_reminder_for`; through the rules (event `contact_touch_due`), `notification_delivery`, `notification` and an email when an active rule exists | none | none |
 | (Automatic) Refresh agency buying history overnight | schedule `crm-agency-refresh` | `agency_history_cache` | none | `crm.agency.history`, actor `cron:crm-agency-refresh` |
 | (Automatic) Refresh the certified-firm registry monthly | schedule `refresh-certifications` · `lib/cert-refresh.ts` | `cert_firm`, `cert_import_run` | none | none |
 
@@ -895,7 +897,9 @@ firms hold a certification.
   (`SAMGOV_API_KEY`) when it does not. Searches are not audited and not
   limited. A refresh overwrites the hand-entered website, contact,
   phone, email, address and NAICS with SAM.gov's values, blanks
-  included; only the name is protected.
+  included; the name is only kept from being blanked. CAGE, DUNS, the
+  SBA certifications and the registration status and expiry are
+  overwritten too.
 - **USAspending** (free, no key): awards search up to 100 rows; agency
   history 25 awards in up to four requests a load. Neither request in
   `lib/usaspending.ts` has a time limit or a retry.
@@ -948,7 +952,7 @@ and the search are.
 | Check drafting against won proposals (company admin) | `/settings/ai-engine` · `runGoldenEvalAction` · `lib/golden-eval.ts` | `ai_eval_run` (with the drafts) | `section_draft` and `draft_judge` **charged**, two a case, up to 5 cases, unused ones returned | `ai.eval.run` |
 | Rate one of those drafts 1 to 5 (any member) | `rateGoldenDraftAction` · `lib/eval-ratings.ts` | `ai_eval_rating` | none | `ai.eval.rate` |
 | Check that the Brain finds won text (company admin) | `runRetrievalEvalAction` · `lib/retrieval-eval.ts` | `retrieval_eval_run` | `embedding_query` **not charged** (up to 40 searches) | `ai.retrieval_eval.run` |
-| (Automatic) Every six hours: refresh next actions, prepare some ahead, file finished proposals, index what is not indexed, mine files never mined | schedule `brain-index` · `lib/brain-index-cron.ts` | the tables above | mining: `knowledge_extract` **charged**, 3 files a run | `opportunity.next_action.propose`, `.prepare`, `proposal.section.prepared_draft` |
+| (Automatic) Every six hours: refresh next actions, prepare some ahead, file finished proposals, index what is not indexed, mine files never mined | schedule `brain-index` · `lib/brain-index-cron.ts` | the tables above | mining: `knowledge_extract` **charged**, 3 files a run; preparing ahead: `section_draft` **charged** (up to 6 drafts a company a night) and the capability-matrix questions and answers **charged** per batch | `opportunity.next_action.propose`, `.prepare`, `proposal.section.prepared_draft` |
 
 **For an engineer.**
 
@@ -1024,7 +1028,7 @@ send. Slack and Teams can be named in a rule and deliver nothing.
 | List, create, edit, switch on or off, delete and test a rule (company admin) | `/notifications/rules`, `/new`, `/[id]` · `app/notifications/rules/actions.ts` | `notification_rule` (delete is a hard delete and takes the rule's delivery history) | none | `notification_rule.create`, `.update`, `.activate`, `.deactivate`, `.delete`, `.test_send` |
 | (Automatic) Send on an event | `lib/notification-dispatcher.ts` `dispatchTriggerEvent` | `notification_delivery` (one row per person and channel), `notification` | none | none |
 | (Automatic) Daily and weekly digests | schedule `notification-batches` (04:00 UTC; weekly on Sunday) · `lib/notification-cron.ts` | the same two tables | none | none |
-| (Automatic) Mark a missed response time and escalate | schedule `notification-sla` (every 15 minutes) | `notification_delivery` | none | none |
+| (Automatic) Mark a missed response time and escalate | schedule `notification-sla` (every 15 minutes) | `notification_delivery`; an inbox line in `notification` for each escalation | none | none |
 
 **For an engineer.**
 
@@ -1044,9 +1048,12 @@ send. Slack and Teams can be named in a rule and deliver nothing.
 - **With no active rule for an event, nothing is sent.** Companies
   that existed when each default rule was added by migration have it.
   For a company made later, the code creates only five defaults on
-  first use (plan role, milestone, section assignment, amendment,
-  submission reply); the defaults for reviews, mentions, opportunity
-  reviews and solicitation roles are not created for it.
+  first use (plan role, milestone, section overdue, amendment,
+  submission reply); the defaults for review requests, finished
+  reviews, review assignment, reviews due soon, mentions, opportunity
+  reviews, solicitation roles, section assignment and contact
+  follow-ups are not created for it, so such a company gets no
+  contact follow-up reminders until an admin writes the rule.
 - **Email** goes through Resend (`RESEND_API_KEY`, sender
   `EMAIL_FROM`), one message a person, no retry. Without the key each
   email delivery is recorded as "email not configured".
@@ -1060,22 +1067,26 @@ send. Slack and Teams can be named in a rule and deliver nothing.
 - **Nothing in the sender removes duplicates.** Two rules reaching one
   person produce two inbox lines and two emails; a few of the event
   sources avoid repeats on their own.
-- **A digest is a count.** The inbox line reads "N daily updates" and
-  the individual subjects are not carried into it.
+- **A digest is a count.** The inbox line reads "<rule name> — N daily
+  (or weekly) updates" and the individual subjects are not carried
+  into it. The weekly email also lists the reader's open next
+  actions.
 - **Reading the inbox acknowledges only inbox deliveries.** An email
   delivery is never acknowledged, so a rule with a response time and
   the email channel is always marked missed. An escalation is itself an
   ordinary delivery of the same rule, so an unread one is marked missed
   and escalated again each time the response time passes.
-- **The inbox shows 11 kinds for the 26 events**, so several read
+- **The inbox shows 11 kinds for the 26 events** (the rules produce
+  10 of them; "a partner answered" is written directly), so several read
   oddly: a new proposal, a submission and a digest all appear as
   "Review assigned"; an invitation appears as "Assigned to
   solicitation"; a contact follow-up as "Opportunity review back".
 - **Three places write to the inbox without the rules**: key-date
   reminders, solicitation Q&A notices, and "a partner answered". They
   send no email.
-- **Inbox lines and delivery rows are never pruned**; they go only
-  with the company.
+- **Inbox lines and delivery rows are never pruned.** They go with
+  the company, and also with the person (inbox lines), the proposal
+  (inbox lines) or the rule (delivery rows) they belong to.
 
 **Not read for 2.11:** the inbox and rule-editor components; the
 payload each event source sends; most of `lib/email.ts` (the other
@@ -1091,14 +1102,14 @@ company's record of who did what.
 | What a person can do | Where | Stores | AI | Audit |
 |---|---|---|---|---|
 | See the Command Center (any member) | `/` · `app/page.tsx` · `lib/org-snapshot.ts` | nothing | none | none |
-| Getting started: pull the SAM.gov registration, have a setup proposed, save it and run Scout once (company admin) | `/` · `app/getting-started-actions.ts` · `lib/onboarding.ts` | `organization`; the Scout profile; one `knowledge_entry` | `onboarding_assist` **charged** | `settings.samgov_sync`, `onboarding.assist.generate`, `onboarding.apply`, `scout.run` |
+| Getting started: pull the SAM.gov registration, have a setup proposed, save it and run Scout once (company admin) | `/` · `app/getting-started-actions.ts` · `lib/onboarding.ts`; calls SAM.gov | `organization`; the Scout profile; one `knowledge_entry` | `onboarding_assist` **charged**; the Scout run charges `opportunity_triage`, one a find | `settings.samgov_sync`, `onboarding.assist.generate`, `onboarding.apply`, `scout.run` |
 | Find a page or a record with Ctrl or ⌘ K (any member) | the palette · `app/palette/actions.ts` `paletteSearchAction` · `lib/palette-search.ts` | nothing | none (asking the Brain is in 2.10) | none |
 | Read the user guide and the FAQ (anyone signed in); the admin guide (company admin) | `/help/user`, `/help/faq`, `/help/admin` | nothing | none | none |
 | Browse and filter the audit log (company admin) | `/audit-log` · `app/audit-log/actions.ts` | nothing | none | none |
 | Export the audit log as CSV (company admin; plan switch `bulkExport`) | `exportAuditLogCsvAction` | nothing | none | none |
 | Set how long the audit log is kept, 90 to 3,650 days (company admin) | `/settings` · `setAuditRetentionDaysAction` | `organization.audit_retention_days` (365 to start) | none | `settings.audit_retention.update` |
-| See why there is no workspace; create one (platform staff only) | `/onboarding` · `app/admin/workspace-actions.ts` | `organization`, `membership` | none | `org.create` |
-| (Automatic) Delete audit entries past the company's period | schedule `prune-audit-logs` (03:30 UTC) · `lib/audit-log.ts` | `audit_log` (a hard delete); the AI call ledger too | none | none |
+| See why there is no workspace (anyone signed in); create one (platform staff only) | `/onboarding` · `app/admin/workspace-actions.ts` | `organization`, `membership` | none | `org.create` |
+| (Automatic) Delete audit entries past the company's period | schedule `prune-audit-logs` (03:30 UTC) · `lib/audit-log.ts` | `audit_log` (a hard delete); the AI call ledger too, for every company after one platform-wide period (`AI_CALL_LOG_RETENTION_DAYS`, 90 days to start), not the company's | none | none |
 
 **For an engineer.**
 
@@ -2417,8 +2428,9 @@ to the section that has the detail.
     marked missed**, because email is never acknowledged; an unread
     escalation is escalated again every time the response time passes.
 87. **A company made after the default rules were added by migration
-    gets only five of them**, so reviews, mentions and several other
-    events notify nobody there until an admin writes a rule.
+    gets only five of them**, so reviews, mentions, section
+    assignment, contact follow-ups and several other events notify
+    nobody there until an admin writes a rule.
 88. **No personal settings, no duplicate check, and a digest that is
     only a count.** The rules page says personal mute settings exist.
 89. **Two events can be chosen and are never raised**
@@ -2446,7 +2458,9 @@ to the section that has the detail.
     exporting the audit log, for one company or for all; the
     certified-firm registry's pulls, imports and retention; SAM.gov
     and awards searches and the awards and firms CSV exports; indexing
-    and back-fill actions in the knowledge base; a refused next-action
+    and back-fill actions in the knowledge base (the classification
+    back-fill and the quality-score back-fill among them); accepting a
+    suggested kind for a knowledge-base file; a refused next-action
     decision.
 93. **Entries that say less than they could, or too much:** several
     are written even when nothing matched (a role change, an
