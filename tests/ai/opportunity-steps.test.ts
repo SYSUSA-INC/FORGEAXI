@@ -26,14 +26,14 @@ const status = (over: Partial<StepSignals>, key: string) => {
 
 describe("opportunity steps", () => {
   it("shows only the steps up to the stage reached", () => {
-    expect(keys({})).toEqual(["overview", "analysis", "capability", "partners"]);
-    expect(keys({ questions: 38, answered: 1 })).toEqual(["overview", "analysis", "capability", "partners"]);
-    expect(keys({ questions: 38, answered: 38 })).toEqual(["overview", "analysis", "capability", "partners", "scorecard", "decision"]);
+    expect(keys({})).toEqual(["overview", "analysis", "capability", "questionnaire", "partners"]);
+    expect(keys({ questions: 38, answered: 1 })).toEqual(["overview", "analysis", "capability", "questionnaire", "partners"]);
+    expect(keys({ questions: 38, answered: 38 })).toEqual(["overview", "analysis", "capability", "questionnaire", "partners", "scorecard", "decision"]);
     expect(keys({ stage: "qualification" }).slice(-2)).toEqual(["competitors", "similar"]);
     expect(keys({ stage: "capture" }).at(-1)).toBe("plan");
     expect(keys({ stage: "writing" }).at(-1)).toBe("develop");
     expect(keys({ stage: "submitted" }).at(-1)).toBe("deliver");
-    expect(keys({ stage: "won" })).toHaveLength(11);
+    expect(keys({ stage: "won" })).toHaveLength(12);
     expect(of({ stage: "lost" }).later).toEqual([]);
   });
 
@@ -52,7 +52,7 @@ describe("opportunity steps", () => {
 
   it("leaves the compliance matrix out until one exists, then places it after the capability matrix", () => {
     expect(keys({})).not.toContain("compliance");
-    expect(keys({ compliance: { rows: 10, answered: 4 } })).toEqual(["overview", "analysis", "capability", "compliance", "partners"]);
+    expect(keys({ compliance: { rows: 10, answered: 4 } })).toEqual(["overview", "analysis", "capability", "compliance", "questionnaire", "partners"]);
     expect(status({ compliance: { rows: 10, answered: 4 } }, "compliance")).toBe("partial");
     expect(status({ compliance: { rows: 10, answered: 10 } }, "compliance")).toBe("complete");
   });
@@ -85,6 +85,7 @@ describe("opportunity steps", () => {
     expect(status({ stage: "qualification" }, "competitors")).toBe("not_started");
     expect(status({ stage: "qualification", competitors: 2 }, "competitors")).toBe("complete");
     expect(status({ stage: "qualification" }, "similar")).toBe("reference");
+    expect(status({}, "questionnaire")).toBe("reference");
   });
 
   it("colours Plan, Develop and Deliver by the plan, the draft and the stage", () => {
@@ -100,7 +101,7 @@ describe("opportunity steps", () => {
 
   it("turns an unfinished step red once the response date has passed, and leaves finished and reference steps alone", () => {
     const r = of({ overdue: true, analysed: true, questions: 38, answered: 1 });
-    expect(r.shown.map((s) => s.status)).toEqual(["complete", "complete", "blocked", "blocked"]);
+    expect(r.shown.map((s) => s.status)).toEqual(["complete", "complete", "blocked", "reference", "blocked"]);
     expect(r.shown[2].note).toBe("Overdue, the response date has passed: 1 of 38 answered");
     expect(status({ overdue: true, stage: "qualification" }, "similar")).toBe("reference");
   });

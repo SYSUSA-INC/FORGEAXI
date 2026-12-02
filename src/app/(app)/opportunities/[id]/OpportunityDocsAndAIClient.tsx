@@ -4,7 +4,6 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  runQuestionGeneratorAction,
   runSolicitationReviewAction,
 } from "../../solicitations/[id]/review-actions";
 
@@ -66,7 +65,7 @@ export function OpportunityDocsAndAIClient({
 
   function run(
     solicitationId: string,
-    actionName: "review" | "questions",
+    actionName: "review",
     fn: () => Promise<{ ok: true } | { ok: false; error: string }>,
   ) {
     setError(null);
@@ -97,9 +96,7 @@ export function OpportunityDocsAndAIClient({
         {solicitations.map((s) => {
           const pendingAction = pendingById[s.id] ?? null;
           const reviewing = pendingAction === "review";
-          const questioning = pendingAction === "questions";
           const anyPending = pendingAction !== null;
-          const downstreamDisabled = !s.reviewComplete || anyPending;
 
           return (
             <li
@@ -167,29 +164,13 @@ export function OpportunityDocsAndAIClient({
                 >
                   Open the capability matrix
                 </Link>
-                <button
-                  type="button"
-                  onClick={() =>
-                    run(s.id, "questions", () =>
-                      runQuestionGeneratorAction(s.id),
-                    )
-                  }
-                  disabled={downstreamDisabled}
-                  className="aur-btn aur-btn-ghost disabled:opacity-50"
-                  title={
-                    !s.reviewComplete
-                      ? "Run the document review first"
-                      : s.questionCount > 0
-                        ? "Re-generate clarification questions"
-                        : "Generate clarification questions for the CO"
-                  }
+                <Link
+                  href={`/opportunities/${opportunityId}/questionnaire`}
+                  className="aur-btn aur-btn-ghost"
+                  title="Opens this opportunity's questionnaire: the questions to send to the agency, and the answers it released."
                 >
-                  {questioning
-                    ? "Generating…"
-                    : s.questionCount > 0
-                      ? "Re-generate questions"
-                      : "Generate questions"}
-                </button>
+                  Open the questionnaire
+                </Link>
                 <Link
                   href={`/solicitations/${s.id}`}
                   className="ml-auto font-mono text-[11px] text-cobalt underline-offset-2 hover:underline"

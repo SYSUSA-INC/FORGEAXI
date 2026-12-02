@@ -62,6 +62,19 @@ agency), with its own heading on the opportunity, beside the Q&A the
 agency released (`solicitation_qa`), so the questions sent and the
 answers received read as one thread.
 
+**Part 2 as built (2026-12-02).** The opportunity has a
+**Questionnaire** step under Evaluate (its page lists, per document,
+the questions to send beside the answers the agency released). It is an
+optional step: it carries no colour and does not hold up Decide. The
+opportunity's Documents & AI review button is **Open the
+questionnaire**. The document's own page keeps its questionnaire and
+its Generate button, renamed, because a document not linked to an
+opportunity has no other place; it is the same stored list, not a
+second feature. Internal names stay (table `solicitation_question_set`,
+feature `question_generator`, audit action). Not built: marking which
+questions were sent, or tying a released answer to the question that
+asked it; the two lists sit side by side and are matched by eye.
+
 ## 4. 13c — every requirement covered
 
 - **No ceiling.** The 20-row limit goes. Each requirement lands in

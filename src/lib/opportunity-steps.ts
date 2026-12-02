@@ -11,7 +11,7 @@ import { DECISION_LABELS, matrixComplete, type EvaluateDecisionKind } from "@/li
 /** `reference` is a page with nothing to complete (or nothing required of it): it carries no colour. */
 export type StepStatus = "complete" | "partial" | "not_started" | "blocked" | "reference";
 
-export type StepKey = "overview" | "analysis" | "capability" | "compliance" | "partners" | "scorecard" | "decision" | "competitors" | "similar" | "plan" | "develop" | "deliver";
+export type StepKey = "overview" | "analysis" | "capability" | "compliance" | "questionnaire" | "partners" | "scorecard" | "decision" | "competitors" | "similar" | "plan" | "develop" | "deliver";
 
 export type StepGroupKey = Extract<LifecycleKey, "evaluate" | "decide" | "capture" | "plan" | "develop" | "deliver">;
 
@@ -96,6 +96,7 @@ function verdicts(s: StepSignals): Record<StepKey, Verdict> {
     analysis: s.analysed ? { status: "complete", note: "The analysis has run" } : { status: "not_started", note: "The analysis has not been run" },
     capability: matrixVerdict(s.questions, s.answered, "capability matrix"),
     compliance: matrixVerdict(s.compliance?.rows ?? 0, s.compliance?.answered ?? 0, "compliance matrix"),
+    questionnaire: { status: "reference", note: "Questions to send to the agency, and the answers it released: optional, nothing to complete" },
     partners,
     scorecard: s.scorecardSaved ? { status: "complete", note: "The scorecard is saved" } : { status: "not_started", note: "The scorecard has not been saved" },
     decision: s.decision ? { status: "complete", note: `Decided ${DECISION_LABELS[s.decision]}` } : { status: "not_started", note: "No decision recorded" },
@@ -113,6 +114,7 @@ const ORDER: readonly { key: StepKey; label: string; path: string; hash?: string
   { key: "capability", label: "Capability matrix", path: "capability", group: "evaluate" },
   // BL-COMPLIANCE-OPP — the seam: the step appears when `compliance` is given; its page does not exist yet.
   { key: "compliance", label: "Compliance matrix", path: "compliance", group: "evaluate" },
+  { key: "questionnaire", label: "Questionnaire", path: "questionnaire", group: "evaluate" },
   { key: "partners", label: "Partners", path: "partners", group: "evaluate" },
   { key: "scorecard", label: "Scorecard", path: "evaluation", group: "decide" },
   { key: "decision", label: "Decision", path: "evaluation", hash: "decision", group: "decide" },
