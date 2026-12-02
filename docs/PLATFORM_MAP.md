@@ -328,6 +328,19 @@ An opportunity stores one of ten pipeline stages
 | Deliver | `submitted` | recording the outcome → `won`, `lost`, `no_bid` |
 | Measure | `won`, `lost`, `no_bid` | (end) |
 
+**Expired is a view too** (BL-EVAL-EXPIRED, PR #553). An opportunity
+at `identified` or `sources_sought` whose response date
+(`opportunity.response_due_date`) is before today, by UTC calendar
+day, is shown under **Expired** and not at its stage: an Expired tile
+on the Command Center and the Opportunities list, an Expired panel on
+Pipeline → Evaluate and Decide, a notice on the opportunity's own
+page. Nothing is stored and nothing is deleted: one function,
+`isExpired()` (`lib/opportunity-expired.ts`), works it out on each
+page load, so a date moved by an amendment or an edit brings the
+opportunity back. The later stages still show "past due" in place
+(open owner decision 27); the Pipeline funnel and the reports count an
+expired opportunity at its stored stage.
+
 Stage changes go through one function, `applyOpportunityStage()`
 (`lib/opportunity-stage.ts`), which updates the stage, adds a timeline
 note, writes the audit entry `opportunity.advance_stage` or

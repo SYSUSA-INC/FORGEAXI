@@ -9,7 +9,8 @@ import { SendForReviewButton } from "./[id]/review/SendForReviewButton";
 import { formatDollarRange, formatDollars } from "@/lib/money";
 import { StageWidget, spellOutStageCode } from "./StageWidget";
 import { formatDueProximity, type StageStat } from "./stage-stats";
-import { withAlpha } from "@/lib/theme-colors";
+import { THEME, withAlpha } from "@/lib/theme-colors";
+import { EXPIRED_KEY } from "@/lib/opportunity-expired";
 import { SourceLink } from "@/components/opportunities/SourceLink";
 
 type Opp = {
@@ -19,6 +20,8 @@ type Opp = {
   stage: OpportunityStage;
   stageLabel: string;
   stageColor: string;
+  /** BL-EVAL-EXPIRED — its response date has passed: listed under Expired, not under its stage. */
+  expired: boolean;
   solicitationNumber: string;
   /** BL-OPP-SOURCE — where it came from, and the link back. */
   source: string;
@@ -38,6 +41,16 @@ type Opp = {
    */
   capability?: { coverage: number | null; partnerNeeded: boolean; answered: number; total: number } | null;
 };
+
+/** A stage tile, the Expired tile, or everything. */
+type StageFilter = OpportunityStage | "all" | typeof EXPIRED_KEY;
+
+/** Whether a row belongs under the tile picked: a stage holds its live rows only, Expired the rest. */
+function underTile(o: Opp, f: StageFilter): boolean {
+  if (f === "all") return true;
+  if (f === EXPIRED_KEY) return o.expired;
+  return o.stage === f && !o.expired;
+}
 
 type StageConfig = {
   key: OpportunityStage;
@@ -59,19 +72,17 @@ export function OpportunitiesClient({
   stages: StageConfig[];
   /** Pre-applied stage filter from URL (?stage=capture). Used when
    *  drilled into from the Command Center tiles. */
-  initialStageFilter?: OpportunityStage | "all";
+  initialStageFilter?: StageFilter;
   /** BL-PIPE-DRILL — opened from a pipeline number: what the list holds, and the way back. */
   drill?: { summary: string; backHref: string } | null;
 }) {
   const [filter, setFilter] = useState("");
-  const [stageFilter, setStageFilter] = useState<OpportunityStage | "all">(
-    initialStageFilter,
-  );
+  const [stageFilter, setStageFilter] = useState<StageFilter>(initialStageFilter);
 
   const filtered = useMemo(() => {
     const f = filter.trim().toLowerCase();
     return opportunities.filter((o) => {
-      if (stageFilter !== "all" && o.stage !== stageFilter) return false;
+      if (!underTile(o, stageFilter)) return false;
       if (!f) return true;
       return (
         o.title.toLowerCase().includes(f) ||
@@ -128,7 +139,7 @@ export function OpportunitiesClient({
           <p className="font-body text-[13px] text-text">
             {drill.summary}
             {/* The stage part follows the tile picked below (a funnel stage opens with it picked). */}
-            {stageFilter !== "all" ? ` In ${stages.find((s) => s.key === stageFilter)?.label ?? stageFilter}: ${opportunities.filter((o) => o.stage === stageFilter).length}.` : ""}
+            {stageFilter !== "all" ? ` ${stageFilter === EXPIRED_KEY ? "Expired" : `In ${stages.find((s) => s.key === stageFilter)?.label ?? stageFilter}`}: ${opportunities.filter((o) => underTile(o, stageFilter)).length}.` : ""}
           </p>
           <span className="flex items-center gap-3 font-mono text-[11px]">
             <Link href={drill.backHref} className="aur-link">
@@ -199,12 +210,28 @@ export function OpportunitiesClient({
             />
           );
         })}
+
+        {/* BL-EVAL-EXPIRED — response date passed: counted here, not at the stage. */}
+        <StageWidget
+          shortLabel="Exp"
+          descriptiveLabel="Response date passed"
+          spellOut="Expired"
+          count={stageStats[EXPIRED_KEY]?.count ?? 0}
+          color={THEME.red}
+          dueProximity={null}
+          pastDueCount={0}
+          valueRange={formatDollarRange(stageStats[EXPIRED_KEY]?.totalValueLow ?? 0, stageStats[EXPIRED_KEY]?.totalValueHigh ?? 0)}
+          active={stageFilter === EXPIRED_KEY}
+          onClick={() => setStageFilter(EXPIRED_KEY)}
+        />
       </div>
 
       <Panel
         title={
           stageFilter === "all"
             ? "All opportunities"
+            : stageFilter === EXPIRED_KEY
+              ? "Expired · Response date passed"
             : `${spellOutStageCode(
                 stages.find((s) => s.key === stageFilter)?.shortLabel ?? "",
               )} · ${stages.find((s) => s.key === stageFilter)?.label ?? ""}`
@@ -219,6 +246,11 @@ export function OpportunitiesClient({
           />
         }
       >
+        {stageFilter === EXPIRED_KEY ? (
+          <p className="mb-2 font-body text-[13px] leading-[1.5] text-muted">
+            The response date of these has passed, so they have left their stage. Nothing is deleted. If the customer moved the date, correct it on the opportunity and it returns to its stage by itself.
+          </p>
+        ) : null}
         {filtered.length === 0 ? (
           <div className="font-mono text-[11px] text-muted">
             No opportunities match.
@@ -282,7 +314,7 @@ function OppRow({ o }: { o: Opp }) {
       {o.capability !== undefined ? <CoverageCell c={o.capability} /> : null}
       <div className="font-mono text-[11px] text-muted">
         <div className="text-muted">Due</div>
-        <div className={due ? "text-text" : "text-muted"}>{due ?? "—"}</div>
+        <div className={o.expired ? "text-red" : due ? "text-text" : "text-muted"}>{due ?? "—"}{o.expired ? " · expired" : ""}</div>
       </div>
       <div className="font-mono text-[11px] text-muted">
         <div className="text-muted">Owner</div>

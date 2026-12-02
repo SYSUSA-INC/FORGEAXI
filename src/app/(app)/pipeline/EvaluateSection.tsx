@@ -10,6 +10,8 @@ import { evaluateSignals, type EvaluateSignals } from "@/lib/opportunity-decisio
 import { answerMatrixLabel } from "@/lib/opportunity-steps";
 import { safeQuery } from "@/lib/schema-resilience";
 import type { StageListRow } from "./StageList";
+import { ExpiredList } from "./ExpiredList";
+import { isExpired } from "@/lib/opportunity-expired";
 import { SourceLink } from "@/components/opportunities/SourceLink";
 
 const DECISION_TONE = { go: "text-green", no_go: "text-red", partner: "text-indigo" } as const;
@@ -48,19 +50,22 @@ export async function EvaluateSection({ rows: stageRows, page, filter: asked }: 
     { tag: "pipeline.evaluate.docs" },
   );
 
-  const all = stageRows
+  const onPage = stageRows
     .map((r) => {
       const s = signals.get(r.id);
       const gaps = decisionGaps({ analysed: !!s?.analysed, questions: s?.questions ?? 0, answered: s?.answered ?? 0 });
       return { r, s, gaps, analysed: !!s?.analysed, matrixBuilt: (s?.questions ?? 0) > 0 };
     })
     .filter((x) => matrixComplete({ questions: x.s?.questions ?? 0, answered: x.s?.answered ?? 0 }) === (page === "decide"));
+  // BL-EVAL-EXPIRED — a passed response date takes the opportunity out of the list and its counts, into Expired below.
+  const all = onPage.filter((x) => !isExpired(x.r));
+  const expired = onPage.filter((x) => isExpired(x.r)).map((x) => x.r);
   const rows = all.map((x) => x.r);
   const base = page === "decide" ? "/pipeline/decide" : "/pipeline/evaluate";
   const filters = filtersFor(page);
   const filter = filters.some((f) => f.key === asked) ? asked : "all";
   const counts = Object.fromEntries(filters.map((f) => [f.key, all.filter((x) => matchesEvaluateFilter(x, f.key)).length]));
-  // BL-EVAL-ORDER — questions waiting for an answer first, the earliest response date on top, expired last.
+  // BL-EVAL-ORDER — questions waiting for an answer first, the earliest response date on top.
   const shown = evaluateOrder(all.filter((x) => matchesEvaluateFilter(x, filter)).map((x) => ({ ...x, questions: x.s?.questions ?? 0, answered: x.s?.answered ?? 0, days: daysLeft(x.r.responseDueDate) })));
 
   return (
@@ -97,7 +102,7 @@ export async function EvaluateSection({ rows: stageRows, page, filter: asked }: 
                     <SourceLink source={r.source} url={r.sourceUrl} className="shrink-0" />
                   </p>
                   </div>
-                  <span className={`font-mono text-[11px] ${days !== null && days < 5 ? "text-red" : "text-muted"}`}>{days === null ? "no due date" : days < 0 ? "Expired" : `${days}d left`}</span>
+                  <span className={`font-mono text-[11px] ${days !== null && days < 5 ? "text-red" : "text-muted"}`}>{days === null ? "no due date" : days <= 0 ? "due today" : `${days}d left`}</span>
                   {analysed ? (
                     <Link href={`/opportunities/${r.id}/analysis`} className="font-mono text-[11px] text-text hover:underline">
                       PWin {s?.analysisPwin ?? r.pWin}%{call ? ` · ${call}` : ""}
@@ -139,6 +144,7 @@ export async function EvaluateSection({ rows: stageRows, page, filter: asked }: 
           </ul>
         )}
       </Panel>
+      <ExpiredList rows={expired} />
       {page === "decide" ? null : (
       <Panel
         title="Documents not yet on an opportunity"
