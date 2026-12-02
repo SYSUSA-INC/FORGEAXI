@@ -78,7 +78,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | BL-NAV-LIFECYCLE phase 8 | The partner portal: partner accounts, C-8 to C-10, P-6, D-4 for outside reviewers | A design document; none exists |
 | BL-NAV-LIFECYCLE phase 9 | Pipeline stages renamed to the lifecycle's stages (L-1). FORGE II and this phase speak of seven; BL-NAV-DECIDE (PR #537) made the lifecycle eight (Decide, between Evaluate and Capture), and Evaluate and Decide share the stored stages Identified and Evaluated, so the renaming needs the owner's word on what those two stored stages are called | Phases 7 and 8 |
 | BL-NAV-DECIDE | The Decide step, and a justification for a decision made before the earlier steps are complete, shipped (PR #537). Left: the compliance matrix as a step before the decision (BL-COMPLIANCE-OPP) | BL-COMPLIANCE-OPP |
-| BL-COMPLIANCE-OPP | A compliance matrix on the opportunity, before Go/No-Go (owner, 2026-12-02). Not started: a compliance matrix exists already, on a proposal | A design for the owner's approval (the owner's answers of 2026-12-02 are in the entry) |
+| BL-COMPLIANCE-OPP | A compliance matrix on the opportunity, before Go/No-Go (owner, 2026-12-02). Designed, not built: `docs/design/BL-COMPLIANCE-OPP.md` | The owner's approval of the design and answers to its six questions (§5); then three PRs |
 | BL-VISION-AUTOPILOT phase 2 | Sources beyond SAM.gov and email; keywords FORGE adopts by itself | The owner, through BL-SCOUT-PORTALS |
 | BL-SCOUT-INBOX phases 3 and 4 | The company's own domain; dedicated portal readers | 3: nothing. 4: the owner naming the portals and supplying sample alerts |
 | BL-9 Slice 2c | The collaboration server deployed and the flag turned on for a pilot company | Operator; the engineering is complete |
@@ -2219,7 +2219,9 @@ mind. Bandage will come off but a true fix will stay."
     the steps when BL-COMPLIANCE-OPP exists.
 
 - **BL-COMPLIANCE-OPP — a compliance matrix on the opportunity, before the decision.**
-  📋 asked (owner, 2026-12-02); not started.
+  📋 asked (owner, 2026-12-02); designed in
+  `docs/design/BL-COMPLIANCE-OPP.md`, waiting for the owner's approval;
+  no code.
   - **Asked:** "We also need a Compliance Matrix; without these two, we
     cannot decide on a Go or a NO-GO. A compliance matrix is what is
     required for submission to be accepted, and what the different
