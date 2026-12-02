@@ -562,7 +562,7 @@ export const PROMPT_RENDERERS: Record<PromptedFeature, () => RenderedPrompt[]> =
       signals: ["NAICS match", "keyword: cloud migration"],
       recompete: { title: "Cloud migration 2021", outcome: "lost", awardedTo: "Legacy Corp", lessons: "Price higher." },
       customer: { pursuits: 5, won: 2, lost: 3, winRate: 0.4 },
-      history: { imported: ["Help desk"], dismissed: ["Janitorial"], track: { n: 12, accuracy: 0.75 } },
+      history: { imported: ["Help desk"], dismissed: ["Janitorial — reason given: Not the kind of work we do"], fitButNotNow: ["Zero trust rollout — reason given: No bandwidth: too much workload right now"], track: { n: 12, accuracy: 0.75 } },
     }),
   ],
   brain_answer: () => [

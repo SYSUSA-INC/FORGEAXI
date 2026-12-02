@@ -130,7 +130,7 @@ describe("BL-AIX Phase 1g-2 — batched scout triage (runtime)", () => {
       signals: [],
       recompete: null,
       customer: null,
-      history: { imported: [], dismissed: [], track: { n: 0, accuracy: null } },
+      history: { imported: [], dismissed: [], fitButNotNow: [], track: { n: 0, accuracy: null } },
     });
     const { batchId } = await queueAiBatch({
       organizationId: fx.orgA.organizationId,

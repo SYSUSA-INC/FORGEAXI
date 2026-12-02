@@ -5490,6 +5490,10 @@ export const scoutCandidates = pgTable(
     triageBatchId: uuid("triage_batch_id").references(() => aiBatches.id, { onDelete: "set null" }),
     /** correct | wrong | inconclusive, set by the human decision. */
     grade: text("grade"),
+    /** BL-SCOUT-WHY — why it was set aside: a key of SCOUT_DISMISS_REASONS; null = added, or set aside before reasons existed (drizzle/0185). */
+    dismissReason: text("dismiss_reason"),
+    /** The optional one-line note given with the reason. */
+    dismissNote: text("dismiss_note").notNull().default(""),
     decidedByUserId: text("decided_by_user_id").references(() => users.id, {
       onDelete: "set null",
     }),

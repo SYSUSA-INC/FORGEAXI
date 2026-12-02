@@ -10,13 +10,14 @@
  * §2.8 and its C2 addendum.
  */
 import { cosine, findText, type CapabilityBand } from "@/lib/scout-fit";
+import { LEGACY_DISMISS_WEIGHT, scoutDismissReason } from "@/lib/scout-reasons";
 
 // ── the examples ──────────────────────────────────────────────────────
 
 /** One past find or opportunity, signed by how far it got: +1 won … −1 a scope No-Go. */
 export type LearnExample = { key: string; text: string; name: string; weight: number; why: string; at: Date | null };
 
-export type LearnFind = { id: string; title: string; agency: string; description: string; status: "imported" | "dismissed"; opportunityId: string | null; at: Date | null };
+export type LearnFind = { id: string; title: string; agency: string; description: string; status: "imported" | "dismissed"; /** BL-SCOUT-WHY — why it was set aside; null or absent = no reason on record. */ reason?: string | null; opportunityId: string | null; at: Date | null };
 export type LearnOpportunity = { id: string; title: string; agency: string; description: string; stage: string; at: Date | null };
 export type LearnDecision = { opportunityId: string; decision: string; reasonCategory: string; at: Date | null };
 export type LearnOutcome = { opportunityId: string; outcome: "won" | "lost"; at: Date | null };
@@ -30,7 +31,7 @@ export const WEIGHTS = {
   lost: 0.3,
   qualified: 0.3,
   imported: 0.2,
-  dismissed: -0.6,
+  dismissed: LEGACY_DISMISS_WEIGHT,
   noBid: -0.4,
 } as const;
 
@@ -136,12 +137,17 @@ export function buildLearningExamples(src: LearnSources): LearnExample[] {
   for (const f of src.finds) {
     if (f.opportunityId && oppIds.has(f.opportunityId)) continue;
     const dismissed = f.status === "dismissed";
+    // BL-SCOUT-WHY — the reason decides what a set-aside find teaches: a fit
+    // reason counts against similar work, "a good fit, but not now" counts
+    // for it, and a reason about the one notice is not an example at all.
+    const reason = dismissed ? scoutDismissReason(f.reason) : null;
+    if (reason?.group === "notice") continue;
     out.push({
       key: `find:${f.id}`,
       text: exampleText(f),
       name: f.title.slice(0, NAME_CHARS),
-      weight: dismissed ? WEIGHTS.dismissed : WEIGHTS.imported,
-      why: dismissed ? "which you passed on" : "which you added to your pipeline",
+      weight: !dismissed ? WEIGHTS.imported : reason ? reason.learnWeight : WEIGHTS.dismissed,
+      why: !dismissed ? "which you added to your pipeline" : reason?.group === "fit_not_now" ? "which you said was a good fit, but not now" : reason ? `which you passed on (${reason.label.toLowerCase()})` : "which you passed on",
       at: f.at,
     });
   }

@@ -30,6 +30,7 @@ export function ResultRow({
   badges,
   details,
   actions,
+  below,
   select,
   muted,
   defaultOpen = false,
@@ -50,6 +51,8 @@ export function ResultRow({
   /** What opens below the row: reasons, rationale, description. */
   details?: ReactNode;
   actions: ReactNode;
+  /** Shown under the row whether or not the details are open (the reason asked on "Not for us"). */
+  below?: ReactNode;
   /** A checkbox for picking several (SAM.gov search). */
   select?: { checked: boolean; disabled?: boolean; onToggle: () => void };
   muted?: boolean;
@@ -105,6 +108,7 @@ export function ResultRow({
           <div className="flex flex-wrap items-center gap-2 md:justify-end">{actions}</div>
         </div>
       </div>
+      {below ? <div className="mt-2 pl-0 md:pl-[6.5rem]">{below}</div> : null}
       {open && details ? <div className="mt-2 pl-0 md:pl-[6.5rem]">{details}</div> : null}
     </li>
   );

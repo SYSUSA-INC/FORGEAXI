@@ -1271,6 +1271,8 @@ export type ScoutTriageSnapshot = {
   history: {
     imported: string[];
     dismissed: string[];
+    /** BL-SCOUT-WHY — finds the team set aside saying the work was a good fit but the time was wrong. */
+    fitButNotNow: string[];
     track: { n: number; accuracy: number | null };
   };
 };
@@ -1287,7 +1289,7 @@ Rules:
 - \`candidate.matchedKeyword\` is the organization's keyword the notice was found for (it may be in an earlier notice of the same solicitation). A keyword found only in the agency name, or a generic word, is weak evidence.
 - If the snapshot can't show the scope (a thin or missing description) or \`organization.capabilities\` is empty, recommend watch at most and say what is missing.
 - \`fitScore\` (0–100) and \`signals\` are the platform's heuristic: NAICS match, set-aside eligibility, recompete radar, the record at this customer, keyword hits, the due date. You may disagree with the score; if you do, say which signal you weigh differently and why.
-- \`recompete\` is a past bid of this organization that looks like this notice, with how it ended and the lesson written down afterwards. \`customer\` is the organization's record at this agency. \`history\` is what this team actually imported and dismissed from earlier scout finds, newest first, with what the scout said at the time — learn the team's taste from it, and \`history.track\` is how often the scout's decisive calls matched the team.
+- \`recompete\` is a past bid of this organization that looks like this notice, with how it ended and the lesson written down afterwards. \`customer\` is the organization's record at this agency. \`history\` is what this team actually imported and dismissed from earlier scout finds, newest first, with what the scout said at the time — learn the team's taste from it, and \`history.track\` is how often the scout's decisive calls matched the team. A dismissed line may end with the reason the team gave: weigh that reason, not the mere fact of the dismissal (a set-aside or location reason says nothing against the kind of work). \`history.fitButNotNow\` lists finds the team set aside while saying the work was a good fit and only workload or time decided: count them as work the team wants, exactly like an import, never as a dismissal.
 - A set-aside the organization does not qualify for is a skip unless teaming is realistic; a response date already past is a skip.
 - Speak in capture language: pursuit, recompete, incumbent, set-aside, NAICS. No compliance jargon.
 - Answer through the record_scout_triage tool: \`recommendation\` — exactly one of pursue, watch or skip — \`confidence\` (0 to 1: how sure you are of the recommendation, not the chance of winning), \`rationale\` (2–4 plain sentences leading with the deciding signal) and \`nextActions\` (up to three concrete steps for the capture manager, or an empty list for a skip).`;
