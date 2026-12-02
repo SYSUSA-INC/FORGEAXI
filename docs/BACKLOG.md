@@ -4667,6 +4667,13 @@ and only what is public or offered through an official API.
   - **To keep it current:** rule 7 above and `AGENTS.md` convention
     13: a PR that changes what the platform does updates the map in
     the same PR.
+  - **Held by GitHub (owner, 2026-12-02):** "554 is stuck", "how do
+    we force github to run checks". Answered in chat: no checks were
+    started anywhere in the repository after 17:32 UTC; closing and
+    reopening PR #554 (done by the owner) did not start them; GitHub's
+    status page showed an Actions incident, with webhooks and pull
+    requests degraded. Nothing to change in the repository; the checks
+    run once GitHub recovers.
 
 ### BL-SCOUT-WHY — "Not for us" asks why, and Scout learns from it
 
