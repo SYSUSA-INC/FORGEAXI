@@ -35,6 +35,7 @@ This manual covers what each role can do and where to find the trail ForgeAXI le
 
 A short tour of what arrived recently; each line points to the section that explains it.
 
+- **Evaluate: questions to answer come first, and "Expired"** — Pipeline → Evaluate now lists first the opportunities whose capability matrix has rows waiting for an answer, the earliest response date on top; an opportunity whose response date has passed reads **Expired** (it read "past due") and sits last in its group (§5.3.1)
 - **An opportunity's pages are now steps, shown stage by stage** — the eleven tabs on an opportunity are replaced by a row of steps under the lifecycle chevron, grouped by stage and shown only up to the stage the opportunity has reached. Each step is coloured by how far along it is: green complete, orange partly done, grey not started, red blocked or overdue; each stage of the lifecycle chevron carries a dot summing up its steps. On Pipeline → Evaluate the row's button now reads **Answer capability matrix · 1 of 38** and opens the capability questions; **Decide** appears only on Pipeline → Decide (§5.4, §5.3.1)
 - **The line under the name** — the foot of every page, the sign-in page and every email now read "ForgeAXI — Framework for Optimized Response Generation & Execution".
 - **Capability matrix: a reference on every row, and the text behind it** — each required capability now lists every section of the solicitation it comes from, and each reference is a button: press it to read the requirement's own words in a pop-up. Rows that apply to every bid say "standing: not from the document". A matrix built before this needs **Rebuild** to fill in rows that had no reference (§5.4).
@@ -634,6 +635,8 @@ Both pages show one row per opportunity:
 | Analysis | **Analyze** until the opportunity has a pursuit brief, then its PWin and the brief's call (Pursue, Watch, Consider no-bid) |
 | Capability | **Capability Matrix** until the matrix is built (the button opens the capability matrix and builds it: one AI request per 40 requirements). Then, on **Evaluate**, how many rows have an answer ("1 of 38 answered"); on **Decide**, where every row has one, its coverage |
 | Decision | On **Decide**: the **Decide** button; hover over it to see what is not complete yet. On **Evaluate**: **Answer capability matrix · 1 of 38**, which opens the capability questions (once every row has an answer the opportunity moves to Decide); before the matrix is built, a note of what is still needed. A decision already recorded shows as GO, NO-GO or PARTNER on both |
+
+**The order of the list (BL-EVAL-ORDER, December 2026).** First come the opportunities whose capability matrix is built and has rows without an answer: the questions waiting for your team. The rest follow. In each of the two groups the earliest response date is on top; an opportunity with no response date comes after the dated ones; one whose response date has passed reads **Expired** in red and comes last in its group. Pipeline → Decide uses the same order. Expired opportunities are not removed automatically.
 
 A row on Decide that has not been analysed keeps its **Analyze** button. The filters above each list narrow it: *Needs analysis* on both, *Needs matrix* (not built yet) on Evaluate, *Ready to decide* on Decide.
 
