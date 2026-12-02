@@ -227,6 +227,15 @@ export function CapabilityMatrixPanel({
             </Link>
           ) : null}
           {matrix ? (
+            <Link
+              href={`/opportunities/${opportunityId}/partners`}
+              className="aur-btn"
+              title="Send this matrix to a partner: on the Partners tab, add the partner and press Invite. The partner gets a personal link (no account) that shows the required capabilities only, never your answers, and its answers fill its column here."
+            >
+              Share with partners
+            </Link>
+          ) : null}
+          {matrix ? (
             <a
               className="aur-btn"
               href={`/api/opportunities/${opportunityId}/capability-matrix`}
@@ -388,11 +397,6 @@ export function CapabilityMatrixPanel({
             <Link href={`/opportunities/${opportunityId}/capability?show=gaps`} scroll={false} aria-current={gapsOnly ? "page" : undefined} className={gapsOnly ? "text-cobalt" : "text-muted hover:text-text"}>
               Gaps only ({gapCount})
             </Link>
-            {partnerColumns.length === 0 ? (
-              <Link href={`/opportunities/${opportunityId}/partners`} className="ml-auto normal-case tracking-normal text-accent hover:underline">
-                Add a partner to give it a column →
-              </Link>
-            ) : null}
           </div>
           {gapsOnly && groups.length === 0 ? (
             <p className="font-body text-[13px] text-muted">No gaps: no required capability is answered No or Partial.</p>
