@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-02, `main` at `0ef0b1b`, through PR #538, plus the brand descriptor (BL-BRAND-FORGEAXI, PR #539).** Checked
+**As of 2026-12-02, `main` at `df8917c`, through PR #539, plus the BL-COMPLIANCE-OPP design, the owner's requests log and BL-AUDIT-POPUPS (PR #540).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -63,6 +63,8 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 |---|---|---|
 | BL-STAB-13 | The capability matrix against FORGE II (owner, 2026-12-01). 13a, Build no longer fails on a long answer, shipped (PR #528). 13b part 1, the names (capability matrix and required capability, not questionnaire), and the Evaluate row's Capability Matrix button building the matrix as it opens, shipped with the design `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md` (PR #530). 13c, every requirement covered in passes of 40 with no limit of 20 rows, shipped (PR #531). 13d, one table with a column per partner and a Comments column, answers entered on a partner's behalf, Compare leading to the table, shipped (PR #532). 13e, Export to Excel, shipped (PR #533). **Share with partners** on the Capability page, leading to the Partners tab's Invite, shipped (PR #534; owner, 2026-12-02: "I also don't see an option to share with partners"). 13h, the owner's edits to the table (add a row by hand, a visible Edit, take an answer off, row numbers and a pop-up naming the rows missed), shipped (PR #535). 13i, a reference on every row (every section it draws on, each one a button that shows the requirement's text), shipped (PR #538). Left, in order: 13f + 13g one capability matrix behind every button, 13b part 2 the Questionnaire (questions to the agency) in its own place | Nothing to start 13f + 13g. Three owner answers, each with a default in the design: an AI request per 40 requirements or one per Build; partners by link or in the table; Excel re-import |
 | BL-AI-COST | An admin dashboard for AI usage and cost with controls (owner, 2026-12-01). Settings → AI engine already has a token and request budget with a hard stop and a per-feature table; missing are dollars, use per person, limits per feature or person, warnings and notices, longer history | A design, then three owner answers in the entry |
+| BL-EVAL-AUTO | The qualification scorecard filled from the capability matrix's answers, still editable, a manual change asking why (owner, 2026-12-02). Not started | The owner's answer on how answers map to the five scores (Open owner decisions, 21) |
+| BL-STAB-17 | The Partners tab, "buttons don't work" (owner, 2026-12-02): the circled items are panel headings. Nothing changed | The owner's answer: restyle the headings or leave them |
 | BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | A design for the owner's approval |
 | BL-STAB-14 | A sweep for older functionality that conflicts with the new (owner, 2026-12-01): the inventory first, for the owner to mark keep, merge or remove | The inventory, then the owner's marks |
 | BL-SCOUT-SOURCES | ForgeAXI reads state, local, education and commercial procurement sites itself, with no aggregator in between (owner, 2026-12-01). Planned (PR #527): research R1 to R6, a design S1 to S10, then one PR per piece. Nothing built | The research (the owner runs it in Claude Chat from `docs/design/SCOUT_SOURCES_RESEARCH_PROMPT.md`), then the owner's approval of the design; four open questions in the entry |
@@ -78,7 +80,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | BL-NAV-LIFECYCLE phase 8 | The partner portal: partner accounts, C-8 to C-10, P-6, D-4 for outside reviewers | A design document; none exists |
 | BL-NAV-LIFECYCLE phase 9 | Pipeline stages renamed to the lifecycle's stages (L-1). FORGE II and this phase speak of seven; BL-NAV-DECIDE (PR #537) made the lifecycle eight (Decide, between Evaluate and Capture), and Evaluate and Decide share the stored stages Identified and Evaluated, so the renaming needs the owner's word on what those two stored stages are called | Phases 7 and 8 |
 | BL-NAV-DECIDE | The Decide step, and a justification for a decision made before the earlier steps are complete, shipped (PR #537). Left: the compliance matrix as a step before the decision (BL-COMPLIANCE-OPP) | BL-COMPLIANCE-OPP |
-| BL-COMPLIANCE-OPP | A compliance matrix on the opportunity, before Go/No-Go (owner, 2026-12-02). Not started: a compliance matrix exists already, on a proposal | A design for the owner's approval (the owner's answers of 2026-12-02 are in the entry) |
+| BL-COMPLIANCE-OPP | A compliance matrix on the opportunity, before Go/No-Go (owner, 2026-12-02). Designed, not built: `docs/design/BL-COMPLIANCE-OPP.md` | The owner's approval of the design and answers to its six questions (§5); then three PRs |
 | BL-VISION-AUTOPILOT phase 2 | Sources beyond SAM.gov and email; keywords FORGE adopts by itself | The owner, through BL-SCOUT-PORTALS |
 | BL-SCOUT-INBOX phases 3 and 4 | The company's own domain; dedicated portal readers | 3: nothing. 4: the owner naming the portals and supplying sample alerts |
 | BL-9 Slice 2c | The collaboration server deployed and the flag turned on for a pilot company | Operator; the engineering is complete |
@@ -132,6 +134,78 @@ Asked and not answered. A merge is not an answer.
 8. **BL-AIX (2026-10-04):** CUI or ITAR companies within twelve months;
    logging prompts and responses with consent; a provider key for an
    accuracy job in CI.
+9. **The Navy ServiceNow matrix (N5523627Q0003), "24 of 54 requirements
+   are covered":** a screenshot of the list under "Show them" (asked
+   2026-12-02). The cause is not confirmed.
+10. **The Partners tab, "buttons don't work" (BL-STAB-17):** the circled
+    items are panel headings; restyle them so they do not look like
+    buttons?
+11. **Capability matrix:** should the Yes / Partial / No buttons and the
+    answer text be two columns?
+12. **Capability matrix:** should a partner be invited from the
+    Capability page itself, not only from the Partners tab?
+13. **Capability matrix:** does the pop-up naming the rows missed belong
+    on Save report?
+14. **Capability matrix:** an AI request per 40 requirements (shipped)
+    or one per Build?
+15. **Capability matrix:** re-import of a filled Excel workbook?
+16. **Order:** does BL-AI-COST come before BL-STAB-15?
+17. **Logo:** SVG masters of the artwork (BL-BRAND-FORGEAXI).
+18. **A separate database for previews** (see "Owner and operator steps
+    outstanding").
+19. **BL-STAB-3c:** when.
+20. **BL-COMPLIANCE-OPP:** the design's six questions
+    (`docs/design/BL-COMPLIANCE-OPP.md` §5). The owner answered "2-B"
+    (2026-12-02) to a question that had two parts (how the list is
+    built; what the old proposal screen is called), then, the same
+    day: "I need separate screens, but AI runs once and populates
+    both". Recorded in the design (§5a): the screens stay separate and
+    the build uses AI, run once. Still to confirm: which two screens
+    "both" means, and whether the two keep the same name.
+22. **BL-NAV-DECIDE, the empty Decide page:** answered (owner,
+    2026-12-02: "1 - A"): keep the rule. An opportunity is listed under
+    Decide only when every row of its matrix has an answer.
+21. **BL-EVAL-AUTO:** how the capability matrix's answers set each of
+    the five scores (Financial attractiveness has no plain source in
+    the matrix), and whether "the customer's authorized person" means
+    the company's own user who answers the matrix. Partly answered
+    (owner, 2026-12-02: "3 - C"): all five scores are set from the
+    matrix. How each is calculated is still to be agreed: a proposal
+    was put to the owner the same day.
+
+### The owner's requests log: what an audit of 2026-12-02 added
+
+The owner (2026-12-02): "Everything I have been asking across sessions
+must also be added to the backlog… every single thing." Sessions FORGE
+AXI 1 to 31 were read on 2026-12-02: 150 messages typed by the owner,
+50 distinct asks, complaints or decisions. 32 were recorded already;
+the 18 below were missing or partly recorded, and are recorded here or
+in the entry named. **Not read:** the first minute of sessions 3, 4, 5,
+6, 7, 11, 12, 14, 17, 19, 20, 23, 25 and 27; screenshots; sessions not
+titled "FORGE AXI n" (among them the one that shipped PRs #504 to
+#510). From 2026-12-02 on, rule 6 of "How to keep this current" keeps
+the log complete as it goes.
+
+| Date (session) | The owner's words | What it was | Where it stands |
+|---|---|---|---|
+| 2026-11-07 (1) | "establish a mandatory rule to continuously assess the session … token liability"; "add to the rule to automatically start a new session" | A standing process rule | Done: `AGENTS.md`, "Session token discipline (mandatory)" |
+| 2026-11-07 (2) | "why are we moving base, why not committing to the same base" | A complaint about a PR's base branch being changed | Process since: every branch starts from `main` and every PR targets `main` |
+| 2026-11-08 (3) | "I need to have a comprehensive backlog and sprint plan, so that we know what is developed and what is left"; "Start Sprint 1" | A backlog that shows delivered and left, and a sprint plan | Partly: "State of the backlog" shows delivered and left; the first sprint's work shipped as BL-UI-UNIFORM (PRs #481, #482). **No sprint plan exists**: the work is ordered under "Next", not in sprints |
+| 2026-11-08 (5) | "I need to establish a session naming rule: … FORGE AXI<session #>" | Every session is titled "FORGE AXI n" | Followed in every handoff; written into `AGENTS.md` by PR #540 |
+| 2026-11-08, 11-09 (2, 6) | "error going to site"; "google says this"; "here is report"; "done all of that" | forgeaxi.com would not open (a TLS handshake failure; security vendors flagging the new domain); the owner filed the vendors' reviews | The owner's step, done by the owner. Not in BL-DOMAIN-FORGEAXI before now |
+| 2026-11-09 (8) | "why can't you start FORGE AXI 9 … you have been doing it" | A session could not start its successor | The rule (2026-11-07) says a session starts the next one itself; when the tool refuses, the handoff is written to a file and sent to the owner |
+| 2026-11-11 to 11-16 (13, 16) | "can we lock it up so that every session we don't have to do it" | A permanent permission to attach the repository, so no session has to ask | **Open.** It is a setting of the cloud environment, not of this repository; not done from here |
+| 2026-11-16 (16) | "how much did Claude search cost us? Research should not be limited to .gov; tenants should be given the option … budget … by the tenant … credit card … some tokens with the subscription" | Research beyond .gov, a budget each company sets, search packs by card, some searches with the plan | Built and recorded (BL-NAV-LIFECYCLE phase 5b). **Not answered in the backlog:** what web search had cost up to that day |
+| 2026-11-17 (18) | "forge repo is named to FORGEAXI" | The repository was renamed | Done by the owner: `SYSUSA-INC/FORGEAXI` |
+| 2026-11-17 (23) | "i need more explanation of your questions, what do they entail" | Open questions must be explained in plain terms | A standing rule; written into `AGENTS.md` by PR #540. Said again on 2026-12-02 ("don't understand the question; can you explain") |
+| 2026-11-26 (25) | "come to $0 free plan if not … move away from Neon to a cheaper solution"; "so it is your problem … i am paying the price" | The database bill: the free plan, or a cheaper database | The free plan, the 823 branches and the cause are recorded under "Owner and operator steps outstanding". The cheaper-database fallback was not looked into; the owner said later "Don't worry about Neon Database, all taken care of" |
+| 2026-12-01 (27) | "I don't see the branding being implemented" | A complaint after the rebrand PRs | The look and the name had shipped (PRs #518, #521); the page seen was from before the deploy. Recorded under BL-BRAND-FORGEAXI only as shipped work until now |
+| 2026-12-02 (29) | "The current capability matrix layout is confusing; can we change it to a simple table with a Question Section and an Answer Section, each with YES, PARTIAL, and NO" | The matrix as one simple table | Shipped as BL-STAB-13d (PR #532). Still open: whether the buttons and the answer text become two columns (Open owner decisions, 11) |
+| 2026-12-02 (30) | "this screen should remain editable, but it should be automatically updated…" | The scorecard fills from the capability matrix | BL-EVAL-AUTO |
+| 2026-12-02 (30) | "For all pop-ups we have mentioned, now or in the future, the data should be captured in the audit log…" | A standing rule | BL-AUDIT-POPUPS; `docs/ENGINEERING_STANDARDS.md` §2 |
+| 2026-12-02 (31) | "Everything I have been asking across sessions must also be added to the backlog…" | A standing rule | Rule 6 of "How to keep this current"; `AGENTS.md` convention 13 |
+| 2026-12-02 (31) | "You added Decide, but there is nothing under it…" | The empty Decide page | BL-NAV-DECIDE, follow-up; Open owner decisions, 22 |
+| 2026-12-02 (31) | "change the Description of the Acronym … to 'ForgeAXI — Framework for Optimized Response Generation & Execution'" | The line under the name | Shipped (PR #539) |
 
 ### Owner and operator steps outstanding
 
@@ -233,6 +307,17 @@ Also offered and not asked for: a one-line fix for the flaky
    decisions" until the owner answers it in words.
 5. Shipped entries are kept, with their status corrected. Nothing is
    deleted.
+6. **Everything the owner asks is written here** (owner, 2026-12-02:
+   "Everything I have been asking across sessions must also be added to
+   the backlog so that our development log is comprehensive and has
+   everything we are discussing, changing, modifying, enhancing- I mean
+   every single thing"). In the session it is said, each request,
+   complaint, change, enhancement and decision goes into its entry with
+   the owner's words and the date: under the BL entry it belongs to, or
+   a new entry when it has none. That holds when it is small, when it
+   is answered in chat, when it is declined and when it is only a
+   question. A question asked of the owner goes under "Open owner
+   decisions" the day it is asked.
 
 ---
 
@@ -2219,7 +2304,9 @@ mind. Bandage will come off but a true fix will stay."
     the steps when BL-COMPLIANCE-OPP exists.
 
 - **BL-COMPLIANCE-OPP — a compliance matrix on the opportunity, before the decision.**
-  📋 asked (owner, 2026-12-02); not started.
+  📋 asked (owner, 2026-12-02); designed in
+  `docs/design/BL-COMPLIANCE-OPP.md`, waiting for the owner's approval;
+  no code.
   - **Asked:** "We also need a Compliance Matrix; without these two, we
     cannot decide on a Go or a NO-GO. A compliance matrix is what is
     required for submission to be accepted, and what the different
@@ -2250,6 +2337,73 @@ mind. Bandage will come off but a true fix will stay."
     wants two and the red-review check must not become a third; where
     the red flag shows; the submission step that asks for the reasoning
     (Deliver, `src/lib/deliver-pipeline.ts`); the AI cost of a build.
+
+- **BL-NAV-DECIDE, follow-up — "there is nothing under it".**
+  📋 reported (owner, 2026-12-02, after PR #537 deployed, with a
+  screenshot of Pipeline → Decide showing 0 opportunities); nothing
+  changed; waiting on the owner (Open owner decisions, 22).
+  - **Reported:** "You added Decide, but there is nothing under it; we
+    should have our current test opportunity under it. Navy one, as
+    that was in the decide phase".
+  - **What the code does:** Decide lists an opportunity only when its
+    stage is Identified or Sources sought **and** its capability matrix
+    is built with an answer on every row (the owner's rule of
+    2026-12-02). Otherwise it is under Evaluate, or under Capture or
+    later once a Go or Partner decision is recorded. Which of these
+    holds for the Navy opportunity is not confirmed: no session can see
+    production data.
+
+- **BL-EVAL-AUTO — The qualification scorecard fills itself from the capability matrix.**
+  📋 asked (owner, 2026-12-02, to session 30, relayed); not started; a
+  mapping to propose first.
+  - **Asked,** of the Evaluation tab's Qualification scorecard (five
+    sliders: Strategic fit, Customer relationship, Competitive posture,
+    Resource availability, Financial attractiveness; a rollup score, a
+    Rationale box, Save evaluation): "this screen should remain
+    editable, but it should be automatically updated based on the
+    answers provided by the customer's authorized person to the
+    Capability Matrix questions. If anyone wants to alter the score
+    manually, we will display a pop-up asking why we are modifying it
+    and capture the information in the log."
+  - **Where:** `src/app/(app)/opportunities/[id]/evaluation/page.tsx`,
+    `EvaluationForm.tsx`, table `opportunity_evaluations`. Not yet read
+    for this work.
+  - **Not settled (Open owner decisions, 21):** which matrix answers
+    move which score. No mapping is to be invented silently: a short
+    proposal first.
+  - **To build once settled:** the scores computed from the matrix; a
+    manual change opens a pop-up asking why (kept with the evaluation
+    and in the Audit Log, per BL-AUDIT-POPUPS).
+
+- **BL-AUDIT-POPUPS — Every justification pop-up is captured in the Audit Log.**
+  ✅ a standing rule (owner, 2026-12-02, to session 30, relayed);
+  the one gap found is fixed (PR #540).
+  - **Asked:** "For all pop-ups we have mentioned, now or in the
+    future, the data should be captured in the audit log so we have a
+    history of everything and every bypassed process."
+  - **Checked 2026-12-02:** the Decide pop-up (PR #537) complies: the
+    audit entry `opportunity.decision` carries the steps bypassed and
+    the justification. The export gate override and the submission
+    gate override comply (`proposal.export.gate_override`,
+    `proposal.submission.gate_override`). **Gap:** the capability
+    matrix's "rows missed" pop-up on Save report (PR #535). **Save
+    anyway** is audited as `opportunity.report.save` with the coverage
+    and the row count, but the entry does not say that rows were
+    unanswered, nor which.
+  - **Fixed in PR #540:** the audit entry `opportunity.report.save`
+    of a matrix report now carries how many rows were answered and the
+    numbers of the rows left unanswered. The rule is written into
+    `docs/ENGINEERING_STANDARDS.md` §2. The BL-COMPLIANCE-OPP and
+    BL-EVAL-AUTO pop-ups follow it from the start.
+
+- **BL-STAB-17 — The Partners tab: "buttons don't work".**
+  📋 reported (owner, 2026-12-02); nothing changed; waiting on the owner.
+  - **Reported:** the owner circled items on an opportunity's Partners
+    tab and said the buttons "don't work".
+  - **Found:** the circled items are panel headings, not buttons. They
+    do nothing when pressed because they are not controls.
+  - **Offered, not answered:** restyle the headings so they do not read
+    as buttons. Not to be restyled unasked (Open owner decisions, 10).
 
 - **BL-STAB-16 — Find partners: the search criteria are the user's to change.**
   ✅ shipped (PR #536).
