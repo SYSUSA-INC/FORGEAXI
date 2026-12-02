@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ResultHead, ResultRow } from "@/components/scout/ResultRow";
+import { ResultHead, ResultRow, issuedLabel } from "@/components/scout/ResultRow";
 import { Panel } from "@/components/ui/Panel";
 import { GSA_VEHICLES } from "@/lib/gsa-vehicles";
 import { MAX_IMPORT_ROWS } from "@/lib/sam-import-row";
@@ -459,6 +459,7 @@ function OpportunityRow({
       href={o.uiLink || null}
       meta={[noticeAgency(o), o.type, o.solicitationNumber, o.naicsCode ? `NAICS ${o.naicsCode}` : "", o.typeOfSetAsideDescription, pop].filter(Boolean).join(" · ")}
       source="SAM.gov"
+      issued={issuedLabel(o.postedDate)}
       due={days === null ? null : days < 0 ? `${-days}d ago` : `${days}d`}
       dueSoon={days !== null && days < 5}
       fit={null}

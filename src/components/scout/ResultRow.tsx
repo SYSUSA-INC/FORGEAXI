@@ -11,6 +11,21 @@ import { useState, type ReactNode } from "react";
  */
 export type ResultCall = { label: string; tone: "pursue" | "watch" | "skip" | "none"; title?: string };
 
+/**
+ * BL-STAB-19 — the columns, the same fixed widths in the heading and in
+ * every row so each heading sits over its column (each row is its own
+ * grid: with "auto" columns the headings drifted; owner, 2026-12-02).
+ * AI call · Opportunity · Source · Issued · Due · Fit score · actions.
+ */
+const COLS = "xl:grid-cols-[5.5rem_minmax(12rem,1fr)_5rem_5.5rem_4rem_4.5rem_15.5rem]";
+const COLS_SELECT = "xl:grid-cols-[7rem_minmax(12rem,1fr)_5rem_5.5rem_4rem_4.5rem_15.5rem]";
+
+/** A date as the page prints it, MM/DD/YYYY, from an ISO date or timestamp; null when there is none. */
+export function issuedLabel(iso: string | null | undefined): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? "");
+  return m ? `${m[2]}/${m[3]}/${m[1]}` : null;
+}
+
 const TONE: Record<ResultCall["tone"], string> = {
   pursue: "border-emerald/40 bg-emerald/10 text-emerald-300",
   watch: "border-cobalt/40 bg-cobalt/10 text-text",
@@ -24,6 +39,7 @@ export function ResultRow({
   href,
   meta,
   source,
+  issued,
   due,
   dueSoon,
   fit,
@@ -42,6 +58,8 @@ export function ResultRow({
   /** Agency · notice type · NAICS, in one line. */
   meta: string;
   source: string;
+  /** The date the notice was issued (posted), as printed; null when the source gives none. */
+  issued?: string | null;
   /** "25d", "due 2d ago", "ends in 90d", or null. */
   due: string | null;
   dueSoon?: boolean;
@@ -62,7 +80,7 @@ export function ResultRow({
   const [open, setOpen] = useState(defaultOpen);
   return (
     <li className={`border-b border-layer/10 py-2.5 last:border-b-0 ${muted ? "opacity-60" : ""}`}>
-      <div className="grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-2 md:grid-cols-[auto_minmax(0,1fr)_6rem_5rem_3rem_auto] md:items-center">
+      <div className={`grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-2 xl:items-center ${select ? COLS_SELECT : COLS}`}>
         <div className="flex items-center gap-2">
           {select ? (
             <input type="checkbox" aria-label={`Pick ${title}`} checked={select.checked} disabled={select.disabled} onChange={select.onToggle} />
@@ -91,38 +109,48 @@ export function ResultRow({
           </div>
           <div className="mt-0.5 truncate font-mono text-[10px] uppercase tracking-label text-muted">
             {meta || "—"}
-            {href ? (
-              <>
-                {" · "}
-                <a href={href} target="_blank" rel="noopener noreferrer" className="normal-case tracking-normal text-cobalt hover:underline">
-                  notice ↗
-                </a>
-              </>
-            ) : null}
           </div>
         </div>
-        <div className="col-span-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] md:contents">
-          <span className="text-muted md:truncate">{source}</span>
-          <span className={dueSoon ? "text-rose-300" : "text-muted"}>{due ?? "—"}</span>
-          <span className="text-text" title="ForgeAXI's fit score, from the reasons shown">{fit === null || fit === undefined ? "—" : fit}</span>
-          <div className="flex flex-wrap items-center gap-2 md:justify-end">{actions}</div>
+        <div className="col-span-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] xl:contents">
+          <span className="flex min-w-0 flex-row items-baseline gap-x-2 text-muted xl:flex-col">
+            <span className="xl:truncate">{source}</span>
+            {href ? (
+              <a href={href} target="_blank" rel="noopener noreferrer" className="text-cobalt hover:underline" title="Open the notice on its source, in a new tab">
+                notice ↗
+              </a>
+            ) : null}
+          </span>
+          <span className="text-muted" title="The date the notice was issued">
+            <span className="xl:hidden">issued </span>
+            {issued ?? "—"}
+          </span>
+          <span className={dueSoon ? "text-red" : "text-muted"}>
+            <span className="xl:hidden">due </span>
+            {due ?? "—"}
+          </span>
+          <span className="text-text" title="ForgeAXI's fit score, from the reasons shown">
+            <span className="text-muted xl:hidden">fit score </span>
+            {fit === null || fit === undefined ? "—" : fit}
+          </span>
+          <div className="flex flex-wrap items-center gap-2 xl:justify-end">{actions}</div>
         </div>
       </div>
-      {below ? <div className="mt-2 pl-0 md:pl-[6.5rem]">{below}</div> : null}
-      {open && details ? <div className="mt-2 pl-0 md:pl-[6.5rem]">{details}</div> : null}
+      {below ? <div className="mt-2 pl-0 xl:pl-[6.5rem]">{below}</div> : null}
+      {open && details ? <div className="mt-2 pl-0 xl:pl-[6.5rem]">{details}</div> : null}
     </li>
   );
 }
 
-/** The column heads above a list of rows (wide screens only). */
+/** The column heads above a list of rows (wide screens only: narrower ones stack each row and label its figures). */
 export function ResultHead({ select = false }: { select?: boolean }) {
   return (
-    <div className="hidden grid-cols-[auto_minmax(0,1fr)_6rem_5rem_3rem_auto] gap-x-3 border-b border-layer/10 pb-1.5 font-mono text-[10px] uppercase tracking-label text-muted md:grid">
-      <span className={select ? "w-[7rem] pl-6" : "w-[5.5rem]"}>AI call</span>
+    <div className={`hidden gap-x-3 border-b border-layer/10 pb-1.5 font-mono text-[10px] uppercase tracking-label text-muted xl:grid ${select ? COLS_SELECT : COLS}`}>
+      <span className={select ? "pl-6" : ""}>AI call</span>
       <span>Opportunity</span>
       <span>Source</span>
+      <span>Issued</span>
       <span>Due</span>
-      <span>Fit</span>
+      <span>Fit score</span>
       <span className="text-right">Add or set aside</span>
     </div>
   );
