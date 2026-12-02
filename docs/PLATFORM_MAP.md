@@ -193,7 +193,7 @@ such a query being merged.
 
 ### 1.5 Sign-in and sessions, in brief
 
-Part 3 will cover the screens. The mechanics:
+Section 2.16 lists the screens and their audit entries. The mechanics:
 
 - **Ways to sign in:** email and password (bcrypt, 12 rounds; at least
   10 characters with upper case, lower case and a digit), Google,
@@ -2313,9 +2313,10 @@ to the section that has the detail.
     check's re-drafted sections.
 67. **Seats count active members only.** Any number of invitations can
     be outstanding, and accepting one does not check seats again.
-68. **A staff member who forces a password reset can be handed the
-    reset link** when the email is not sent (the delivery helper was
-    not read).
+68. **A staff member who forces a password reset is handed the reset
+    link every time**, with a "Copy link" button, whether or not the
+    email was sent (`forcePasswordResetAction` returns it in every
+    case).
 
 ### 8.3 Stages and decisions
 
@@ -2413,8 +2414,10 @@ to the section that has the detail.
     which also has no plan check and no limit.
 82. **Lookups a member starts are neither limited nor audited:** the
     SAM.gov firm search (which can spend the platform's shared key's
-    daily allowance), the awards search, and a forced agency-history
-    refresh (four USAspending requests a click).
+    daily allowance) and the awards search. A forced agency-history
+    refresh (up to four USAspending requests a click) is not limited;
+    it is recorded as a read (`crm.agency.history`) when awards come
+    back.
 83. **USAspending requests have no time limit**, in a member's click
     or in the overnight job.
 84. **The overnight agency refresh has one allowance for all
@@ -2432,7 +2435,8 @@ to the section that has the detail.
     assignment, contact follow-ups and several other events notify
     nobody there until an admin writes a rule.
 88. **No personal settings, no duplicate check, and a digest that is
-    only a count.** The rules page says personal mute settings exist.
+    only a count** (the weekly email also lists the reader's open next
+    actions). The rules page says personal mute settings exist.
 89. **Two events can be chosen and are never raised**
     (`compliance_overdue`, `audit_anomaly`), and the inbox shows 11
     kinds for 26 events, so several appear under the wrong name. The
@@ -2453,13 +2457,16 @@ to the section that has the detail.
     included (2.15).
 91. **Deleting a company deletes its audit log**, with every record of
     staff having looked at, entered or exported it.
-92. **Also not audited:** any sign-in, sign-out, registration or
-    password reset; a wrong second-step code or a lock; reading or
+92. **Also not audited:** a password sign-in (only the second step
+    is: `auth.mfa.verified`, `auth.mfa.bypassed`), sign-out,
+    registration or password reset; a wrong second-step code or a lock; reading or
     exporting the audit log, for one company or for all; the
     certified-firm registry's pulls, imports and retention; SAM.gov
     and awards searches and the awards and firms CSV exports; indexing
-    and back-fill actions in the knowledge base (the classification
-    back-fill and the quality-score back-fill among them); accepting a
+    and back-fill actions in the knowledge base (a file's embed and
+    re-embed, the classification back-fill and the quality-score
+    back-fill; the entry embedding back-fill is audited, as
+    `knowledge_entry.backfill_embeddings`); accepting a
     suggested kind for a knowledge-base file; a refused next-action
     decision.
 93. **Entries that say less than they could, or too much:** several
@@ -2565,7 +2572,8 @@ to the section that has the detail.
      outside the rules.
 107. **One installation-wide switch, checked unevenly:**
      `AWARDS_INTEL_ENABLED` is checked when searching and saving and
-     not when removing, editing or listing (2.9).
+     by the watchlist and saved-search pages, and not by the actions
+     that remove, edit or list (2.9).
 
 ### 8.10 Documents, comments and screens that disagree with the code
 
