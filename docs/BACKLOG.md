@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-02, `main` at `04592f7`, through PR #534, plus BL-STAB-13h (PR #535).** Checked
+**As of 2026-12-02, `main` at `7d51336`, through PR #535, plus BL-STAB-16 (PR #536).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -49,7 +49,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | Billing and plans | BL-17 Stripe, BL-PACKAGES and add-ons, BL-AUTH-ABUSE trials, the BL-16 API | #212 to #215, #218 to #222, #317 to #326, #333, #334 |
 | User feedback, BL-FB-* | All 35 items | #245 to #260, #296 to #316, #327 to #330 |
 | AI platform | BL-AI-* (#257), BL-AIP remediation, BL-AIX phases 0a to 2c-1 | #269 to #295, #335 to #358 |
-| BL-STAB | 1, 2, 4a, 6, 7, 9, 10 (except 10c), 11, 8a mandatory two-step sign-in, 8b email validation, 3a (the labelling rules, the Q&A, pricing and form document types, filing a batch on the server), 3b (the page: several files, a review list, one button) | #359 to #396, #399, #415, #416, #439 to #448, #450; 3a: PR #515; 3b: PR #516 |
+| BL-STAB | 1, 2, 4a, 6, 7, 9, 10 (except 10c), 11, 8a mandatory two-step sign-in, 8b email validation, 3a (the labelling rules, the Q&A, pricing and form document types, filing a batch on the server), 3b (the page: several files, a review list, one button), 16 (Find partners: the NAICS code and the years searched are the user's to change) | #359 to #396, #399, #415, #416, #439 to #448, #450; 3a: PR #515; 3b: PR #516; 16: PR #536 |
 | The look | BL-UI-THEME, BL-UI-ENABLENOW, BL-UI-UNIFORM, BL-PIPE-DRILL, BL-PIPE-FUNNEL, BL-PIPE-STAGES | #272, #387, #398, #400 to #413, #417 to #420, #481, #482 |
 | BL-VISION-AUTOPILOT phases 1, 3, 4, 5 | BL-CAP-MATRIX, BL-COMPANY-MODEL, BL-LESSONS-LOOP, BL-NEXT-ACTION | #421 to #437 |
 | Scout | QUALITY, REACH, AMEND, ONEPAGE, INBOX phases 1 and 2, FILES, BACKFILL, FIT, LEARN, SHOWN | #455 to #462, #468, #475, #490 to #494 |
@@ -2157,6 +2157,28 @@ mind. Bandage will come off but a true fix will stay."
     a failed job refunds its AI request as today.
   - **Design first** (`docs/design/`), for the owner's approval: it
     changes how many AI features start and report.
+- **BL-STAB-16 — Find partners: the search criteria are the user's to change.**
+  ✅ shipped (PR #536).
+  - **Asked (owner, 2026-12-02),** of the sentence at the top of the
+    Find partners panel ("Firms under NAICS 541512: contract awards in
+    the last 5 years…"): "I want the yellow-highlighted search criteria
+    to be editable so that I can customize the search and have broader
+    criteria".
+  - **Shipped:** a **NAICS code** box, filled with the opportunity's
+    code: another six-digit code, or two or four digits (54, 5415) for
+    the whole group; and **Awards from**: the last 3, 5 (as before) or
+    10 years. Both apply to *Search only* and to *Rank the
+    best 10*. A search by a group leaves SAM.gov out and says so,
+    because SAM.gov's entity search takes a full code. Nothing is
+    stored: the criteria last for the visit, and the opportunity's own
+    NAICS code is not changed.
+  - **Cost:** per search, as before: one SAM.gov request on the
+    company's key for a six-digit code (none for a group), USAspending
+    calls (free), and one monthly AI request for *Rank the best 10*.
+    People trying several criteria run more searches.
+  - **Not done:** the agency, the set-aside and the certification
+    registry's rules are not editable; the criteria are not remembered
+    between visits.
 
 ### BL-AIX — AI platform, next generation (2026-10-04)
 **Priority:** P0  ·  **Effort:** XL (phased, one PR per slice)  ·  **Status:** ✅ Phase 0a shipped (PR #335) · ✅ Phase 0b shipped (PR #336) · ✅ Phase 0c-1 shipped (PR #337) · ✅ Phase 0c-2 shipped (PR #338) · ✅ Phase 0d-1 shipped (PR #339) · ✅ Phase 0d-2 shipped (PR #340) · ✅ Phase 1a shipped (PR #341) · ✅ Phase 1b shipped (PR #342) · ✅ Phase 1c shipped (PR #343) · ✅ Phase 1d shipped (PR #344) · ✅ Phase 1e-1 shipped (PR #345) · ✅ Phase 1e-2 shipped (PR #346) · ✅ Phase 1e-3 shipped (PR #347) · ✅ Phase 1f shipped (PR #348) · ✅ Phase 1g-1 shipped (PR #349) · ✅ Phase 1g-2 shipped (PR #350) · ✅ Phase 1h-1 shipped (PR #351) · ✅ Phase 1h-2 shipped (PR #352) · ✅ Phase 1i-1 shipped (PR #353) · ✅ Phase 1i-2 shipped (PR #354) · ✅ Phase 2a shipped (PR #355) · ✅ Phase 2b shipped (PR #356) · ✅ Phase 2c-1 shipped (PR #357) · ✅ 2c-1 review fixes shipped (PR #358) · ⏸ the rest parked (owner, 2026-10-08: stabilization first — see BL-STAB)

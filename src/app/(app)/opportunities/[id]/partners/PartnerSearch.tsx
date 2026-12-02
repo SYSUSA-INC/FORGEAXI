@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Panel } from "@/components/ui/Panel";
 import type { RankedHit } from "@/lib/partner-rank";
-import { formatMoney, PARTNER_CERT_LABELS, PARTNER_CERTS, PARTNER_SOURCE_LABELS, PARTNER_SEARCH_YEARS, reasonFromFacts, type PartnerHit, type SetAsideNeed } from "@/lib/partner-search-logic";
+import { formatMoney, PARTNER_CERT_LABELS, PARTNER_CERTS, PARTNER_SOURCE_LABELS, PARTNER_SEARCH_YEAR_OPTIONS, PARTNER_SEARCH_YEARS, reasonFromFacts, type PartnerHit, type SetAsideNeed } from "@/lib/partner-search-logic";
 import { addSearchedPartnerAction, rankPartnersAction, searchPartnersAction } from "./actions";
 
 type Found = { hits: PartnerHit[]; notes: string[]; criteria: { naics: string; agency: string; setAside: string; need: SetAsideNeed; widened: boolean } };
@@ -29,6 +29,11 @@ export function PartnerSearch(props: { opportunityId: string; naics: string }) {
   const [pending, start] = useTransition();
   const [state, setState] = useState("");
   const [cert, setCert] = useState("");
+  // BL-STAB-16 (owner, 2026-12-02) — the criteria are the user's to change: the code searched under and how far back.
+  const [naics, setNaics] = useState(props.naics);
+  const [years, setYears] = useState<number>(PARTNER_SEARCH_YEARS);
+  const code = naics.replace(/[^0-9]/g, "");
+  const codeOk = code.length === 2 || code.length === 4 || code.length === 6;
   const [found, setFound] = useState<Found | null>(null);
   const [ranked, setRanked] = useState<RankedHit[] | null>(null);
   const [dropped, setDropped] = useState(0);
@@ -45,7 +50,7 @@ export function PartnerSearch(props: { opportunityId: string; naics: string }) {
     setRunning(next);
     start(async () => {
       if (next === "ai") {
-        const res = await rankPartnersAction({ opportunityId: props.opportunityId, state, cert, widen });
+        const res = await rankPartnersAction({ opportunityId: props.opportunityId, state, cert, widen, naics: code, years });
         setRunning(null);
         if (!res.ok) return setError(res.error);
         setFound({ hits: res.hits, notes: res.notes, criteria: res.criteria });
@@ -53,7 +58,7 @@ export function PartnerSearch(props: { opportunityId: string; naics: string }) {
         setDropped(res.dropped);
         return;
       }
-      const res = await searchPartnersAction({ opportunityId: props.opportunityId, state, cert, widen });
+      const res = await searchPartnersAction({ opportunityId: props.opportunityId, state, cert, widen, naics: code, years });
       setRunning(null);
       if (!res.ok) {
         setFound(null);
@@ -167,9 +172,32 @@ export function PartnerSearch(props: { opportunityId: string; naics: string }) {
   return (
     <Panel title="Find partners" eyebrow="SAM.gov · certification registry · USAspending · your Companies">
       <p className="mb-3 font-body text-[13px] leading-[1.5] text-muted">
-        Firms under NAICS {props.naics || "(not set)"}: contract awards in the last {PARTNER_SEARCH_YEARS} years (and at this agency), current SBA certifications, active SAM.gov registrations, and your own Companies, joined by UEI. ForgeAXI ranks the best 10 and says why, using only what the search found and the gaps in your capability matrix.
+        Firms under NAICS {code || "(type a code below)"}{code && code.length < 6 ? " (the whole group)" : ""}: contract awards in the last {years} years (and at this agency), current SBA certifications, active SAM.gov registrations, and your own Companies, joined by UEI. ForgeAXI ranks the best 10 and says why, using only what the search found and the gaps in your capability matrix.
       </p>
       <div className="flex flex-wrap items-end gap-2">
+        <label className="w-36">
+          <span className="aur-label">NAICS code</span>
+          <input
+            className="aur-input mt-1"
+            value={naics}
+            maxLength={8}
+            inputMode="numeric"
+            onChange={(e) => setNaics(e.target.value)}
+            placeholder="541512"
+            aria-label="NAICS code to search under"
+            title="The opportunity's code to start with. Type another six-digit code, or two or four digits (54, 5415) to search the whole group: broader, and without SAM.gov registrations."
+          />
+        </label>
+        <label className="w-40">
+          <span className="aur-label">Awards from</span>
+          <select className="aur-input mt-1" value={years} onChange={(e) => setYears(Number(e.target.value))} aria-label="How far back contract awards are searched">
+            {PARTNER_SEARCH_YEAR_OPTIONS.map((y) => (
+              <option key={y} value={y}>
+                Last {y} years
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="w-28">
           <span className="aur-label">Based in</span>
           <input className="aur-input mt-1 uppercase" value={state} maxLength={2} onChange={(e) => setState(e.target.value.toUpperCase())} placeholder="Any state" aria-label="State code" />
@@ -185,10 +213,10 @@ export function PartnerSearch(props: { opportunityId: string; naics: string }) {
             ))}
           </select>
         </label>
-        <button type="button" className="aur-btn aur-btn-primary" disabled={pending || !props.naics} onClick={() => run("ai", false)}>
+        <button type="button" className="aur-btn aur-btn-primary" disabled={pending || !codeOk} onClick={() => run("ai", false)}>
           {running === "ai" ? "ForgeAXI is ranking…" : "Rank the best 10 with ForgeAXI"}
         </button>
-        <button type="button" className="aur-btn" disabled={pending || !props.naics} onClick={() => run("plain", false)}>
+        <button type="button" className="aur-btn" disabled={pending || !codeOk} onClick={() => run("plain", false)}>
           {running === "plain" ? "Searching…" : "Search only"}
         </button>
       </div>

@@ -13,7 +13,8 @@ import {
   aggregateRecipients,
   certsFromSamDescriptions,
   mergePartnerHits,
-  PARTNER_SEARCH_YEARS,
+  searchNaicsOf,
+  searchYearsOf,
   setAsideNeed,
   type AwardInput,
   type CertRecord,
@@ -38,7 +39,7 @@ import { searchAwardsByCriteria, type UsaspendingSearchResult } from "@/lib/usas
 type Actor = { userId: string; email?: string | null };
 
 export type PartnerSearchResult =
-  | { ok: true; hits: PartnerHit[]; notes: string[]; criteria: { naics: string; agency: string; setAside: string; need: SetAsideNeed; widened: boolean } }
+  | { ok: true; hits: PartnerHit[]; notes: string[]; criteria: { naics: string; agency: string; setAside: string; need: SetAsideNeed; widened: boolean; years: number } }
   | { ok: false; error: string };
 
 const AWARD_PAGE = 100;
@@ -64,11 +65,11 @@ function awardInputs(res: UsaspendingSearchResult): AwardInput[] {
 }
 
 /** Awards under the NAICS code (two pages, most valuable first), and the agency's own under it. */
-async function pastPerformance(naics: string, agency: string, now: Date): Promise<{ awards: AwardInput[]; notes: string[] }> {
+async function pastPerformance(naics: string, agency: string, now: Date, years: number): Promise<{ awards: AwardInput[]; notes: string[] }> {
   if (process.env.AWARDS_INTEL_ENABLED !== "1") {
     return { awards: [], notes: ["Past performance from USAspending is off on this deployment (an administrator turns it on with AWARDS_INTEL_ENABLED)."] };
   }
-  const window = { timePeriodStart: yearsBefore(now, PARTNER_SEARCH_YEARS), timePeriodEnd: now.toISOString().slice(0, 10), limit: AWARD_PAGE, sort: "Award Amount", order: "desc" as const };
+  const window = { timePeriodStart: yearsBefore(now, years), timePeriodEnd: now.toISOString().slice(0, 10), limit: AWARD_PAGE, sort: "Award Amount", order: "desc" as const };
   const agencyAttempts = agencyAwardAttempts(agency, [naics]).filter((a) => a.naicsCodes?.length);
   const [p1, p2, atAgency] = await Promise.all([
     searchAwardsByCriteria({ ...window, naicsCodes: [naics], page: 1 }),
@@ -131,6 +132,10 @@ export async function searchPartners(input: {
   cert?: PartnerCert | "";
   /** Find more: the whole NAICS family (first four digits) and any state, instead of the one code and the chosen state. */
   widen?: boolean;
+  /** BL-STAB-16 — search under this code instead of the opportunity's: six digits, or a group of two or four. */
+  naics?: string;
+  /** BL-STAB-16 — the past-performance window: 3, 5 (default) or 10 years. */
+  years?: number;
   now?: Date;
 }): Promise<PartnerSearchResult> {
   const { organizationId, opportunityId } = input;
@@ -144,18 +149,26 @@ export async function searchPartners(input: {
     .where(and(eq(opportunities.id, opportunityId), eq(opportunities.organizationId, organizationId)))
     .limit(1);
   if (!opp) return { ok: false, error: "Opportunity not found." };
-  const naics = opp.naics.replace(/[^0-9]/g, "").slice(0, 6);
-  if (!naics) return { ok: false, error: "Add the opportunity's NAICS code first: every source is searched by it." };
+  const typed = searchNaicsOf(input.naics);
+  if (typed === null) return { ok: false, error: "Use a six-digit NAICS code, or a group of two or four digits (54, 5415)." };
+  const years = searchYearsOf(input.years);
+  const naics = typed || opp.naics.replace(/[^0-9]/g, "").slice(0, 6);
+  if (!naics) return { ok: false, error: "Type a NAICS code to search under, or add the opportunity's: every source is searched by it." };
   const agency = opp.agency.trim();
-  const family = widen ? naicsFamily(naics) : null;
+  // A group of two or four digits is already a family; a full code widens to its first four.
+  const family = naics.length < 6 ? naics : widen ? naicsFamily(naics) : null;
   const searched = family ?? naics;
 
   const [past, samRes, [org], considered] = await Promise.all([
-    pastPerformance(searched, agency, now).catch((err) => {
+    pastPerformance(searched, agency, now, years).catch((err) => {
       log.warn("[partner-search]", "usaspending failed", { opportunityId, error: err instanceof Error ? err.message : err });
       return { awards: [] as AwardInput[], notes: ["USAspending didn't answer; past performance is missing from this search."] };
     }),
-    samEntities(organizationId, naics, state).catch((err) => {
+    (naics.length < 6
+      ? // SAM.gov's entity search is by a full code; a group is not sent to it (and no SAM.gov request is spent).
+        Promise.resolve({ sam: [] as SamRecord[], notes: ["SAM.gov registrations are searched by a full six-digit code only, so they are left out of a search by a two- or four-digit group."] })
+      : samEntities(organizationId, naics, state)
+    ).catch((err) => {
       log.warn("[partner-search]", "sam.gov failed", { opportunityId, error: err instanceof Error ? err.message : err });
       return { sam: [] as SamRecord[], notes: ["SAM.gov didn't answer."] };
     }),
@@ -188,6 +201,7 @@ export async function searchPartners(input: {
     naics: family ? `${family} (family)` : naics,
     agency,
     filters: { state, cert },
+    years,
   });
   await recordRead({
     organizationId,
@@ -195,9 +209,9 @@ export async function searchPartners(input: {
     action: "opportunity.partner.search",
     resourceType: "opportunity",
     resourceId: opportunityId,
-    metadata: { naics: searched, widened: widen, agency, state, cert, awards: past.awards.length, certifications: certs.length, sam: samRes.sam.length, hits: hits.length },
+    metadata: { naics: searched, typedNaics: typed || null, years, widened: widen, agency, state, cert, awards: past.awards.length, certifications: certs.length, sam: samRes.sam.length, hits: hits.length },
   });
-  return { ok: true, hits, notes: [...past.notes, ...samRes.notes], criteria: { naics: family ? `${family} (family)` : naics, agency, setAside: opp.setAside, need, widened: widen } };
+  return { ok: true, hits, notes: [...past.notes, ...samRes.notes], criteria: { naics: family ? `${family} (family)` : naics, agency, setAside: opp.setAside, need, widened: widen, years } };
 }
 
 const UEI_RE = /^[A-Z0-9]{12}$/;

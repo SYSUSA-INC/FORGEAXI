@@ -63,21 +63,21 @@ export async function moveToPlanAction(input: { opportunityId: string }): Promis
 }
 
 /** BL-NAV-LIFECYCLE 3a-2 — search the partner database for this opportunity. */
-export async function searchPartnersAction(input: { opportunityId: string; state?: string; cert?: string; widen?: boolean }): Promise<PartnerSearchResult> {
+export async function searchPartnersAction(input: { opportunityId: string; state?: string; cert?: string; widen?: boolean; naics?: string; years?: number }): Promise<PartnerSearchResult> {
   const { organizationId, actor } = await who();
   const cert = String(input?.cert ?? "");
   const state = String(input?.state ?? "").trim().toUpperCase();
   if (state && !/^[A-Z]{2}$/.test(state)) return { ok: false, error: "Use a two-letter state code, e.g. VA." };
-  return searchPartners({ organizationId, opportunityId: String(input?.opportunityId ?? ""), actor, state, cert: isPartnerCert(cert) ? cert : "", widen: input?.widen === true });
+  return searchPartners({ organizationId, opportunityId: String(input?.opportunityId ?? ""), actor, state, cert: isPartnerCert(cert) ? cert : "", widen: input?.widen === true, naics: String(input?.naics ?? ""), years: Number(input?.years) || undefined });
 }
 
 /** BL-NAV-LIFECYCLE 3b — FORGE AI's best ten from the search, each with a reason from its facts; `widen` is Find more. */
-export async function rankPartnersAction(input: { opportunityId: string; state?: string; cert?: string; widen?: boolean }): Promise<PartnerRankResult> {
+export async function rankPartnersAction(input: { opportunityId: string; state?: string; cert?: string; widen?: boolean; naics?: string; years?: number }): Promise<PartnerRankResult> {
   const { organizationId, actor } = await who();
   const cert = String(input?.cert ?? "");
   const state = String(input?.state ?? "").trim().toUpperCase();
   if (state && !/^[A-Z]{2}$/.test(state)) return { ok: false, error: "Use a two-letter state code, e.g. VA." };
-  return rankPartners({ organizationId, opportunityId: String(input?.opportunityId ?? ""), actor, state, cert: isPartnerCert(cert) ? cert : "", widen: input?.widen === true });
+  return rankPartners({ organizationId, opportunityId: String(input?.opportunityId ?? ""), actor, state, cert: isPartnerCert(cert) ? cert : "", widen: input?.widen === true, naics: String(input?.naics ?? ""), years: Number(input?.years) || undefined });
 }
 
 /** Add a firm from the search: into Companies (from SAM.gov) and onto this opportunity's partners. */

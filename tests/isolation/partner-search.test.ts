@@ -205,4 +205,30 @@ describe("BL-NAV-LIFECYCLE 3a-2 — the partner database search", () => {
     expect(awardsCalls.every((c) => JSON.stringify((c as { naicsCodes?: string[] }).naicsCodes ?? ["5415"]) === JSON.stringify(["5415"]))).toBe(true);
     expect(wide.hits.find((h) => h.uei === "HARB0R123456")?.facts[0]).toContain("NAICS 5415 (family)");
   });
+  it("BL-STAB-16 — searches under a typed code or group and over the chosen years; a group is not sent to SAM.gov", async () => {
+    const { searchSamGovEntities } = await import("@/lib/samgov");
+    const sam = vi.mocked(searchSamGovEntities);
+    expect(await searchPartners({ ...a(), naics: "541" })).toEqual({ ok: false, error: "Use a six-digit NAICS code, or a group of two or four digits (54, 5415)." });
+
+    sam.mockClear();
+    awardsCalls.length = 0;
+    const now = new Date("2026-12-02T00:00:00Z");
+    const group = await searchPartners({ ...a(), naics: "54", years: 10, now });
+    expect(group.ok).toBe(true);
+    if (!group.ok) return;
+    expect(group.criteria).toMatchObject({ naics: "54 (family)", years: 10, widened: false });
+    expect(sam).not.toHaveBeenCalled();
+    expect(group.notes.join(" ")).toContain("full six-digit code only");
+    expect(awardsCalls.length).toBeGreaterThan(0);
+    expect(awardsCalls.every((c) => (c as { timePeriodStart: string }).timePeriodStart === "2016-12-02")).toBe(true);
+    expect(group.hits.find((h) => h.uei === "HARB0R123456")?.facts[0]).toContain("in the last 10 years");
+
+    awardsCalls.length = 0;
+    const other = await searchPartners({ ...a(), naics: "541-511", years: 99, now });
+    expect(other.ok && other.criteria).toMatchObject({ naics: "541511", years: 5 });
+    expect(sam).toHaveBeenCalledTimes(1);
+    expect((awardsCalls[0] as { naicsCodes: string[]; timePeriodStart: string })).toMatchObject({ naicsCodes: ["541511"], timePeriodStart: "2021-12-02" });
+    const [read] = await db.select({ metadata: auditLogs.metadata }).from(auditLogs).where(and(eq(auditLogs.organizationId, fx.orgA.organizationId), eq(auditLogs.action, "opportunity.partner.search"))).orderBy(auditLogs.createdAt).limit(1);
+    expect(read!.metadata).toMatchObject({ naics: "54", typedNaics: "54", years: 10 });
+  });
 });
