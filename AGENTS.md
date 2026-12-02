@@ -103,6 +103,12 @@ When writing code yourself (Claude, Cursor, etc.):
     and/or `docs/ADMIN_MANUAL.md`, and its "What's new" list when it
     is a feature. Say in the PR which sections changed, or why none
     did.
+13. **Everything the owner asks goes in the backlog, the session it is
+    asked** (owner, 2026-12-02). Each request, complaint, change,
+    enhancement, decision and question is written into
+    `docs/BACKLOG.md` with the owner's words and the date: in its BL
+    entry, or a new one. Small, answered-in-chat and declined items
+    included. See "How to keep this current", rule 6.
 
 ## Session token discipline (mandatory)
 
