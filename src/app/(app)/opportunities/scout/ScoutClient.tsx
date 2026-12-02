@@ -66,9 +66,9 @@ export function ScoutClient({
   return (
     <>
       <SearchBar profile={profile} orgCodes={orgCodes} lastRun={lastRun} track={track} learning={learning ?? null} isAdmin={isAdmin} />
-      <FindsList candidates={candidates} lastRun={lastRun} unreviewedTotal={unreviewedTotal ?? 0} weakTotal={weakTotal ?? 0} skippedTotal={skippedTotal ?? 0} waitingTotal={waitingTotal ?? candidates.length} />
+      {/* BL-STAB-18 — above the finds, not under them: at the foot of a long list nobody found it. */}
       {decided.length > 0 ? (
-        <details className="mb-6 rounded-md border border-layer/10 px-4 py-3">
+        <details className="mb-3 rounded-md border border-layer/10 px-4 py-3">
           <summary className="cursor-pointer font-mono text-[11px] uppercase tracking-label text-muted">
             Recently decided ({decided.length}) · {trackLine(track)}
           </summary>
@@ -100,6 +100,7 @@ export function ScoutClient({
           </ul>
         </details>
       ) : null}
+      <FindsList candidates={candidates} lastRun={lastRun} unreviewedTotal={unreviewedTotal ?? 0} weakTotal={weakTotal ?? 0} skippedTotal={skippedTotal ?? 0} waitingTotal={waitingTotal ?? candidates.length} />
     </>
   );
 }
@@ -305,9 +306,14 @@ const UNREVIEWED_SHOWN = 20;
 function FindsList({ candidates, lastRun, unreviewedTotal, weakTotal, skippedTotal, waitingTotal }: { candidates: ScoutCandidateView[]; lastRun: ScoutRunView | null; unreviewedTotal: number; weakTotal: number; skippedTotal: number; waitingTotal: number }) {
   const [filter, setFilter] = useState<ScoutListFilter>(() => defaultFindsFilter(candidates));
   const [showAll, setShowAll] = useState(false);
-  // BL-SCOUT-FILES — what was just added or set aside, kept in view: the
-  // list reloads with waiting finds only, so a decided row leaves it.
-  const [recent, setRecent] = useState<{ id: string; title: string; status: ScoutDecision; opportunityId: string | null }[]>([]);
+  // BL-STAB-18 — a find added or set aside in this visit stays in its row,
+  // saying what happened: the list reloads with waiting finds only, so the
+  // row used to vanish, and the strip that said so sat at the top of the
+  // list, out of sight of anyone who had scrolled (owner, 2026-12-02).
+  const [kept, setKept] = useState<{ candidate: ScoutCandidateView; status: ScoutDecision; opportunityId: string | null; reason: string | null }[]>([]);
+  const waitingIds = new Set(candidates.map((c) => c.id));
+  const listed = [...candidates, ...kept.filter((k) => !waitingIds.has(k.candidate.id)).map((k) => k.candidate)];
+  const keptById = new Map(kept.map((k) => [k.candidate.id, k]));
   const skippedCount = Math.max(skippedTotal, candidates.filter((c) => c.recommendation === "skip").length);
   const weakCount = Math.max(weakTotal, candidates.filter(isWeakFit).length);
   const tally = scoutFoundShown(Math.max(waitingTotal, candidates.length), weakCount, skippedCount);
@@ -319,7 +325,7 @@ function FindsList({ candidates, lastRun, unreviewedTotal, weakTotal, skippedTot
     skipped: skippedCount,
     weak: weakCount,
   };
-  const shown = filterFinds(candidates, filter);
+  const shown = filterFinds(listed, filter);
   const capped = (filter === "unreviewed" || filter === "all" || filter === "best") && !showAll ? shown.slice(0, filter === "unreviewed" ? UNREVIEWED_SHOWN : 50) : shown;
   const why = unreviewedReason(candidates.filter((c) => !c.recommendation && !isWeakFit(c)), lastRun);
 
@@ -346,26 +352,6 @@ function FindsList({ candidates, lastRun, unreviewedTotal, weakTotal, skippedTot
         </nav>
       }
     >
-      {recent.length > 0 ? (
-        <ul aria-label="Just decided" className="mb-3 flex flex-col gap-1 rounded-md border border-green/30 bg-green/5 px-3 py-2">
-          {recent.map((d) => (
-            <li key={d.id} className="flex flex-wrap items-baseline gap-x-2 font-body text-[13px] text-text">
-              <span className="font-mono text-[10px] uppercase tracking-widest text-muted">{d.status === "imported" ? "Added to Evaluate" : "Set aside"}</span>
-              <span className="min-w-0 truncate">{d.title}</span>
-              {d.opportunityId ? (
-                <>
-                  <Link href={`/opportunities/${d.opportunityId}`} className="aur-link font-mono text-[11px]">
-                    Open
-                  </Link>
-                  <Link href="/pipeline/evaluate" className="aur-link font-mono text-[11px]">
-                    Go to Evaluate
-                  </Link>
-                </>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
       {filter === "best" ? <p className="mb-2 font-body text-[12px] leading-[1.5] text-muted">Everything that fits your codes, the AI's Pursue and Watch with the rest, ordered by fit score. The score already counts what your company does and what you have taken forward or set aside.</p> : null}
       {(filter === "unreviewed" || filter === "all" || filter === "best") && why ? <p className="mb-2 font-body text-[12px] leading-[1.5] text-muted">{why}</p> : null}
       {filter === "weak" ? <p className="mb-2 font-body text-[12px] leading-[1.5] text-muted">These match nothing your company does, so they are kept out of the default views and the AI&apos;s queue. Nothing is deleted: add any that Scout got wrong.</p> : null}
@@ -381,7 +367,7 @@ function FindsList({ candidates, lastRun, unreviewedTotal, weakTotal, skippedTot
           <ResultHead />
           <ul>
             {capped.map((c) => (
-              <FindRow key={c.id} candidate={c} onDecided={(d) => setRecent((prev) => [{ id: c.id, title: c.title, ...d }, ...prev.filter((x) => x.id !== c.id)].slice(0, 8))} />
+              <FindRow key={c.id} candidate={c} decided={keptById.get(c.id) ?? null} onDecided={(d) => setKept((prev) => [...prev.filter((x) => x.candidate.id !== c.id), { candidate: c, ...d }])} />
             ))}
           </ul>
           {capped.length < shown.length || (filter === "unreviewed" && counts.unreviewed > shown.length) ? (
@@ -409,11 +395,14 @@ function callOf(c: ScoutCandidateView): ResultCall {
   };
 }
 
-function FindRow({ candidate: c, onDecided }: { candidate: ScoutCandidateView; onDecided?: (d: { status: ScoutDecision; opportunityId: string | null }) => void }) {
+type FindDecided = { status: ScoutDecision; opportunityId: string | null; reason: string | null };
+
+function FindRow({ candidate: c, decided, onDecided }: { candidate: ScoutCandidateView; decided?: FindDecided | null; onDecided?: (d: FindDecided) => void }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ status: ScoutDecision; opportunityId: string | null } | null>(null);
+  const [justDone, setDone] = useState<FindDecided | null>(null);
+  const done = justDone ?? decided ?? null;
   // BL-SCOUT-WHY — "Not for us" opens the reasons; the find is set aside only once one is chosen.
   const [asking, setAsking] = useState(false);
 
@@ -423,8 +412,9 @@ function FindRow({ candidate: c, onDecided }: { candidate: ScoutCandidateView; o
       const res = await decideScoutCandidateAction(c.id, decision, why);
       if (!res.ok) return setError(res.error);
       setAsking(false);
-      setDone({ status: res.status, opportunityId: res.opportunityId });
-      onDecided?.({ status: res.status, opportunityId: res.opportunityId });
+      const d = { status: res.status, opportunityId: res.opportunityId, reason: why?.reason ?? null };
+      setDone(d);
+      onDecided?.(d);
       router.refresh();
     });
   }
@@ -468,11 +458,19 @@ function FindRow({ candidate: c, onDecided }: { candidate: ScoutCandidateView; o
       actions={
         done ? (
           done.opportunityId ? (
-            <Link href={`/opportunities/${done.opportunityId}`} className="font-mono text-[11px] text-cobalt hover:underline">
-              Open →
-            </Link>
+            <span role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-green/30 bg-green/5 px-2 py-1">
+              <span className="font-mono text-[10px] uppercase tracking-widest text-green">✓ Added to Evaluate</span>
+              <Link href={`/opportunities/${done.opportunityId}`} className="aur-link font-mono text-[11px]">
+                Open
+              </Link>
+              <Link href="/pipeline/evaluate" className="aur-link font-mono text-[11px]">
+                Go to Evaluate
+              </Link>
+            </span>
           ) : (
-            <span className="font-mono text-[11px] text-muted">Set aside</span>
+            <span role="status" className="rounded border border-layer/15 bg-layer/[0.04] px-2 py-1 font-mono text-[10px] uppercase tracking-widest text-muted" title={scoutDismissReason(done.reason)?.label}>
+              Set aside{scoutDismissReason(done.reason) ? ` · ${SCOUT_REASON_GROUPS.find((g) => g.key === scoutDismissReason(done.reason)!.group)?.title ?? ""}` : ""}
+            </span>
           )
         ) : (
           <>

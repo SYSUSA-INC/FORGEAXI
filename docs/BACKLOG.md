@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-02, `main` at `209b366`, through PR #547, plus BL-SCOUT-WHY part 1 (PR #548).** Checked
+**As of 2026-12-02, `main` at `11fa863`, through PR #548, plus BL-STAB-18 (PR #549).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -56,6 +56,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | Sign-in and identity | BL-MFA-RECOVERY, BL-MFA-ADMIN, BL-OPP-SOURCE, BL-DOMAIN-FORGEAXI phases 1 and 2 | #464, #465, #467, #472 |
 | BL-NAV-LIFECYCLE phases 0 to 6 | The menu, Identify, Evaluate, Capture, Plan, Develop, Deliver (migrations 0150 to 0180) | #449, #452, #453, #463 to #510 |
 | Test fixes | `tests/isolation/milestones.test.ts` no longer depends on the hour or on midnight UTC | #511 to #513 |
+| BL-STAB-18 | Scout: a find added or set aside stays in its row saying so, "Recently decided" above the finds; Getting started says a NAICS code is missing instead of "Done" (owner, 2026-12-02) | #549 |
 
 ### Left: in progress or partly shipped
 
@@ -92,6 +93,8 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 
 | Entry | What it is | Waits on |
 |---|---|---|
+| BL-PLATFORM-MAP | One document of what the platform does today and how it is put together: every function by lifecycle stage, its data, the AI and outside services it uses and what they cost, the background jobs, how companies are kept apart (owner, 2026-12-02). Approved; documentation only | Nothing: a separate session writes it (owner: "can we spin off a sub-session") |
+| BL-EVAL-EXPIRED | An **Expired** section: an opportunity whose response date has passed leaves its stage's list and count and returns by itself when the date moves (owner, 2026-12-02; recorded under BL-EVAL-ORDER). Nothing built, nothing deleted by it | The owner: which stages it covers (asked 2026-12-02; recommended: every stage before Submitted) |
 | BL-SCOUT-ALIGN | Scout asks the company what it pursues (a pursuit profile) and reads a notice's attachments, so a find is tied to the business and not to a code, a set-aside or one keyword (owner, 2026-12-02). Nothing built | The owner's choice of what the profile asks, and whether Scout reads attachments before a find is added (a cost) |
 | BL-SCOUT-WHY | "Not for us" on a Scout find asks why, with a list of reasons, so Scout learns what the company wants (owner, 2026-12-02). Approved 2026-12-02: a reason is required, Scout suggests and never changes settings itself, the list as proposed plus "a good fit, but not now" reasons. Part 1 built (PR #548): the reason is asked, required, stored, audited and read by both of Scout's learning paths. Left: part 2, Scout suggesting a settings change after the same reason repeats | Part 2: nothing, next to build. The owner may still change the two choices named in the entry |
 | BL-SCOUT-GWAC (I-7) | Task orders from the contract vehicles a company holds | The owner: which vehicles first, API or email, how a company records its vehicles |
@@ -172,6 +175,19 @@ Asked and not answered. A merge is not an answer.
     together. The design (§2.2, §4, §5a) is to be updated before any
     code; its questions 3 to 6 and the name of the proposal's existing
     Compliance screen are still open.
+28. **BL-SCOUT-WHY, two choices made in PR #548:** "Not enough time
+    to respond" counts as "a good fit, but not now" (in a find's
+    favour), and "Other pursuits come first right now" was added to
+    that group. Told to the owner 2026-12-02; to change if wrong.
+27. **BL-EVAL-EXPIRED, which stages the Expired section covers:**
+    every stage before Submitted (recommended: a missed date is a
+    missed date at any of them, each stays reachable under Expired; a
+    proposal still being written also leaves its stage list until the
+    date is corrected), or only Identified and Evaluated (later stages
+    keep "past due" in place). Taken as decided unless the owner says
+    otherwise: expired from the day after the response date; it
+    returns by itself when the date moves; nothing is deleted. Asked
+    2026-12-02.
 26. **BL-SCOUT-ALIGN:** which questions the pursuit profile asks the
     company (session 33 proposed a list, 2026-12-02), and whether Scout
     reads a notice's attachments for its best finds before anyone adds
@@ -379,6 +395,16 @@ Also offered and not asked for: a one-line fix for the flaky
    is answered in chat, when it is declined and when it is only a
    question. A question asked of the owner goes under "Open owner
    decisions" the day it is asked.
+7. **What was built is written as what the platform now does** (owner,
+   2026-12-02, session 34: "please make sure we have a rule in all our
+   sessions to capture all of them in the backlog to ensure we know
+   exactly what we developed and what functions the platform has, so
+   that if we need to rearchitect it, we have a strong architectural
+   document"). An entry for shipped work says the screens it changed,
+   the data it keeps, the outside services it calls and what they
+   cost, and any older function it replaced or retired. From the day
+   `docs/PLATFORM_MAP.md` exists (BL-PLATFORM-MAP), the same PR
+   updates it.
 
 ---
 
@@ -4396,6 +4422,74 @@ and only what is public or offered through an official API.
   title, code and set-aside alone. Proposed: list the attachments on
   the find, and for the best finds read them before the AI review
   (open owner decision 26, a cost).
+
+### BL-STAB-18 — Scout: a find that was added vanished without a word; Getting started locked with nothing to do
+**Priority:** P1  ·  **Effort:** S  ·  **Status:** ✅ built (PR #549)
+
+- **Reported (owner, 2026-12-02, session 34), 1:** "in the Scout
+  screen, when I click on an opportunity to 'Add to Pipeline,' it
+  disappears from the screen. My question is: where does it go?"
+  Session 34 answered from the code that a green strip and "Recently
+  decided" show it. **Owner, with three screenshots:** "This is not
+  happening. I don't see it anywhere except if I go to the dashboard".
+- **Reproduced, not guessed:** in a signed-in browser on a local copy
+  with 60 test finds. The strip did render, but at the top of the
+  Finds list: adding a find from further down (the list is thousands
+  of pixels long) left the strip far above the screen, the row simply
+  gone and the next one in its place. After a reload the only trace
+  was "Recently decided", collapsed, at the very foot of the page. The
+  find did arrive under Pipeline → Evaluate. So the owner was right
+  and the first answer described the code, not what a person sees.
+- **Built:** a find added or set aside stays in its row, in place,
+  reading "Added to Evaluate" with Open and Go to Evaluate (or "Set
+  aside" with its reason's group), until the page is reloaded or left;
+  the strip at the top is removed (the row replaces it: not two ways
+  of saying the same thing); "Recently decided" is above the finds.
+  Screen only: no data, no outside service, no AI request.
+- **Reported (owner, 2026-12-02), 2, with a screenshot of the Command
+  Center's Getting started panel, "Propose a starting setup"
+  highlighted:** "What is the purpose of this, as I cannot do anything
+  here, what Step 1 needs to be completed". Read from the code: step 1
+  read Done on a UEI alone while step 2 was locked for want of a NAICS
+  code and said "finish step 1 first". **Built:** step 1 is Done only
+  with a UEI and a NAICS code; without codes it says SAM.gov sent none
+  and links to Settings; step 2 says the same with the link. Why
+  SAM.gov's sync leaves the codes empty is BL-STAB-12b, still open:
+  no cause is claimed here.
+- **Tested:** the Scout part in a signed-in browser on a local copy
+  (add from the middle of the list, set aside with a reason, reload),
+  screenshot sent to the owner. **Not tested:** on production data;
+  the Getting started panel in a browser (typecheck and lint only).
+- **How the local sign-in was done, for later sessions:** a user with
+  a password hash, a verified email and an active admin membership
+  inserted into the local test database, then the real sign-in form;
+  the second step is skipped locally because no secret keys are set.
+
+### BL-PLATFORM-MAP — One document of what the platform does and how it is built
+**Priority:** P1  ·  **Effort:** L  ·  **Status:** 📋 approved (owner, 2026-12-02); not started
+
+- **Asked (owner, 2026-12-02, session 34):** "I am giving you lots of
+  things to change; please make sure we have a rule in all our
+  sessions to capture all of them in the backlog to ensure we know
+  exactly what we developed and what functions the platform has, so
+  that if we need to rearchitect it, we have a strong architectural
+  document".
+- **Found:** the capture rule exists (rule 6; AGENTS.md convention
+  13). What is missing is a document of the platform as it is: the
+  backlog is a log in the order things happened, the manuals describe
+  screens, and `docs/architecture/` holds three narrow papers from
+  2026-06.
+- **Proposed and approved (owner, 2026-12-02):** "1. Tighten the rule
+  - yes. 2. Write the missing document (new backlog item). One
+  'platform map': yes. 3. Do it after the Scout work and other changes
+  I am asking; can we spin off a sub-session to do 1 and 2".
+  1. The rule is tightened in PR #549 (rule 7 here; convention 13).
+  2. `docs/PLATFORM_MAP.md`: every function by lifecycle stage; the
+     data behind each; the AI features, outside services (SAM.gov,
+     Stripe, email, storage) and what they cost; background jobs; how
+     companies are kept apart; what is retired or duplicated.
+     Documentation only, in a few PRs, written by a separate session
+     so the owner's changes are not held up.
 
 ### BL-SCOUT-WHY — "Not for us" asks why, and Scout learns from it
 

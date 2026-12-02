@@ -108,7 +108,15 @@ When writing code yourself (Claude, Cursor, etc.):
     enhancement, decision and question is written into
     `docs/BACKLOG.md` with the owner's words and the date: in its BL
     entry, or a new one. Small, answered-in-chat and declined items
-    included. See "How to keep this current", rule 6.
+    included. See "How to keep this current", rule 6. **And what was
+    built is written down as what the platform now does** (owner,
+    2026-12-02: "so that if we need to rearchitect it, we have a strong
+    architectural document"): a PR that changes what the platform does
+    says in its BL entry the screens it changed, the data it keeps, the
+    outside services it calls and what they cost, and any older
+    function it replaced or retired; and it updates the platform map,
+    `docs/PLATFORM_MAP.md`, from the day that file exists
+    (BL-PLATFORM-MAP).
 14. **Every session is titled "FORGE AXI n"** (owner, 2026-11-08), n
     one more than the session before it.
 15. **Explain a question before asking it** (owner, 2026-11-17 and
