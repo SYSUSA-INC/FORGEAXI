@@ -4414,6 +4414,14 @@ and only what is public or offered through an official API.
   shape the fit score and the AI review. BL-SCOUT-WHY's reasons are
   the same facts learned one click at a time, so the two share one
   design.
+- **The questionnaire feeds the company model (owner, 2026-12-02,
+  session 34):** "I thought we were going to go through a company
+  setup questionnaire to build this model with input from the
+  customer, in addition to documents from knowledge". So the design
+  is one questionnaire whose answers are evidence for Settings →
+  Company model (with the Knowledge base), and Scout reads the
+  approved model; no separate Scout-only profile. Design first; the
+  list of questions is still open owner decision 26.
 - **The attachments, read from the code 2026-12-02:** a Scout find
   shows the notice's title (a link to SAM.gov) and its description
   text; Scout neither lists nor reads the attachments. They are
@@ -4456,6 +4464,31 @@ and only what is public or offered through an official API.
   and links to Settings; step 2 says the same with the link. Why
   SAM.gov's sync leaves the codes empty is BL-STAB-12b, still open:
   no cause is claimed here.
+- **Reported (owner, 2026-12-02), 3, with a screenshot of Settings →
+  Company model reading "Drafted 7 capabilities from the evidence.
+  Correct anything, then approve." over "No model yet" and a Build
+  button:** "Where is the model? ... I don't see anything or any
+  clickable link to edit or approve." **Cause, read from the code and
+  reproduced:** the page read the stored draft once, when it opened,
+  and never again; so a draft just built did not appear until the
+  page was reloaded (the draft itself was stored), and a discarded
+  draft stayed on screen. **Built:** the draft on screen follows the
+  stored one. **Tested:** in a signed-in browser on a local copy,
+  the Discard direction, before the fix (the draft stayed) and after
+  (it goes, Build returns). **Not tested:** a real Build followed by
+  the draft appearing, because the local copy has no AI provider; it
+  is the same mechanism. The owner's draft of 7 capabilities should
+  already show after a reload of the page.
+- **Same message (owner, 2026-12-02):** "I thought we were going to
+  go through a company setup questionnaire to build this model with
+  input from the customer, in addition to documents from knowledge".
+  Not built: today the company model is drafted from the profile, the
+  Knowledge base, decided bids and answered capability matrices, and
+  asks the customer nothing. Recorded under BL-SCOUT-ALIGN: the
+  profile questionnaire the owner asked for there is to feed the
+  company model too (one set of questions, one model that Scout, the
+  capability matrix and the drafter read), not a second profile
+  beside it.
 - **Tested:** the Scout part in a signed-in browser on a local copy
   (add from the middle of the list, set aside with a reason, reload),
   screenshot sent to the owner. **Not tested:** on production data;
