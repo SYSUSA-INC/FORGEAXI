@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-02, `main` at `3637e93`, through PR #545, plus BL-STAB-13b part 2 (PR #546).** Checked
+**As of 2026-12-02, `main` at `cf29428`, through PR #546, plus the owner's answers of 2026-12-02 (PR #547, records only).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -93,7 +93,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | Entry | What it is | Waits on |
 |---|---|---|
 | BL-SCOUT-ALIGN | Scout asks the company what it pursues (a pursuit profile) and reads a notice's attachments, so a find is tied to the business and not to a code, a set-aside or one keyword (owner, 2026-12-02). Nothing built | The owner's choice of what the profile asks, and whether Scout reads attachments before a find is added (a cost) |
-| BL-SCOUT-WHY | "Not for us" on a Scout find asks why, with a list of reasons, so Scout learns what the company wants (owner, 2026-12-02). Nothing built | The owner's confirmation, in session 33, of the answers relayed by session 32 (required; suggest; the list as proposed) |
+| BL-SCOUT-WHY | "Not for us" on a Scout find asks why, with a list of reasons, so Scout learns what the company wants (owner, 2026-12-02). Approved 2026-12-02: a reason is required, Scout suggests and never changes settings itself, the list as proposed plus "a good fit, but not now" reasons. Nothing built | Nothing: next to build |
 | BL-SCOUT-GWAC (I-7) | Task orders from the contract vehicles a company holds | The owner: which vehicles first, API or email, how a company records its vehicles |
 | FORGE II C-8, C-9, C-10 | Agreements, templates and e-signature with partners | Phase 8 |
 | FORGE II S-5 | Submission to a portal by FORGE | The owner recorded it for later |
@@ -165,12 +165,26 @@ Asked and not answered. A merge is not an answer.
     day: "I need separate screens, but AI runs once and populates
     both". Recorded in the design (§5a): the screens stay separate and
     the build uses AI, run once. Still to confirm: which two screens
-    "both" means, and whether the two keep the same name.
+    "both" means, and whether the two keep the same name. **Answered
+    (owner, 2026-12-02, in session 33): "AI runs and populates both
+    the Capability and Compliance Matrix."** So one AI run builds the
+    opportunity's capability matrix and its compliance matrix
+    together. The design (§2.2, §4, §5a) is to be updated before any
+    code; its questions 3 to 6 and the name of the proposal's existing
+    Compliance screen are still open.
 26. **BL-SCOUT-ALIGN:** which questions the pursuit profile asks the
     company (session 33 proposed a list, 2026-12-02), and whether Scout
     reads a notice's attachments for its best finds before anyone adds
     them (downloads from SAM.gov and a longer AI review per find: a
     cost to be sized in the design), or only lists and links them.
+    Owner, 2026-12-02: "We need to have some kind of company profile
+    questionnaire for Scout to determine the best opportunities as a
+    starting point that can be enhanced with more searches and
+    feedback on those searched opportunities." Taken as decided: the
+    profile questionnaire is wanted, and it is a starting point that
+    the "Not for us" reasons and later searches refine. Not answered:
+    the list of questions as proposed, and the attachments (list
+    only, or read).
     Asked 2026-12-02.
 25. **BL-SCOUT-WHY, the reasons for "Not for us":** the owner's
     answer of 2026-12-02 ("1- required, 2 suggest, 3 list") reached
@@ -178,7 +192,8 @@ Asked and not answered. A merge is not an answer.
     as decided: a reason is required; after repeats Scout suggests a
     settings change and never makes it by itself. To confirm: that
     "3 list" means the proposed list of reasons unchanged (see the
-    entry). Asked 2026-12-02.
+    entry). Asked 2026-12-02. **Confirmed (owner, 2026-12-02, in
+    session 33), with an addition:** see the entry. Approved to build.
 24. **BL-EVAL-ORDER, expired opportunities "removed from the system
     after 2 weeks":** what removed means. Close it automatically as No
     bid with the reason "Expired" (it leaves Evaluate, stays under
@@ -187,13 +202,27 @@ Asked and not answered. A merge is not an answer.
     paid for go with it, and it cannot be brought back). Also: counted
     from the response date; only opportunities still at Evaluate or
     Decide, or at every open stage. Asked 2026-12-02. Recommended:
-    close as No bid, Evaluate and Decide only.
+    close as No bid, Evaluate and Decide only. **Answered (owner,
+    2026-12-02, in session 33): "removed means deleted from the
+    system, as we don't want to have unnecessary storage used with
+    things that have no value."** So: deleted for good, two weeks
+    after the response date. Still to confirm before anything is
+    built, because it cannot be undone (asked the same day): that it
+    applies only to opportunities still at Evaluate or Decide with no
+    decision recorded (never to one that was decided, has a proposal,
+    or was won, lost or no-bid); and that the row shows the date it
+    will be deleted, with a **Keep** button, for the two weeks before.
+    Seven of the owner's nine Evaluate rows were already expired on
+    2026-12-02.
 23. **BL-NAV-OPP-STEPS, deciding early:** since PR #542 nothing on
     screen leads to the Decision before every capability row has an
     answer (the owner's approved rule: Decide shows only then). The
     early decision with a written justification (BL-NAV-DECIDE) still
     works by the page's address. To decide: leave it so, or add a
     small "Decide early" link on the Evaluate row. Asked 2026-12-02.
+    Owner, 2026-12-02: "Don't understand what you are asking: 'decide
+    early'". Explained again in plain words the same day; no answer
+    yet, so it stays as it is.
 22. **BL-NAV-DECIDE, the empty Decide page:** answered (owner,
     2026-12-02: "1 - A"): keep the rule. An opportunity is listed under
     Decide only when every row of its matrix has an answer.
@@ -4389,7 +4418,20 @@ handoff; session 33 did not hear these from the owner directly.
   suggest, 3 list". Certain: a reason is **required**; Scout
   **suggests** a settings change and never applies one by itself.
   Session 32's reading, told to the owner: "3 list" means the proposed
-  list, unchanged. Open owner decision 25 asks the owner to confirm it.
+  list, unchanged.
+- **Confirmed by the owner in session 33 (2026-12-02), with an
+  addition:** "Yes, list as relayed, with other options, such as lack
+  of bandwidth, workload, etc., that tell us that this was an
+  opportunity that was aligned, but there were other factors that
+  played a role in selecting Not for us; similar opportunities can be
+  of interest in the future." So a third group of reasons: **a good
+  fit, but not now** (no bandwidth or too much workload; and what
+  else belongs here is for the design to propose, such as the
+  response time being too short, which moves here from the
+  one-notice group if the owner agrees). A find set aside for such a
+  reason must count **for** similar finds, not against them: it is
+  not a negative example in the nightly AI review or in the fit
+  score. **Approved to build**, a design note first in the PR.
 - **Read from the code by session 32 (a search, not a full read):** a
   dismissed find is stored with the status "dismissed" and used as a
   learning example; no reason is stored today. So the build needs a
