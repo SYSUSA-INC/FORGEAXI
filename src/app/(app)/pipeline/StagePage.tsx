@@ -18,6 +18,8 @@ import { PlanSection } from "./PlanSection";
 import { DeliverSection } from "./DeliverSection";
 import { DevelopSection } from "./DevelopSection";
 import { StageList, type StageListRow } from "./StageList";
+import { ExpiredList } from "./ExpiredList";
+import { splitExpired } from "@/lib/opportunity-expired";
 
 /**
  * BL-NAV-LIFECYCLE (FORGE II) — a stage page under Pipeline (one static
@@ -72,7 +74,7 @@ export async function PipelineStagePage({ stageKey, searchParams }: { stageKey: 
     );
   }
 
-  const rows = await safeQuery<StageListRow[]>(
+  const allRows = await safeQuery<StageListRow[]>(
     async () => {
       const found = await db
         .select({
@@ -109,6 +111,10 @@ export async function PipelineStagePage({ stageKey, searchParams }: { stageKey: 
     { tag: `pipeline.${stage.key}` },
   );
 
+  // BL-EVAL-EXPIRED — a passed response date takes the opportunity out of the stage's work, into Expired below it.
+  // Evaluate and Decide share their rows, so that section does the split itself, after it knows which page each is on.
+  const { live: rows, expired } = splitExpired(allRows);
+
   const links: Record<string, { href: string; label: string }[]> = {
     develop: [{ href: "/proposals", label: "Proposals in flight" }, { href: "/proposals/new", label: "New proposal" }],
     measure: [
@@ -139,7 +145,7 @@ export async function PipelineStagePage({ stageKey, searchParams }: { stageKey: 
       />
       <LifecycleChevron current={stage.key} />
       {stage.key === "evaluate" || stage.key === "decide" ? (
-        <EvaluateSection rows={rows} page={stage.key} filter={evaluateFilter(searchParams.filter)} />
+        <EvaluateSection rows={allRows} page={stage.key} filter={evaluateFilter(searchParams.filter)} />
       ) : stage.key === "capture" ? (
         <CaptureSection rows={rows} />
       ) : stage.key === "plan" ? (
@@ -150,6 +156,11 @@ export async function PipelineStagePage({ stageKey, searchParams }: { stageKey: 
         <DeliverSection rows={rows} />
       ) : (
         <StageList rows={rows} title={`In ${stage.label}`} empty={`Nothing is in ${stage.label} right now.`} />
+      )}
+      {stage.key === "evaluate" || stage.key === "decide" ? null : (
+        <div className="mt-4">
+          <ExpiredList rows={expired} />
+        </div>
       )}
     </>
   );

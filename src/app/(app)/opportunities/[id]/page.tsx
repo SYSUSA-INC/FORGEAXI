@@ -1,3 +1,5 @@
+import { STAGE_LABELS } from "@/lib/opportunity-types";
+import { isExpired } from "@/lib/opportunity-expired";
 import { and, eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
@@ -67,6 +69,12 @@ export default async function OpportunityOverviewPage({
   return (
     <>
     {/* BL-NAV-LIFECYCLE 2b-2 — the opportunity's reports and decision (E-9). */}
+    {/* BL-EVAL-EXPIRED — why it is no longer in its stage's list, and how it comes back. */}
+    {isExpired(opp) ? (
+      <p role="status" className="mb-4 rounded-lg border border-red/30 bg-red/[0.06] px-4 py-3 font-body text-[13px] leading-[1.5] text-text">
+        <strong className="font-semibold">Expired.</strong> The response date ({opp.responseDueDate?.toISOString().slice(0, 10)}) has passed, so this opportunity is listed under Expired and not under {STAGE_LABELS[opp.stage]}. Nothing is deleted. If the customer moved the date, change the response due date below and save: it returns to its stage.
+      </p>
+    ) : null}
     <ReportsStrip opportunityId={opp.id} />
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[2fr_1fr]">
       <Panel title="Opportunity details">

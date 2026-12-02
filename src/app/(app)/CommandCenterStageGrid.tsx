@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { formatDollarRange } from "@/lib/money";
 import { STAGES } from "@/lib/opportunity-types";
+import { EXPIRED_KEY } from "@/lib/opportunity-expired";
 import {
   formatDueProximity,
   spellOutStageCode,
@@ -119,6 +120,25 @@ export function CommandCenterStageGrid({
           </Link>
         );
       })}
+
+      {/* BL-EVAL-EXPIRED — the opportunities whose response date has passed, counted here and not at their stage. */}
+      <Link
+        href={`/opportunities?stage=${EXPIRED_KEY}`}
+        className="flex flex-col gap-2 rounded-lg border border-layer/10 bg-layer/[0.02] p-3 text-left transition-colors hover:border-layer/30"
+      >
+        <div className="flex items-center justify-between">
+          <div className="rounded-sm border border-red/25 bg-red/10 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-label text-red">
+            Exp
+          </div>
+          <div className={`font-display text-2xl font-semibold leading-none tabular-nums ${(stageStats[EXPIRED_KEY]?.count ?? 0) > 0 ? "text-text" : "text-muted"}`}>
+            {stageStats[EXPIRED_KEY]?.count ?? 0}
+          </div>
+        </div>
+        <div className="flex flex-col">
+          <div className="font-display text-[14px] font-semibold text-text leading-tight">Expired</div>
+          <div className="font-mono text-[10px] uppercase tracking-label text-muted">Response date passed</div>
+        </div>
+      </Link>
     </div>
   );
 }

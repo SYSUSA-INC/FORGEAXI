@@ -9,6 +9,7 @@ import { computeCapabilityCoverage } from "@/lib/capability-coverage";
 import { getOrganizationSnapshot } from "@/lib/org-snapshot";
 import { STAGES, STAGE_COLORS, STAGE_LABELS } from "@/lib/opportunity-types";
 import { applyDrill, drillSummary, isDrill, parsePipelineDrill, pipelineHref, weightedValueOf } from "@/lib/pipeline-drill";
+import { EXPIRED_KEY, isExpired } from "@/lib/opportunity-expired";
 import { buildStageStats } from "./stage-stats";
 import { OpportunitiesClient } from "./OpportunitiesClient";
 
@@ -25,6 +26,8 @@ export default async function OpportunitiesPage({
   const { organizationId } = await requireCurrentOrg();
 
   // Deep-link from Command Center tiles: /opportunities?stage=capture
+  // BL-EVAL-EXPIRED — or its Expired tile: /opportunities?stage=expired
+  const wantsExpired = searchParams.stage === EXPIRED_KEY;
   const requestedStage =
     searchParams.stage && VALID_STAGES.has(searchParams.stage as OpportunityStage)
       ? (searchParams.stage as OpportunityStage)
@@ -34,7 +37,8 @@ export default async function OpportunitiesPage({
   // BL-PIPE-DRILL — opened from a pipeline number: the same rows that number counts.
   const drill = parsePipelineDrill(searchParams);
   const drilled = isDrill(drill);
-  const rows = drilled ? applyDrill(snapshot.oppRows, drill, new Date()) : snapshot.oppRows;
+  const now = new Date();
+  const rows = drilled ? applyDrill(snapshot.oppRows, drill, now) : snapshot.oppRows;
 
   // BL-CAP-MATRIX — the Qualified list carries each opportunity's capability
   // coverage (the questionnaire's confirmed answers), so the funnel's
@@ -72,6 +76,7 @@ export default async function OpportunitiesPage({
     stage: r.stage,
     stageLabel: STAGE_LABELS[r.stage],
     stageColor: STAGE_COLORS[r.stage],
+    expired: isExpired(r, now),
     solicitationNumber: r.solicitationNumber,
     source: r.source,
     sourceUrl: r.sourceUrl,
@@ -131,11 +136,11 @@ export default async function OpportunitiesPage({
   return (
     <OpportunitiesClient
       // A new drill or stage (or "Show all") starts the list afresh: its filters are client state.
-      key={`${requestedStage ?? ""}|${drilled ? `${drill.days}|${drill.view ?? ""}` : ""}`}
+      key={`${wantsExpired ? EXPIRED_KEY : (requestedStage ?? "")}|${drilled ? `${drill.days}|${drill.view ?? ""}` : ""}`}
       opportunities={list}
       stageStats={drilled ? buildStageStats(rows) : snapshot.oppStageStats}
       stages={STAGES}
-      initialStageFilter={requestedStage ?? "all"}
+      initialStageFilter={wantsExpired ? EXPIRED_KEY : (requestedStage ?? "all")}
       drill={drilled ? { summary: drillSummary(rows, drill), backHref: pipelineHref(drill) } : null}
     />
   );

@@ -1,6 +1,7 @@
 import type { OpportunityStage } from "@/db/schema";
 import { parseDollars } from "@/lib/money";
 import { STAGES, canonicalStage } from "@/lib/opportunity-types";
+import { EXPIRED_KEY, dateHasPassed, isExpired } from "@/lib/opportunity-expired";
 
 /**
  * Per-stage aggregates surfaced on the dashboard widget grid.
@@ -14,6 +15,10 @@ import { STAGES, canonicalStage } from "@/lib/opportunity-types";
  *                    lost and no-bid pursuits are past it by definition.
  *   totalValueLow  — sum of parsed `valueLow` strings across the stage
  *   totalValueHigh — sum of parsed `valueHigh` strings across the stage
+ *
+ * BL-EVAL-EXPIRED — an expired opportunity (`isExpired`) is not counted
+ * at its stage: it is counted under the `expired` key instead, which the
+ * Expired tile reads.
  *
  * Value totals use the same `parseDollars` lossy parser as the
  * pipeline funnel — unparseable inputs contribute 0.
@@ -38,12 +43,12 @@ const PAST_THE_DATE = new Set(
   STAGES.filter((s) => s.phase === "closed" || s.key === "submitted").map((s) => s.key),
 );
 
-export function buildStageStats(rows: RowLike[]): Record<string, StageStat> {
+export function buildStageStats(rows: RowLike[], at: Date = new Date()): Record<string, StageStat> {
   const out: Record<string, StageStat> = {};
-  const now = Date.now();
 
   for (const r of rows) {
-    const stage = canonicalStage(r.stage);
+    const expired = isExpired(r, at);
+    const stage = expired ? EXPIRED_KEY : canonicalStage(r.stage);
     let stat = out[stage];
     if (!stat) {
       stat = {
@@ -59,8 +64,9 @@ export function buildStageStats(rows: RowLike[]): Record<string, StageStat> {
     stat.totalValueLow += parseDollars(r.valueLow);
     stat.totalValueHigh += parseDollars(r.valueHigh);
 
-    if (r.responseDueDate && !PAST_THE_DATE.has(stage)) {
-      if (r.responseDueDate.getTime() < now) {
+    if (r.responseDueDate && !expired && !PAST_THE_DATE.has(r.stage)) {
+      // A whole day late, by the same day rule as Expired: on the due day itself it still reads "due today".
+      if (dateHasPassed(r.responseDueDate, at)) {
         stat.pastDueCount += 1;
       } else {
         const cur = stat.soonestDue;
