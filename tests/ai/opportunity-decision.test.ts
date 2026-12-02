@@ -9,7 +9,11 @@ import {
   daysLeft,
   DECISION_STAGE,
   decisionNote,
-  decisionReadiness,
+  BYPASS_REASON_MIN,
+  checkBypass,
+  decisionGaps,
+  filtersFor,
+  matrixComplete,
   evaluateFilter,
   matchesEvaluateFilter,
   NO_GO_REASON_MIN,
@@ -53,10 +57,29 @@ describe("where a decision takes the opportunity", () => {
 
 describe("the Evaluate list", () => {
   it("says what a row still needs", () => {
-    expect(decisionReadiness({ analysed: false, matrixBuilt: false })).toMatch(/Analyze it and build/);
-    expect(decisionReadiness({ analysed: true, matrixBuilt: false })).toMatch(/capability matrix/);
-    expect(decisionReadiness({ analysed: false, matrixBuilt: true })).toBe("Analyze it first");
-    expect(decisionReadiness({ analysed: true, matrixBuilt: true })).toBeNull();
+    // BL-NAV-DECIDE — the steps before a decision that are not complete.
+    expect(decisionGaps({ analysed: false, questions: 0, answered: 0 })).toEqual(["The analysis has not been run", "The capability matrix has not been built"]);
+    expect(decisionGaps({ analysed: true, questions: 10, answered: 9 })).toEqual(["1 of 10 required capability has no answer in the capability matrix"]);
+    expect(decisionGaps({ analysed: true, questions: 10, answered: 3 })).toEqual(["7 of 10 required capabilities have no answer in the capability matrix"]);
+    expect(decisionGaps({ analysed: true, questions: 10, answered: 10 })).toEqual([]);
+  });
+
+  it("asks for a justification only when a step is missing", () => {
+    expect(checkBypass([], undefined)).toEqual({ ok: true, bypassReason: "" });
+    expect(checkBypass([], "ignored")).toEqual({ ok: true, bypassReason: "" });
+    const refused = checkBypass(["The analysis has not been run"], "too short");
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.error).toContain("The analysis has not been run");
+    const why = "  The response is due tomorrow and we know this customer.  ";
+    expect(why.trim().length).toBeGreaterThanOrEqual(BYPASS_REASON_MIN);
+    expect(checkBypass(["The analysis has not been run"], why)).toEqual({ ok: true, bypassReason: why.trim() });
+  });
+
+  it("offers each page its own filters", () => {
+    expect(filtersFor("evaluate").map((f) => f.key)).toEqual(["all", "needs_analysis", "needs_matrix"]);
+    // The matrix is complete when it is built and every row has an answer: that is what moves an opportunity to Decide.
+    expect([matrixComplete({ questions: 0, answered: 0 }), matrixComplete({ questions: 10, answered: 9 }), matrixComplete({ questions: 10, answered: 10 })]).toEqual([false, false, true]);
+    expect(filtersFor("decide").map((f) => f.key)).toEqual(["all", "needs_analysis", "ready"]);
   });
 
   it("filters by what is missing", () => {

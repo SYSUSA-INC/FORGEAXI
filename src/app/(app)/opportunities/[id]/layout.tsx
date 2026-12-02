@@ -2,11 +2,13 @@ import Link from "next/link";
 import { and, eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
-import { opportunities, users } from "@/db/schema";
+import { opportunities, opportunityCapabilityMatrices, users } from "@/db/schema";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { LifecycleChevron } from "@/components/lifecycle/LifecycleChevron";
 import { lifecycleForOpportunity } from "@/lib/lifecycle";
+import { computeCapabilityCoverage } from "@/lib/capability-coverage";
+import { matrixComplete } from "@/lib/opportunity-decision";
 import { STAGE_COLORS, STAGE_LABELS } from "@/lib/opportunity-types";
 import { OpportunityTabs } from "./OpportunityTabs";
 import { DeleteOpportunityButton } from "./DeleteOpportunityButton";
@@ -44,6 +46,17 @@ export default async function OpportunityDetailLayout({
 
   if (!row) notFound();
   const { opp } = row;
+  // BL-NAV-DECIDE — at the Evaluate stages, a complete capability matrix puts the opportunity under Decide.
+  let complete = false;
+  if (opp.stage === "identified" || opp.stage === "sources_sought") {
+    const [m] = await db
+      .select({ questions: opportunityCapabilityMatrices.questions, answers: opportunityCapabilityMatrices.answers })
+      .from(opportunityCapabilityMatrices)
+      .where(and(eq(opportunityCapabilityMatrices.organizationId, organizationId), eq(opportunityCapabilityMatrices.opportunityId, opp.id)))
+      .limit(1);
+    const c = computeCapabilityCoverage(m?.questions ?? [], m?.answers ?? {});
+    complete = matrixComplete({ questions: c.total, answered: c.answered });
+  }
   const stageColor = STAGE_COLORS[opp.stage];
   const stageLabel = STAGE_LABELS[opp.stage];
   const sourceUrl = normalizeSourceUrl(opp.sourceUrl);
@@ -99,7 +112,7 @@ export default async function OpportunityDetailLayout({
       />
 
       {/* BL-NAV-LIFECYCLE — where this pursuit is on the seven-stage lifecycle. */}
-      <LifecycleChevron current={lifecycleForOpportunity(opp.stage)} />
+      <LifecycleChevron current={lifecycleForOpportunity(opp.stage, complete)} />
 
       <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-layer/10 bg-layer/[0.02] px-4 py-3">
         <span

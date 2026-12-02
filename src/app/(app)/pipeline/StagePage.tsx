@@ -138,8 +138,8 @@ export async function PipelineStagePage({ stageKey, searchParams }: { stageKey: 
         }
       />
       <LifecycleChevron current={stage.key} />
-      {stage.key === "evaluate" ? (
-        <EvaluateSection rows={rows} filter={evaluateFilter(searchParams.filter)} />
+      {stage.key === "evaluate" || stage.key === "decide" ? (
+        <EvaluateSection rows={rows} page={stage.key} filter={evaluateFilter(searchParams.filter)} />
       ) : stage.key === "capture" ? (
         <CaptureSection rows={rows} />
       ) : stage.key === "plan" ? (

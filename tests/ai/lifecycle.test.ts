@@ -2,21 +2,26 @@ import { describe, expect, it } from "vitest";
 import { LIFECYCLE, lifecycleForOpportunity, lifecycleForProposal, lifecycleIndex, lifecycleStage } from "@/lib/lifecycle";
 import { STAGES } from "@/lib/opportunity-types";
 
-/** BL-NAV-LIFECYCLE — the seven stages, their pages, and where a pursuit sits. */
+/** BL-NAV-LIFECYCLE — the stages (eight since BL-NAV-DECIDE), their pages, and where a pursuit sits. */
 describe("lifecycle", () => {
-  it("has the seven stages in the owner's order, each a page under /pipeline", () => {
-    expect(LIFECYCLE.map((s) => s.label)).toEqual(["Identify", "Evaluate", "Capture", "Plan", "Develop", "Deliver", "Measure"]);
+  it("has the eight stages in the owner's order, each a page under /pipeline", () => {
+    expect(LIFECYCLE.map((s) => s.label)).toEqual(["Identify", "Evaluate", "Decide", "Capture", "Plan", "Develop", "Deliver", "Measure"]);
     for (const s of LIFECYCLE) {
       expect(s.href).toBe(`/pipeline/${s.key}`);
       expect(s.description.length).toBeGreaterThan(20);
     }
-    expect(lifecycleIndex("plan")).toBe(3);
+    expect(lifecycleIndex("decide")).toBe(2);
+    expect(lifecycleIndex("plan")).toBe(4);
     expect(lifecycleStage("deliver")?.label).toBe("Deliver");
     expect(lifecycleStage("nonsense")).toBeNull();
   });
 
   it("covers every pipeline stage exactly once across the stage pages, Identify listing none", () => {
-    const listed = LIFECYCLE.flatMap((s) => s.lists);
+    // BL-NAV-DECIDE — Evaluate and Decide share their pipeline stages; the capability matrix separates them.
+    expect(lifecycleStage("decide")?.lists).toEqual(lifecycleStage("evaluate")?.lists);
+    expect([lifecycleStage("evaluate")?.matrix, lifecycleStage("decide")?.matrix]).toEqual(["without", "with"]);
+    expect(LIFECYCLE.filter((s) => s.matrix).map((s) => s.key)).toEqual(["evaluate", "decide"]);
+    const listed = LIFECYCLE.filter((s) => s.key !== "decide").flatMap((s) => s.lists);
     expect(new Set(listed).size).toBe(listed.length);
     const all = [...STAGES.map((s) => s.key), "writing"];
     for (const key of all) expect(listed).toContain(key);
@@ -27,6 +32,11 @@ describe("lifecycle", () => {
     // An identified opportunity is waiting in Evaluate; Identify itself holds no list.
     expect(lifecycleForOpportunity("identified")).toBe("evaluate");
     expect(lifecycleForOpportunity("sources_sought")).toBe("evaluate");
+    // BL-NAV-DECIDE — with its capability matrix complete it is under Decide; later stages do not look at the matrix.
+    expect(lifecycleForOpportunity("identified", true)).toBe("decide");
+    expect(lifecycleForOpportunity("sources_sought", true)).toBe("decide");
+    expect(lifecycleForOpportunity("qualification", true)).toBe("capture");
+    expect(lifecycleForOpportunity("won", true)).toBe("measure");
     expect(lifecycleForOpportunity("qualification")).toBe("capture");
     expect(lifecycleForOpportunity("capture")).toBe("plan");
     expect(lifecycleForOpportunity("pre_proposal")).toBe("develop");

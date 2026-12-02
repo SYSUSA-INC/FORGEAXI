@@ -5,7 +5,7 @@ import { solicitations } from "@/db/schema";
 import { Panel } from "@/components/ui/Panel";
 import { requireCurrentOrg } from "@/lib/auth-helpers";
 import { RECOMMENDATION_LABELS, isRecommendation } from "@/lib/brief-logic";
-import { DECISION_LABELS, EVALUATE_FILTERS, daysLeft, matchesEvaluateFilter, type EvaluateFilter } from "@/lib/opportunity-decision";
+import { DECISION_LABELS, daysLeft, decisionGaps, filtersFor, matchesEvaluateFilter, matrixComplete, type EvaluateFilter } from "@/lib/opportunity-decision";
 import { evaluateSignals, type EvaluateSignals } from "@/lib/opportunity-decision-store";
 import { safeQuery } from "@/lib/schema-resilience";
 import type { StageListRow } from "./StageList";
@@ -19,10 +19,16 @@ const DECISION_TONE = { go: "text-green", no_go: "text-red", partner: "text-indi
  * with its Analyze and Capability Matrix and, once both exist, the
  * decision. Below, the solicitation documents not yet on an opportunity
  * (the old Solicitations list), each with Create opportunity from it.
+ *
+ * BL-NAV-DECIDE (owner, 2026-12-02) — the same rows serve two pages:
+ * Evaluate keeps the opportunities whose capability matrix is not
+ * complete (not built, or a row without an answer), Decide the ones
+ * whose matrix is, each with the Decide button. A row
+ * on Decide that has not been analysed keeps its Analyze control.
  */
-export async function EvaluateSection({ rows, filter }: { rows: StageListRow[]; filter: EvaluateFilter }) {
+export async function EvaluateSection({ rows: stageRows, page, filter: asked }: { rows: StageListRow[]; page: "evaluate" | "decide"; filter: EvaluateFilter }) {
   const { organizationId } = await requireCurrentOrg();
-  const signals = await safeQuery<Map<string, EvaluateSignals>>(() => evaluateSignals(organizationId, rows.map((r) => r.id)), new Map(), { tag: "pipeline.evaluate.signals" });
+  const signals = await safeQuery<Map<string, EvaluateSignals>>(() => evaluateSignals(organizationId, stageRows.map((r) => r.id)), new Map(), { tag: "pipeline.evaluate.signals" });
   const docs = await safeQuery(
     () =>
       db
@@ -35,21 +41,28 @@ export async function EvaluateSection({ rows, filter }: { rows: StageListRow[]; 
     { tag: "pipeline.evaluate.docs" },
   );
 
-  const all = rows.map((r) => {
-    const s = signals.get(r.id);
-    return { r, s, analysed: !!s?.analysed, matrixBuilt: (s?.questions ?? 0) > 0 };
-  });
-  const counts = Object.fromEntries(EVALUATE_FILTERS.map((f) => [f.key, all.filter((x) => matchesEvaluateFilter(x, f.key)).length]));
+  const all = stageRows
+    .map((r) => {
+      const s = signals.get(r.id);
+      const gaps = decisionGaps({ analysed: !!s?.analysed, questions: s?.questions ?? 0, answered: s?.answered ?? 0 });
+      return { r, s, gaps, analysed: !!s?.analysed, matrixBuilt: (s?.questions ?? 0) > 0 };
+    })
+    .filter((x) => matrixComplete({ questions: x.s?.questions ?? 0, answered: x.s?.answered ?? 0 }) === (page === "decide"));
+  const rows = all.map((x) => x.r);
+  const base = page === "decide" ? "/pipeline/decide" : "/pipeline/evaluate";
+  const filters = filtersFor(page);
+  const filter = filters.some((f) => f.key === asked) ? asked : "all";
+  const counts = Object.fromEntries(filters.map((f) => [f.key, all.filter((x) => matchesEvaluateFilter(x, f.key)).length]));
   const shown = all.filter((x) => matchesEvaluateFilter(x, filter));
 
   return (
     <div className="flex flex-col gap-4">
-      <Panel title="To evaluate" eyebrow={`${rows.length} ${rows.length === 1 ? "opportunity" : "opportunities"}`}>
-        <nav aria-label="Evaluate filters" className="mb-3 flex flex-wrap gap-1">
-          {EVALUATE_FILTERS.map((f) => (
+      <Panel title={page === "decide" ? "To decide" : "To evaluate"} eyebrow={`${rows.length} ${rows.length === 1 ? "opportunity" : "opportunities"}`}>
+        <nav aria-label={page === "decide" ? "Decide filters" : "Evaluate filters"} className="mb-3 flex flex-wrap gap-1">
+          {filters.map((f) => (
             <Link
               key={f.key}
-              href={f.key === "all" ? "/pipeline/evaluate" : `/pipeline/evaluate?filter=${f.key}`}
+              href={f.key === "all" ? base : `${base}?filter=${f.key}`}
               aria-current={filter === f.key ? "page" : undefined}
               className={`rounded border px-2 py-1 font-mono text-[11px] ${filter === f.key ? "border-accent/50 bg-accent/10 text-text" : "border-layer/10 text-muted hover:text-text"}`}
             >
@@ -58,10 +71,10 @@ export async function EvaluateSection({ rows, filter }: { rows: StageListRow[]; 
           ))}
         </nav>
         {shown.length === 0 ? (
-          <p className="font-body text-[13px] leading-[1.5] text-muted">{rows.length === 0 ? "Nothing is waiting for evaluation. Opportunities you add under Identify arrive here." : "Nothing under this filter."}</p>
+          <p className="font-body text-[13px] leading-[1.5] text-muted">{rows.length > 0 ? "Nothing under this filter." : page === "decide" ? "Nothing is waiting for a decision. An opportunity arrives here from Evaluate once its capability matrix is built and every row has an answer." : "Nothing is waiting for evaluation. Opportunities you add under Identify arrive here; one whose capability matrix is complete moves on to Decide."}</p>
         ) : (
           <ul className="flex flex-col divide-y divide-layer/10">
-            {shown.map(({ r, s, analysed, matrixBuilt }) => {
+            {shown.map(({ r, s, gaps, analysed, matrixBuilt }) => {
               const days = daysLeft(r.responseDueDate);
               const call = s?.call && isRecommendation(s.call) ? RECOMMENDATION_LABELS[s.call] : null;
               const decision = s?.decision ?? null;
@@ -100,6 +113,10 @@ export async function EvaluateSection({ rows, filter }: { rows: StageListRow[]; 
                     <Link href={`/opportunities/${r.id}/evaluation#decision`} className={`font-mono text-[11px] uppercase tracking-widest hover:underline ${DECISION_TONE[decision.decision]}`}>
                       {DECISION_LABELS[decision.decision]}
                     </Link>
+                  ) : page === "decide" ? (
+                    <Link href={`/opportunities/${r.id}/evaluation#decision`} className="aur-btn aur-btn-primary justify-self-start whitespace-nowrap" title={gaps.length === 0 ? undefined : `Not complete yet: ${gaps.join("; ")}. Deciding now asks for a justification.`}>
+                      Decide
+                    </Link>
                   ) : (
                     <Link href={`/opportunities/${r.id}/evaluation#decision`} className={`aur-btn justify-self-start whitespace-nowrap ${analysed && matrixBuilt ? "aur-btn-primary" : "aur-btn-ghost"}`} title={analysed && matrixBuilt ? undefined : "Analyze it and build the capability matrix first for a well-informed call"}>
                       {analysed && matrixBuilt ? "Decide" : !analysed && !matrixBuilt ? "Needs both reports" : !analysed ? "Needs analysis" : "Needs matrix"}
@@ -111,6 +128,7 @@ export async function EvaluateSection({ rows, filter }: { rows: StageListRow[]; 
           </ul>
         )}
       </Panel>
+      {page === "decide" ? null : (
       <Panel
         title="Documents not yet on an opportunity"
         eyebrow={`${docs.length} ${docs.length === 1 ? "document" : "documents"}`}
@@ -138,6 +156,7 @@ export async function EvaluateSection({ rows, filter }: { rows: StageListRow[]; 
           </ul>
         )}
       </Panel>
+      )}
     </div>
   );
 }

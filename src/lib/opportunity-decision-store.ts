@@ -17,7 +17,7 @@ import { db } from "@/db";
 import { aiBriefs, companies, opportunities, opportunityCapabilityMatrices, opportunityDecisions, opportunityReports, users, type OpportunityDecisionKind } from "@/db/schema";
 import { recordAudit } from "@/lib/audit-log";
 import { computeCapabilityCoverage } from "@/lib/capability-coverage";
-import { checkDecision, decisionNote, DECISION_STAGE, type DecisionInput, type EvaluateDecisionKind } from "@/lib/opportunity-decision";
+import { checkBypass, checkDecision, decisionGaps, decisionNote, DECISION_STAGE, type DecisionInput, type EvaluateDecisionKind } from "@/lib/opportunity-decision";
 import { applyOpportunityStage } from "@/lib/opportunity-stage";
 
 type Actor = { userId: string; email?: string | null };
@@ -43,7 +43,12 @@ export async function recordDecision(input: { organizationId: string; opportunit
     .where(and(eq(opportunities.id, opportunityId), eq(opportunities.organizationId, organizationId)))
     .limit(1);
   if (!opp) return { ok: false, error: "Opportunity not found." };
-  const coverage = await coverageOf(organizationId, opportunityId);
+  // BL-NAV-DECIDE — a decision with a step missing needs a written justification, kept with the decision.
+  const sig = (await evaluateSignals(organizationId, [opportunityId])).get(opportunityId);
+  const gaps = decisionGaps({ analysed: !!sig?.analysed, questions: sig?.questions ?? 0, answered: sig?.answered ?? 0 });
+  const bypass = checkBypass(gaps, input.decision.bypassReason);
+  if (!bypass.ok) return bypass;
+  const coverage = sig?.coverage ?? null;
   const [row] = await db
     .insert(opportunityDecisions)
     .values({
@@ -54,6 +59,8 @@ export async function recordDecision(input: { organizationId: string; opportunit
       reason: checked.reason,
       pwin: opp.pWin,
       coverage,
+      bypassedSteps: gaps,
+      bypassReason: bypass.bypassReason,
       decidedByUserId: input.actor.userId,
     })
     .returning({ id: opportunityDecisions.id });
@@ -62,7 +69,7 @@ export async function recordDecision(input: { organizationId: string; opportunit
     opportunityId,
     stage: DECISION_STAGE[checked.decision],
     actor: input.actor,
-    reasoning: decisionNote(checked),
+    reasoning: [decisionNote(checked), gaps.length > 0 ? `Decided before these steps were complete: ${gaps.join("; ")}. Justification: ${bypass.bypassReason}` : ""].filter(Boolean).join(" "),
     source: "gate_decision",
   });
   await recordAudit({
@@ -71,19 +78,19 @@ export async function recordDecision(input: { organizationId: string; opportunit
     action: "opportunity.decision",
     resourceType: "opportunity",
     resourceId: opportunityId,
-    metadata: { decisionId: row?.id ?? null, decision: checked.decision, category: checked.category, pwin: opp.pWin, coverage },
+    metadata: { decisionId: row?.id ?? null, decision: checked.decision, category: checked.category, pwin: opp.pWin, coverage, bypassedSteps: gaps, bypassReason: bypass.bypassReason },
   });
   return { ok: true, decision: checked.decision };
 }
 
-export type DecisionView<K extends OpportunityDecisionKind = OpportunityDecisionKind> = { decision: K; category: string; reason: string; pwin: number | null; coverage: number | null; by: string | null; at: string };
+export type DecisionView<K extends OpportunityDecisionKind = OpportunityDecisionKind> = { decision: K; category: string; reason: string; pwin: number | null; coverage: number | null; by: string | null; at: string; bypassedSteps: string[]; bypassReason: string };
 
 /** Each opportunity's latest Evaluate decision (GO, NO-GO or PARTNER), for the Evaluate, Capture and Plan lists; the `plan` decision Move to Develop writes (4c-2) is history, not the call. */
 export async function latestDecisions(organizationId: string, opportunityIds: string[]): Promise<Map<string, DecisionView<EvaluateDecisionKind>>> {
   const out = new Map<string, DecisionView<EvaluateDecisionKind>>();
   if (opportunityIds.length === 0) return out;
   const rows = await db
-    .select({ opportunityId: opportunityDecisions.opportunityId, decision: opportunityDecisions.decision, category: opportunityDecisions.reasonCategory, reason: opportunityDecisions.reason, pwin: opportunityDecisions.pwin, coverage: opportunityDecisions.coverage, by: users.name, at: opportunityDecisions.createdAt })
+    .select({ opportunityId: opportunityDecisions.opportunityId, decision: opportunityDecisions.decision, category: opportunityDecisions.reasonCategory, reason: opportunityDecisions.reason, bypassedSteps: opportunityDecisions.bypassedSteps, bypassReason: opportunityDecisions.bypassReason, pwin: opportunityDecisions.pwin, coverage: opportunityDecisions.coverage, by: users.name, at: opportunityDecisions.createdAt })
     .from(opportunityDecisions)
     .leftJoin(users, eq(users.id, opportunityDecisions.decidedByUserId))
     .where(and(eq(opportunityDecisions.organizationId, organizationId), ne(opportunityDecisions.decision, "plan"), inArray(opportunityDecisions.opportunityId, opportunityIds)))
@@ -95,7 +102,7 @@ export async function latestDecisions(organizationId: string, opportunityIds: st
 /** An opportunity's decisions, newest first (20 at most). */
 export async function decisionHistory(organizationId: string, opportunityId: string): Promise<DecisionView[]> {
   const rows = await db
-    .select({ decision: opportunityDecisions.decision, category: opportunityDecisions.reasonCategory, reason: opportunityDecisions.reason, pwin: opportunityDecisions.pwin, coverage: opportunityDecisions.coverage, by: users.name, at: opportunityDecisions.createdAt })
+    .select({ decision: opportunityDecisions.decision, category: opportunityDecisions.reasonCategory, reason: opportunityDecisions.reason, bypassedSteps: opportunityDecisions.bypassedSteps, bypassReason: opportunityDecisions.bypassReason, pwin: opportunityDecisions.pwin, coverage: opportunityDecisions.coverage, by: users.name, at: opportunityDecisions.createdAt })
     .from(opportunityDecisions)
     .leftJoin(users, eq(users.id, opportunityDecisions.decidedByUserId))
     .where(and(eq(opportunityDecisions.organizationId, organizationId), eq(opportunityDecisions.opportunityId, opportunityId)))

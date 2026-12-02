@@ -16,6 +16,7 @@ export async function runAnalysisAction(input: { opportunityId: string }): Promi
       revalidatePath(`/opportunities/${opportunityId}`);
       revalidatePath(`/opportunities/${opportunityId}/analysis`);
       revalidatePath("/pipeline/evaluate");
+      revalidatePath("/pipeline/decide");
     }
     return res;
   } catch (err) {

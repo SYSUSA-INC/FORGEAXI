@@ -55,6 +55,7 @@ function revalidateMatrix(opportunityId: string): void {
   revalidatePath(`/opportunities/${opportunityId}/capability`);
   revalidatePath(evaluationPath(opportunityId));
   revalidatePath("/pipeline/evaluate");
+  revalidatePath("/pipeline/decide");
 }
 
 /**

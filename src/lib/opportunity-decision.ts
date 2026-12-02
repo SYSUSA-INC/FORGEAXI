@@ -30,7 +30,35 @@ export type NoGoCategory = (typeof NO_GO_CATEGORIES)[number]["key"];
 /** A No-Go's reason: at least this many characters of the team's own words. */
 export const NO_GO_REASON_MIN = 20;
 
-export type DecisionInput = { decision: string; category?: string; reason?: string };
+export type DecisionInput = { decision: string; category?: string; reason?: string; bypassReason?: string };
+
+/** BL-NAV-DECIDE — a decision made with a step missing needs a justification of at least this many characters. */
+export const BYPASS_REASON_MIN = 20;
+
+/**
+ * BL-NAV-DECIDE (owner, 2026-12-02) — the steps before a decision that
+ * are not complete, in plain words; empty when all are. The steps today:
+ * the analysis has run, the capability matrix is built, and every one of
+ * its rows has an answer. Pure.
+ */
+export function decisionGaps(r: { analysed: boolean; questions: number; answered: number }): string[] {
+  const gaps: string[] = [];
+  if (!r.analysed) gaps.push("The analysis has not been run");
+  if (r.questions === 0) gaps.push("The capability matrix has not been built");
+  else if (r.answered < r.questions) {
+    const n = r.questions - r.answered;
+    gaps.push(`${n} of ${r.questions} required ${n === 1 ? "capability has" : "capabilities have"} no answer in the capability matrix`);
+  }
+  return gaps;
+}
+
+/** The justification as it will be stored, or why it cannot be. Pure. */
+export function checkBypass(gaps: string[], raw: string | undefined): { ok: true; bypassReason: string } | { ok: false; error: string } {
+  if (gaps.length === 0) return { ok: true, bypassReason: "" };
+  const bypassReason = (raw ?? "").trim().slice(0, 4000);
+  if (bypassReason.length < BYPASS_REASON_MIN) return { ok: false, error: `Steps before the decision are not complete (${gaps.join("; ")}). Say why you are deciding without them (at least ${BYPASS_REASON_MIN} characters).` };
+  return { ok: true, bypassReason };
+}
 
 /** The decision as it will be stored, or why it can't be. */
 export function checkDecision(input: DecisionInput): { ok: true; decision: EvaluateDecisionKind; category: string; reason: string } | { ok: false; error: string } {
@@ -50,14 +78,6 @@ export function decisionNote(d: { decision: OpportunityDecisionKind; category: s
   return [`Decision: ${DECISION_LABELS[d.decision]}.`, cat ? `Reason: ${cat}.` : "", d.reason].filter(Boolean).join(" ");
 }
 
-/** What an Evaluate row still needs before a decision is well-informed. */
-export function decisionReadiness(r: { analysed: boolean; matrixBuilt: boolean }): string | null {
-  if (!r.analysed && !r.matrixBuilt) return "Analyze it and build the capability matrix first";
-  if (!r.analysed) return "Analyze it first";
-  if (!r.matrixBuilt) return "Build the capability matrix first";
-  return null;
-}
-
 /** The Evaluate list's filters. */
 export const EVALUATE_FILTERS = [
   { key: "all", label: "All" },
@@ -72,6 +92,16 @@ export function evaluateFilter(v: string | undefined): EvaluateFilter {
 }
 
 /** Whether an Evaluate row belongs under a filter: analysed or not, the matrix built or not. */
+/** BL-NAV-DECIDE — the capability matrix is complete: built, with an answer (N/A counts) on every row. Pure. */
+export function matrixComplete(r: { questions: number; answered: number }): boolean {
+  return r.questions > 0 && r.answered >= r.questions;
+}
+
+/** BL-NAV-DECIDE — the filters each of the two pages offers: Evaluate holds no complete matrix, Decide nothing without one. */
+export function filtersFor(page: "evaluate" | "decide"): readonly (typeof EVALUATE_FILTERS)[number][] {
+  return EVALUATE_FILTERS.filter((f) => f.key === "all" || f.key === "needs_analysis" || f.key === (page === "decide" ? "ready" : "needs_matrix"));
+}
+
 export function matchesEvaluateFilter(r: { analysed: boolean; matrixBuilt: boolean }, f: EvaluateFilter): boolean {
   if (f === "needs_analysis") return !r.analysed;
   if (f === "needs_matrix") return !r.matrixBuilt;

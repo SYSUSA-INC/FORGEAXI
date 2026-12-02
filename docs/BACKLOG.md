@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-02, `main` at `7d51336`, through PR #535, plus BL-STAB-16 (PR #536).** Checked
+**As of 2026-12-02, `main` at `dce3a3d`, through PR #536, plus BL-NAV-DECIDE (PR #537).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -76,7 +76,9 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | BL-STAB-10c | A reserve for the shared SAM.gov key | What the quota logs show |
 | BL-NAV-LIFECYCLE phase 7 | Measure: R-1 to R-3 | A design document for the owner's review; none exists (`docs/design/PHASE_7_AUTHORING_TEMPLATES_OUTPUT.md` is an older, different "Phase 7") |
 | BL-NAV-LIFECYCLE phase 8 | The partner portal: partner accounts, C-8 to C-10, P-6, D-4 for outside reviewers | A design document; none exists |
-| BL-NAV-LIFECYCLE phase 9 | Pipeline stages renamed to the seven stages (L-1) | Phases 7 and 8 |
+| BL-NAV-LIFECYCLE phase 9 | Pipeline stages renamed to the lifecycle's stages (L-1). FORGE II and this phase speak of seven; BL-NAV-DECIDE (PR #537) made the lifecycle eight (Decide, between Evaluate and Capture), and Evaluate and Decide share the stored stages Identified and Evaluated, so the renaming needs the owner's word on what those two stored stages are called | Phases 7 and 8 |
+| BL-NAV-DECIDE | The Decide step, and a justification for a decision made before the earlier steps are complete, shipped (PR #537). Left: the compliance matrix as a step before the decision (BL-COMPLIANCE-OPP) | BL-COMPLIANCE-OPP |
+| BL-COMPLIANCE-OPP | A compliance matrix on the opportunity, before Go/No-Go (owner, 2026-12-02). Not started: a compliance matrix exists already, on a proposal | A design for the owner's approval (the owner's answers of 2026-12-02 are in the entry) |
 | BL-VISION-AUTOPILOT phase 2 | Sources beyond SAM.gov and email; keywords FORGE adopts by itself | The owner, through BL-SCOUT-PORTALS |
 | BL-SCOUT-INBOX phases 3 and 4 | The company's own domain; dedicated portal readers | 3: nothing. 4: the owner naming the portals and supplying sample alerts |
 | BL-9 Slice 2c | The collaboration server deployed and the flag turned on for a pilot company | Operator; the engineering is complete |
@@ -2157,6 +2159,77 @@ mind. Bandage will come off but a true fix will stay."
     a failed job refunds its AI request as today.
   - **Design first** (`docs/design/`), for the owner's approval: it
     changes how many AI features start and report.
+- **BL-NAV-DECIDE — a Decide step between Evaluate and Capture.**
+  ✅ shipped (PR #537), except the compliance matrix as a required step
+  (BL-COMPLIANCE-OPP).
+  - **Asked (owner, 2026-12-02):** "we are adding a step in our process
+    chevron: 'Decide.' This one will add another step to the left menu
+    and to the chevron. In this section, we will list the opportunities
+    for which the capability matrix has been created. These
+    opportunities … will no longer appear under Evaluate but under
+    Decide with the Decide button". Then: "for someone to click the
+    DECIDE button on the Decide page, all previous steps, such as the
+    Capability matrix and the Compliance matrix, should be completed.
+    If a person clicks on Decide without these completed and wants to
+    move forward, then we need a pop-up with a text field to submit
+    justification for bypassing the required steps."
+  - **Shipped:** Decide in the left menu and the chevron, at
+    `/pipeline/decide`: eight stages, where FORGE II
+    (`docs/FORGE_II_REQUIREMENTS.md`) and BL-NAV-LIFECYCLE phase 9 say
+    seven. Evaluate and Decide list the same stored pipeline stages
+    (Identified, Evaluated); an opportunity is under Decide when its
+    capability matrix is complete (built, an answer on every row; the
+    owner's answer of 2026-12-02), under Evaluate otherwise.
+    No stored stage changes. The chevron on an opportunity lights
+    Decide the same way. A Decide row not yet analysed keeps Analyze.
+  - **The justification:** the steps checked are: the analysis has
+    run, the capability matrix is built, every row has an answer (N/A
+    counts). Recording GO, NO-GO or PARTNER with one open shows a
+    pop-up naming them and asking why (20 characters at least); the
+    server refuses the decision without it. The steps and the
+    justification are kept on the decision (migration 0184:
+    `opportunity_decision.bypassed_steps`, `bypass_reason`), in the
+    Activity note and in the audit log. The pop-up appears on the
+    opportunity's Decision panel when the decision is recorded, which
+    is where the list's Decide button leads.
+  - **Owner's answers (2026-12-02):** "completed" for the capability
+    matrix is every row answered; both matrices, when completed, move
+    the opportunity to Decide. The compliance matrix joins the rule and
+    the steps when BL-COMPLIANCE-OPP exists.
+
+- **BL-COMPLIANCE-OPP — a compliance matrix on the opportunity, before the decision.**
+  📋 asked (owner, 2026-12-02); not started.
+  - **Asked:** "We also need a Compliance Matrix; without these two, we
+    cannot decide on a Go or a NO-GO. A compliance matrix is what is
+    required for submission to be accepted, and what the different
+    attachments, documents, etc. are that are required."
+  - **What exists:** a compliance matrix on a *proposal*
+    (`compliance_item`, `src/app/(app)/proposals/[id]/compliance/`,
+    seeded from the solicitation by `src/lib/compliance-seed.ts`), which
+    only exists after the decision. A second feature of the same name
+    must not be built beside it.
+  - **Owner's answers (2026-12-02):** (1) "Two separate ones": the
+    opportunity's compliance matrix is its own thing, not the
+    proposal's. (2) Completed for the Decide check is "every item
+    marked (can meet / cannot meet / N/A)". (3) "Both of them, when
+    completed, move the opportunity to the Decide stage. The compliance
+    matrix stays active and reappears again before submission at red
+    review. At this stage the answers change to Met/Not Met, as there
+    cannot be any N/A. Compliance is critical; if 'NOT MET' is
+    selected, it should raise a red flag immediately, as the submission
+    is noncompliant and may be unacceptable. All noncompliance should
+    be remediated before submission, and if the proposal is submitted
+    noncompliant, the submitter should provide reasoning for why it was
+    submitted noncompliant."
+  - **To settle in the design (`docs/design/`, for the owner's
+    approval, before code):** how the matrix that "reappears at red
+    review" relates to the proposal's existing compliance matrix
+    (`compliance_item`: its statuses, owners, evidence and the
+    compliance gate in `src/lib/compliance-gate.ts`), since the owner
+    wants two and the red-review check must not become a third; where
+    the red flag shows; the submission step that asks for the reasoning
+    (Deliver, `src/lib/deliver-pipeline.ts`); the AI cost of a build.
+
 - **BL-STAB-16 — Find partners: the search criteria are the user's to change.**
   ✅ shipped (PR #536).
   - **Asked (owner, 2026-12-02),** of the sentence at the top of the
