@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { recordAudit } from "@/lib/audit-log";
 import { requireAuth, requireCurrentOrg, requireOrgAdmin } from "@/lib/auth-helpers";
 import {
+  answerScoutSuggestion,
   decideScoutCandidate,
   resetScoutLearning,
   runScoutForOrganization,
@@ -33,6 +34,9 @@ export async function saveScoutProfileAction(input: {
   postedDaysBack: number;
   focusAgencies?: string;
   agencyMode?: string;
+  excludedNaics?: string;
+  excludedAgencies?: string;
+  skipIneligibleSetAsides?: boolean;
 }): Promise<{ ok: true; profile: ScoutProfileView } | { ok: false; error: string }> {
   const { organizationId } = await requireCurrentOrg();
   const actor = await requireOrgAdmin(organizationId);
@@ -47,6 +51,10 @@ export async function saveScoutProfileAction(input: {
         // Agency names hold commas ("Defense, Department of"), so the list is split on semicolons and lines only.
         ...(typeof input.focusAgencies === "string" ? { focusAgencies: input.focusAgencies.split(/[;\n]+/).map((s) => s.trim()).filter(Boolean) } : {}),
         ...(input.agencyMode === "only" || input.agencyMode === "prefer" ? { agencyMode: input.agencyMode } : {}),
+        // BL-SCOUT-WHY part 2 — the leave-out settings, where a suggestion's change can be taken back.
+        ...(typeof input.excludedNaics === "string" ? { excludedNaics: splitTerms(input.excludedNaics) } : {}),
+        ...(typeof input.excludedAgencies === "string" ? { excludedAgencies: input.excludedAgencies.split(/[;\n]+/).map((s) => s.trim()).filter(Boolean) } : {}),
+        ...(typeof input.skipIneligibleSetAsides === "boolean" ? { skipIneligibleSetAsides: input.skipIneligibleSetAsides } : {}),
       },
       actor: { userId: actor.id, email: actor.email },
     });
@@ -151,4 +159,20 @@ export async function decideScoutCandidateAction(
     revalidatePath("/");
   }
   return res;
+}
+
+/**
+ * BL-SCOUT-WHY part 2 — an org admin accepts or declines one of Scout's
+ * suggestions. Nothing changes without this click; both are audited.
+ */
+export async function answerScoutSuggestionAction(input: { key: string; accept: boolean }): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { organizationId } = await requireCurrentOrg();
+  const actor = await requireOrgAdmin(organizationId);
+  try {
+    const res = await answerScoutSuggestion({ organizationId, key: String(input.key ?? ""), accept: input.accept === true, actor: { userId: actor.id, email: actor.email } });
+    if (res.ok) revalidatePath("/pipeline/identify");
+    return res;
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Could not save." };
+  }
 }

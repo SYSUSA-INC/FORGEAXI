@@ -10,7 +10,9 @@ import {
   latestScoutRun,
   countNewScoutCandidates,
   listScoutCandidates,
+  listScoutSuggestions,
 } from "@/lib/scout";
+import type { ScoutSuggestionView } from "@/lib/scout-suggest";
 import {
   DEFAULT_SCOUT_PROFILE,
   EMPTY_SCOUT_TRACK,
@@ -40,7 +42,7 @@ export async function ScoutSection({ source }: { source: IdentifySource | null }
   const { organizationId } = await requireCurrentOrg();
   const isAdmin = user.role === "admin" || !!user.isSuperadmin;
 
-  const [profile, fresh, decided, track, lastRun, sam, waiting, learning] = await Promise.all([
+  const [profile, fresh, decided, track, lastRun, sam, waiting, learning, suggestions] = await Promise.all([
     safeQuery(() => getScoutProfile({ organizationId }), DEFAULT_SCOUT_PROFILE, { tag: "scout.profile" }),
     safeQuery<ScoutCandidateView[]>(
       () => listScoutCandidates({ organizationId, status: "new", limit: 200 }),
@@ -57,6 +59,8 @@ export async function ScoutSection({ source }: { source: IdentifySource | null }
     getSamKeyStatus(organizationId),
     safeQuery(() => countNewScoutCandidates({ organizationId }), { total: 0, unreviewed: 0, weak: 0, skipped: 0 }, { tag: "scout.count" }),
     safeQuery<ScoutLearningView | null>(() => getScoutLearning({ organizationId }), null, { tag: "scout.learning" }),
+    // BL-SCOUT-WHY part 2 — only an org admin can act on a suggestion, so only an admin sees them.
+    isAdmin ? safeQuery<ScoutSuggestionView[]>(() => listScoutSuggestions({ organizationId }), [], { tag: "scout.suggestions" }) : Promise.resolve([] as ScoutSuggestionView[]),
   ]);
 
   // The organization's own codes: the scout searches them after the bar's (BL-STAB-10d).
@@ -87,6 +91,7 @@ export async function ScoutSection({ source }: { source: IdentifySource | null }
           lastRun={lastRun}
           learning={learning}
           isAdmin={isAdmin}
+          suggestions={suggestions}
         />
       )}
     </>

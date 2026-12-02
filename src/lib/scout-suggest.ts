@@ -50,6 +50,10 @@ export type SuggestionSettings = {
   socio: SocioEconomic | null;
   /** Outcomes at or before this are not read (Scout's learning reset). */
   since: Date | null;
+  /** What is already left out (part 2's settings): no suggestion repeats them. */
+  excludedNaics?: readonly string[];
+  excludedAgencies?: readonly string[];
+  skipIneligibleSetAsides?: boolean;
   /** Suggestions the admin said "No thanks" to, with the count at that moment. */
   declined: readonly { key: string; count: number }[];
 };
@@ -150,7 +154,83 @@ export function scoutSuggestions(finds: readonly DecidedFind[], settings: Sugges
     if (t.count < threshold || t.count <= t.added) continue;
     const before = declined.get(t.key);
     if (before !== undefined && t.count < before + threshold) continue;
-    out.push({ ...t, ...placeOf(t.dimension, t.value, settings) });
+    const placed = { ...t, ...placeOf(t.dimension, t.value, settings) };
+    if (alreadyLeftOut(placed, settings)) continue;
+    out.push(placed);
   }
   return out.sort((a, b) => b.count - a.count || (b.lastAt?.getTime() ?? 0) - (a.lastAt?.getTime() ?? 0) || a.key.localeCompare(b.key));
+}
+
+/** A suggestion as the Scout page shows it. */
+export type ScoutSuggestionView = {
+  key: string;
+  line: string;
+  /** What the button says; null when there is no setting to change. */
+  button: string | null;
+  /** A link instead of a button (Settings → Company for a set-aside the profile says it holds). */
+  href: string | null;
+  count: number;
+  finds: { id: string; title: string }[];
+};
+
+function alreadyLeftOut(x: ScoutSuggestion, s: SuggestionSettings): boolean {
+  if (x.dimension === "naics") return (s.excludedNaics ?? []).includes(x.value);
+  if (x.dimension === "agency") return focusAgencyOf(x.value, s.excludedAgencies ?? []) !== null;
+  return x.place === "not_eligible" && !!s.skipIneligibleSetAsides;
+}
+
+/**
+ * What accepting a suggestion changes (owner, 2026-12-02: leave-out
+ * lists): a code goes on the NAICS leave-out list (and off Scout's own
+ * codes); an agency goes on the agency leave-out list (and off the focus
+ * agencies); a set-aside the company does not qualify for switches on
+ * "leave out set-asides we do not qualify for". A set-aside the company
+ * profile says it qualifies for is a question for Settings → Company, and
+ * one FORGE cannot read has no setting: no button for either.
+ */
+export type SuggestionChange =
+  | { kind: "leave_out_naics"; code: string; fromScoutCodes: boolean }
+  | { kind: "leave_out_agency"; agency: string; unfocus: string | null }
+  | { kind: "skip_ineligible" }
+  | { kind: "check_company" }
+  | null;
+
+export function suggestionChange(x: ScoutSuggestion): SuggestionChange {
+  if (x.dimension === "naics") return { kind: "leave_out_naics", code: x.value, fromScoutCodes: x.place === "scout_codes" };
+  if (x.dimension === "agency") return { kind: "leave_out_agency", agency: x.value, unfocus: x.place === "focus_agency" ? x.setting : null };
+  if (x.place === "not_eligible") return { kind: "skip_ineligible" };
+  if (x.place === "says_eligible") return { kind: "check_company" };
+  return null;
+}
+
+const REASON_WORDS: Record<SuggestionDimension, string> = {
+  naics: "NAICS code is not really ours",
+  agency: "an agency you do not pursue",
+  set_aside: "a set-aside you do not qualify for",
+};
+
+/** The suggestion in one sentence, and what its button says (null: no button). */
+export function suggestionText(x: ScoutSuggestion): { line: string; button: string | null } {
+  const n = `${x.count} find${x.count === 1 ? "" : "s"}`;
+  const also = x.added > 0 ? ` (${x.added} with the same ${x.dimension === "naics" ? "code" : x.dimension === "agency" ? "agency" : "set-aside"} ${x.added === 1 ? "was" : "were"} added to the pipeline)` : "";
+  const c = suggestionChange(x);
+  if (x.dimension === "naics") {
+    return {
+      line: `You set aside ${n} in NAICS ${x.value} as “${REASON_WORDS.naics}”${also}. Leave this code out of Scout's finds?${c && c.kind === "leave_out_naics" && c.fromScoutCodes ? " It also comes off Scout's own codes." : x.place === "company_codes" ? " Your company's codes in Settings → Company stay as they are." : ""}`,
+      button: "Leave this code out",
+    };
+  }
+  if (x.dimension === "agency") {
+    return {
+      line: `You set aside ${n} from ${x.value} as ${REASON_WORDS.agency}${also}. Leave this agency out of Scout's finds?${x.setting ? ` It also comes off your focus agencies (${x.setting}).` : ""}`,
+      button: "Leave this agency out",
+    };
+  }
+  if (c?.kind === "skip_ineligible") {
+    return { line: `You set aside ${n} reserved for “${x.value}” as ${REASON_WORDS.set_aside}${also}. Leave out every notice set aside for a status your company does not hold?`, button: "Leave them out" };
+  }
+  if (c?.kind === "check_company") {
+    return { line: `You set aside ${n} reserved for “${x.value}” as ${REASON_WORDS.set_aside}, but your company profile says you qualify${also}. Check your set-aside status in Settings.`, button: null };
+  }
+  return { line: `You set aside ${n} reserved for “${x.value}” as ${REASON_WORDS.set_aside}${also}. Scout cannot tell which status this set-aside needs, so there is no setting to change.`, button: null };
 }

@@ -2,7 +2,8 @@
  * BL-SCOUT-WHY part 2 — the counting behind Scout's settings suggestions.
  */
 import { describe, expect, it } from "vitest";
-import { SUGGESTION_THRESHOLD, scoutSuggestions, suggestionKey, type DecidedFind, type SuggestionSettings } from "@/lib/scout-suggest";
+import { leftOutBy } from "@/lib/scout-logic";
+import { SUGGESTION_THRESHOLD, scoutSuggestions, suggestionChange, suggestionKey, suggestionText, type DecidedFind, type SuggestionSettings } from "@/lib/scout-suggest";
 
 const base: SuggestionSettings = { extraNaics: [], companyNaics: [], focusAgencies: [], socio: null, since: null, declined: [] };
 let n = 0;
@@ -73,5 +74,43 @@ describe("scoutSuggestions", () => {
   it("puts the most repeated first", () => {
     const out = sugg([...times(3, { dismissReason: "agency", agency: "GSA" }), ...times(4, { dismissReason: "naics_not_ours", naicsCode: "236220" })], base);
     expect(out.map((s) => s.key)).toEqual(["naics:236220", "agency:gsa"]);
+  });
+});
+
+describe("what a suggestion changes and says", () => {
+  it("drops a suggestion already left out", () => {
+    const f = times(3, { dismissReason: "agency,naics_not_ours", agency: "GSA", naicsCode: "541512" });
+    expect(sugg(f, { ...base, excludedNaics: ["541512"], excludedAgencies: ["GSA"] })).toEqual([]);
+    const sb = times(3, { dismissReason: "set_aside", setAside: "8(a) Set-Aside" });
+    const socio = { sba8a: false, smallBusiness: true, sdb: false, wosb: false, sdvosb: false, hubzone: false };
+    expect(sugg(sb, { ...base, socio, skipIneligibleSetAsides: true })).toEqual([]);
+    expect(sugg(sb, { ...base, socio })).toHaveLength(1);
+  });
+
+  it("maps each kind to its change, with a button only where a setting exists", () => {
+    const [code] = sugg(times(3, { dismissReason: "naics_not_ours", naicsCode: "541512" }), { ...base, extraNaics: ["541512"] });
+    expect(suggestionChange(code!)).toEqual({ kind: "leave_out_naics", code: "541512", fromScoutCodes: true });
+    expect(suggestionText(code!)).toMatchObject({ button: "Leave this code out" });
+    expect(suggestionText(code!).line).toContain("It also comes off Scout's own codes.");
+    const socio = { sba8a: true, smallBusiness: true, sdb: false, wosb: false, sdvosb: false, hubzone: false };
+    const [says] = sugg(times(3, { dismissReason: "set_aside", setAside: "8(a) Set-Aside" }), { ...base, socio });
+    expect(suggestionChange(says!)).toEqual({ kind: "check_company" });
+    expect(suggestionText(says!).button).toBeNull();
+    const [unknown] = sugg(times(3, { dismissReason: "set_aside", setAside: "Indian Economic Enterprise" }), base);
+    expect(suggestionChange(unknown!)).toBeNull();
+    expect(suggestionText(unknown!).button).toBeNull();
+    const [notElig] = sugg(times(3, { dismissReason: "set_aside", setAside: "8(a) Set-Aside" }), { ...base, socio: { ...socio, sba8a: false } });
+    expect(suggestionChange(notElig!)).toEqual({ kind: "skip_ineligible" });
+  });
+});
+
+describe("leftOutBy — the leave-out settings at search time", () => {
+  const rules = { excludedNaics: ["236220"], excludedAgencies: ["Department of the Army"], skipIneligibleSetAsides: false, socio: { sba8a: false, smallBusiness: true, sdb: false, wosb: false, sdvosb: false, hubzone: false } };
+  it("leaves out a listed code, a matching agency, and an ineligible set-aside only with the switch on", () => {
+    expect(leftOutBy({ naicsCode: "236220", agency: "GSA", setAside: "" }, rules)).toBe("naics");
+    expect(leftOutBy({ naicsCode: "541512", agency: "DEPT OF DEFENSE · DEPT OF THE ARMY", setAside: "" }, rules)).toBe("agency");
+    expect(leftOutBy({ naicsCode: "541512", agency: "DEPT OF DEFENSE · DEFENSE LOGISTICS AGENCY", setAside: "8(a) Set-Aside" }, rules)).toBeNull();
+    expect(leftOutBy({ naicsCode: "541512", agency: "GSA", setAside: "8(a) Set-Aside" }, { ...rules, skipIneligibleSetAsides: true })).toBe("set_aside");
+    expect(leftOutBy({ naicsCode: "541512", agency: "GSA", setAside: "Total Small Business Set-Aside" }, { ...rules, skipIneligibleSetAsides: true })).toBeNull();
   });
 });

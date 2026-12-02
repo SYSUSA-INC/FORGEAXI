@@ -25,7 +25,8 @@ import {
   type ScoutTrack,
 } from "@/lib/scout-logic";
 import { SCOUT_DISMISS_REASONS, SCOUT_NOTE_MAX, SCOUT_REASON_GROUPS, scoutReasonVerdict } from "@/lib/scout-reasons";
-import { decideScoutCandidateAction, resetScoutLearningAction, runScoutNowAction, saveScoutProfileAction, setScoutLearningAction } from "./actions";
+import type { ScoutSuggestionView } from "@/lib/scout-suggest";
+import { answerScoutSuggestionAction, decideScoutCandidateAction, resetScoutLearningAction, runScoutNowAction, saveScoutProfileAction, setScoutLearningAction } from "./actions";
 
 /**
  * BL-SCOUT-ONEPAGE — the All tab of the Scout: the search bar (what the
@@ -46,6 +47,7 @@ export function ScoutClient({
   weakTotal,
   skippedTotal,
   waitingTotal,
+  suggestions,
 }: {
   profile: ScoutProfileView;
   /** The organization's own NAICS codes, searched after the bar's. */
@@ -62,10 +64,14 @@ export function ScoutClient({
   weakTotal?: number;
   skippedTotal?: number;
   waitingTotal?: number;
+  /** BL-SCOUT-WHY part 2 — settings changes Scout suggests; loaded for org admins only. */
+  suggestions?: ScoutSuggestionView[];
 }) {
   return (
     <>
-      <SearchBar profile={profile} orgCodes={orgCodes} lastRun={lastRun} track={track} learning={learning ?? null} isAdmin={isAdmin} />
+      {/* Rebuilt when the saved settings change (an accepted suggestion), so Save never writes back stale values. */}
+      <SearchBar key={JSON.stringify([profile.extraNaics, profile.focusAgencies, profile.agencyMode, profile.excludedNaics, profile.excludedAgencies, profile.skipIneligibleSetAsides])} profile={profile} orgCodes={orgCodes} lastRun={lastRun} track={track} learning={learning ?? null} isAdmin={isAdmin} />
+      {isAdmin && suggestions && suggestions.length > 0 ? <Suggestions suggestions={suggestions} /> : null}
       {/* BL-STAB-18 — above the finds, not under them: at the foot of a long list nobody found it. */}
       {decided.length > 0 ? (
         <details className="mb-3 rounded-md border border-layer/10 px-4 py-3">
@@ -108,6 +114,63 @@ export function ScoutClient({
 const DAYS = [1, 2, 3, 5, 7, 14];
 
 /**
+ * BL-SCOUT-WHY part 2 — what Scout suggests after the same reason for
+ * "Not for us" repeats. Nothing changes until an admin clicks; the change
+ * can be taken back in the leave-out fields of the bar above.
+ */
+function Suggestions({ suggestions }: { suggestions: ScoutSuggestionView[] }) {
+  const router = useRouter();
+  const [busy, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  function answer(key: string, accept: boolean) {
+    setError(null);
+    start(async () => {
+      const res = await answerScoutSuggestionAction({ key, accept });
+      if (!res.ok) return setError(res.error);
+      router.refresh();
+    });
+  }
+  return (
+    <section aria-label="Scout suggests" className="mb-3 rounded-md border border-cobalt/40 px-4 py-3">
+      <h2 className="font-mono text-[11px] uppercase tracking-label text-cobalt">Scout suggests</h2>
+      <ul className="mt-1 flex flex-col divide-y divide-layer/10">
+        {suggestions.map((s) => (
+          <li key={s.key} className="flex flex-col gap-2 py-2 md:flex-row md:items-start md:justify-between">
+            <div className="min-w-0">
+              <p className="font-body text-[13px] leading-[1.5] text-text">{s.line}</p>
+              <details className="mt-1">
+                <summary className="cursor-pointer font-mono text-[11px] text-muted">The {s.count} finds</summary>
+                <ul className="mt-1 list-disc pl-5 font-body text-[12px] text-muted">
+                  {s.finds.map((f) => (
+                    <li key={f.id}>{f.title}</li>
+                  ))}
+                  {s.count > s.finds.length ? <li>and {s.count - s.finds.length} more</li> : null}
+                </ul>
+              </details>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {s.button ? (
+                <button type="button" className="aur-btn aur-btn-primary" disabled={busy} onClick={() => answer(s.key, true)}>
+                  {s.button}
+                </button>
+              ) : s.href ? (
+                <Link href={s.href} className="aur-btn">
+                  Open Settings
+                </Link>
+              ) : null}
+              <button type="button" className="aur-btn" disabled={busy} onClick={() => answer(s.key, false)} title="Scout asks again only after five more finds like these are set aside">
+                No thanks
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {error ? <p className="mt-2 font-body text-[12px] text-red">{error}</p> : null}
+    </section>
+  );
+}
+
+/**
  * One bar for what the scout looks for. Search runs the scout once with
  * what is in the bar (finds join the list; nothing saved changes); Save
  * makes it the nightly search. Org admins change it; members read it.
@@ -121,6 +184,10 @@ function SearchBar({ profile, orgCodes, lastRun, track, learning, isAdmin }: { p
   // BL-SCOUT-AGENCY — one agency per line or split by semicolons (agency names hold commas).
   const [agencies, setAgencies] = useState(profile.focusAgencies.join("; "));
   const [agencyMode, setAgencyMode] = useState<ScoutAgencyMode>(profile.agencyMode);
+  // BL-SCOUT-WHY part 2 — what Scout leaves out; a suggestion an admin accepted lands here.
+  const [leaveNaics, setLeaveNaics] = useState(profile.excludedNaics.join(", "));
+  const [leaveAgencies, setLeaveAgencies] = useState(profile.excludedAgencies.join("; "));
+  const [skipIneligible, setSkipIneligible] = useState(profile.skipIneligibleSetAsides);
   const [busy, start] = useTransition();
   const [doing, setDoing] = useState<"search" | "save" | "backfill" | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -128,6 +195,7 @@ function SearchBar({ profile, orgCodes, lastRun, track, learning, isAdmin }: { p
   const keywordNotes = useMemo(() => scoutKeywordQuery(keywords.split(/[,;\n]+/).map((k) => k.trim()).filter(Boolean))?.notes ?? [], [keywords]);
   const changed =
     enabled !== profile.enabled || keywords !== profile.keywords.join(", ") || extraNaics !== profile.extraNaics.join(", ") || days !== profile.postedDaysBack || agencies !== profile.focusAgencies.join("; ") || agencyMode !== profile.agencyMode;
+  const leaveChanged = leaveNaics !== profile.excludedNaics.join(", ") || leaveAgencies !== profile.excludedAgencies.join("; ") || skipIneligible !== profile.skipIneligibleSetAsides;
 
   function search() {
     setNote(null);
@@ -157,7 +225,7 @@ function SearchBar({ profile, orgCodes, lastRun, track, learning, isAdmin }: { p
     setNote(null);
     setDoing("save");
     start(async () => {
-      const res = await saveScoutProfileAction({ enabled, keywords, extraNaics, postedDaysBack: days, focusAgencies: agencies, agencyMode });
+      const res = await saveScoutProfileAction({ enabled, keywords, extraNaics, postedDaysBack: days, focusAgencies: agencies, agencyMode, excludedNaics: leaveNaics, excludedAgencies: leaveAgencies, skipIneligibleSetAsides: skipIneligible });
       setDoing(null);
       setNote(res.ok ? "Saved: the nightly scout searches with these from tonight." : res.error);
       if (res.ok) router.refresh();
@@ -190,7 +258,7 @@ function SearchBar({ profile, orgCodes, lastRun, track, learning, isAdmin }: { p
             <button type="button" className="aur-btn aur-btn-primary" disabled={busy} onClick={search} title="Search SAM.gov and your watchlist now with what is in the bar; the nightly search stays as saved">
               {doing === "search" ? "Searching…" : "Search"}
             </button>
-            <button type="button" className="aur-btn" disabled={busy || !changed} onClick={save} title="Make this the nightly search">
+            <button type="button" className="aur-btn" disabled={busy || !(changed || leaveChanged)} onClick={save} title="Make this the nightly search">
               {doing === "save" ? "Saving…" : "Save as nightly scout"}
             </button>
             <button type="button" className="aur-btn" disabled={busy} onClick={backfill} title="Read every notice SAM.gov still holds as open in your codes (up to a year back), not just the last few days. A new company's first scout does this on its own.">
@@ -240,7 +308,22 @@ function SearchBar({ profile, orgCodes, lastRun, track, learning, isAdmin }: { p
           </select>
         </label>
       </div>
+      <div className="mt-3 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] md:items-end">
+        <label className="block">
+          <span className="aur-label">Leave out NAICS codes</span>
+          <input className="aur-input mt-1 font-mono text-sm" value={leaveNaics} onChange={(e) => setLeaveNaics(e.target.value)} disabled={!isAdmin} placeholder="none" title="Notices in these codes are not kept as finds, and these codes are not searched. Your company's codes in Settings stay as they are." />
+        </label>
+        <label className="block">
+          <span className="aur-label">Leave out agencies</span>
+          <input className="aur-input mt-1 font-body text-sm" value={leaveAgencies} onChange={(e) => setLeaveAgencies(e.target.value)} disabled={!isAdmin} placeholder="none" title={`Up to ${MAX_FOCUS_AGENCIES}, separated by semicolons, matched like focus agencies.`} />
+        </label>
+        <label className="flex items-center gap-2 pb-2 font-body text-[13px] text-text">
+          <input type="checkbox" checked={skipIneligible} onChange={(e) => setSkipIneligible(e.target.checked)} disabled={!isAdmin} />
+          Leave out set-asides we do not qualify for
+        </label>
+      </div>
       <p className="mt-2 font-body text-[12px] leading-[1.5] text-muted">
+        {leaveNaics.trim() !== "" || leaveAgencies.trim() !== "" || skipIneligible ? "SAM.gov notices matching a leave-out setting are not kept as finds (save first); finds already waiting stay until you decide them. " : null}
         {agencies.trim() !== "" ? (agencyMode === "only" ? "The scout keeps SAM.gov notices from your focus agencies only (save first: Search uses the saved agencies). Your watchlist and portal emails are not filtered. " : "Notices from your focus agencies score higher (save first: Search uses the saved agencies). ") : null}
         Every open notice in your NAICS codes{orgCodes.length > 0 ? ` (these, then your organization's: ${orgCodes.join(", ")})` : ""} is a find; your keywords raise its score. With no codes, a find must mention a keyword.{" "}
         {keywordNotes.length > 0 ? <span className="text-gold">{keywordNotes.join(" ")} </span> : null}

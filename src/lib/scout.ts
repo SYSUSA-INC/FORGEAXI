@@ -107,11 +107,15 @@ import {
 import { DESCRIPTION_READS, findSamOpportunities } from "@/lib/samgov-search";
 import { scoutSourceFields } from "@/lib/opportunity-source";
 import { checkDismissReasons, scoutReasonVerdict } from "@/lib/scout-reasons";
+import { scoutSuggestions, suggestionChange, suggestionText, type ScoutSuggestionView, type SuggestionSettings } from "@/lib/scout-suggest";
 import {
   awardExpiresWithin,
   DEFAULT_SCOUT_PROFILE,
   cleanFocusAgencies,
   focusAgencyOf,
+  leftOutBy,
+  MAX_EXCLUDED_NAICS,
+  MAX_FOCUS_AGENCIES,
   gradeTriage,
   isScoutRecommendation,
   learningExamples,
@@ -233,6 +237,9 @@ export async function getScoutProfile(input: { organizationId: string }): Promis
     postedDaysBack: row.postedDaysBack,
     focusAgencies: row.focusAgencies,
     agencyMode: row.agencyMode === "only" ? "only" : "prefer",
+    excludedNaics: row.excludedNaics,
+    excludedAgencies: row.excludedAgencies,
+    skipIneligibleSetAsides: row.skipIneligibleSetAsides,
     lastRunAt: row.lastRunAt ? row.lastRunAt.toISOString() : null,
   };
 }
@@ -251,6 +258,9 @@ export async function saveScoutProfile(input: {
     postedDaysBack: clampInt(input.patch.postedDaysBack ?? current.postedDaysBack, 1, 14),
     focusAgencies: input.patch.focusAgencies ? cleanFocusAgencies(input.patch.focusAgencies) : current.focusAgencies,
     agencyMode: input.patch.agencyMode === "only" || input.patch.agencyMode === "prefer" ? input.patch.agencyMode : current.agencyMode,
+    excludedNaics: input.patch.excludedNaics ? cleanNaics(input.patch.excludedNaics, MAX_EXCLUDED_NAICS) : current.excludedNaics,
+    excludedAgencies: input.patch.excludedAgencies ? cleanFocusAgencies(input.patch.excludedAgencies) : current.excludedAgencies,
+    skipIneligibleSetAsides: input.patch.skipIneligibleSetAsides ?? current.skipIneligibleSetAsides,
   };
   const [existing] = await db
     .select({ organizationId: scoutProfiles.organizationId })
@@ -428,7 +438,8 @@ export async function runScoutForOrganization(input: {
       }
     : saved;
   // BL-STAB-10d — the Scout page's codes first, then the organization's.
-  const codes = scoutCodes({ extra: profile.extraNaics, primary: org.primaryNaics, list: org.naicsList }, MAX_SEARCH_CODES);
+  // BL-SCOUT-WHY part 2 — a code on the leave-out list is not searched.
+  const codes = scoutCodes({ extra: profile.extraNaics.filter((c) => !profile.excludedNaics.includes(naicsCodeOf(c))), primary: profile.excludedNaics.includes(naicsCodeOf(org.primaryNaics)) ? null : org.primaryNaics, list: org.naicsList.filter((c) => !profile.excludedNaics.includes(naicsCodeOf(c))) }, MAX_SEARCH_CODES);
   const query = scoutKeywordQuery(profile.keywords);
   // BL-SCOUT-REACH (owner, 2026-11-05) — with codes, every open notice in them is a
   // find and the keywords only raise its score; with none, the keywords are the search.
@@ -732,10 +743,17 @@ export async function runScoutForOrganization(input: {
   let passing = 0;
   let excluded = 0;
   let offFocus = 0;
+  let leftOut = 0;
+  const leaveOut = { excludedNaics: profile.excludedNaics, excludedAgencies: profile.excludedAgencies, skipIneligibleSetAsides: profile.skipIneligibleSetAsides, socio: org.socio };
   for (const f of freshSam) {
     const draft = fromSam(f.sam, f.source, f.keyword);
     if (onlyFocus && !focusAgencyOf(draft.agency ?? "", onlyFocus)) {
       offFocus += 1;
+      continue;
+    }
+    // BL-SCOUT-WHY part 2 — the company's leave-out settings.
+    if (leftOutBy({ naicsCode: draft.naicsCode ?? "", agency: draft.agency ?? "", setAside: draft.setAside ?? "" }, leaveOut)) {
+      leftOut += 1;
       continue;
     }
     if (excludedOnly && mentionsExcluded({ title: draft.title ?? "", agency: draft.agency ?? "" }, excludedOnly, { text: escapeHtml(draft.description ?? "") })) {
@@ -805,6 +823,7 @@ export async function runScoutForOrganization(input: {
   gone.excluded += excluded;
   gone.passing += passing;
   if (offFocus > 0) notes.push(`Left out ${offFocus} notice${offFocus === 1 ? "" : "s"} from agencies outside your focus (${onlyFocus!.join(", ")}).`);
+  if (leftOut > 0) notes.push(`Left out ${leftOut} notice${leftOut === 1 ? "" : "s"} by your leave-out settings (codes, agencies or set-asides).`);
   if (excluded > 0) notes.push(`Left out ${excluded} notice${excluded === 1 ? "" : "s"} that mention${excluded === 1 ? "s" : ""} a word you excluded.`);
   if (passing > 0) notes.push(`Left out ${passing} notice${passing === 1 ? "" : "s"} that only mention${passing === 1 ? "s" : ""} a keyword in passing.`);
 
@@ -1924,4 +1943,125 @@ export async function latestScoutRun(input: { organizationId: string }): Promise
     startedAt: row.startedAt.toISOString(),
     finishedAt: row.finishedAt ? row.finishedAt.toISOString() : null,
   };
+}
+
+// ── BL-SCOUT-WHY part 2: suggestions ─────────────────────────────────
+
+
+/** Finds read for suggestions: the most recent decided ones, which is plenty to count five repeats. */
+const SUGGESTION_FINDS = 2_000;
+
+async function suggestionInputs(organizationId: string) {
+  const [[row], [org], finds] = await Promise.all([
+    db.select().from(scoutProfiles).where(eq(scoutProfiles.organizationId, organizationId)).limit(1),
+    db
+      .select({ primary: organizations.primaryNaics, list: organizations.naicsList, socio: organizations.socioEconomic })
+      .from(organizations)
+      .where(eq(organizations.id, organizationId))
+      .limit(1),
+    db
+      .select({
+        id: scoutCandidates.id,
+        title: scoutCandidates.title,
+        status: scoutCandidates.status,
+        dismissReason: scoutCandidates.dismissReason,
+        naicsCode: scoutCandidates.naicsCode,
+        agency: scoutCandidates.agency,
+        setAside: scoutCandidates.setAside,
+        decidedAt: scoutCandidates.decidedAt,
+      })
+      .from(scoutCandidates)
+      .where(and(eq(scoutCandidates.organizationId, organizationId), inArray(scoutCandidates.status, ["dismissed", "imported"])))
+      .orderBy(desc(scoutCandidates.decidedAt))
+      .limit(SUGGESTION_FINDS),
+  ]);
+  const settings: SuggestionSettings = {
+    extraNaics: row?.extraNaics ?? [],
+    companyNaics: [org?.primary ?? "", ...(org?.list ?? [])],
+    focusAgencies: row?.focusAgencies ?? [],
+    socio: org?.socio ?? null,
+    since: row?.learningResetAt ?? null,
+    excludedNaics: row?.excludedNaics ?? [],
+    excludedAgencies: row?.excludedAgencies ?? [],
+    skipIneligibleSetAsides: row?.skipIneligibleSetAsides ?? false,
+    declined: row?.suggestionsDeclined ?? [],
+  };
+  return { row: row ?? null, finds, suggestions: scoutSuggestions(finds, settings) };
+}
+
+/** The suggestions due now, in words, for the Scout page (admins only see them). */
+export async function listScoutSuggestions(input: { organizationId: string }): Promise<ScoutSuggestionView[]> {
+  const { finds, suggestions } = await suggestionInputs(input.organizationId);
+  const titles = new Map(finds.map((f) => [f.id, f.title]));
+  return suggestions.map((x) => {
+    const t = suggestionText(x);
+    return {
+      key: x.key,
+      line: t.line,
+      button: t.button,
+      href: suggestionChange(x)?.kind === "check_company" ? "/settings" : null,
+      count: x.count,
+      finds: x.findIds.slice(0, 8).map((id) => ({ id, title: titles.get(id) || "Untitled notice" })),
+    };
+  });
+}
+
+/**
+ * An org admin accepts or declines a suggestion. The suggestion is worked
+ * out again here, so only one that is due now can be acted on; accepting
+ * changes the leave-out setting it names, declining keeps it quiet until
+ * five more repeats. Both are audited.
+ */
+export async function answerScoutSuggestion(input: { organizationId: string; key: string; accept: boolean; actor: Actor }): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { organizationId } = input;
+  const { row, suggestions } = await suggestionInputs(organizationId);
+  const x = suggestions.find((s) => s.key === input.key);
+  if (!x) return { ok: false, error: "That suggestion is no longer due. Reload the page." };
+  const change = suggestionChange(x);
+  const current = row ? { excludedNaics: row.excludedNaics, excludedAgencies: row.excludedAgencies, skipIneligibleSetAsides: row.skipIneligibleSetAsides, extraNaics: row.extraNaics, focusAgencies: row.focusAgencies } : { excludedNaics: [], excludedAgencies: [], skipIneligibleSetAsides: false, extraNaics: [], focusAgencies: [] };
+  let patch: Partial<typeof scoutProfiles.$inferInsert>;
+  if (!input.accept) {
+    const declined = [...(row?.suggestionsDeclined ?? []).filter((d) => d.key !== x.key), { key: x.key, count: x.count, at: new Date().toISOString() }];
+    patch = { suggestionsDeclined: declined };
+  } else if (change?.kind === "leave_out_naics") {
+    patch = {
+      excludedNaics: [...new Set([...current.excludedNaics, change.code])].slice(0, MAX_EXCLUDED_NAICS),
+      ...(change.fromScoutCodes ? { extraNaics: current.extraNaics.filter((c) => naicsCodeOf(c) !== change.code) } : {}),
+    };
+  } else if (change?.kind === "leave_out_agency") {
+    if (current.excludedAgencies.length >= MAX_FOCUS_AGENCIES) return { ok: false, error: `The agency leave-out list holds ${MAX_FOCUS_AGENCIES}. Take one off in Scout's settings first.` };
+    patch = {
+      excludedAgencies: cleanFocusAgencies([...current.excludedAgencies, change.agency]),
+      ...(change.unfocus ? { focusAgencies: current.focusAgencies.filter((a) => a !== change.unfocus) } : {}),
+    };
+  } else if (change?.kind === "skip_ineligible") {
+    patch = { skipIneligibleSetAsides: true };
+  } else {
+    return { ok: false, error: "This suggestion has no setting to change here." };
+  }
+  if (row) {
+    await db
+      .update(scoutProfiles)
+      .set({ ...patch, updatedAt: new Date(), updatedByUserId: input.actor.userId })
+      .where(eq(scoutProfiles.organizationId, organizationId));
+  } else {
+    await db.insert(scoutProfiles).values({ organizationId, ...patch, updatedByUserId: input.actor.userId });
+  }
+  await recordAudit({
+    organizationId,
+    actor: input.actor,
+    action: input.accept ? "scout.suggestion.accept" : "scout.suggestion.decline",
+    resourceType: "scout_profile",
+    resourceId: organizationId,
+    metadata: {
+      suggestion: x.key,
+      dimension: x.dimension,
+      value: x.value,
+      count: x.count,
+      addedToPipeline: x.added,
+      finds: x.findIds,
+      ...(input.accept ? { change: change?.kind ?? null, before: current, after: patch } : {}),
+    },
+  });
+  return { ok: true };
 }
