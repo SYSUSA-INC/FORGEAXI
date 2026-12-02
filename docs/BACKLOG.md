@@ -97,7 +97,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 |---|---|---|
 | BL-PLATFORM-MAP | One document of what the platform does today and how it is put together: every function by lifecycle stage, its data, the AI and outside services it uses and what they cost, the background jobs, how companies are kept apart (owner, 2026-12-02). Approved; documentation only | Parts 1 and 2 of 3 are written (PR #550, PR #552): the platform, its data, its jobs, AI, outside services, the gates, and every function by lifecycle stage. Part 3 (customer relations, the Brain, administration, sign-in, billing; overlaps and gaps) is being written by session 35 |
 | BL-SCOUT-ALIGN | Scout asks the company what it pursues (a pursuit profile) and reads a notice's attachments, so a find is tied to the business and not to a code, a set-aside or one keyword (owner, 2026-12-02). Nothing built | The owner's choice of what the profile asks, and whether Scout reads attachments before a find is added (a cost) |
-| BL-SCOUT-WHY | "Not for us" on a Scout find asks why, with a list of reasons, so Scout learns what the company wants (owner, 2026-12-02). Approved 2026-12-02: a reason is required, Scout suggests and never changes settings itself, the list as proposed plus "a good fit, but not now" reasons. Part 1 built (PR #548): the reason is asked, required, stored, audited and read by both of Scout's learning paths. Left: part 2, Scout suggesting a settings change after the same reason repeats; its design and counting are in PR #555 | Part 2: the screen and the settings wait on open decision 29. The owner may still change the two choices named in the entry |
+| BL-SCOUT-WHY | "Not for us" on a Scout find asks why, with a list of reasons, so Scout learns what the company wants (owner, 2026-12-02). Approved 2026-12-02: a reason is required, Scout suggests and never changes settings itself, the list as proposed plus "a good fit, but not now" reasons. Part 1 built (PR #548): the reason is asked, required, stored, audited and read by both of Scout's learning paths. Left: part 2, Scout suggesting a settings change after the same reason repeats; its design and counting are in PR #555 | Part 2: the screen, the three leave-out settings and their migration, next to build (owner's answer 2026-12-02: leave-out lists, 5 repeats). The owner may still change the two choices named in the entry |
 | BL-SCOUT-GWAC (I-7) | Task orders from the contract vehicles a company holds | The owner: which vehicles first, API or email, how a company records its vehicles |
 | FORGE II C-8, C-9, C-10 | Agreements, templates and e-signature with partners | Phase 8 |
 | FORGE II S-5 | Submission to a portal by FORGE | The owner recorded it for later |
@@ -176,13 +176,10 @@ Asked and not answered. A merge is not an answer.
     together. The design (§2.2, §4, §5a) is to be updated before any
     code; its questions 3 to 6 and the name of the proposal's existing
     Compliance screen are still open.
-29. **BL-SCOUT-WHY part 2, what a suggestion can change:** (a)
-    add three new "leave out" settings to Scout (NAICS codes,
-    agencies, set-asides we do not qualify for) so every repeated
-    reason gets a one-click suggestion (recommended); or (b) only
-    offer changes to the settings that exist today, so most
-    suggestions are a note without a button. Also open: whether 3
-    repeats is right. Asked 2026-12-02 (session 37).
+29. **BL-SCOUT-WHY part 2, what a suggestion can change:**
+    answered by the owner 2026-12-02 (session 37): add the three
+    "leave out" settings to Scout (NAICS codes, agencies, set-asides
+    we do not qualify for), and suggest after **5** repeats.
 28. **BL-SCOUT-WHY, two choices made in PR #548:** "Not enough time
     to respond" counts as "a good fit, but not now" (in a find's
     favour), and "Other pursuits come first right now" was added to
@@ -4645,7 +4642,8 @@ and only what is public or offered through an official API.
 ### BL-SCOUT-WHY — "Not for us" asks why, and Scout learns from it
 
 🟡 part 1 built (PR #548); part 2, the suggestions after repeats:
-design and counting (PR #555), the screen waits on open decision 29. Asked by the owner 2026-12-02; first recorded by session 33
+design and counting (PR #555), the screen, settings and migration are next (decision 29 answered:
+leave-out lists, 5 repeats). Asked by the owner 2026-12-02; first recorded by session 33
 from two notes sent by session 32, then confirmed by the owner to
 session 33 (below).
 
@@ -4720,12 +4718,12 @@ session 33 (below).
     it, department and sub-agency), "Set-aside we do not qualify for"
     towards its set-aside (an unrestricted notice counts nothing). A
     value is suggested when its finds were set aside for that reason
-    **3 times or more**, and more often than finds with the same
+    **5 times or more** (the owner's answer; 3 was proposed), and more often than finds with the same
     value were added to the pipeline in the same period (so an agency
     the company also pursues is not suggested). Finds set aside before
     reasons existed, and finds decided before a learning reset, are
     not counted. A suggestion the admin declines comes back only after
-    3 more repeats. The count also says where the value sits today:
+    5 more repeats. The count also says where the value sits today:
     on Scout's own codes, on the company's codes, among the focus
     agencies, a set-aside the company profile says it qualifies for,
     one FORGE already knows it does not, or in no setting at all.
@@ -4766,6 +4764,11 @@ session 33 (below).
     no SAM.gov request (leaving a code out of the search saves one).
   - **Replaces nothing.** The learned fit adjustment and the nightly AI
     review keep reading the reasons as in part 1.
+  - **Answered (owner, 2026-12-02, session 37), to "which do you
+    want?" and "how many repeats?":** "Add leave-out lists
+    (Recommended)" and "5 times". So the three leave-out settings are
+    built, and a suggestion needs 5 repeats. Next: the screen, the
+    settings and their migration, in the PR after #555.
 - **Asked in passing (owner, 2026-12-02, session 34):** "in the Scout
   screen, when I click on an opportunity to 'Add to Pipeline,' it
   disappears from the screen. My question is: where does it go?"

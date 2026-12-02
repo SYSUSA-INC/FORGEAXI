@@ -28,8 +28,8 @@ export const SUGGESTION_REASON: Record<SuggestionDimension, string> = {
   set_aside: "set_aside",
 };
 
-/** Proposed to the owner 2026-12-02: three times for the same value. */
-export const SUGGESTION_THRESHOLD = 3;
+/** Owner, 2026-12-02 (session 37): five times for the same value. */
+export const SUGGESTION_THRESHOLD = 5;
 
 export type DecidedFind = {
   id: string;
