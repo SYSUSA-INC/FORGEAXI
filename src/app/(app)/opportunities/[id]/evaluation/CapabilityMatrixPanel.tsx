@@ -18,6 +18,7 @@ import {
   clampPartialPercent,
   PARTIAL_PERCENT,
   storedValueOf,
+  unansweredRowNumbers,
   THREE_ANSWER_LABELS,
   threeAnswerOf,
   type CapabilityAnswer,
@@ -29,7 +30,9 @@ import {
 import { pendingSuggestions } from "@/lib/capability-suggestions";
 import type { PartnerAnswer, PartnerAnswerEntry } from "@/lib/partner-invite-logic";
 import {
+  addCapabilityQuestionAction,
   answerCapabilityQuestionAction,
+  clearCapabilityAnswerAction,
   buildCapabilityQuestionsAction,
   dismissCapabilitySuggestionAction,
   enterPartnerAnswerAction,
@@ -204,7 +207,13 @@ export function CapabilityMatrixPanel({
     });
   }
 
+  // BL-STAB-13h (owner, 2026-12-02) — before the matrix is saved as a report, say which rows were missed.
+  const missed = matrix ? unansweredRowNumbers(matrix.questions, matrix.answers) : [];
+  const [missedOpen, setMissedOpen] = useState(false);
+  const numberOf = useMemo(() => new Map((matrix?.questions ?? []).map((q, i) => [q.id, i + 1])), [matrix]);
+
   function saveReport() {
+    setMissedOpen(false);
     setError(null);
     setNotice(null);
     startTransition(async () => {
@@ -249,7 +258,7 @@ export function CapabilityMatrixPanel({
               type="button"
               className="aur-btn"
               disabled={pending}
-              onClick={saveReport}
+              onClick={() => (missed.length > 0 ? setMissedOpen(true) : saveReport())}
               title="Keep the matrix as it stands now as a dated Matrix Report on the opportunity. Earlier reports are kept."
             >
               Save report
@@ -318,6 +327,33 @@ export function CapabilityMatrixPanel({
         <p className="mb-3 font-body text-[13px] text-brass">
           The solicitation was re-parsed since this matrix was built. Rebuild to refresh it; answers
           to capabilities that did not change are kept.
+        </p>
+      ) : null}
+      {missedOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-layer/40 p-4" role="alertdialog" aria-modal="true" aria-labelledby="cap-missed-title">
+          <div className="w-full max-w-md rounded border border-layer/15 bg-paper p-5 shadow-lg">
+            <h2 id="cap-missed-title" className="font-display text-[16px] font-semibold text-text">
+              {missed.length} required {missed.length === 1 ? "capability has" : "capabilities have"} no answer
+            </h2>
+            <p className="mt-2 font-body text-[13px] leading-[1.5] text-text">
+              Missed {missed.length === 1 ? "row" : "rows"}: <span className="font-mono">{missed.map((n) => `#${n}`).join(", ")}</span>
+            </p>
+            <p className="mt-1 font-body text-[12px] leading-[1.5] text-muted">An unanswered row is left out of coverage and PWin. Answer it, mark it N/A, or save the report as it stands.</p>
+            <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+              <button type="button" className="aur-btn" disabled={pending} onClick={saveReport}>
+                Save anyway
+              </button>
+              <button type="button" className="aur-btn aur-btn-primary" autoFocus onClick={() => setMissedOpen(false)}>
+                Go back and answer
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      {matrix && missed.length > 0 ? (
+        <p className="mb-3 font-mono text-[11px] text-brass">
+          Not answered yet: {missed.slice(0, 40).map((n) => `#${n}`).join(", ")}
+          {missed.length > 40 ? ` and ${missed.length - 40} more` : ""}
         </p>
       ) : null}
       {error ? <p className="mb-3 font-body text-[13px] text-rose">{error}</p> : null}
@@ -430,6 +466,7 @@ export function CapabilityMatrixPanel({
                       <QuestionRow
                         key={`${q.id}:${matrix.builtAt ?? ""}`}
                         opportunityId={opportunityId}
+                        number={numberOf.get(q.id) ?? 0}
                         question={q}
                         answer={matrix.answers[q.id] ?? null}
                         suggestion={matrix.answers[q.id] ? null : (matrix.suggestions[q.id] ?? null)}
@@ -445,14 +482,63 @@ export function CapabilityMatrixPanel({
               </table>
             </div>
           )}
+          <AddRowForm opportunityId={opportunityId} areas={[...new Set(matrix.questions.map((q) => q.area))]} onError={setError} />
         </>
       )}
     </Panel>
   );
 }
 
+/** BL-STAB-13h — add a required capability by hand: its wording, its area (an existing one or a new one) and its weight. */
+function AddRowForm({ opportunityId, areas, onError }: { opportunityId: string; areas: string[]; onError: (e: string | null) => void }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [text, setText] = useState("");
+  const [area, setArea] = useState("");
+  const [kind, setKind] = useState<"shall" | "should" | "may">("shall");
+  function add(e: React.FormEvent) {
+    e.preventDefault();
+    onError(null);
+    startTransition(async () => {
+      const res = await addCapabilityQuestionAction({ opportunityId, text, area, kind });
+      if (!res.ok) return onError(res.error);
+      setText("");
+      router.refresh();
+    });
+  }
+  return (
+    <form onSubmit={add} className="mt-4 flex flex-wrap items-end gap-2 border-t border-layer/10 pt-3">
+      <label className="min-w-[16rem] flex-1 font-mono text-[10px] uppercase tracking-label text-muted">
+        Add a required capability
+        <input className="aur-input mt-1 w-full normal-case tracking-normal" value={text} maxLength={400} placeholder="What the bidder must have or do" onChange={(e) => setText(e.target.value)} />
+      </label>
+      <label className="font-mono text-[10px] uppercase tracking-label text-muted">
+        Area
+        <input className="aur-input mt-1 w-44 normal-case tracking-normal" list="cap-areas" value={area} maxLength={40} placeholder="General" onChange={(e) => setArea(e.target.value)} />
+        <datalist id="cap-areas">
+          {areas.map((a) => (
+            <option key={a} value={a} />
+          ))}
+        </datalist>
+      </label>
+      <label className="font-mono text-[10px] uppercase tracking-label text-muted">
+        Weight
+        <select className="aur-input mt-1 normal-case tracking-normal" value={kind} onChange={(e) => setKind(e.target.value as "shall" | "should" | "may")}>
+          <option value="shall">Required</option>
+          <option value="should">Expected</option>
+          <option value="may">Desirable</option>
+        </select>
+      </label>
+      <button type="submit" className="aur-btn" disabled={pending || text.trim().length < 8}>
+        {pending ? "Adding…" : "Add row"}
+      </button>
+    </form>
+  );
+}
+
 function QuestionRow({
   opportunityId,
+  number,
   question,
   answer,
   suggestion,
@@ -463,6 +549,8 @@ function QuestionRow({
   onError,
 }: {
   opportunityId: string;
+  /** The row's number in the matrix, as the "missed rows" message names it. */
+  number: number;
   question: CapabilityQuestion;
   answer: CapabilityAnswer | null;
   suggestion: CapabilitySuggestion | null;
@@ -513,6 +601,24 @@ function QuestionRow({
       if (!res.ok) onError(res.error);
       else router.refresh();
     });
+  }
+
+  /** Pressing the selected answer again takes it off: the row is unanswered. */
+  function clear() {
+    setThree("");
+    setProven(false);
+    setPartnerCould(false);
+    onError(null);
+    startTransition(async () => {
+      const res = await clearCapabilityAnswerAction({ opportunityId, questionId: question.id });
+      if (!res.ok) onError(res.error);
+      else router.refresh();
+    });
+  }
+  function choose(t: ThreeAnswer) {
+    if (three === t) return clear();
+    setThree(t);
+    save({ three: t });
   }
 
   function confirmSuggestion() {
@@ -590,6 +696,7 @@ function QuestionRow({
             onClick={() => setEditing(true)}
             title="Click to reword"
           >
+            <span className="mr-2 font-mono text-[11px] text-subtle">#{number}</span>
             {question.text}
           </button>
         )}
@@ -597,11 +704,15 @@ function QuestionRow({
           {question.kind !== "standing" ? (
             <span className="font-mono text-[10px] uppercase tracking-label text-subtle">{question.kind}</span>
           ) : null}
+          {question.added ? <span className="font-mono text-[10px] uppercase tracking-label text-subtle">added by hand</span> : null}
           {question.refs.map((r) => (
             <span key={r} className="aur-tag text-muted">
               {r}
             </span>
           ))}
+          <button type="button" className="font-mono text-[10px] uppercase tracking-label text-subtle hover:text-cobalt" onClick={() => setEditing(true)} disabled={pending}>
+            Edit
+          </button>
           <button type="button" className="font-mono text-[10px] uppercase tracking-label text-subtle hover:text-rose" onClick={remove} disabled={pending}>
             Remove
           </button>
@@ -649,10 +760,8 @@ function QuestionRow({
               role="radio"
               aria-checked={three === t}
               disabled={pending}
-              onClick={() => {
-                setThree(t);
-                save({ three: t });
-              }}
+              onClick={() => choose(t)}
+              title={three === t ? "Press again to take the answer off" : undefined}
               className={`rounded border px-2.5 py-1 font-mono text-[11px] uppercase tracking-widest ${three === t ? (t === "yes" ? "border-green/50 bg-green/10 text-green" : t === "partial" ? "border-brass/50 bg-brass/10 text-brass" : "border-red/50 bg-red/10 text-red") : "border-layer/15 text-muted hover:text-text"}`}
             >
               {THREE_ANSWER_LABELS[t]}
@@ -663,10 +772,7 @@ function QuestionRow({
             role="radio"
             aria-checked={three === "na"}
             disabled={pending}
-            onClick={() => {
-              setThree("na");
-              save({ three: "na" });
-            }}
+            onClick={() => choose("na")}
             className={`rounded border px-2 py-1 font-mono text-[10px] uppercase tracking-widest ${three === "na" ? "border-layer/30 bg-layer/5 text-text" : "border-transparent text-subtle hover:text-text"}`}
             title="The requirement doesn't apply: left out of coverage"
           >

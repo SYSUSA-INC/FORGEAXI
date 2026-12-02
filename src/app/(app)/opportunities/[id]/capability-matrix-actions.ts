@@ -10,6 +10,7 @@ import { buildCapabilityQuestions, suggestCapabilityAnswers } from "@/lib/capabi
 import { saveMatrixReport } from "@/lib/opportunity-report-store";
 import { enterPartnerAnswer } from "@/lib/partner-invite-store";
 import {
+  CAPABILITY_ADDED_MAX,
   CAPABILITY_ANSWER_VALUES,
   CAPABILITY_EVIDENCE_MAX,
   CAPABILITY_QUESTION_TEXT_MAX,
@@ -17,6 +18,7 @@ import {
   clampPartialPercent,
   type CapabilityAnswer,
   type CapabilityAnswerValue,
+  type CapabilityQuestion,
 } from "@/lib/capability-matrix-types";
 
 /**
@@ -53,6 +55,74 @@ function revalidateMatrix(opportunityId: string): void {
   revalidatePath(`/opportunities/${opportunityId}/capability`);
   revalidatePath(evaluationPath(opportunityId));
   revalidatePath("/pipeline/evaluate");
+}
+
+/**
+ * BL-STAB-13h (owner, 2026-12-02: "I should be able to add questions") —
+ * a row a person adds by hand: its wording, its area and its weight. It
+ * cites no requirement, counts in coverage like any other row, is sent
+ * to partners with the rest, and a rebuild keeps it.
+ */
+export async function addCapabilityQuestionAction(input: { opportunityId: string; text: string; area: string; kind: "shall" | "should" | "may" }): Promise<Result> {
+  const actor = await requireAuth();
+  const { organizationId } = await requireCurrentOrg();
+  const text = String(input?.text ?? "").replace(/\s+/g, " ").trim().slice(0, CAPABILITY_QUESTION_TEXT_MAX);
+  if (text.length < 8) return { ok: false, error: "Write the required capability out (at least 8 characters)." };
+  const area = String(input?.area ?? "").replace(/\s+/g, " ").trim().slice(0, 40) || "General";
+  const kind = (["shall", "should", "may"] as const).find((k) => k === input?.kind) ?? "shall";
+
+  const row = await loadMatrix(String(input?.opportunityId ?? ""), organizationId);
+  if (!row) return { ok: false, error: "Build the capability matrix first." };
+  if (row.questions.filter((q) => q.added).length >= CAPABILITY_ADDED_MAX) return { ok: false, error: `A matrix takes at most ${CAPABILITY_ADDED_MAX} rows added by hand.` };
+  if (row.questions.some((q) => q.text.trim().toLowerCase() === text.toLowerCase())) return { ok: false, error: "The matrix already has a row with that wording." };
+  // An area that differs only in case is the same area, as in a build.
+  const sameArea = row.questions.find((q) => q.area.toLowerCase() === area.toLowerCase())?.area ?? area;
+  // Never an id a removed row had: a partner's answer to that row may still be stored under it.
+  const question: CapabilityQuestion = { id: `u${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`, text, refs: [], kind, area: sameArea, added: true };
+  await db
+    .update(opportunityCapabilityMatrices)
+    .set({ questions: [...row.questions, question], updatedAt: new Date() })
+    .where(and(eq(opportunityCapabilityMatrices.id, row.id), eq(opportunityCapabilityMatrices.organizationId, organizationId)));
+  await recordAudit({
+    organizationId,
+    actor: { userId: actor.id, email: actor.email },
+    action: "opportunity.capability_questions.add",
+    resourceType: "opportunity",
+    resourceId: row.opportunityId,
+    metadata: { questionId: question.id, area: sameArea, kind },
+  });
+  revalidateMatrix(row.opportunityId);
+  return { ok: true };
+}
+
+/**
+ * BL-STAB-13h (owner, 2026-12-02: "I should be able to unselect it") —
+ * take our answer off a row: it is unanswered again, and coverage and
+ * PWin stop counting it.
+ */
+export async function clearCapabilityAnswerAction(input: { opportunityId: string; questionId: string }): Promise<Result> {
+  const actor = await requireAuth();
+  const { organizationId } = await requireCurrentOrg();
+  const questionId = String(input?.questionId ?? "");
+  const row = await loadMatrix(String(input?.opportunityId ?? ""), organizationId);
+  if (!row) return { ok: false, error: "Build the capability matrix first." };
+  if (!row.answers[questionId]) return { ok: true };
+  const answers = { ...row.answers };
+  delete answers[questionId];
+  await db
+    .update(opportunityCapabilityMatrices)
+    .set({ answers, updatedAt: new Date() })
+    .where(and(eq(opportunityCapabilityMatrices.id, row.id), eq(opportunityCapabilityMatrices.organizationId, organizationId)));
+  await recordAudit({
+    organizationId,
+    actor: { userId: actor.id, email: actor.email },
+    action: "opportunity.capability_questions.clear_answer",
+    resourceType: "opportunity",
+    resourceId: row.opportunityId,
+    metadata: { questionId },
+  });
+  revalidateMatrix(row.opportunityId);
+  return { ok: true };
 }
 
 /**

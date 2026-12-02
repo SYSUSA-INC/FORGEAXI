@@ -6,7 +6,7 @@ import { knowledgeEntries, opportunities, opportunityCapabilityMatrices, opportu
 import { completeStructuredForTenant } from "@/lib/ai";
 import { recordAudit } from "@/lib/audit-log";
 import { buildCapabilityQuestionsPrompt } from "@/lib/capability-matrix-prompt";
-import { buildQuestionSet, CAPABILITY_BATCH_SIZE, CAPABILITY_DESCRIPTION_MIN, capabilityBatches, carryOverAnswers, draftedQuestionSchema, parseVersionOf, uncoveredRequirements, type DraftedQuestions } from "@/lib/capability-matrix-types";
+import { buildQuestionSet, keepAddedRows, CAPABILITY_BATCH_SIZE, CAPABILITY_DESCRIPTION_MIN, capabilityBatches, carryOverAnswers, draftedQuestionSchema, parseVersionOf, uncoveredRequirements, type DraftedQuestions } from "@/lib/capability-matrix-types";
 import { acceptAiSuggestions, aiSuggestionSchema, CAPABILITY_SUGGESTION_KNOWLEDGE_LIMIT, mergeSuggestions, suggestFromMatrixCells, suggestFromPriorAnswers, type AllowedSource, type MatrixRequirement } from "@/lib/capability-suggestions";
 import { buildCapabilitySuggestionsPrompt } from "@/lib/capability-suggestions-prompt";
 import { modelCapabilityRef } from "@/lib/company-model";
@@ -171,10 +171,12 @@ export async function buildCapabilityQuestions(input: {
   }
 
   const knownRefs = new Set(reqs.requirements.map((r) => r.ref));
-  const questions = buildQuestionSet(drafted, knownRefs);
-  const uncovered = uncoveredRequirements(reqs.requirements, questions).length;
+  const extracted = buildQuestionSet(drafted, knownRefs);
+  const uncovered = uncoveredRequirements(reqs.requirements, extracted).length;
   const parseVersion = parseVersionOf(reqs);
   const previous = await loadMatrix(opp.id, organizationId);
+  // BL-STAB-13h — rows a person added by hand are not the AI's to drop.
+  const questions = previous ? keepAddedRows(previous.questions, extracted) : extracted;
   const answers = previous ? carryOverAnswers(previous.questions, previous.answers, questions) : {};
   const rowComments = previous ? carryOverAnswers(previous.questions, previous.rowComments ?? {}, questions) : {};
   const now = new Date();

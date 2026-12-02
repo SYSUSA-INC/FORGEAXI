@@ -165,3 +165,16 @@ describe("BL-STAB-13d — carry-over of what else is kept per row", () => {
     expect(carryOverAnswers(prev, { s1: "standing note", q1: "gone with its row", q3: "third" }, next)).toEqual({ s1: "standing note", q2: "third" });
   });
 });
+
+describe("BL-STAB-13h — rows added by hand, and the rows missed", () => {
+  it("keeps an added row through a rebuild unless the rebuilt set says the same thing", async () => {
+    const { keepAddedRows, unansweredRowNumbers } = await import("@/lib/capability-matrix-types");
+    const next = buildQuestionSet(drafted(2), known);
+    const mine = { id: "u1", text: "A cleared help desk in Norfolk", refs: [], kind: "shall" as const, area: "Staffing", added: true };
+    const same = { ...mine, id: "u2", text: next.at(-1)!.text.toUpperCase() };
+    const kept = keepAddedRows([...next, mine, same], next);
+    expect(kept.map((q) => q.id)).toEqual([...next.map((q) => q.id), "u1"]);
+    expect(unansweredRowNumbers([{ id: "a" }, { id: "b" }, { id: "c" }], { b: {} })).toEqual([1, 3]);
+  });
+});
+
