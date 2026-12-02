@@ -63,6 +63,8 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 |---|---|---|
 | BL-STAB-13 | The capability matrix against FORGE II (owner, 2026-12-01). 13a, Build no longer fails on a long answer, shipped (PR #528). 13b part 1, the names (capability matrix and required capability, not questionnaire), and the Evaluate row's Capability Matrix button building the matrix as it opens, shipped with the design `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md` (PR #530). 13c, every requirement covered in passes of 40 with no limit of 20 rows, shipped (PR #531). 13d, one table with a column per partner and a Comments column, answers entered on a partner's behalf, Compare leading to the table, shipped (PR #532). 13e, Export to Excel, shipped (PR #533). **Share with partners** on the Capability page, leading to the Partners tab's Invite, shipped (PR #534; owner, 2026-12-02: "I also don't see an option to share with partners"). 13h, the owner's edits to the table (add a row by hand, a visible Edit, take an answer off, row numbers and a pop-up naming the rows missed), shipped (PR #535). 13i, a reference on every row (every section it draws on, each one a button that shows the requirement's text), shipped (PR #538). Left, in order: 13f + 13g one capability matrix behind every button, 13b part 2 the Questionnaire (questions to the agency) in its own place | Nothing to start 13f + 13g. Three owner answers, each with a default in the design: an AI request per 40 requirements or one per Build; partners by link or in the table; Excel re-import |
 | BL-AI-COST | An admin dashboard for AI usage and cost with controls (owner, 2026-12-01). Settings → AI engine already has a token and request budget with a hard stop and a per-feature table; missing are dollars, use per person, limits per feature or person, warnings and notices, longer history | A design, then three owner answers in the entry |
+| BL-EVAL-AUTO | The qualification scorecard filled from the capability matrix's answers, still editable, a manual change asking why (owner, 2026-12-02). Not started | The owner's answer on how answers map to the five scores (Open owner decisions, 21) |
+| BL-AUDIT-POPUPS | Every justification pop-up captured in the Audit Log (owner, 2026-12-02). Existing pop-ups checked: one gap, the capability matrix's Save anyway | Nothing: a small fix and a line in the standards |
 | BL-STAB-17 | The Partners tab, "buttons don't work" (owner, 2026-12-02): the circled items are panel headings. Nothing changed | The owner's answer: restyle the headings or leave them |
 | BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | A design for the owner's approval |
 | BL-STAB-14 | A sweep for older functionality that conflicts with the new (owner, 2026-12-01): the inventory first, for the owner to mark keep, merge or remove | The inventory, then the owner's marks |
@@ -155,6 +157,10 @@ Asked and not answered. A merge is not an answer.
 19. **BL-STAB-3c:** when.
 20. **BL-COMPLIANCE-OPP:** the design's six questions
     (`docs/design/BL-COMPLIANCE-OPP.md` §5).
+21. **BL-EVAL-AUTO:** how the capability matrix's answers set each of
+    the five scores (Financial attractiveness has no plain source in
+    the matrix), and whether "the customer's authorized person" means
+    the company's own user who answers the matrix.
 
 ### Owner and operator steps outstanding
 
@@ -2286,6 +2292,48 @@ mind. Bandage will come off but a true fix will stay."
     wants two and the red-review check must not become a third; where
     the red flag shows; the submission step that asks for the reasoning
     (Deliver, `src/lib/deliver-pipeline.ts`); the AI cost of a build.
+
+- **BL-EVAL-AUTO — The qualification scorecard fills itself from the capability matrix.**
+  📋 asked (owner, 2026-12-02, to session 30, relayed); not started; a
+  mapping to propose first.
+  - **Asked,** of the Evaluation tab's Qualification scorecard (five
+    sliders: Strategic fit, Customer relationship, Competitive posture,
+    Resource availability, Financial attractiveness; a rollup score, a
+    Rationale box, Save evaluation): "this screen should remain
+    editable, but it should be automatically updated based on the
+    answers provided by the customer's authorized person to the
+    Capability Matrix questions. If anyone wants to alter the score
+    manually, we will display a pop-up asking why we are modifying it
+    and capture the information in the log."
+  - **Where:** `src/app/(app)/opportunities/[id]/evaluation/page.tsx`,
+    `EvaluationForm.tsx`, table `opportunity_evaluations`. Not yet read
+    for this work.
+  - **Not settled (Open owner decisions, 21):** which matrix answers
+    move which score. No mapping is to be invented silently: a short
+    proposal first.
+  - **To build once settled:** the scores computed from the matrix; a
+    manual change opens a pop-up asking why (kept with the evaluation
+    and in the Audit Log, per BL-AUDIT-POPUPS).
+
+- **BL-AUDIT-POPUPS — Every justification pop-up is captured in the Audit Log.**
+  📋 a standing rule (owner, 2026-12-02, to session 30, relayed);
+  one gap found, not yet fixed.
+  - **Asked:** "For all pop-ups we have mentioned, now or in the
+    future, the data should be captured in the audit log so we have a
+    history of everything and every bypassed process."
+  - **Checked 2026-12-02:** the Decide pop-up (PR #537) complies: the
+    audit entry `opportunity.decision` carries the steps bypassed and
+    the justification. The export gate override and the submission
+    gate override comply (`proposal.export.gate_override`,
+    `proposal.submission.gate_override`). **Gap:** the capability
+    matrix's "rows missed" pop-up on Save report (PR #535). **Save
+    anyway** is audited as `opportunity.report.save` with the coverage
+    and the row count, but the entry does not say that rows were
+    unanswered, nor which.
+  - **To do:** add the unanswered row numbers to that audit entry;
+    write the rule into `docs/ENGINEERING_STANDARDS.md` §2; the
+    BL-COMPLIANCE-OPP and BL-EVAL-AUTO pop-ups follow it from the
+    start.
 
 - **BL-STAB-17 — The Partners tab: "buttons don't work".**
   📋 reported (owner, 2026-12-02); nothing changed; waiting on the owner.
