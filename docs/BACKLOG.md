@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-02, `main` at `0ebd4eb`, through PR #553; BL-SCOUT-WHY part 2, suggestions and leave-out settings (PR #555).** Checked
+**As of 2026-12-02, `main` at `b384dcf`, through PR #554; BL-SCOUT-WHY part 2, suggestions and leave-out settings (PR #555).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
