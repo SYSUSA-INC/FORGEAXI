@@ -26,6 +26,28 @@ export type PartnerAnswer = {
 export type PartnerAnswers = Record<string, PartnerAnswer>;
 
 /**
+ * BL-STAB-13d — an answer one of our own people entered for the partner
+ * (a phone call, an emailed workbook), by question id: who and when. An
+ * answer with no entry here came from the partner's own link.
+ */
+export type PartnerAnswerEntry = { userId: string; name: string; at: string };
+export type PartnerAnswersEnteredBy = Record<string, PartnerAnswerEntry>;
+
+/**
+ * After the partner saves through its link: an "entered by" note stays
+ * only where the partner left that answer exactly as we entered it. Pure.
+ */
+export function keepEnteredBy(previous: PartnerAnswers, next: PartnerAnswers, enteredBy: PartnerAnswersEnteredBy): PartnerAnswersEnteredBy {
+  const out: PartnerAnswersEnteredBy = {};
+  for (const [id, entry] of Object.entries(enteredBy)) {
+    const a = previous[id];
+    const b = next[id];
+    if (a && b && a.answer === b.answer && (a.percent ?? null) === (b.percent ?? null) && (a.evidence ?? "") === (b.evidence ?? "")) out[id] = entry;
+  }
+  return out;
+}
+
+/**
  * The partner's certifications. ISO standards by name, one CMMI level
  * (with its model) and one CMMC level; anything else in words.
  */

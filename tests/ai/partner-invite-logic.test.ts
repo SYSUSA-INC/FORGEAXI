@@ -110,3 +110,14 @@ describe("BL-NAV-LIFECYCLE 3c — partner invite logic", () => {
     expect(normalizeInviteEmail(42)).toBeNull();
   });
 });
+
+describe("BL-STAB-13d — keepEnteredBy", () => {
+  it("keeps the entered-by note only where the partner left our entry exactly as it was", async () => {
+    const { keepEnteredBy } = await import("@/lib/partner-invite-logic");
+    const by = { userId: "u1", name: "Lee", at: "2026-12-01T00:00:00.000Z" };
+    const a = (answer: "yes" | "partial" | "no", percent: number | null, evidence: string) => ({ answer, percent, evidence, updatedAt: "x" });
+    const previous = { q1: a("yes", null, "by phone"), q2: a("partial", 40, ""), q3: a("no", null, ""), q4: a("yes", null, "") };
+    const next = { q1: a("yes", null, "by phone"), q2: a("partial", 60, ""), q3: a("no", null, "we do not"), q5: a("yes", null, "") };
+    expect(keepEnteredBy(previous, next, { q1: by, q2: by, q3: by, q4: by, q5: by })).toEqual({ q1: by });
+  });
+});

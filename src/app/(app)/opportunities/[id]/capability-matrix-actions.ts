@@ -8,10 +8,12 @@ import { recordAudit } from "@/lib/audit-log";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { buildCapabilityQuestions, suggestCapabilityAnswers } from "@/lib/capability-matrix-build";
 import { saveMatrixReport } from "@/lib/opportunity-report-store";
+import { enterPartnerAnswer } from "@/lib/partner-invite-store";
 import {
   CAPABILITY_ANSWER_VALUES,
   CAPABILITY_EVIDENCE_MAX,
   CAPABILITY_QUESTION_TEXT_MAX,
+  CAPABILITY_ROW_COMMENT_MAX,
   clampPartialPercent,
   type CapabilityAnswer,
   type CapabilityAnswerValue,
@@ -51,6 +53,69 @@ function revalidateMatrix(opportunityId: string): void {
   revalidatePath(`/opportunities/${opportunityId}/capability`);
   revalidatePath(evaluationPath(opportunityId));
   revalidatePath("/pipeline/evaluate");
+}
+
+/**
+ * BL-STAB-13d — the Comments column: one note per row of the matrix.
+ * Ours only; a partner's link never shows it. An empty note removes it.
+ */
+export async function saveCapabilityRowCommentAction(input: { opportunityId: string; questionId: string; comment: string }): Promise<Result> {
+  const actor = await requireAuth();
+  const { organizationId } = await requireCurrentOrg();
+  const questionId = String(input?.questionId ?? "");
+  const comment = String(input?.comment ?? "").trim().slice(0, CAPABILITY_ROW_COMMENT_MAX);
+
+  const row = await loadMatrix(String(input?.opportunityId ?? ""), organizationId);
+  if (!row) return { ok: false, error: "Build the capability matrix first." };
+  if (!row.questions.some((q) => q.id === questionId)) return { ok: false, error: "That capability is no longer in the matrix." };
+  const rowComments = { ...(row.rowComments ?? {}) };
+  if ((rowComments[questionId] ?? "") === comment) return { ok: true };
+  if (comment) rowComments[questionId] = comment;
+  else delete rowComments[questionId];
+  await db
+    .update(opportunityCapabilityMatrices)
+    .set({ rowComments, updatedAt: new Date() })
+    .where(and(eq(opportunityCapabilityMatrices.id, row.id), eq(opportunityCapabilityMatrices.organizationId, organizationId)));
+  await recordAudit({
+    organizationId,
+    actor: { userId: actor.id, email: actor.email },
+    action: "opportunity.capability_questions.comment",
+    resourceType: "opportunity",
+    resourceId: row.opportunityId,
+    metadata: { questionId, length: comment.length },
+  });
+  revalidatePath(`/opportunities/${row.opportunityId}/capability`);
+  return { ok: true };
+}
+
+/**
+ * BL-STAB-13d — fill (or clear, with `answer: null`) one cell of a
+ * partner's column on the partner's behalf. The cell then says who
+ * entered it. The partner's own link can still change it.
+ */
+export async function enterPartnerAnswerAction(input: {
+  opportunityId: string;
+  partnerId: string;
+  questionId: string;
+  answer: { answer: "yes" | "partial" | "no"; percent?: number | null; evidence?: string } | null;
+}): Promise<Result> {
+  const actor = await requireAuth();
+  const { organizationId } = await requireCurrentOrg();
+  const opportunityId = String(input?.opportunityId ?? "");
+  const res = await enterPartnerAnswer({
+    organizationId,
+    opportunityId,
+    partnerId: String(input?.partnerId ?? ""),
+    questionId: String(input?.questionId ?? ""),
+    answer: input?.answer ?? null,
+    actor: { userId: actor.id, email: actor.email },
+  });
+  if (res.ok) {
+    revalidatePath(`/opportunities/${opportunityId}/capability`);
+    revalidatePath(`/opportunities/${opportunityId}/partners`);
+    revalidatePath("/pipeline/capture");
+  }
+  return res;
 }
 
 export async function buildCapabilityQuestionsAction(input: {
@@ -183,9 +248,11 @@ export async function removeCapabilityQuestionAction(input: {
   delete answers[input.questionId];
   const suggestions = { ...row.suggestions };
   delete suggestions[input.questionId];
+  const rowComments = { ...(row.rowComments ?? {}) };
+  delete rowComments[input.questionId];
   await db
     .update(opportunityCapabilityMatrices)
-    .set({ questions, answers, suggestions, updatedAt: new Date() })
+    .set({ questions, answers, suggestions, rowComments, updatedAt: new Date() })
     .where(
       and(
         eq(opportunityCapabilityMatrices.id, row.id),

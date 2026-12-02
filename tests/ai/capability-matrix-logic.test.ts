@@ -157,3 +157,11 @@ describe("parseVersionOf", () => {
     expect(a).not.toBe(c);
   });
 });
+
+describe("BL-STAB-13d — carry-over of what else is kept per row", () => {
+  it("moves any per-row value by the same rule as our answers", () => {
+    const prev = buildQuestionSet(drafted(3), known);
+    const next = buildQuestionSet(drafted(3).slice(1), known);
+    expect(carryOverAnswers(prev, { s1: "standing note", q1: "gone with its row", q3: "third" }, next)).toEqual({ s1: "standing note", q2: "third" });
+  });
+});

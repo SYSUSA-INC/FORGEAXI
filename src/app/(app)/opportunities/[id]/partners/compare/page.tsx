@@ -3,37 +3,18 @@ import { notFound } from "next/navigation";
 import { Panel } from "@/components/ui/Panel";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { loadCapabilityMatrix, loadOwnedOpportunity } from "@/lib/capability-matrix-build";
-import { companyNamesById, listPartnerAnswerSheets } from "@/lib/capture-store";
-import { compareMatrix, type OurCell, type PartnerCell } from "@/lib/partner-compare-logic";
+import { listPartnerAnswerSheets } from "@/lib/capture-store";
+import { compareMatrix } from "@/lib/partner-compare-logic";
 import { RatePanel } from "./RatePanel";
 
 export const dynamic = "force-dynamic";
 
-const KIND_LABEL = { shall: "Required", should: "Expected", may: "Desirable", standing: "Standing" } as const;
-
-/** Status colours (DESIGN_SYSTEM §4): green yes, brass partial, red no, muted n/a or unanswered. */
-const TONE: Record<string, string> = { yes: "text-green", partial: "text-brass", no: "text-red", na: "text-muted" };
-
-function AnswerCell({ cell, closes, named }: { cell: OurCell | PartnerCell; closes?: boolean; named?: boolean }) {
-  const a = cell.answer;
-  const label = a === "yes" ? "Yes" : a === "partial" ? `Partial ${cell.percent ?? 50}%` : a === "no" ? "No" : a === "na" ? "N/A" : "—";
-  return (
-    <td className={`align-top px-3 ${closes ? "bg-cobalt/10" : ""}`}>
-      <div className={`font-mono text-[11px] uppercase tracking-label ${a ? TONE[a] : "text-muted"}`}>
-        {label}
-        {closes ? <span className="ml-1 text-cobalt">closes</span> : null}
-        {named ? <span className="ml-1 text-cobalt">named</span> : null}
-      </div>
-      {cell.evidence ? <p className="mt-0.5 line-clamp-3 font-body text-[12px] leading-[1.4] text-muted">{cell.evidence}</p> : null}
-    </td>
-  );
-}
-
 /**
- * BL-NAV-LIFECYCLE phase 3c-2 (C-6, C-7) — Compare: our answers and every
- * partner's side by side, one row per question, the partner that closes a
- * gap highlighted, and the company we named ourselves on a gap said on
- * the row (3c-3); and FORGE AI's rating of the partners below.
+ * BL-NAV-LIFECYCLE phase 3c-2 (C-6, C-7) — Compare. BL-STAB-13d: the
+ * answers are read in one place, the capability matrix, which has a
+ * column per partner; this page says how many gaps each partner closes,
+ * links to that table filtered to the gaps, and keeps FORGE AI's rating
+ * of the partners.
  */
 export default async function ComparePartnersPage({ params }: { params: { id: string } }) {
   await requireAuth();
@@ -42,15 +23,14 @@ export default async function ComparePartnersPage({ params }: { params: { id: st
   if (!opp) notFound();
   const questions = matrix?.questions ?? [];
   const cmp = compareMatrix(questions, matrix?.answers ?? {}, partners);
-  const companyNames = await companyNamesById(organizationId, cmp.rows.flatMap((r) => (r.named ? [r.named.companyId] : [])));
-  const back = `/opportunities/${params.id}/partners`;
+  const submitted = new Map(partners.map((p) => [p.id, p.answeredAt !== null]));
   return (
     <div className="flex flex-col gap-4">
       <Panel
         title="Compare partners"
-        eyebrow={`${questions.length} required capabilities · ${cmp.gaps} gaps · ${partners.length} ${partners.length === 1 ? "partner" : "partners"} answered`}
+        eyebrow={`${questions.length} required capabilities · ${cmp.gaps} gaps · ${partners.length} ${partners.length === 1 ? "partner" : "partners"} with answers`}
         actions={
-          <Link href={back} className="font-mono text-[11px] uppercase tracking-label text-cobalt hover:underline">
+          <Link href={`/opportunities/${params.id}/partners`} className="font-mono text-[11px] uppercase tracking-label text-cobalt hover:underline">
             ← Partners
           </Link>
         }
@@ -58,55 +38,33 @@ export default async function ComparePartnersPage({ params }: { params: { id: st
         {questions.length === 0 ? (
           <p className="font-body text-[13px] leading-[1.5] text-muted">Build the capability matrix under Evaluate first.</p>
         ) : partners.length === 0 ? (
-          <p className="font-body text-[13px] leading-[1.5] text-muted">No partner has answered yet. Invite partners from the Partners tab; their answers appear here beside yours as they come in.</p>
+          <p className="font-body text-[13px] leading-[1.5] text-muted">
+            No partner has an answer yet. Invite partners from the Partners tab, or enter a partner&apos;s answers for it on the{" "}
+            <Link href={`/opportunities/${params.id}/capability`} className="text-accent hover:underline">
+              capability matrix
+            </Link>
+            .
+          </p>
         ) : (
           <>
             <p className="mb-3 font-body text-[13px] leading-[1.5] text-muted">
-              Your answer first, then each partner&apos;s. A gap is a required capability you answered No or Partial; a partner <span className="text-cobalt">closes</span> it when it covers more than you do (Yes, or a Partial with a higher share). Where you named a company yourself on a gap under Evaluate, the row says so, and that partner&apos;s cell is marked <span className="text-cobalt">named</span>. Each partner saw the questions only, never your answers.
+              Your answers and each partner&apos;s now sit side by side in one table, the capability matrix. A gap is a required capability you answered No or Partial; a partner closes it when it covers more than you do (Yes, or a Partial with a higher share).
             </p>
-            <div className="overflow-x-auto">
-              <table className="aur-table">
-                <thead>
-                  <tr>
-                    <th className="px-3">Required capability</th>
-                    <th className="px-3">Us</th>
-                    {cmp.partners.map((p) => (
-                      <th key={p.id} className="px-3">
-                        {p.name}
-                        <span className="ml-1 normal-case tracking-normal text-subtle">
-                          {p.answered}/{questions.length} · closes {p.closed} of {cmp.gaps}
-                          {p.named > 0 ? ` · named on ${p.named}` : ""}
-                        </span>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {cmp.rows.map((row) => (
-                    <tr key={row.question.id} className={`align-top ${row.gap ? "bg-layer/5" : ""}`}>
-                      <td className="px-3">
-                        <p className="text-text">{row.question.text}</p>
-                        <p className="font-mono text-[10px] uppercase tracking-label text-muted">
-                          {KIND_LABEL[row.question.kind]} · {row.question.area || "General"}
-                          {row.gap ? <span className="ml-1 text-brass">· gap{row.closedBy.length ? `, closed by ${row.closedBy.length}` : ", open"}</span> : null}
-                          {row.named ? (
-                            <span className="ml-1 normal-case tracking-normal text-cobalt">
-                              · we named {companyNames.get(row.named.companyId) ?? "a company no longer on file"}
-                              {row.named.partnerId ? "" : " (not among the partners compared)"}
-                            </span>
-                          ) : null}
-                        </p>
-                      </td>
-                      <AnswerCell cell={row.ours} />
-                      {cmp.partners.map((p) => (
-                        <AnswerCell key={p.id} cell={row.cells[p.id]!} closes={row.cells[p.id]!.closes} named={row.cells[p.id]!.named} />
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="mt-2 font-mono text-[11px] text-muted">{partners.filter((p) => !p.answeredAt).length > 0 ? "A partner that saved a draft without submitting is shown too; its answers may still change." : "Every partner shown has submitted."}</p>
+            <ul className="mb-3 flex flex-col divide-y divide-layer/10">
+              {cmp.partners.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-baseline gap-x-3 py-1.5 font-body text-[13px] text-text">
+                  <span className="min-w-[12rem] flex-1">{p.name}</span>
+                  <span className="font-mono text-[11px] text-muted">
+                    {p.answered}/{questions.length} answered · closes {p.closed} of {cmp.gaps} gaps
+                    {p.named > 0 ? ` · named by you on ${p.named}` : ""}
+                    {submitted.get(p.id) ? "" : " · not submitted by the partner"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <Link href={`/opportunities/${params.id}/capability?show=gaps`} className="aur-btn aur-btn-primary">
+              Open the capability matrix: gaps only
+            </Link>
           </>
         )}
       </Panel>

@@ -3,10 +3,12 @@ import { notFound } from "next/navigation";
 import { db } from "@/db";
 import { companies, opportunities, opportunityCapabilityMatrices } from "@/db/schema";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
+import { listPartnerAnswerSheets } from "@/lib/capture-store";
 import { CAPABILITY_DESCRIPTION_MIN, capabilityBuildCost, parseVersionOf, uncoveredRequirements } from "@/lib/capability-matrix-types";
 import { latestReports } from "@/lib/opportunity-report-store";
+import { compareMatrix } from "@/lib/partner-compare-logic";
 import { loadOpportunityRequirements } from "@/lib/solicitation-requirements";
-import { CapabilityMatrixPanel } from "../evaluation/CapabilityMatrixPanel";
+import { CapabilityMatrixPanel, type RowGap } from "../evaluation/CapabilityMatrixPanel";
 
 export const dynamic = "force-dynamic";
 // BL-STAB-13c — a Build is one AI call per 40 requirements, three at a time; the action runs under this page's limit.
@@ -18,9 +20,11 @@ export const maxDuration = 300;
  * extracted from the solicitation's requirements, answered Yes /
  * Partial % / No, its coverage and gaps. Evaluate's "Capability Matrix"
  * opens it with `?build=1`, which starts the build when there is none
- * (BL-STAB-13g, owner 2026-12-01).
+ * (BL-STAB-13g, owner 2026-12-01). BL-STAB-13d: one table, with a
+ * column per partner on the opportunity; `?show=gaps` keeps the rows we
+ * answered No or Partial (where Partners → Compare now leads).
  */
-export default async function OpportunityCapabilityPage({ params, searchParams }: { params: { id: string }; searchParams?: { build?: string } }) {
+export default async function OpportunityCapabilityPage({ params, searchParams }: { params: { id: string }; searchParams?: { build?: string; show?: string } }) {
   await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   const [opp] = await db
@@ -30,7 +34,7 @@ export default async function OpportunityCapabilityPage({ params, searchParams }
     .limit(1);
   if (!opp) notFound();
 
-  const [[matrix], reqs, partners, reports] = await Promise.all([
+  const [[matrix], reqs, partners, reports, sheets] = await Promise.all([
     db
       .select()
       .from(opportunityCapabilityMatrices)
@@ -44,7 +48,12 @@ export default async function OpportunityCapabilityPage({ params, searchParams }
       .orderBy(companies.name)
       .limit(200),
     latestReports(organizationId, params.id),
+    listPartnerAnswerSheets(organizationId, params.id, { unanswered: true }),
   ]);
+  const cmp = compareMatrix(matrix?.questions ?? [], matrix?.answers ?? {}, sheets);
+  const rowGaps: Record<string, RowGap> = {};
+  for (const r of cmp.rows) rowGaps[r.question.id] = { gap: r.gap, closedBy: r.closedBy, namedPartnerId: r.named?.partnerId ?? null };
+  const totals = new Map(cmp.partners.map((p) => [p.id, p]));
   const matrixReport = reports.find((r) => r.kind === "matrix") ?? null;
 
   return (
@@ -56,6 +65,7 @@ export default async function OpportunityCapabilityPage({ params, searchParams }
               questions: matrix.questions,
               answers: matrix.answers,
               suggestions: matrix.suggestions,
+              rowComments: matrix.rowComments ?? {},
               parseVersion: matrix.parseVersion,
               builtAt: matrix.builtAt ? matrix.builtAt.toISOString() : null,
             }
@@ -68,6 +78,9 @@ export default async function OpportunityCapabilityPage({ params, searchParams }
       uncovered={matrix ? uncoveredRequirements(reqs.requirements, matrix.questions).map((r) => ({ ref: r.ref, text: r.text.slice(0, 240) })) : []}
       autoBuild={searchParams?.build === "1"}
       partners={partners}
+      partnerColumns={sheets.map((s) => ({ id: s.id, name: s.name, status: s.status, answers: s.answers, enteredBy: s.enteredBy, answeredAt: s.answeredAt, answered: totals.get(s.id)?.answered ?? 0, closed: totals.get(s.id)?.closed ?? 0 }))}
+      rowGaps={rowGaps}
+      gapsOnly={searchParams?.show === "gaps"}
       latestReport={matrixReport ? { id: matrixReport.id, version: matrixReport.version, createdAt: matrixReport.createdAt } : null}
     />
   );

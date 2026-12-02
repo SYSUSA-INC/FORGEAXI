@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-01, `main` at `c4ed060`, through PR #530, plus BL-STAB-13c (PR #531).** Checked
+**As of 2026-12-01, `main` at `7a0a0c4`, through PR #531, plus BL-STAB-13d (PR #532).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -61,7 +61,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 
 | Entry | What remains | Waits on |
 |---|---|---|
-| BL-STAB-13 | The capability matrix against FORGE II (owner, 2026-12-01). 13a, Build no longer fails on a long answer, shipped (PR #528). 13b part 1, the names (capability matrix and required capability, not questionnaire), and the Evaluate row's Capability Matrix button building the matrix as it opens, shipped with the design `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md` (PR #530). 13c, every requirement covered in passes of 40 with no limit of 20 rows, shipped (PR #531). Left, in order: 13d one table with a column per partner, 13e Excel export, 13f + 13g one capability matrix behind every button, 13b part 2 the Questionnaire (questions to the agency) in its own place | Nothing to start 13d. Three owner answers, each with a default in the design: an AI request per 40 requirements or one per Build; partners by link or in the table; Excel re-import |
+| BL-STAB-13 | The capability matrix against FORGE II (owner, 2026-12-01). 13a, Build no longer fails on a long answer, shipped (PR #528). 13b part 1, the names (capability matrix and required capability, not questionnaire), and the Evaluate row's Capability Matrix button building the matrix as it opens, shipped with the design `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md` (PR #530). 13c, every requirement covered in passes of 40 with no limit of 20 rows, shipped (PR #531). 13d, one table with a column per partner and a Comments column, answers entered on a partner's behalf, Compare leading to the table, shipped (PR #532). Left, in order: 13e Excel export, 13f + 13g one capability matrix behind every button, 13b part 2 the Questionnaire (questions to the agency) in its own place | Nothing to start 13e. Three owner answers, each with a default in the design: an AI request per 40 requirements or one per Build; partners by link or in the table; Excel re-import |
 | BL-AI-COST | An admin dashboard for AI usage and cost with controls (owner, 2026-12-01). Settings → AI engine already has a token and request budget with a hard stop and a per-feature table; missing are dollars, use per person, limits per feature or person, warnings and notices, longer history | A design, then three owner answers in the entry |
 | BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | A design for the owner's approval |
 | BL-STAB-14 | A sweep for older functionality that conflicts with the new (owner, 2026-12-01): the inventory first, for the owner to mark keep, merge or remove | The inventory, then the owner's marks |
@@ -1904,7 +1904,35 @@ mind. Bandage will come off but a true fix will stay."
   part 1 (the names) and the Evaluate button building the matrix
   shipped (PR #530), with the design
   `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md`. 13c shipped (PR #531).
-  13d to 13g and 13b part 2 not started.
+  13d shipped (PR #532). 13e to 13g and 13b part 2 not started.
+  - **Shipped in PR #532 (13d).** The Capability page is one table:
+    rows under area headings, a column for the company (the scored
+    answer, unchanged, so coverage and PWin are untouched), a column
+    per partner on the opportunity that is not declined, and a Comments
+    column (one note per row, ours, never sent to a partner). A user
+    can enter or clear a partner's answer on its behalf
+    (`enterPartnerAnswer`); the cell says who entered it, the partner's
+    status and submitted time do not move, and the partner's own link
+    keeps the note only on an answer it left as entered. "Gaps only"
+    (`?show=gaps`) keeps the rows answered No or Partial. Partners →
+    Compare no longer holds a second table: it gives each partner's
+    counts, a link to the table filtered to gaps, and the AI rating;
+    the "partner answered" notification opens the table. Migration
+    0183 adds `opportunity_partner.answers_entered_by` and
+    `opportunity_capability_matrix.row_comments` (additive,
+    idempotent). **A fault found and fixed:** a rebuild re-numbers the
+    rows and partners' answers are stored by row number, but nothing
+    moved them, so after a rebuild a partner's answer could be read
+    against a different capability (so could the AI rating). A rebuild
+    now moves them with their rows by the rule our own answers follow,
+    and says how many were kept and dropped. Matrices rebuilt before
+    this are not repaired: there is no record of which row an answer
+    was given to. Not built: partners editing the shared table (the
+    OPEN question; the emailed link stays), any limit on the number of
+    partner columns (the table scrolls sideways), and the partner's
+    link does not say which of its answers we entered. Seen in a
+    browser only with sample data on a page made for the purpose (then
+    removed); not seen signed in.
   - **Shipped in PR #531 (13c).** A Build reads every parsed
     requirement, 40 per AI call, three calls at a time
     (`capabilityBatches`; before, one call read at most 150 and kept at
