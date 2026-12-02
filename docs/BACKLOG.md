@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-02, `main` at `11fa863`, through PR #548, plus BL-STAB-18 (PR #549).** Checked
+**As of 2026-12-02, `main` at `712be86`, through PR #549, plus BL-STAB-19 (PR #551).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -56,6 +56,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | Sign-in and identity | BL-MFA-RECOVERY, BL-MFA-ADMIN, BL-OPP-SOURCE, BL-DOMAIN-FORGEAXI phases 1 and 2 | #464, #465, #467, #472 |
 | BL-NAV-LIFECYCLE phases 0 to 6 | The menu, Identify, Evaluate, Capture, Plan, Develop, Deliver (migrations 0150 to 0180) | #449, #452, #453, #463 to #510 |
 | Test fixes | `tests/isolation/milestones.test.ts` no longer depends on the hour or on midnight UTC | #511 to #513 |
+| BL-STAB-19 | Scout's finds as a table: headings over their columns, the notice link under the source, an Issued column, "Fit score" (owner, 2026-12-02) | #551 |
 | BL-STAB-18 | Scout: a find added or set aside stays in its row saying so, "Recently decided" above the finds; Getting started says a NAICS code is missing instead of "Done" (owner, 2026-12-02) | #549 |
 
 ### Left: in progress or partly shipped
@@ -4497,6 +4498,36 @@ and only what is public or offered through an official API.
   a password hash, a verified email and an active admin membership
   inserted into the local test database, then the real sign-in form;
   the second step is skipped locally because no secret keys are set.
+
+### BL-STAB-19 — Scout's finds as a table: headings over their columns, the notice link under the source, an Issued column, "Fit score"
+**Priority:** P1  ·  **Effort:** S  ·  **Status:** ✅ built (PR #551)
+
+- **Asked (owner, 2026-12-02, session 34, with an annotated
+  screenshot of the Scout finds: the Source, Due and Fit headings
+  drawn back over their columns, the notice links marked to move
+  under the source):** "we need to format this as a table and move
+  the notice link (pink) under the source section. I want to also add
+  a notice issue date heading column, move the due on top of due, move
+  Fit on top of Fit, and rename Fit to Fit Score".
+- **Cause of the drift, read from the code:** each row and the heading
+  line were separate grids with columns sized to their own content, so
+  the headings sat wherever their own widths put them.
+- **Built:** the heading and every row share fixed column widths (AI
+  call, Opportunity, Source, Issued, Due, Fit score, actions); the
+  notice link is under the source; **Issued** is the notice's posted
+  date (Scout finds and SAM.gov search results; a dash for a pasted
+  eBuy RFQ or GSA email, which carry none); "Fit" reads "Fit score".
+  The same row is used by every source tab, so all four changed
+  together. Below about 1,280 pixels of window the table gives way to
+  stacked rows whose figures carry their own labels (before, the
+  title column was squeezed at those widths). Screen only: no data
+  change, no outside service, no AI request.
+- **Tested:** signed-in browser on a local copy with 60 test finds at
+  1,280, 1,440 and 1,920 pixels wide (each heading's left edge equals
+  its column's, the buttons end at the row's edge, no sideways
+  scroll), and at 1,100 pixels (stacked). Screenshots sent. **Not
+  tested:** production data; the SAM.gov search, eBuy and GSA tabs in
+  a browser (same component; typecheck and lint only).
 
 ### BL-PLATFORM-MAP — One document of what the platform does and how it is built
 **Priority:** P1  ·  **Effort:** L  ·  **Status:** 🟡 part 1 of 3 written (PR #550); parts 2 and 3 not written
