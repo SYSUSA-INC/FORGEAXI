@@ -12,6 +12,7 @@ import {
   computeCapabilityCoverage,
 } from "@/lib/capability-coverage";
 import {
+  type CapabilitySource,
   answerLabel,
   answeredCount,
   CAPABILITY_ROW_COMMENT_MAX,
@@ -97,6 +98,7 @@ export function CapabilityMatrixPanel({
   partnerColumns = [],
   rowGaps = {},
   gapsOnly = false,
+  sectionTexts = {},
 }: {
   opportunityId: string;
   matrix: CapabilityMatrixView | null;
@@ -116,8 +118,17 @@ export function CapabilityMatrixPanel({
   partnerColumns?: PartnerColumn[];
   rowGaps?: Record<string, RowGap>;
   gapsOnly?: boolean;
+  /** BL-STAB-13i — the solicitation's requirements by section, for a row built before rows kept their own. */
+  sectionTexts?: Record<string, CapabilitySource[]>;
 }) {
   const router = useRouter();
+  const [source, setSource] = useState<{ title: string; items: CapabilitySource[]; whole: boolean } | null>(null);
+  // A reference opens the text behind it: the row's own requirements under that section, else everything read under it.
+  const showSource = (q: CapabilityQuestion, ref: string | null) => {
+    const own = (q.sources ?? []).filter((s) => ref === null || s.ref === ref);
+    if (own.length > 0) return setSource({ title: ref ?? "Solicitation text", items: own, whole: false });
+    setSource({ title: ref ?? "Solicitation text", items: ref ? (sectionTexts[ref] ?? []) : [], whole: true });
+  };
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -329,6 +340,38 @@ export function CapabilityMatrixPanel({
           to capabilities that did not change are kept.
         </p>
       ) : null}
+      {source ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-layer/40 p-4" role="dialog" aria-modal="true" aria-labelledby="cap-source-title" onClick={() => setSource(null)}>
+          <div className="flex max-h-[80vh] w-full max-w-2xl flex-col rounded border border-layer/15 bg-paper p-5 shadow-lg" onClick={(e) => e.stopPropagation()}>
+            <h2 id="cap-source-title" className="font-display text-[16px] font-semibold text-text">
+              {source.title}
+            </h2>
+            <p className="mt-1 font-body text-[12px] leading-[1.5] text-muted">
+              {source.items.length === 0
+                ? "This reference is no longer among the solicitation's parsed requirements (the document was re-parsed). Rebuild the matrix to refresh it."
+                : source.whole
+                  ? "Everything ForgeAXI read under this section of the solicitation. This matrix was built before rows kept their own requirements; a rebuild narrows this to the ones the row covers."
+                  : "The solicitation's requirements this row covers, as ForgeAXI read them from the document."}
+            </p>
+            <ul className="mt-3 flex flex-col gap-3 overflow-y-auto">
+              {source.items.map((s, i) => (
+                <li key={i} className="border-l-2 border-layer/15 pl-3">
+                  <span className="font-mono text-[10px] uppercase tracking-label text-subtle">
+                    {s.kind}
+                    {s.ref ? ` · ${s.ref}` : ""}
+                  </span>
+                  <p className="whitespace-pre-wrap font-body text-[13px] leading-[1.5] text-text">{s.text}</p>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-4 flex justify-end">
+              <button type="button" className="aur-btn aur-btn-primary" autoFocus onClick={() => setSource(null)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       {missedOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-layer/40 p-4" role="alertdialog" aria-modal="true" aria-labelledby="cap-missed-title">
           <div className="w-full max-w-md rounded border border-layer/15 bg-paper p-5 shadow-lg">
@@ -474,6 +517,7 @@ export function CapabilityMatrixPanel({
                         partnerColumns={partnerColumns}
                         rowGap={rowGaps[q.id] ?? null}
                         comment={matrix.rowComments[q.id] ?? ""}
+                        onShowSource={(ref) => showSource(q, ref)}
                         onError={setError}
                       />
                     ))}
@@ -546,8 +590,11 @@ function QuestionRow({
   partnerColumns,
   rowGap,
   comment,
+  onShowSource,
   onError,
 }: {
+  /** BL-STAB-13i — open the solicitation text behind one of the row's references (null: all of the row's). */
+  onShowSource: (ref: string | null) => void;
   opportunityId: string;
   /** The row's number in the matrix, as the "missed rows" message names it. */
   number: number;
@@ -706,10 +753,20 @@ function QuestionRow({
           ) : null}
           {question.added ? <span className="font-mono text-[10px] uppercase tracking-label text-subtle">added by hand</span> : null}
           {question.refs.map((r) => (
-            <span key={r} className="aur-tag text-muted">
+            <button key={r} type="button" className="aur-tag text-muted underline decoration-dotted underline-offset-2 hover:text-cobalt" title="Show the solicitation text behind this reference" onClick={() => onShowSource(r)}>
               {r}
-            </span>
+            </button>
           ))}
+          {question.refs.length === 0 && (question.sources?.length ?? 0) > 0 ? (
+            <button type="button" className="aur-tag text-muted underline decoration-dotted underline-offset-2 hover:text-cobalt" title="The solicitation gives no section for this requirement; show its text" onClick={() => onShowSource(null)}>
+              Solicitation text
+            </button>
+          ) : null}
+          {question.refs.length === 0 && (question.sources?.length ?? 0) === 0 ? (
+            <span className="font-mono text-[10px] uppercase tracking-label text-subtle" title={question.kind === "standing" ? "On every opportunity's matrix; it does not come from the solicitation" : question.added ? "Added by hand; it does not come from the solicitation" : "This row was built without a reference. Rebuild the matrix to give it one."}>
+              {question.kind === "standing" ? "standing: not from the document" : question.added ? "" : "no reference: rebuild to add"}
+            </span>
+          ) : null}
           <button type="button" className="font-mono text-[10px] uppercase tracking-label text-subtle hover:text-cobalt" onClick={() => setEditing(true)} disabled={pending}>
             Edit
           </button>
