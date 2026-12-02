@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-02, `main` at `712be86`, through PR #549, plus BL-STAB-19 (PR #551).** Checked
+**As of 2026-12-02, `main` at `b06504f`, through PR #552, plus BL-EVAL-EXPIRED part 1 (PR #553).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -67,6 +67,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | BL-AI-COST | An admin dashboard for AI usage and cost with controls (owner, 2026-12-01). Settings → AI engine already has a token and request budget with a hard stop and a per-feature table; missing are dollars, use per person, limits per feature or person, warnings and notices, longer history | A design, then three owner answers in the entry |
 | BL-NAV-OPP-STEPS | The opportunity's eleven tabs as a chevron of steps shown stage by stage and coloured by completion; the Evaluate row's Decide button renamed and pointed at the capability questions (owner, 2026-12-02). The proposal was approved (owner, "yes", 2026-12-02). Built (PR #542; the dots on the lifecycle chevron, PR #543). Left: the Compliance matrix step, which appears once that matrix exists (BL-COMPLIANCE-OPP) | BL-COMPLIANCE-OPP; open owner decision 23 |
 | BL-EVAL-ORDER | The Evaluate list: "Expired" for "past due" and questions-to-answer first by response date, built (PR #544). Left: removing an expired opportunity two weeks after its date (owner, 2026-12-02) | Open owner decision 24: what "removed from the system" means |
+| BL-EVAL-EXPIRED | An **Expired** section (owner, 2026-12-02; recorded under BL-EVAL-ORDER). Built for Identified and Evaluated (PR #553): an Expired tile on the Command Center and the Opportunities list, an Expired panel on Pipeline → Evaluate and Decide, one shared rule. Nothing deleted by it. Left: the later stages before Submitted | Open owner decision 27: every stage before Submitted, or only these two |
 | BL-EVAL-AUTO | The qualification scorecard filled from the capability matrix's answers, still editable, a manual change asking why (owner, 2026-12-02). Not started | The owner's answer on how answers map to the five scores (Open owner decisions, 21) |
 | BL-STAB-17 | The Partners tab, "buttons don't work" (owner, 2026-12-02): the circled items are panel headings. Nothing changed | The owner's answer: restyle the headings or leave them |
 | BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | A design for the owner's approval |
@@ -95,7 +96,6 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | Entry | What it is | Waits on |
 |---|---|---|
 | BL-PLATFORM-MAP | One document of what the platform does today and how it is put together: every function by lifecycle stage, its data, the AI and outside services it uses and what they cost, the background jobs, how companies are kept apart (owner, 2026-12-02). Approved; documentation only | Written, parts 1 to 3 (PR #550, #552, #554): the platform, its data, its jobs, AI, outside services, the gates, every function, and 110 overlaps and gaps in section 8. None of the 110 is acted on: they wait for the owner to rank |
-| BL-EVAL-EXPIRED | An **Expired** section: an opportunity whose response date has passed leaves its stage's list and count and returns by itself when the date moves (owner, 2026-12-02; recorded under BL-EVAL-ORDER). Nothing built, nothing deleted by it | The owner: which stages it covers (asked 2026-12-02; recommended: every stage before Submitted) |
 | BL-SCOUT-ALIGN | Scout asks the company what it pursues (a pursuit profile) and reads a notice's attachments, so a find is tied to the business and not to a code, a set-aside or one keyword (owner, 2026-12-02). Nothing built | The owner's choice of what the profile asks, and whether Scout reads attachments before a find is added (a cost) |
 | BL-SCOUT-WHY | "Not for us" on a Scout find asks why, with a list of reasons, so Scout learns what the company wants (owner, 2026-12-02). Approved 2026-12-02: a reason is required, Scout suggests and never changes settings itself, the list as proposed plus "a good fit, but not now" reasons. Part 1 built (PR #548): the reason is asked, required, stored, audited and read by both of Scout's learning paths. Left: part 2, Scout suggesting a settings change after the same reason repeats | Part 2: nothing, next to build. The owner may still change the two choices named in the entry |
 | BL-SCOUT-GWAC (I-7) | Task orders from the contract vehicles a company holds | The owner: which vehicles first, API or email, how a company records its vehicles |
@@ -181,6 +181,8 @@ Asked and not answered. A merge is not an answer.
     favour), and "Other pursuits come first right now" was added to
     that group. Told to the owner 2026-12-02; to change if wrong.
 27. **BL-EVAL-EXPIRED, which stages the Expired section covers:**
+    built for Identified and Evaluated (PR #553); still open for the
+    later stages:
     every stage before Submitted (recommended: a missed date is a
     missed date at any of them, each stays reachable under Expired; a
     proposal still being written also leaves its stage list until the
@@ -2468,6 +2470,41 @@ mind. Bandage will come off but a true fix will stay."
     amendment, or an edit) it returns to its stage by itself; nothing
     is deleted by this. Which stages it covers, and how it meets the
     two-week deletion (open owner decision 24), are asked.
+  - **Built (BL-EVAL-EXPIRED, PR #553, session 36), for the two
+    stages both answers to decision 27 share, Identified and
+    Evaluated:**
+    - *The rule, in one place* (`src/lib/opportunity-expired.ts`,
+      unit-tested): an opportunity is expired from the day after its
+      response date while it is at Identified or Evaluated. Days are
+      UTC calendar days, because a date typed by hand is stored as UTC
+      midnight; so for a team in US Eastern time an opportunity moves
+      at 7 pm on its due day. Nothing is stored: it is worked out from
+      the date on each page load, so a date moved by an amendment
+      (`amendment-watch`) or by an edit brings it back with no further
+      step. Widening to the later stages is one list in that file.
+    - *Screens changed:* Command Center and Opportunities list: a new
+      **Expired** tile; the Stage 1 and Stage 2 tiles and lists no
+      longer count or show expired opportunities ("Everything" still
+      shows them, the due date red with "expired"); Command Center's
+      "Active opportunities" leaves them out. Pipeline → Evaluate and
+      Decide: an **Expired** panel under the list. The opportunity's
+      own page: a notice at the top saying it is expired and how it
+      returns. A tile's "N past due" (now only at Qualified, Captured,
+      Developed) uses the same day rule: on the due day it reads "due
+      today".
+    - *Data kept:* none new; no migration. *Outside services:* none,
+      no cost. *Nothing is deleted.*
+    - *Replaced:* the "Expired" label and "expired goes last" on the
+      Evaluate and Decide rows (PR #544): those rows are now in the
+      Expired panel, so there is one version of the idea.
+    - *Not changed, said plainly:* Capture, Plan and Develop still say
+      "past due" in place (decision 27); the Pipeline funnel and the
+      reports still count an expired opportunity at its stage (they
+      measure how far opportunities got); Next actions and the
+      due-soon emails are untouched.
+    - *Seen in a signed-in local browser* with seeded opportunities
+      (20 days, 3 days and 1 day past, due today, future, no date):
+      all four screens. Not seen on production data.
   🟡 asked (owner, 2026-12-02, with a screenshot of Pipeline →
   Evaluate after PR #542: nine rows, seven "past due"); part 1 built
   (PR #544), the removal waits on the owner (open owner decision 24).

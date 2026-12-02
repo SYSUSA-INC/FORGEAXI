@@ -331,6 +331,19 @@ An opportunity stores one of ten pipeline stages
 | Deliver | `submitted` | recording the outcome → `won`, `lost`, `no_bid` |
 | Measure | `won`, `lost`, `no_bid` | (end) |
 
+**Expired is a view too** (BL-EVAL-EXPIRED, PR #553). An opportunity
+at `identified` or `sources_sought` whose response date
+(`opportunity.response_due_date`) is before today, by UTC calendar
+day, is shown under **Expired** and not at its stage: an Expired tile
+on the Command Center and the Opportunities list, an Expired panel on
+Pipeline → Evaluate and Decide, a notice on the opportunity's own
+page. Nothing is stored and nothing is deleted: one function,
+`isExpired()` (`lib/opportunity-expired.ts`), works it out on each
+page load, so a date moved by an amendment or an edit brings the
+opportunity back. The later stages still show "past due" in place
+(open owner decision 27); the Pipeline funnel and the reports count an
+expired opportunity at its stored stage.
+
 Stage changes go through one function, `applyOpportunityStage()`
 (`lib/opportunity-stage.ts`), which updates the stage, adds a timeline
 note, writes the audit entry `opportunity.advance_stage` or
@@ -1101,7 +1114,7 @@ company's record of who did what.
 
 | What a person can do | Where | Stores | AI | Audit |
 |---|---|---|---|---|
-| See the Command Center (any member) | `/` · `app/page.tsx` · `lib/org-snapshot.ts` | nothing | none | none |
+| See the Command Center (any member), with an Expired tile since PR #553 (2.0) | `/` · `app/page.tsx` · `lib/org-snapshot.ts` | nothing | none | none |
 | Getting started: pull the SAM.gov registration, have a setup proposed, save it and run Scout once (company admin) | `/` · `app/getting-started-actions.ts` · `lib/onboarding.ts`; calls SAM.gov | `organization`; the Scout profile; one `knowledge_entry` | `onboarding_assist` **charged**; the Scout run charges `opportunity_triage`, one a find | `settings.samgov_sync`, `onboarding.assist.generate`, `onboarding.apply`, `scout.run` |
 | Find a page or a record with Ctrl or ⌘ K (any member) | the palette · `app/palette/actions.ts` `paletteSearchAction` · `lib/palette-search.ts` | nothing | none (asking the Brain is in 2.10) | none |
 | Read the user guide and the FAQ (anyone signed in); the admin guide (company admin) | `/help/user`, `/help/faq`, `/help/admin` | nothing | none | none |

@@ -35,6 +35,7 @@ This manual covers what each role can do and where to find the trail ForgeAXI le
 
 A short tour of what arrived recently; each line points to the section that explains it.
 
+- **Expired has its own place** — an opportunity at Identified or Evaluated whose response date has passed leaves its stage's list and count and is listed under **Expired**: a new tile on the Command Center and on the Opportunities list, and an **Expired** panel under the list on Pipeline → Evaluate and Decide. It moves the day after the response date and returns by itself when the date changes (an amendment, or your own edit). Nothing is deleted. See §2.2, §5.1 and §5.3.1.
 - **Scout's finds are a table** — the headings now sit over their columns; the **notice ↗** link moved under the source; a new **Issued** column shows the date the notice was posted; **Fit** is now **Fit score**. See §5.2.
 - **A find you add stays where you can see it** — on Scout, a find you add no longer vanishes from the list: its row stays in place reading **Added to Evaluate**, with **Open** and **Go to Evaluate** links, until you reload or leave the page; a find you set aside stays the same way with its reason. **Recently decided** moved from the foot of the page to just above the finds. See §5.2.
 - **A company model you build appears at once** — Settings → Company model showed "Drafted N capabilities… then approve" over an empty panel until the page was reloaded; the draft now opens for editing and approval as soon as it is built, and a discarded draft leaves the screen.
@@ -307,7 +308,9 @@ Each group is collapsible — click the group header (or its chevron) to fold it
 
 The default landing page after sign-in is the **Command Center** (`/`). It's the at-a-glance home — a 10-tile stage grid for opportunities (count + value range + due hint per stage), a "Next deadline" panel highlighting the soonest non-past-due opportunity, and a "Proposal stages" breakdown. Clicking any tile **navigates** to the Opportunities Dashboard pre-filtered to that stage.
 
-A tile's red **past due** count means an open pursuit whose response date has passed and needs cleaning up. Submitted, Won, Lost and No bid tiles never show it: those pursuits are past the date by definition. The figures under the page title and on the tiles are plain counts ("6", not "06"). The Proposal stages, Recent proposals and Quick links panels are open rows with a hairline between them.
+The last tile, **Expired**, counts the opportunities at Identified or Evaluated whose response date has passed (BL-EVAL-EXPIRED, December 2026). They are counted there and not at their stage, and "Active opportunities" at the top leaves them out; the tile opens the list of them. An opportunity moves there the day after its response date (days are counted in UTC) and returns to its stage by itself when the date is changed. Nothing is deleted.
+
+A tile's red **past due** count means an open pursuit at a later stage (Qualified, Captured, Developed) whose response date has passed and needs cleaning up. On the due day itself the tile reads "due today". Submitted, Won, Lost and No bid tiles never show it: those pursuits are past the date by definition. The figures under the page title and on the tiles are plain counts ("6", not "06"). The Proposal stages, Recent proposals and Quick links panels are open rows with a hairline between them.
 
 **Next actions (BL-NEXT-ACTION).** When ForgeAXI's rules propose actions on live pursuits (§5.4 Overview), the Command Center lists up to eight of them, your own pursuits first, grouped by pursuit with its stage and days to the due date; an **At risk** action is marked in red and the panel's eyebrow counts them. Each line opens where the action is done. The panel is absent when nothing is proposed.
 
@@ -520,6 +523,7 @@ The page leads with a **10-widget grid** of stage tiles — one per active stage
 - A **value range** — sum of `valueLow` to sum of `valueHigh` across the stage, formatted compactly (`$250k – $5M`). Tiles where every entry has no value range hide the line.
 - A due-date hint — "due in 3 days" / "due today" for the soonest upcoming response date, or a red **N past due** badge if responses are stale
 - An "Everything" tile at the start that clears the filter
+- An **Expired** tile at the end (BL-EVAL-EXPIRED, December 2026): the opportunities at Identified or Evaluated whose response date has passed. They are counted here and not on the Stage 1 and Stage 2 tiles, and those two tiles list only the opportunities still open. Under **Everything** an expired opportunity keeps its row, with its due date in red and "expired". It moves the day after the response date (days are counted in UTC), and returns to its stage by itself when the date changes: an amendment picked up from SAM.gov, or the response due date edited on the opportunity. Nothing is deleted. An expired opportunity's own page says so at the top and how to bring it back.
 
 Click a tile to filter the list below to that stage. The active tile gets a colored border + filled background so you can tell at a glance what's selected.
 
@@ -643,7 +647,9 @@ Both pages show one row per opportunity:
 | Capability | **Capability Matrix** until the matrix is built (the button opens the capability matrix and builds it: one AI request per 40 requirements). Then, on **Evaluate**, how many rows have an answer ("1 of 38 answered"); on **Decide**, where every row has one, its coverage |
 | Decision | On **Decide**: the **Decide** button; hover over it to see what is not complete yet. On **Evaluate**: **Answer capability matrix · 1 of 38**, which opens the capability questions (once every row has an answer the opportunity moves to Decide); before the matrix is built, a note of what is still needed. A decision already recorded shows as GO, NO-GO or PARTNER on both |
 
-**The order of the list (BL-EVAL-ORDER, December 2026).** First come the opportunities whose capability matrix is built and has rows without an answer: the questions waiting for your team. The rest follow. In each of the two groups the earliest response date is on top; an opportunity with no response date comes after the dated ones; one whose response date has passed reads **Expired** in red and comes last in its group. Pipeline → Decide uses the same order. Expired opportunities are not removed automatically.
+**The order of the list (BL-EVAL-ORDER, December 2026).** First come the opportunities whose capability matrix is built and has rows without an answer: the questions waiting for your team. The rest follow. In each of the two groups the earliest response date is on top; an opportunity with no response date comes after the dated ones; on the due day a row reads "due today". Pipeline → Decide uses the same order.
+
+**Expired (BL-EVAL-EXPIRED, December 2026).** From the day after its response date an opportunity leaves the list and its counts and is listed in the **Expired** panel under it, on Evaluate or on Decide according to its capability matrix, with the date it was due. The row opens the opportunity. If the customer moved the date, change the response due date on the opportunity (an amendment picked up from SAM.gov does it for you) and it is back in the list above. Nothing is deleted, and expired opportunities are not removed automatically.
 
 A row on Decide that has not been analysed keeps its **Analyze** button. The filters above each list narrow it: *Needs analysis* on both, *Needs matrix* (not built yet) on Evaluate, *Ready to decide* on Decide.
 
