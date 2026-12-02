@@ -4,8 +4,12 @@ What the platform does today and how it is put together.
 
 - **Read at:** commit `11fa8637` on `main`, 2026-12-02.
   Checked again at `712be869` (PR #549): no table, scheduled job, AI
-  gateway or gate changed between the two. Section 2 was read at
-  `712be869`.
+  gateway or gate changed between the two. Sections 2.0 to 2.8 were
+  read at `712be869`; sections 2.9 to 2.16 and the new items in
+  section 8 at `69205e0f` (PR #550), and checked a second time
+  against the code at `c29f6d46` (PR #551, which changed only the
+  layout of the Scout list). PR #553 (the Expired section) is
+  reflected in 2.0 and in the Command Center row of 2.12.
 - **Written from the code**, not from the backlog or the manuals. Those
   say what was intended and what a screen looks like; this says what the
   code does.
@@ -23,11 +27,11 @@ What the platform does today and how it is put together.
 |---|---|---|
 | 1 | 1 The platform in one page · 3 Data · 4 Background jobs · 5 AI · 6 Outside services and secrets · 7 Quality gates | written (PR #550) |
 | 2 | 2 Every function, by lifecycle stage (Identify to Measure), with solicitations and compliance | written (PR #552) |
-| 3 | 2 continued (customer relations, platform intelligence, operations, administration, sign-in, billing) · 8 Overlaps, retired code and gaps | to come |
+| 3 | 2.9 to 2.16 The functions around the lifecycle (customer relations, platform intelligence, notifications, operations, administration, billing, platform staff, sign-in) · 8 Overlaps, retired code and gaps | written (PR #554) |
 
-Section 8 will collect every overlap and gap in one place. Until it is
-written, the ones found while reading parts 1 and 2 are listed at the
-end of this file under "Found while reading parts 1 and 2".
+Section 8 collects every overlap and gap found while reading, in one
+place, grouped by kind. Each is a statement of what the code does;
+none is ranked and none has been acted on.
 
 ---
 
@@ -190,7 +194,7 @@ such a query being merged.
 
 ### 1.5 Sign-in and sessions, in brief
 
-Part 3 will cover the screens. The mechanics:
+Section 2.16 lists the screens and their audit entries. The mechanics:
 
 - **Ways to sign in:** email and password (bcrypt, 12 rounds; at least
   10 characters with upper case, lower case and a digit), Google,
@@ -846,6 +850,747 @@ prompts; the browser components.
 
 ---
 
+**Beyond the eight stages.** Sections 2.9 to 2.16 cover what sits
+around the lifecycle: customer relations, the knowledge base and the
+Brain, notifications, the home page and audit log, administration,
+billing, the platform staff's screens and sign-in. The tables read the
+same way. Two of the three facts in 2.0 carry over:
+
+- **Roles.** Outside the lifecycle the checks are simpler still: a
+  function is open to any member, or to the company admin
+  (`requireOrgAdmin`), or to platform staff (`requireSuperadmin`).
+  Each section says which.
+- **AI requests.** In these sections one request is taken by: a Brain
+  answer, building the company model, the Getting-started proposal,
+  the drafting check (two a case) and mining a file overnight. None is
+  taken by: the pipeline brief, mining a file from the button,
+  classifying or reading an uploaded file, any embedding, the search
+  check, or the platform staff's gold set.
+
+### 2.9 Customer relations and market intelligence
+
+**In plain words.** The address book of the people a company knows at
+each agency and every contact with them, the list of other firms
+(customers, primes, partners, competitors), and a look at the federal
+market: who won what, which contracts come up again, which small
+firms hold a certification.
+
+| What a person can do | Where | Stores | AI | Audit |
+|---|---|---|---|---|
+| Add, edit or delete a firm record | `/companies`, `/companies/new`, `/companies/[id]` · `app/companies/actions.ts` `createCompanyAction`, `updateCompanyAction`, `deleteCompanyAction` | `company` (a hard delete; partner rows on opportunities go with it) | none | `company.create`, `.update`, `.delete` |
+| Search SAM.gov's registered firms; import one; refresh one by its UEI | `/companies/search` · `searchSamGovCompaniesAction`, `importSamGovCompanyAction` (`lib/company-import.ts`), `refreshCompanyFromSamGovAction` | `company` | none | search: none · `company.import_samgov`, `company.refresh_samgov` |
+| Add or edit a contact; log a meeting, call, email or note with a next-touch date; delete a contact | `/contacts`, `/contacts/[id]` · `app/contacts/actions.ts` · `lib/crm.ts` | `customer_contact`, `customer_touch` (deleting a contact is a hard delete and takes its history) | none | `crm.contact.create`, `.update`, `.delete`, `crm.touch.log` |
+| Import contacts from a CSV or vCard file | `/contacts?import=1` · `commitContactImportAction` (`lib/crm-import.ts`) | `customer_contact` (new, or updated where the email or agency and name match) | none | `crm.contact.import` |
+| Export the contact list as CSV | `/contacts` · `recordContactExportAction` | nothing (built in the browser) | none | `crm.contacts.export` (a read) |
+| See what an agency has been buying | the contact pages · `lib/crm-history.ts` | `agency_history_cache` (kept 24 hours) | none | `crm.agency.history` (a read, only when fetched live) |
+| Search federal contract awards and likely recompetes; export CSV | `/intelligence/awards` · `searchAwardsIntelAction` | nothing | none | none |
+| Search the registry of certified small firms; export CSV | `/intelligence/firms` · `searchFirmsAction` | nothing (reads `cert_firm`) | none | none |
+| Star an award or a firm; note it; remove it | `/intelligence/watchlist` · `app/intelligence/watchlist/actions.ts` | `bd_watchlist_item` (shared by the company; a hard delete) | none | `watchlist.award.add`, `.remove`, `.update_notes`; the same three for `watchlist.firm` |
+| Save a search; share it; delete it | `/intelligence/saved-searches` · `app/intelligence/saved-searches/actions.ts` | `bd_saved_search` (a hard delete) | none | `saved_search.awards.create`, `.update`, `.delete`; the same three for `saved_search.firms` |
+| Write the pipeline brief; mark it useful or not | `/intelligence` · `app/intelligence/actions.ts` · `lib/briefs.ts` | `ai_brief` | `pipeline_brief` **not charged** | `pipeline.brief.generate`, `ai_brief.feedback` |
+| (Automatic) Remind a contact's owner that a follow-up is due | the 08:00 key-dates schedule · `lib/crm-reminders.ts` | `customer_contact.touch_reminder_for`; through the rules (event `contact_touch_due`), `notification_delivery`, `notification` and an email when an active rule exists | none | none |
+| (Automatic) Refresh agency buying history overnight | schedule `crm-agency-refresh` | `agency_history_cache` | none | `crm.agency.history`, actor `cron:crm-agency-refresh` |
+| (Automatic) Refresh the certified-firm registry monthly | schedule `refresh-certifications` · `lib/cert-refresh.ts` | `cert_firm`, `cert_import_run` | none | none |
+
+**For an engineer.**
+
+- **Who may.** Every action here opens with `requireAuth` and
+  `requireCurrentOrg` and nothing more: no role check, no plan feature,
+  no quota and no rate limit. The one finer rule: a saved search can be
+  changed or deleted only by the person who made it. A watchlist item
+  can be removed by any member.
+- **One deployment-wide switch.** Awards, firms, the watchlist, saved
+  searches, agency history and the "market view" on a solicitation
+  work only when `AWARDS_INTEL_ENABLED` is `1`. It is a setting of the
+  whole installation, not of a company or a plan. The switch is checked
+  when searching, starring and saving, and not when removing, editing,
+  listing or loading.
+- **SAM.gov.** The firm search returns 10 results a request (the
+  free-tier page size) with a 20-second limit, using the company's own
+  SAM.gov key when it has one and the platform's shared key
+  (`SAMGOV_API_KEY`) when it does not. Searches are not audited and not
+  limited. A refresh overwrites the hand-entered website, contact,
+  phone, email, address and NAICS with SAM.gov's values, blanks
+  included; the name is only kept from being blanked. CAGE, DUNS, the
+  SBA certifications and the registration status and expiry are
+  overwritten too.
+- **USAspending** (free, no key): awards search up to 100 rows; agency
+  history 25 awards in up to four requests a load. Neither request in
+  `lib/usaspending.ts` has a time limit or a retry.
+- **The certified-firm registry is one list for every company**
+  (`cert_firm` has no company column; companies only read it). The
+  monthly job pulls 300 firms per certification type from SAM.gov with
+  the platform's key, for three types (8(a), WOSB, EDWOSB); four more
+  types are defined but marked unverified and are never pulled. The
+  file's own note gives SAM.gov's free allowance as 1,000 requests a
+  day. The job also hard-deletes graduated firms older than the
+  retention period platform staff set.
+- **The overnight agency refresh takes 40 agencies a night across all
+  companies**, never-fetched first, so one company with many agencies
+  can use a night's allowance.
+- **Contact import** reads the file in the browser (no upload), 500
+  contacts an import; a part sent twice is answered from its audit
+  entry.
+- **A firm record and the contacts at the same agency share no key.**
+- **Deleting here is always a hard delete**, confirmed only by a
+  browser prompt; a single touch cannot be edited or deleted.
+
+**Not read for 2.9:** the browser components; the bodies of
+`lib/crm-logic.ts`, `crm-import-logic.ts` (warmth score, file parsing),
+`customer-patterns.ts`, `customer-voice.ts`; most of `lib/sba-8a.ts`
+(parsers) and of `lib/briefs.ts`; `lib/section-signals.ts`.
+
+### 2.10 Platform intelligence: the knowledge base, the Brain and the company model
+
+**In plain words.** What the platform knows about the company and how
+it uses it. The knowledge base is the company's own material: written
+entries, and uploaded files the platform reads and mines for entries.
+The Brain is the search over all of it, and the question box that
+answers from it with citations. The company model is a short
+structured description of what the company does, drafted by AI and
+approved by an admin. Next actions are the suggested next steps on
+each pursuit. The AI checks let an admin measure how good the drafting
+and the search are.
+
+| What a person can do | Where | Stores | AI | Audit |
+|---|---|---|---|---|
+| Write, edit, archive, restore a version of, or delete an entry | `/knowledge-base`, `/new`, `/[id]` · `app/knowledge-base/actions.ts` · `lib/entry-versions.ts` | `knowledge_entry`, `knowledge_entry_version` (delete is a hard delete and takes the versions) | `embedding` **not charged** | `knowledge_entry.create`, `.update`, `.archive`, `.unarchive`, `.delete`, `.version.restore`, `.backfill_embeddings` |
+| Upload a file to the knowledge base | `/knowledge-base/import` · `app/knowledge-base/import/actions.ts` `createKnowledgeArtifactFromUploadAction`; job `knowledge_artifact_extract` | `knowledge_artifact` | `image_ocr` (an image), `knowledge_classify` **not charged** | `knowledge_artifact.upload` |
+| Set a file's kind, tags or outcome; rename or remove a tag everywhere; archive; read it again; delete it | the same file | `knowledge_artifact` (delete is a hard delete with its chunks, runs and candidates; the stored file is released) | none | `knowledge_artifact.set_kind`, `.set_tags`, `.set_outcome`, `.rename_tag`, `.delete_tag`, `.archive`, `.unarchive`, `.reextract`, `.delete` |
+| Index a file for search; search the files by meaning | `app/knowledge-base/import/embed-actions.ts` | `knowledge_artifact_chunk` (replaced each time) | `embedding`, `embedding_query` **not charged** | none |
+| Mine a file for entries; approve, edit, reject or reset each candidate; approve all | `/knowledge-base/import/[id]` · `app/knowledge-base/import/[id]/actions.ts` · `lib/knowledge-extraction.ts` | `knowledge_extraction_run`, `knowledge_extraction_candidate`; an approval adds a `knowledge_entry` | `knowledge_extract` **not charged** from the button | `knowledge_extraction.run`, `.promote`, `.dismiss`, `.reset`, `.bulk_promote` |
+| Find the company's federal awards and import them as past performance | `/knowledge-base/usaspending` · `app/knowledge-base/usaspending/actions.ts` | `knowledge_entry` | none | `knowledge.usaspending.search` (a read), `knowledge_artifact.usaspending_import` |
+| Ask the Brain a question (Ctrl or ⌘ K) | the command palette · `app/palette/actions.ts` `askBrainAction` · `lib/brain-answer.ts` | nothing (the answer is not kept) | `brain_answer` **charged**; 60 an hour a company; plan switch `aiAutoDraft` | `brain.answer` (with the first 200 characters of the question) |
+| Build, edit, approve or discard the company model; adopt its keywords for searches (company admin) | `/settings/company-model` · `app/settings/company-model/actions.ts` | `organization_model`, `organization_model_version`; keywords onto `organization` | `company_model` **charged**; 5 an hour a company | `organization.model.build`, `.edit`, `.approve`, `.discard`, `.keywords` |
+| Mark a suggested next action done, or dismiss it for 14 days (admin, Capture, or the pursuit's owner) | the opportunity page · `app/opportunities/[id]/next-action-actions.ts` | `opportunity_next_action` (never deleted) | none | `opportunity.next_action.done`, `.dismiss`; the rules write `.propose` |
+| Check drafting against won proposals (company admin) | `/settings/ai-engine` · `runGoldenEvalAction` · `lib/golden-eval.ts` | `ai_eval_run` (with the drafts) | `section_draft` and `draft_judge` **charged**, two a case, up to 5 cases, unused ones returned | `ai.eval.run` |
+| Rate one of those drafts 1 to 5 (any member) | `rateGoldenDraftAction` · `lib/eval-ratings.ts` | `ai_eval_rating` | none | `ai.eval.rate` |
+| Check that the Brain finds won text (company admin) | `runRetrievalEvalAction` · `lib/retrieval-eval.ts` | `retrieval_eval_run` | `embedding_query` **not charged** (up to 40 searches) | `ai.retrieval_eval.run` |
+| (Automatic) Every six hours: refresh next actions, prepare some ahead, file finished proposals, index what is not indexed, mine files never mined | schedule `brain-index` · `lib/brain-index-cron.ts` | the tables above | mining: `knowledge_extract` **charged**, 3 files a run; preparing ahead: `section_draft` **charged** (up to 6 drafts a company a night) and the capability-matrix questions and answers **charged** per batch | `opportunity.next_action.propose`, `.prepare`, `proposal.section.prepared_draft` |
+
+**For an engineer.**
+
+- **Who may.** Everything in the knowledge base, deleting included, is
+  open to any member. Only two back-fill buttons (quality scores;
+  classifying up to 50 files) and the whole company model call
+  `requireOrgAdmin`.
+- **Search is three different things.** The list's search box is a
+  plain text match on entries. The "search by meaning" on the import
+  page is vector-only over file chunks. The Brain (`lib/brain-retrieval.ts`
+  `searchBrain`) is the hybrid one that drafting, the palette and the
+  capability matrix use: vector nearness and Postgres full-text, fused
+  by reciprocal rank, then nudged up for won work, curated entries,
+  recent and well-scored material, and down for lost and old.
+- **Embeddings:** OpenAI `text-embedding-3-small`, 1,536 dimensions
+  (`lib/embeddings.ts`), 30-second limit. Without `OPENAI_API_KEY` a
+  stand-in is used and the Brain falls back to full-text only. No
+  embedding ever takes an AI request.
+- **Mining a file takes a request overnight and none from the button.**
+  The same function is used; the button has no plan check and no
+  limit either.
+- **An uploaded file is read but not indexed for search** until someone
+  presses Embed or the six-hourly job reaches it (10 files a run).
+- **The Brain's answer** is built from six search results, 700
+  characters each, and nothing else; the request is returned when
+  nothing is found or the call fails.
+- **Entries are made four ways and each does a different part of the
+  work**: by hand (scored, indexed, version 1 kept); from a candidate
+  (scored and indexed, no version); from USAspending (none of the
+  three, until the overnight job indexes it); by harvest (2.8).
+- **The USAspending import takes the award details from the browser**,
+  not from a fresh lookup, and has no limit on how many.
+- **"Used N times" counts only reusable text blocks placed in a
+  section**; drafts and Brain answers that cite an entry do not add to
+  it.
+- **The company model** is built from the profile, 40 entries, 20
+  decided pursuits, 200 questionnaire answers and 30 lessons. Only the
+  approved version is read, by Scout, drafting, the brief and the
+  capability matrix. Earlier versions are kept and no screen restores
+  one.
+- **Next actions** come from 21 fixed rules with no AI; three show per
+  pursuit. The overnight "prepare ahead" step does five kinds of work
+  in advance (outline, questionnaire, compliance map, drafts, health
+  scan), once a day per pursuit and kind, at most 6 drafts a company a
+  night, and writes drafts only into empty sections as tracked
+  insertions. A company can switch it off.
+- **The checks change nothing in the product.** No schedule runs one;
+  the only effect is that a "Judge" column appears once 10 ratings
+  agree with the judge. Every member can open the page and read the
+  re-drafted sections.
+- **What deletes:** an entry or a file, by any member; a file's chunks
+  on each re-index. Archive is the soft alternative. Candidates,
+  versions, next actions and check results are never deleted on their
+  own.
+
+**Not read for 2.10:** every browser component and page body; the
+prompts; `lib/knowledge-quality.ts`, `company-model-prompt.ts`,
+`palette-search.ts`, `lessons-read.ts`; the rule bodies of
+`lib/next-actions.ts`; the scoring bodies of the `*-eval-logic.ts`
+files.
+
+### 2.11 Notifications
+
+**In plain words.** Something happens (a review is assigned, a due
+date is near, a solicitation is amended), a rule the company's admin
+controls decides who should know and how, and the person gets a line
+in their inbox, an email, or both. Only the inbox and email really
+send. Slack and Teams can be named in a rule and deliver nothing.
+
+| What a person can do | Where | Stores | AI | Audit |
+|---|---|---|---|---|
+| Read their own inbox and the bell's count; mark one or all read (any member) | `/notifications` · `app/notifications/actions.ts` | `notification.read_at`; `notification_delivery.acked_at` | none | `notification.mark_read`, `notification.mark_all_read` |
+| List, create, edit, switch on or off, delete and test a rule (company admin) | `/notifications/rules`, `/new`, `/[id]` · `app/notifications/rules/actions.ts` | `notification_rule` (delete is a hard delete and takes the rule's delivery history) | none | `notification_rule.create`, `.update`, `.activate`, `.deactivate`, `.delete`, `.test_send` |
+| (Automatic) Send on an event | `lib/notification-dispatcher.ts` `dispatchTriggerEvent` | `notification_delivery` (one row per person and channel), `notification` | none | none |
+| (Automatic) Daily and weekly digests | schedule `notification-batches` (04:00 UTC; weekly on Sunday) · `lib/notification-cron.ts` | the same two tables | none | none |
+| (Automatic) Mark a missed response time and escalate | schedule `notification-sla` (every 15 minutes) | `notification_delivery`; an inbox line in `notification` for each escalation | none | none |
+
+**For an engineer.**
+
+- **A rule** names one of 26 events; a filter (every key must equal the
+  event's value, nothing more); who receives (named people, a role, a
+  formula such as "the proposal's owner", or the people mentioned);
+  the channels; immediate, daily or weekly; an optional response time
+  (up to 30 days) and who to escalate to.
+- **The 26 events** cover opportunities (due soon, advanced, won, lost,
+  no-bid, reviewed), proposals (created, advanced, submitted, a reply
+  received, a section assigned or overdue), reviews (requested,
+  assigned, completed, due soon, a mention), solicitations (a role
+  assigned, amended), the plan (a role assigned, a milestone due), a
+  contact follow-up, and membership (invited, disabled). Two can be
+  chosen and are never raised: `compliance_overdue` and
+  `audit_anomaly`.
+- **With no active rule for an event, nothing is sent.** Companies
+  that existed when each default rule was added by migration have it.
+  For a company made later, the code creates only five defaults on
+  first use (plan role, milestone, section overdue, amendment,
+  submission reply); the defaults for review requests, finished
+  reviews, review assignment, reviews due soon, mentions, opportunity
+  reviews, solicitation roles, section assignment and contact
+  follow-ups are not created for it, so such a company gets no
+  contact follow-up reminders until an admin writes the rule.
+- **Email** goes through Resend (`RESEND_API_KEY`, sender
+  `EMAIL_FROM`), one message a person, no retry. Without the key each
+  email delivery is recorded as "email not configured".
+- **Slack and Teams** are values in the channel list with no sender and
+  nowhere to store an address. The editor disables them; the server
+  still accepts them; such a delivery is recorded as "channel not yet
+  implemented".
+- **There are no personal settings**: no mute, no unsubscribe, no
+  dismiss or delete. The rules page says personal mute settings exist;
+  none was found.
+- **Nothing in the sender removes duplicates.** Two rules reaching one
+  person produce two inbox lines and two emails; a few of the event
+  sources avoid repeats on their own.
+- **A digest is a count.** The inbox line reads "<rule name> — N daily
+  (or weekly) updates" and the individual subjects are not carried
+  into it. The weekly email also lists the reader's open next
+  actions.
+- **Reading the inbox acknowledges only inbox deliveries.** An email
+  delivery is never acknowledged, so a rule with a response time and
+  the email channel is always marked missed. An escalation is itself an
+  ordinary delivery of the same rule, so an unread one is marked missed
+  and escalated again each time the response time passes.
+- **The inbox shows 11 kinds for the 26 events** (the rules produce
+  10 of them; "a partner answered" is written directly), so several read
+  oddly: a new proposal, a submission and a digest all appear as
+  "Review assigned"; an invitation appears as "Assigned to
+  solicitation"; a contact follow-up as "Opportunity review back".
+- **Three places write to the inbox without the rules**: key-date
+  reminders, solicitation Q&A notices, and "a partner answered". They
+  send no email.
+- **Inbox lines and delivery rows are never pruned.** They go with
+  the company, and also with the person (inbox lines), the proposal
+  (inbox lines) or the rule (delivery rows) they belong to.
+
+**Not read for 2.11:** the inbox and rule-editor components; the
+payload each event source sends; most of `lib/email.ts` (the other
+emails).
+
+### 2.12 Operations: the home page, getting started, search, help and the audit log
+
+**In plain words.** The screen a person lands on and the tools around
+the work: the Command Center with its counts, the first-run setup, the
+search box that opens with Ctrl or ⌘ K, the built-in manuals, and the
+company's record of who did what.
+
+| What a person can do | Where | Stores | AI | Audit |
+|---|---|---|---|---|
+| See the Command Center (any member), with an Expired tile since PR #553 (2.0) | `/` · `app/page.tsx` · `lib/org-snapshot.ts` | nothing | none | none |
+| Getting started: pull the SAM.gov registration, have a setup proposed, save it and run Scout once (company admin) | `/` · `app/getting-started-actions.ts` · `lib/onboarding.ts`; calls SAM.gov | `organization`; the Scout profile; one `knowledge_entry` | `onboarding_assist` **charged**; the Scout run charges `opportunity_triage`, one a find | `settings.samgov_sync`, `onboarding.assist.generate`, `onboarding.apply`, `scout.run` |
+| Find a page or a record with Ctrl or ⌘ K (any member) | the palette · `app/palette/actions.ts` `paletteSearchAction` · `lib/palette-search.ts` | nothing | none (asking the Brain is in 2.10) | none |
+| Read the user guide and the FAQ (anyone signed in); the admin guide (company admin) | `/help/user`, `/help/faq`, `/help/admin` | nothing | none | none |
+| Browse and filter the audit log (company admin) | `/audit-log` · `app/audit-log/actions.ts` | nothing | none | none |
+| Export the audit log as CSV (company admin; plan switch `bulkExport`) | `exportAuditLogCsvAction` | nothing | none | none |
+| Set how long the audit log is kept, 90 to 3,650 days (company admin) | `/settings` · `setAuditRetentionDaysAction` | `organization.audit_retention_days` (365 to start) | none | `settings.audit_retention.update` |
+| See why there is no workspace (anyone signed in); create one (platform staff only) | `/onboarding` · `app/admin/workspace-actions.ts` | `organization`, `membership` | none | `org.create` |
+| (Automatic) Delete audit entries past the company's period | schedule `prune-audit-logs` (03:30 UTC) · `lib/audit-log.ts` | `audit_log` (a hard delete); the AI call ledger too, for every company after one platform-wide period (`AI_CALL_LOG_RETENTION_DAYS`, 90 days to start), not the company's | none | none |
+
+**For an engineer.**
+
+- **The Command Center's numbers**, all for the whole company:
+  - active opportunities: every opportunity whose stage is not closed;
+  - active proposals: those in draft, a colour-team stage, white gloves
+    or submitted;
+  - in review: review rounds in progress;
+  - next deadline: the nearest future response date of an opportunity
+    not won, lost or no-bid;
+  - the stage grid (count, value, soonest due, past due per stage),
+    the recompete list, the win-probability movers of the last 7 days,
+    up to 8 next actions, the 5 most recent proposals.
+- **Who sees what on it.** Every member, viewers included, sees every
+  number. Three panels are narrower: Getting started and the company
+  model nudge (company admin), and Lessons waiting (admin or Capture).
+  No plan switch changes the page.
+- **Getting started counts as complete** when the company has a UEI, a
+  NAICS code, at least one Scout keyword and at least one capability
+  entry.
+- **The menu** (`lib/nav-workspaces.ts`) is decided by three facts
+  only: platform staff, company admin, has a workspace. No plan hides
+  an item, and the six roles below admin all see the same menu. Each
+  page enforces its own gate. There are three workspaces to switch
+  between (work; company, for admins; platform, for staff).
+- **The palette's record search** is a plain text match over
+  opportunities, proposals, solicitations, firms and knowledge
+  entries, four of each, each scoped to the company.
+- **Help** renders `docs/USER_MANUAL.md`, `docs/FAQ.md` and
+  `docs/ADMIN_MANUAL.md` from the deployed files. Its "View on GitHub"
+  link points at a repository named `SYSUSA-INC/FORGE`.
+- **What an audit entry holds** (`audit_log`): the company, who (the id
+  and a copy of the email), the action, the kind and id of the thing,
+  free details, the IP address and the browser. A read is the same row
+  with `category: read`. A refusal is the action `auth_denied` with
+  the reason `not_member`, `not_org_admin` or `not_superadmin`.
+- **Writing an audit entry never fails the action**: if the insert
+  fails, the entry is lost and the action still succeeds. A refusal of
+  someone who belongs to no company writes nothing.
+- **Reading the audit log, and exporting it (up to 50,000 rows with IP
+  addresses), is not itself recorded.**
+- **Shortening the retention period deletes the older entries** on the
+  next 03:30 run. The change of period is audited.
+- **Uploads are not a screen**: `app/uploads/actions.ts` is the server
+  half of every upload (1.6), audited as `file_upload.intent`,
+  `.reject`, `.verified`, `.cancel`.
+
+**Not read for 2.12:** the shell and palette components; the stage
+grid, movers and recompete panels beyond their first lines;
+`lib/recompete-radar.ts`, `pwin-nightly.ts`, `palette.ts`,
+`onboarding-logic.ts` (one function read); `src/middleware.ts` here.
+
+### 2.13 Administration by a company's own admin
+
+**In plain words.** What a company's admin controls: who belongs and
+in what role, the company profile, the writing style the AI follows,
+the AI budget, the SAM.gov key, the bid-alert address, and the tokens
+other systems use to read the company's data.
+
+| What a person can do | Where | Stores | AI | Audit |
+|---|---|---|---|---|
+| Invite a person; make a link to hand over; resend; revoke (company admin) | `/users` · `app/users/actions.ts` | `allowlist` (the invitation; revoke is a flag), `verification_token` | none | `user.invite`, `user.invite_link`, `user.resend_invite`, `user.invite_revoke`, `user.invite_denied`, `user.invite_held_cross_domain` |
+| Change a member's role; disable or enable; remove (company admin) | `changeMemberRoleAction`, `setMemberStatusAction`, `removeMemberAction` | `membership` (remove is a hard delete of the membership; the account stays) | none | `user.role_change`, `user.disable`, `user.enable`, `user.remove` |
+| See each member's sign-in methods; reset a member's second step, with a reason (company admin) | `/users/security` · `app/users/security/actions.ts` · `lib/company-security.ts` | the member's `user_mfa_factor` and `user_recovery_code` rows (hard-deleted); every session of theirs ended | none | `user.mfa.reset` (the reason is in the entry) |
+| Edit the company profile; pull it from SAM.gov (company admin) | `/settings` · `app/settings/actions.ts` | `organization` | none | `settings.update`, `settings.samgov_sync` |
+| Set review reminders (company admin) | `setReviewReminderCadenceAction` | `organization` | none | `settings.review_reminders.update` |
+| Set the house style and a style per volume (company admin) | `app/settings/voice-actions.ts` · `lib/voice.ts` | `organization.house_style`, `house_style_by_volume` | none | `voice.house_style.update`, `voice.volume_style.update` |
+| Build your own writing profile; add or remove a sample; switch it on or off (any member, their own) | the same file | `author_voice_profile`, `author_voice_sample` (a sample is hard-deleted) | none: it is measured, not generated | `voice.profile.rebuild`, `voice.sample.add`, `.remove`, `voice.settings.update` |
+| Choose a model class per AI feature; set a lower AI budget; switch prepare-ahead; set web research (company admin) | `/settings/ai-engine` · `app/settings/ai-engine/actions.ts` · `lib/ai-engine-control.ts` | `tenant_subscription.custom_overrides` | none | `ai_engine.routing.update`, `.budget.update`, `.prepare_ahead.update`, `.research.update` |
+| Save, test or remove the company's own SAM.gov key (company admin) | `/settings/integrations` · `samgov-key-actions.ts` · `lib/samgov-key.ts` | `organization_samgov_key` (encrypted; remove is a hard delete) | none | `settings.samgov_key.set`, `.test_failed`, `.remove`; the system writes `.accepted`, `.rejected` |
+| Create the company's bid-alert email address (company admin) | `inbound-actions.ts` · `lib/inbound-email.ts` | `inbound_address` | none | `inbound_address.create` |
+| Create or revoke an API token (company admin; plan switch `apiAccess`) | `/settings/api` · `lib/api-tokens.ts` | `api_token` (revoke is a flag) | none | `api_token.create`, `api_token.revoke` |
+| (Another system) Read opportunities, proposals and section text with a token | `GET /api/v1/…` · `lib/api-v1.ts` | nothing | none | `api.v1.read` (a read, on each success) |
+
+**For an engineer.**
+
+- **Roles.** Seven: `admin`, `capture`, `proposal`, `author`,
+  `reviewer`, `pricing`, `viewer`. In the code `admin` passes
+  `requireOrgAdmin`, and `capture` may also confirm lessons and decide
+  next actions. No check anywhere names the other five, so they behave
+  alike, and a viewer is not read-only. Platform staff pass every
+  company-admin check.
+- **No last-admin guard on the company's own screen.** An admin cannot
+  act on themselves, which keeps one admin in place; the removal code
+  reads the count of admins and ignores it. Platform staff acting in a
+  company can remove its last admin here; their own screen (2.15)
+  refuses that. There is no owner role and no transfer by the company.
+- **Invitations.** An address may be invited directly only if its
+  domain is one of the company's own or one approved for it; any other
+  is held, sends nothing, and waits for platform staff (2.15). The
+  emailed link lasts 7 days. The invitation row itself never expires:
+  signing in with that address later (password, Google or Microsoft)
+  joins every company holding an approved, unrevoked invitation for
+  it, with no link and no time limit (`lib/invite-accept.ts`
+  `attachPendingInvitesByEmail`).
+- **Seats** are checked when inviting, against active members only;
+  resending, the hand-over link and both ways of accepting do not
+  check again.
+- **Security is not set per company.** The second sign-in step, the
+  session lengths and the lock after wrong codes are fixed for the
+  whole installation (1.5). The only per-company controls are the
+  ITAR flag and the domain lists, and no company admin screen edits
+  those.
+- **AI.** A company cannot choose a provider, name a model or bring
+  its own AI key. It can pick a class (fast, standard, strong) per
+  feature and lower its own monthly budget below the plan's.
+- **The Integrations tab** offers two things to configure: the SAM.gov
+  key and the bid-alert address. The rest is a status list read from
+  the installation's settings, the same for every company and visible
+  to every member. There is no Slack, Teams, CRM or single-sign-on
+  connection.
+- **The SAM.gov key** is tested against SAM.gov before saving (10
+  tests an hour a person, 5 a company) and stored with AES-256-GCM
+  under `FORGE_SECRET_KEYS`, bound to the company so a copied row does
+  not decrypt. An unreadable key falls back silently to the shared
+  key; a key SAM.gov rejects does not.
+- **API tokens** belong to the company, not a person: no scopes, read
+  only, up to 20, lifetime 30, 90 or 365 days or never. Only a SHA-256
+  hash is stored. 120 requests a minute a token; that limiter lets
+  requests through if its own store fails. The API serves lists and
+  single records of opportunities and proposals, and a section's text.
+  The API description at `/api/v1/openapi.json` is public.
+- **Settings pages are readable by every member** (profile, AI caps and
+  usage, service status); only saving is admin.
+
+**Not read for 2.13:** every browser component; the four thin
+`/api/v1` route files beyond their export lines; `lib/research-store.ts`,
+`ai-routing.ts`, `voice-logic.ts`, `secret-box.ts` past its first 60
+lines, `inbound-email.ts` in part; whether disabling a member ends
+their session at once was not traced.
+
+### 2.14 Billing, plans and limits
+
+**In plain words.** What a company's plan allows, how it pays, and
+what happens when it stops paying. Plans are rows in the database that
+platform staff edit; payment goes through Stripe; each limit is checked
+at the moment someone tries to use it.
+
+| What a person can do | Where | Stores | AI | Audit |
+|---|---|---|---|---|
+| See the plan, its status, prices, add-ons and search balance (any member) | `/settings/billing` | nothing | none | none |
+| Choose or change a plan (company admin) | `app/settings/billing/actions.ts` `createCheckoutSessionAction` → Stripe Checkout | on Stripe's confirmation: `tenant_subscription` | none | `subscription.checkout_started`, then `subscription.checkout_completed` |
+| Open Stripe's billing portal (company admin) | `createPortalSessionAction` | nothing | none | `subscription.portal_opened` |
+| Buy an add-on; change its quantity; remove it (company admin) | `createAddonCheckoutSessionAction`, `changeAddonQuantityAction`, `removeAddonAction` | `tenant_addon` | none | `subscription.addon_checkout_started` or `subscription.addon_added_to_plan`; `tenant.addon.quantity_change`; `tenant.addon.removed` or `tenant.addon.cancel_requested`; from Stripe `tenant.addon.purchased`, `.cancelled`, `.reactivated` |
+| Buy a pack of web searches (company admin) | `createSearchPackCheckoutAction` | on payment: `tenant_search_credit`, `search_credit_entry` | none | `billing.search_pack.checkout_start`, `.credited`, `.refunded` |
+| Read the public price list (anyone) | `/pricing` | nothing | none | none |
+| Ask for a trial (anyone) | `/request-trial` · `POST /api/trial-request` | `trial_request` | none | none |
+| (Stripe) Report a payment, a change, a failure or a refund | `POST /api/webhooks/stripe` | `payment_event` (every event, whole); `tenant_subscription`; `tenant_addon`; search credits | none | `subscription.updated`, `subscription.cancelled`, `subscription.payment_failed` |
+
+**For an engineer.**
+
+- **Who may.** Every buying action calls `requireAuth`,
+  `requireCurrentOrg` and `requireOrgAdmin` (the `admin` role, or
+  platform staff). The billing page itself needs only membership.
+- **Plans** live in `subscription_tier`, seeded by migrations and edited
+  by platform staff (2.15); no code creates or removes one. The seeds:
+  Bronze $99 a month, Silver $249, Gold $499, Platinum $999, Custom $0.
+  Live values may differ from the seeds.
+- **A new company starts on Platinum, status active**, on every road
+  in: self-registration, first OAuth sign-in, a workspace made by
+  platform staff, an approved trial request
+  (`lib/tenant-subscription.ts` `DEFAULT_TIER_SLUG`). An approved
+  trial request is then set to status "trial" for 14 days
+  (`lib/trial-requests.ts` calls `startTenantTrial`). If the Platinum
+  plan is retired, the first active plan by sort order is used
+  instead (`resolveDefaultTier`). The seeded Platinum has no limit on
+  requests, seats, storage or proposals.
+- **How a company's allowance is worked out**
+  (`lib/subscription-gates.ts` `getCurrentTier`), on every gated call:
+  the plan's switches and limits; then the company's own overrides;
+  then live add-ons; then, if a trial has ended, the three AI switches
+  forced off; then the company's own lower AI budget. No subscription
+  row means every gate refuses.
+- **The seven plan switches and where each is enforced**
+  (`ensureFeature`; none is defined and unused):
+
+  | Switch | Enforced at |
+  |---|---|
+  | `aiAutoDraft` | 32 call sites: in effect "any AI feature" (drafting, chat, transcription, scans, Scout, the Brain, the company model, analysis, reviews, partners, graphics, correspondence, onboarding) and buying a search pack |
+  | `winnerAnalysis` | the winner comparison and the protest view (2.8) |
+  | `complianceMatrix` | only the AI steps of the matrix (auto-map, pre-flight); the matrix screen itself is not gated |
+  | `bulkExport` | one place: the audit-log CSV (2.12) |
+  | `apiAccess` | making an API token and every API request (2.13) |
+  | `customTemplates` | authoring a template; using an existing one is not gated |
+  | `advancedReporting` | `/reports` (2.8) |
+
+- **The six limits** (0 means unlimited, except web searches where 0
+  means none). Monthly counts are rows in `tenant_usage_counter` for
+  the UTC calendar month; a new month is a new row and no job resets
+  anything.
+
+  | Limit | Counted by | Enforced at | At the limit |
+  |---|---|---|---|
+  | `aiRequestsPerMonth` | one per charged feature call (2.0) | each charged call site | the call is refused; a refused attempt still adds to the count |
+  | `aiTokensPerMonth` | real tokens after each call | the AI gateway only | the next call is refused; the one that crossed it finishes |
+  | `proposalsPerMonth` | one per proposal created | `app/proposals/actions.ts` | creating is refused |
+  | `webSearchesPerMonth` | reserved before a research run (5 a run at most) | `lib/research-job.ts` | the paid pack balance is drawn; when both are empty, no search |
+  | `seatsIncluded` | a live count of active members | inviting (2.13, 2.15) | the invitation is refused; pending invitations are not counted |
+  | `storageGb` | a live sum of stored file sizes | every upload, inbound mail and amendment fetch | the file is refused |
+
+- **A company's status restricts nothing, except an ended trial.**
+  "Past due", "canceled" and "paused" are written by the Stripe webhook
+  and read by no gate. After a failed payment the admins get one email
+  and an audit entry. After a cancellation the status changes and the
+  company keeps its plan's switches and limits. The failed-payment
+  email says access "will revert to your previous tier"; no code does
+  that.
+- **Trials.** 14 days. No job ends one: expiry is worked out on each
+  read. An ended trial pauses AI (the three AI switches, both AI
+  limits, web searches); editing, creating proposals, inviting,
+  uploading, exporting and the API carry on, and nothing is deleted. A
+  trial with no end date, which is what Stripe's own "trialing" status
+  produces here, never ends.
+- **A plan change made in Stripe's portal applies at once.** What is
+  already over a lower limit is left alone.
+- **Add-ons** (`tier_addon`, `tenant_addon`): more AI tokens, seats or
+  storage, or one plan switch. The catalogue is made by platform staff
+  and none is seeded; the price charged is the Stripe price's. An
+  add-on never lifts an unlimited limit. Retiring a catalogue entry
+  stops every company's grant of it counting while Stripe goes on
+  billing.
+- **Search packs**: one is seeded, 500 web searches for $25, a one-time
+  card payment; credited once per paid Checkout, never expiring,
+  refunded in proportion. No screen manages the pack catalogue.
+- **Two kinds of promo code that do not meet.** Stripe's own codes work
+  at Checkout. The platform's `promotion_code` table can be managed by
+  staff (2.15), and nothing validates or redeems its codes.
+- **Per-company overrides of switches and limits are honoured and have
+  no writer**: only a direct database edit sets them.
+- **The Stripe webhook** checks Stripe's signature, files each event
+  once in `payment_event` (if writing that row fails, the event is
+  handled anyway), and always answers 200 after that; a
+  handler error is recorded on the row. No screen reads or replays
+  those rows. A Stripe status of "incomplete" is stored as active.
+- **A second plan checkout is not refused**: it makes a second Stripe
+  subscription and the stored id is overwritten.
+- **Stripe settings:** `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`; the
+  price ids are in the plan and add-on rows. Calls have a 10-second
+  limit and two retries.
+- **No billing event deletes a company's data.**
+
+**Not read for 2.14:** the billing and pricing page components; the
+admin forms for plans, add-ons, promo codes and trials; migrations
+0056, 0105 to 0108 and 0174; each of the 32 AI call sites was found by
+search, not opened.
+
+### 2.15 Platform staff
+
+**In plain words.** The screens only the platform's own staff see:
+every company and every account, plans and trials, the health of the
+background work, the database, and the shared data all companies read.
+Staff can look inside a company read-only for an hour. Staff can also
+delete a company outright.
+
+**One gate.** Every page and action here calls `requireSuperadmin`
+(`lib/auth-helpers.ts`): a signed-in account with the second step
+passed and the staff flag set. A refusal is audited as `auth_denied`.
+There are no grades of staff: any staff account can do all of it.
+
+| What staff can do | Where | Stores | Audit (and whose log) |
+|---|---|---|---|
+| Create a company with an invited admin; disable or restore it | `/admin` · `app/admin/actions.ts` | `organization`, `tenant_subscription`, `allowlist` | `org.create`, `org.disable`, `org.restore` (the company's) |
+| Resend the invitation of a company's first admin | `app/admin/actions.ts` `resendOrgAdminInviteAction` (sends an email) | `verification_token`, `allowlist` | `user.resend_invite` |
+| **Delete a company** | `deleteOrganizationAction` | the `organization` row and everything that cascades from it | `org.delete` (the staff member's own company's log) |
+| Make or unmake staff; disable an account; force a password reset; reset a second step (with a reason); delete an account; purge unverified accounts | `app/admin/actions.ts` · `lib/account-hygiene.ts` | `user`; for a delete, also any company where the person was the only member | `user.set_superadmin`, `user.set_disabled`, `user.force_password_reset`, `user.mfa.reset`, `user.delete`, `user.purge_unverified` (the staff member's own company; `user.delete` also in each company the person stays a member of) |
+| Sign everyone out, with a reason | `endAllSessionsAction` | `platform_setting` `auth.session_epoch` | `auth.sessions.end_all` (staff's own) |
+| Look at one company: summary, users, activity | `/admin/orgs/[id]`, `/users`, `/activity` | nothing | `tenant.view_summary`, `tenant.view_users`, `tenant.view_activity` (reads, the company's) |
+| Change a company's plan; start, extend or convert a trial; grant or revoke an add-on; correct its search balance | `app/admin/orgs/[id]/actions.ts`, `addon-actions.ts` | `tenant_subscription`, `tenant_addon`, search credits | `tenant.tier_change`, `tenant.trial_start`, `.trial_extend`, `.trial_convert`, `tenant.addon.grant`, `.revoke`, `admin.search_credit.adjust` (the company's) |
+| Issue an enterprise invoice (purchase order, bank transfer) | `enterprise-invoice-actions.ts` → Stripe | the Stripe ids on `tenant_subscription` | `subscription.enterprise_invoice_issued` (the company's) |
+| Manage a company's people: invite in any role, change a role, disable, remove, approve or deny an invitation from another domain | `app/admin/orgs/[id]/users/actions.ts` | `allowlist`, `membership` | `user.invite`, `user.role_change`, `user.disable`, `user.enable`, `user.remove`, `user.invite_revoke`, `user.invite_resend`, `user.invite_link`, `user.invite_cross_domain_approve`, `_deny` (the company's) |
+| Set a company's domains and ITAR flag; name its primary admin; revoke its API tokens; remove its SAM.gov key (with a reason) | the same folder; `/admin/samgov-keys` | `organization`, `api_token`, `organization_samgov_key` | `tenant.email_domains_change`, `tenant.itar_restricted_on`, `_off`, `tenant.transfer_ownership`, `api_token.revoke`, `.revoke_all`, `settings.samgov_key.remove` (the company's) |
+| Enter a company read-only for an hour, with a reason | `impersonation-actions.ts` · `lib/impersonation.ts` | `superadmin_impersonation_session` | `superadmin.assume_start`, `superadmin.assume_end` (the company's) |
+| Download a company's summary | `GET /api/admin/orgs/[id]/export` | nothing | `tenant.data_export` (a read, the company's) |
+| Run the separation probe on a company | `isolation-check-actions.ts` | `isolation_check_result` | `superadmin.isolation_check_passed`, `_failed` (the company's) |
+| Edit a plan; manage the add-on catalogue and promo codes | `/admin/tiers`, `/admin/promo-codes` | `subscription_tier`, `tier_addon`, `promotion_code` | `subscription_tier.update`, `tier_addon.create`, `.update`, `promo_code.create`, `.update` (staff's own) |
+| Approve or decline a trial request | `/admin/trial-requests` · `lib/trial-requests.ts` | `trial_request`; approval makes the company, its admin invitation and a 14-day trial | `trial_request.approve` (the new company's), `trial_request.decline` (staff's own) |
+| Triage companies' requests for new sources | `/admin/source-requests` | `opportunity_source_request` | `source_request.update_status` (the company's) |
+| Run queued jobs now; test file storage | `/admin/jobs` | `background_job` | `admin.jobs.run_now`, `admin.storage.probe`, `admin.storage.self_test` (staff's own) |
+| Acknowledge, resolve and annotate production errors | `/admin/errors` | `production_error` | `production_error.acknowledge`, `.resolve`, `.unresolve`, `.notes.update` (staff's own) |
+| **Apply pending database changes to the live database**; relabel the environment | `/admin/migrations` | the schema; the migration ledger | `platform.migrations.run`, `.failed`, `platform.env_marker.relabel` (staff's own) |
+| See AI use and estimated cost per company | `/admin/usage` | nothing | none |
+| Switch the SAM.gov notice copy on or off; load it now; spot-check it | `/admin/sam-notices` | `platform_setting`, `sam_notice` | `admin.sam_notice.switch`, `.run_now`, `.spot_check` (staff's own) |
+| Re-encrypt every company's SAM.gov key | `/admin/samgov-keys` | `organization_samgov_key` | `admin.samgov_keys.reencrypt` (staff's own) |
+| Fill the certified-firm registry from SAM.gov or a pasted CSV; set its retention | `/admin/sba-8a` | `cert_firm`, `cert_import_run`, `platform_setting` | none |
+| Build the set of marked-up public RFPs and measure reading accuracy against it | `/admin/gold-set` · `lib/gold-set.ts`, `extraction-eval.ts` | `extraction_gold_doc`, `extraction_gold_item`, `extraction_eval_run` | `gold_set.doc.create`, `.append_text`, `.approve`, `.reopen`, `.delete`, `gold_set.item.add`, `.edit`, `.decide`, `gold_set.ai_draft`, `.ai_draft_reset`, `gold_set.eval.start`, `.finish` (staff's own) |
+| Read and export every company's audit log | `/platform/audit-log` | nothing | none |
+
+**For an engineer.**
+
+- **There is no separate staff audit log.** Every entry is a row of
+  `audit_log`, which must belong to a company. Staff actions on one
+  company go into that company's log, where its admins can read them.
+  Platform-wide actions go into the log of the staff member's own
+  company, under that company's retention. **A staff account that
+  belongs to no company leaves no database record** for those; some
+  write a server log line instead, and some (deleting a company among
+  them) write nothing.
+- **Deleting a company** is one statement,
+  `db.delete(organizations)` (`app/admin/actions.ts:375`), behind one
+  browser prompt. The only refusal is when the staff member belongs to
+  that company. No reason is asked, there is no delay, no second
+  person, and no export is taken first.
+  - *Goes:* 89 of the 122 tables reference the company with
+    delete-cascade, so its opportunities, proposals, knowledge base,
+    members, plan and **its whole audit log** go with it.
+  - *Stays:* the people's accounts (with no company); the files in
+    object storage (no storage call is made and the rows that pointed
+    at them are gone); the Stripe customer and subscription (no Stripe
+    call is made, so billing continues); `payment_event` rows, with
+    the company blanked.
+  - *The record:* one `org.delete` entry with the name, in the staff
+    member's own company's log; none if they have no company.
+  - *The reversible alternative* is disable: members lose the
+    workspace and the data stays.
+  - Two other roads delete a company: deleting an account whose
+    owner was its only member (the box for this is ticked to start
+    with), and the purge of accounts unverified for N days (1 to 365,
+    7 to start, 500 at a time). Both refuse staff accounts. Deleting
+    an account is also refused for oneself and for the only active
+    admin of a company that has other active members
+    (`lib/account-hygiene-logic.ts`).
+- **Entering a company** takes a reason (8 to 500 characters), makes a
+  one-hour session row and sets a cookie. Staff then see what the
+  company sees, as themselves. Every request that would change
+  something is refused by `src/middleware.ts` while the cookie is
+  present, except the request to leave. GET requests are not blocked.
+  A session that times out writes no end entry, and reads made inside
+  it carry no mark of it: a constant for that mark exists and nothing
+  uses it.
+- **The export** is one JSON download for staff only, stored nowhere:
+  the company profile, and lists of members, opportunities, proposals,
+  knowledge files and notification rules, by their headline fields. It
+  holds no proposal text, no solicitation, no knowledge content, no
+  contacts, no billing and no audit log. It is a list of what existed,
+  not a copy that could be restored. A company cannot export its own
+  data by this road.
+- **The enterprise invoice** reuses the company's Stripe customer
+  (creating one only if there is none) and creates a
+  send-invoice subscription (bank transfer, a required PO number, 30
+  days to pay unless set, 120 at most). The plan and status change
+  only when Stripe reports it. An existing Stripe subscription is not
+  checked, so a second can be made.
+- **Editing a plan changes every company on it at once**; it does not
+  write to Stripe. A plan with companies on it cannot be retired.
+- **Staff inviting into a company** skip the other-domain approval and
+  keep the seat limit and the ITAR tick. Removing a member refuses the
+  only active admin; changing that person's role or disabling them
+  does not.
+- **Outside services.** Filling the registry: SAM.gov with the
+  platform's key, 10 records a page, 1 to 50 pages a click. The notice
+  copy: a public file from SAM.gov's data extracts, up to 1 GB a load,
+  no key. The spot-check: up to 13 live SAM.gov requests, 3 runs a
+  day. The gold set: SAM.gov notices and up to 15 attachments of 25 MB.
+- **The gold set's AI** (`gold_annotate`, and the two reading
+  features) takes no AI request and counts its tokens against the
+  staff member's own company. The accuracy targets shown (98% of
+  requirements, 100% of limits) are text; nothing checks them.
+- **The cost on `/admin/usage`** is tokens times one figure
+  (`AI_COST_PER_MTOK`, $9 a million unless set), as in 5.4.
+- **Jobs** can be run now, five at a time; there is no button to
+  retry, cancel or purge one job.
+
+**Not read for 2.15:** the browser components (the main one,
+`AdminClient.tsx`, is 1,387 lines; about 80 were read); most page
+bodies beyond their gate; `lib/invite-approval.ts`, `migration-runner.ts`,
+`env-marker.ts`, `storage-diagnostics.ts`, `sam-notice-load.ts`; the
+cascade of each table was counted by script, not read table by table.
+
+### 2.16 Sign-in and a person's own security
+
+**In plain words.** How a person gets an account, proves who they are
+and looks after their own sign-in. Section 1.5 has the mechanics; this
+lists the functions, their limits and what each leaves in the audit
+log.
+
+| What a person can do | Where | Stores | Limits | Audit |
+|---|---|---|---|---|
+| Sign in with a password | `/sign-in` · `src/auth.ts` `authorize` | nothing of its own | 10 tries per address and 60 per IP address in 15 minutes | none |
+| Sign in with Google or Microsoft | the same page · `lib/oauth-policy.ts` | `user`, `account` on first use | none | none |
+| Pass the second step: a 6-digit code, a recovery code or a passkey | `/sign-in/verify` · `app/(auth)/sign-in/verify/actions.ts` | `user_mfa_factor`, `user_recovery_code.used_at` | 5 wrong in 15 minutes | `auth.mfa.verified` (with the method) |
+| Be emailed a recovery link, and use it | the same file · `lib/mfa-recovery.ts` | a hash of the link on `user` | 3 a day; good for 15 minutes | `auth.mfa.recovery_link_sent`, then `auth.mfa.verified` |
+| Register, where registering is open, or accept an invitation | `/sign-up` · `POST /api/register` | `user`; for self-service also `organization`, `membership`, the plan | 5 an hour per IP address | none |
+| Verify the email address; ask for the email again | `/verify-email` · `POST /api/resend-verification` | `user.email_verified` | resend: 10 an hour per IP address, 3 per address | none |
+| Ask for a password reset; set the new password | `/forgot-password`, `/reset-password` and their two API routes | `user.password_hash`; every session ended | request: 5 an hour per IP address; setting it: none | none |
+| Add an authenticator app or a passkey | `/settings/security`, `/sign-in/enrol` · `app/settings/security/actions.ts` | `user_mfa_factor`; 10 recovery codes with the first | 3 methods a person | `user.mfa.enrol` |
+| Remove a method; make new recovery codes (needs a current code) | the same file | hard-deletes the factor; replaces the codes | the 5-wrong limit | `user.mfa.remove`, `user.mfa.recovery_regenerate` |
+| Change the email address (needs a current code), confirm from the new address, or cancel | the same file · `/confirm-email` · `lib/email-change-store.ts` | `user.pending_email`, then `user.email`; every session ended | the link is good for 24 hours | `user.email.change_requested`, `.change_cancelled`, `user.email.change` |
+| Sign out | the user menu | nothing (this browser's cookie only) | none | none |
+
+**For an engineer.**
+
+- **Not in the code:** changing a password while signed in (the only
+  road is the reset link); a list of one's sessions or a way to end
+  one; "sign out everywhere" for a person; a switcher between
+  companies; a check of passwords against known breaches; a CAPTCHA
+  (registration uses a hidden field and a timing check); deleting
+  one's own account.
+- **Password rules:** at least 10 characters with an upper-case
+  letter, a lower-case letter and a digit; stored with bcrypt, 12
+  rounds. There is no lockout of the account, only the limits above.
+- **Google and Microsoft** (`lib/oauth-policy.ts`, read in full), in
+  order:
+  1. A Microsoft sign-in is refused unless its directory is on the
+     allow-list (`AUTH_MICROSOFT_ENTRA_ID_TENANTS`, or the one named in
+     the issuer setting). With neither set, every Microsoft sign-in is
+     refused.
+  2. A provider account already attached to a person signs in, unless
+     the person is disabled.
+  3. The provider must have verified the email. Google has to say so;
+     Microsoft is always treated as verified.
+  4. Where an account with that email already exists, the provider
+     account is attached to it only if an invitation is waiting for
+     that address; otherwise the person is told to use their password.
+  5. Where no account exists, one is created only with a waiting
+     invitation or when registration is open.
+  There is no domain rule for Google, and no screen to attach or
+  detach a provider later. The waiting invitation can be from any
+  company.
+- **Registration modes** (`SIGNUP_MODE`): `invite_only` unless set;
+  `open`; `disabled`. In open mode a self-registered person gets a new
+  company on the default plan (2.14), unless their domain belongs to a
+  company already, in which case the answer names that company.
+- **Links** are 32 random bytes, stored only as a hash, single-use,
+  one live per purpose: verify 24 hours, reset 1 hour, invitation 7
+  days, email change 24 hours. `/verify-email` and `/confirm-email`
+  act on a plain page load.
+- **Two addresses meant for people without a session are missing from
+  the public list** in `src/auth.config.ts`: `/api/resend-verification`
+  and `/confirm-email`. As written, a signed-out request to either is
+  not let through. This was read, not run.
+- **The actions that add a method accept a session that still owes
+  its second step.** `requireAuthOrPending` passes any session that is
+  not yet complete, and confirming a new method then marks the second
+  step passed. Nothing in those actions checks that the person has no
+  method yet; what stands between is the redirect of such a session
+  away from the enrolment page. This was read, not run.
+- **One counter of wrong codes** serves sign-in, the passkey, the
+  recovery link and every code prompt in Settings, so five wrong codes
+  in one place lock the others for 15 minutes.
+- **A passkey-only person** has no "current code" to give, so removing
+  a method, making new codes or changing email each spends a recovery
+  code.
+- **A preview installation** with `MFA_PREVIEW_BYPASS_CODE` set
+  accepts that code as the second step for any account.
+- **Sessions** end within about a minute of a reset, an email change,
+  a second-step reset or a disable (the token is checked against the
+  database every 60 seconds). Idle 8 hours, 24 hours at most.
+- **Which limits fail which way** if their counter store is down:
+  sign-in, codes and resend refuse; registration and the reset request
+  let through.
+- **What is not audited:** a password or provider sign-in, right or
+  wrong; a refused provider sign-in; sign-out; registration;
+  verification; a reset request or a reset; a wrong code or a lock.
+  Entries made before a person has passed the second step go to their
+  first company; a person with no company leaves only a server log
+  line.
+- **Housekeeping that does not run:** the limit counters are never
+  swept, and the function that purges expired links has no caller.
+- **Outside services:** Resend for every email here; Google and
+  Microsoft; a DNS lookup (3 seconds, let through on doubt) to see
+  whether a new address's domain takes mail.
+
+**Not read for 2.16:** the browser forms; the email templates;
+`lib/safe-redirect.ts` past its first 40 lines; no test was run.
+
+---
+
 ## 3. Data
 
 **In plain words.** Everything is in one database of 122 tables. The
@@ -951,7 +1696,7 @@ and `organization` itself).
 | `solicitation_qa` | yes | Government questions and answers, and which requirements they touch |
 | `solicitation_assignment` | yes | Who holds which role on a solicitation |
 | `solicitation_review` | yes | The AI review of a solicitation (one per solicitation) |
-| `solicitation_capability_matrix` | yes | An older matrix: each requirement against the company's evidence, with a win-probability range (see "Found while reading parts 1 and 2") |
+| `solicitation_capability_matrix` | yes | An older matrix: each requirement against the company's evidence, with a win-probability range (see 8.9, item 15) |
 | `solicitation_question_set` | yes | AI-drafted clarification questions for the contracting officer |
 | `requirement_correction` | yes | A person's correction of an extracted requirement, kept for that company only |
 | `compliance_item` | via proposal | A row of the compliance matrix: the requirement, its status, owner, linked section, the AI pre-check |
@@ -1475,13 +2220,22 @@ step before production; **the workflow it describes does not exist**.
 
 ---
 
-## Found while reading parts 1 and 2
+## 8. Known overlaps, retired or unreachable code, and gaps
 
-To be carried into section 8 (part 3). Each is a statement of what the
-code does, not a judgement of how urgent it is. Session 34 and the
-owner decide what becomes a backlog item.
+**In plain words.** Everything found while reading the code that a
+person rebuilding or tightening the platform would want to know: where
+the code does less than the screen suggests, where two pieces do the
+same job, what nobody can reach, and what no check stops. Each item is
+a statement of what the code does. None is ranked and none has been
+acted on; the owner and the product session decide what becomes a
+backlog item.
 
-**Security and separation**
+Items 1 to 47 keep the numbers they had while parts 1 and 2 were being
+written, so earlier references still hold; items 48 onward were found
+reading part 3. The numbers are names, not an order. Each item points
+to the section that has the detail.
+
+### 8.1 Security and separation
 
 1. **No security headers.** No Content-Security-Policy, HSTS,
    X-Frame-Options or X-Content-Type-Options is set anywhere in the
@@ -1493,66 +2247,59 @@ owner decide what becomes a backlog item.
    hash.
 4. **A user with two companies cannot choose between them**, and which
    one they get is not fixed by any ordering (`src/auth.ts:24-61`).
+   There is no switcher (2.16).
 5. **The second sign-in step is off whenever `FORGE_SECRET_KEYS` is
    missing.** It is audited, but nothing refuses to start in that
    state.
 6. **The schedules' secret is compared as a plain string**, not in
    constant time.
 7. **Separation rests on the code and its checks**; the database has no
-   row-level security as a second line.
+   row-level security as a second line. The probe staff can run (2.15)
+   samples three tables.
+47. **Public pages without a rate limit:** the partner link (load and
+    save) and the review link's submit.
+48. **The actions that add a sign-in method accept a session that
+    still owes its second step**, and confirming the new method marks
+    the step passed (2.16). Read, not run.
+49. **`/api/resend-verification` and `/confirm-email` are not on the
+    public list** in `src/auth.config.ts`, though both are meant for
+    people without a session (2.16). Read, not run.
+50. **A preview installation with `MFA_PREVIEW_BYPASS_CODE` set**
+    accepts that code as the second step for any account.
+51. **Microsoft sign-ins are always treated as having a verified
+    email**, and a waiting invitation from any company lets a provider
+    account attach to an existing password account (2.16).
+52. **An invitation never expires, only its link does.** Signing in
+    with the address later joins every company holding an approved
+    invitation for it, with no link (2.13).
+53. **API tokens have no scopes, may be made never to expire, and
+    their limiter lets requests through if its store fails** (2.13).
+54. **Limits that are missing or fail open:** setting a new password
+    has no limit; registration and the reset request let requests
+    through if the counter store is down; the reset request has no
+    per-address limit.
+55. **`/verify-email` and `/confirm-email` act on a plain page load**,
+    so anything that follows links in mail completes them.
+56. **Passkeys do not require the device to verify the person**
+    (`requireUserVerification: false`).
+57. **Entering a company as staff is read-only by a cookie check.**
+    GET requests are not blocked, a timed-out session writes no end
+    entry, and reads made inside it are not marked (2.15).
+58. **Registration tells a visitor the name of the company that owns
+    their email domain**, and says when an address already has an
+    account. The reset and resend routes do not.
+59. **Some inner queries filter by a parent's id and not by the
+    company**, each after a company-scoped lookup of the parent: the
+    candidate update on approval, the pursuit-state reads for next
+    actions, the mine-status read. The Brain's last-resort word match
+    does not exclude archived entries.
+60. **Three actions store what the browser sends without checking
+    it:** the USAspending import (award details, no limit on number),
+    watchlist metadata and saved-search criteria.
+61. **Caught database errors are returned to the browser word for
+    word** in the firm, watchlist and saved-search actions.
 
-**Documents that disagree with the code**
-
-8. `docs/SECRETS_ROTATION.md` says the application accepts a second
-   signing secret (`AUTH_SECRET_NEW`) during a rotation. No code reads
-   it, so rotating `AUTH_SECRET` signs everyone out and breaks open
-   editing passes.
-9. The same document's rotation table leaves out the Stripe, OpenAI,
-   CloudConvert, Browserless, transcription, R2, Microsoft Graph, Google
-   and Entra secrets.
-10. `docs/PRODUCTION_DEPLOY_GATE.md` describes a production approval
-    workflow that does not exist.
-11. `src/lib/env-check.ts` lists `USASPENDING_API_KEY`, which nothing
-    reads, and does not list `CRON_SECRET`, the Stripe secrets or the
-    Graph secrets.
-12. The Scout schedule's comment says ten finds are triaged; the limit
-    is 25. The inbound-mail comment says "every couple of minutes"; the
-    schedule is every 15.
-
-**Unfinished or unreachable**
-
-13. **Amazon Bedrock** is selectable as an AI provider but only throws.
-14. **The real-time editing service** is in the repository; whether it
-    is deployed cannot be told from the code (6.2).
-15. **Two capability matrices exist in the data**:
-    `opportunity_capability_matrix` (the one the Evaluate stage uses)
-    and the older `solicitation_capability_matrix`. The older one's
-    only writer, `runCapabilityMatrixAction`
-    (`src/app/(app)/solicitations/[id]/review-actions.ts:406`), is
-    called by no screen, only by tests; because it is exported from a
-    server-action file it can still be called directly. This is the
-    action noted under BL-STAB-14. The older table is still read by
-    one live function, the first layer of "suggested answers" (2.2).
-16. **`session`** (NextAuth's table) exists although sessions are signed
-    tokens.
-17. **The proposal outcome reason list** exists as a database type that
-    no column uses; reasons are stored as free text.
-18. **`opportunity_next_action`**: a comment says one open action per
-    opportunity and kind; no database rule enforces it.
-
-**Cost**
-
-19. **No central list in the code says which AI features charge a
-    request** (5.3); section 2.0 now lists them as read.
-20. **Four pieces of AI work run after the response with no queue
-    row** (end of 4.2), so they are lost, not retried, if the server
-    stops.
-21. **The AI cost shown to platform staff is one blended estimate**
-    (5.4), not what the provider bills.
-
-**Found while reading part 2 (section 2)**
-
-*Who may do what*
+### 8.2 Who may do what
 
 22. **Almost nothing checks a role** (2.0). Any member can delete an
     opportunity or a proposal, record a decision, sign the charter,
@@ -1560,8 +2307,32 @@ owner decide what becomes a backlog item.
     outcome or a debrief.
 23. **Solicitation roles and plan roles are labels.** They decide who
     is notified; they grant and withhold nothing.
+62. **Five of the seven roles have no coded difference** (`proposal`,
+    `author`, `reviewer`, `pricing`, `viewer`); a viewer is not
+    read-only (2.13).
+63. **No last-admin guard on the company's own screen**; staff acting
+    there can remove the last admin, and on their own screen can
+    demote or disable the only admin though not remove them (2.13,
+    2.15).
+64. **Staff pass every company-admin check, and there are no grades of
+    staff**: any staff account can delete a company, apply database
+    changes or sign everyone out (2.15).
+65. **Open to any member in part 3's areas:** deleting knowledge
+    entries and files, renaming or removing a tag across the company,
+    approving every candidate at once, deleting firms, contacts and
+    watchlist items, importing 500 contacts over existing ones, and
+    rating the AI check's drafts (2.9, 2.10).
+66. **Readable by every member:** the company profile, billing, AI
+    caps and usage, the installation's service status, and the AI
+    check's re-drafted sections.
+67. **Seats count active members only.** Any number of invitations can
+    be outstanding, and accepting one does not check seats again.
+68. **A staff member who forces a password reset is handed the reset
+    link every time**, with a "Copy link" button, whether or not the
+    email was sent (`forcePasswordResetAction` returns it in every
+    case).
 
-*Stages and decisions*
+### 8.3 Stages and decisions
 
 24. **The bid/no-bid review link moves an opportunity by itself.** An
     outside reviewer's "Bid" takes it from `identified` straight to
@@ -1584,9 +2355,49 @@ owner decide what becomes a backlog item.
     Importing from the search sets no owner and checks for duplicates
     by notice id only; adding a Scout find sets the owner and also
     checks the solicitation number.
+69. **Overnight "prepare ahead" writes AI drafts into empty sections
+    with no person involved**, as tracked insertions, unless the
+    company switches it off (2.10).
 
-*AI cost*
+### 8.4 Plans, billing and limits
 
+70. **Every new company starts on Platinum, status active**, whose
+    seeded limits are all unlimited (2.14); one that came through an
+    approved trial request is then set to a 14-day trial.
+71. **A company's status restricts nothing except an ended trial.**
+    After a failed payment or a cancellation the company keeps its
+    plan. The failed-payment email says access will revert; no code
+    does it.
+72. **The platform's promo codes are never redeemed**: staff can
+    manage them and nothing reads them. Stripe's own codes work.
+73. **Per-company overrides of plan switches and limits are honoured
+    and have no writer.**
+74. **Stripe events are filed and never shown**: no screen reads or
+    replays `payment_event`, a failed handler is only marked on the
+    row, a status of "incomplete" is stored as active, and Stripe's
+    own "trialing" produces a trial that never ends.
+75. **A second subscription is not refused**, from the plan checkout
+    or from an enterprise invoice; the stored id is overwritten.
+76. **An add-on can stop counting while Stripe goes on billing**: when
+    staff retire its catalogue entry, or revoke a grant bought through
+    Stripe.
+77. **Two plan switches cover less than their names**: `bulkExport`
+    gates only the audit-log CSV; `complianceMatrix` gates only the
+    matrix's AI steps.
+78. **A refused AI request still adds to the month's count**, so
+    "used" can exceed real use.
+79. **No screen manages the search-pack catalogue, and no code creates
+    or removes a plan.**
+
+### 8.5 AI cost
+
+19. **No central list in the code says which AI features charge a
+    request** (5.3); sections 2.0 and 2.9 to 2.16 list them as read.
+20. **Four pieces of AI work run after the response with no queue
+    row** (end of 4.2), so they are lost, not retried, if the server
+    stops.
+21. **The AI cost shown to platform staff is one blended estimate**
+    (5.4), not what the provider bills.
 31. **Features that take no AI request** although they call AI:
     reading a solicitation (15 to 39 calls for a large RFP), reading
     it again (no limit on how often, and no audit entry), the
@@ -1607,8 +2418,45 @@ owner decide what becomes a backlog item.
     yields its front matter and no requirement list.
 36. **Recording an outcome or a held debrief spends an AI request**
     (the lesson draft), and any member can do it.
+80. **More that takes no AI request:** the pipeline brief; classifying
+    an uploaded file (and 50 at once from the back-fill); reading an
+    uploaded image; every embedding, including the two "index what is
+    missing" buttons, which have no limit on rows; the search check
+    (up to 40 searches); the gold set's AI, which counts against the
+    staff member's own company.
+81. **Mining a file is charged overnight and free from the button**,
+    which also has no plan check and no limit.
+82. **Lookups a member starts are neither limited nor audited:** the
+    SAM.gov firm search (which can spend the platform's shared key's
+    daily allowance) and the awards search. A forced agency-history
+    refresh (up to four USAspending requests a click) is not limited;
+    it is recorded as a read (`crm.agency.history`) when awards come
+    back.
+83. **USAspending requests have no time limit**, in a member's click
+    or in the overnight job.
+84. **The overnight agency refresh has one allowance for all
+    companies** (40 a night).
 
-*Audit*
+### 8.6 Notifications
+
+85. **Slack and Teams can be chosen by the server and deliver
+    nothing** (2.11).
+86. **A rule with a response time and the email channel is always
+    marked missed**, because email is never acknowledged; an unread
+    escalation is escalated again every time the response time passes.
+87. **A company made after the default rules were added by migration
+    gets only five of them**, so reviews, mentions, section
+    assignment, contact follow-ups and several other events notify
+    nobody there until an admin writes a rule.
+88. **No personal settings, no duplicate check, and a digest that is
+    only a count** (the weekly email also lists the reader's open next
+    actions). The rules page says personal mute settings exist.
+89. **Two events can be chosen and are never raised**
+    (`compliance_overdue`, `audit_anomaly`), and the inbox shows 11
+    kinds for 26 events, so several appear under the wrong name. The
+    inbox displays an "email sent" time that nothing writes.
+
+### 8.7 Audit
 
 37. **No audit entry for:** an interactive AI draft, an AI chat turn,
     saving, adding or removing a section, turning a solicitation into
@@ -1617,8 +2465,36 @@ owner decide what becomes a backlog item.
     AI step.
 38. **The optional reason for adding a partner** is stored but is not
     in the audit entry.
+90. **There is no staff audit log.** Platform-wide staff actions go
+    into the staff member's own company's log; a staff account with no
+    company leaves no database record of them, deleting a company
+    included (2.15).
+91. **Deleting a company deletes its audit log**, with every record of
+    staff having looked at, entered or exported it.
+92. **Also not audited:** a password sign-in (only the second step
+    is: `auth.mfa.verified`, `auth.mfa.bypassed`), sign-out,
+    registration or password reset; a wrong second-step code or a lock; reading or
+    exporting the audit log, for one company or for all; the
+    certified-firm registry's pulls, imports and retention; SAM.gov
+    and awards searches and the awards and firms CSV exports; indexing
+    and back-fill actions in the knowledge base (a file's embed and
+    re-embed, the classification back-fill and the quality-score
+    back-fill; the entry embedding back-fill is audited, as
+    `knowledge_entry.backfill_embeddings`); accepting a
+    suggested kind for a knowledge-base file; a refused next-action
+    decision.
+93. **Entries that say less than they could, or too much:** several
+    are written even when nothing matched (a role change, an
+    invitation revoke, a knowledge delete, mark-read); a role change
+    records the new role only; a deleted firm's or entry's name is not
+    kept; the Brain's entry keeps the start of the question.
+94. **The same thing is recorded under different names**: three
+    spellings of "done by staff" in the details, and two action names
+    for resending an invitation.
+95. **Writing an audit entry never fails the action**; a failed write
+    loses the entry (2.12).
 
-*Deleting and keeping*
+### 8.8 Deleting and keeping
 
 39. **Hard deletes open to any member:** an opportunity, a proposal, a
     solicitation, a section, a timeline note (including a stage-change
@@ -1629,9 +2505,49 @@ owner decide what becomes a backlog item.
     HTML page or an unconverted Word file is stored as the render, and
     an HTML render is served from the platform's own address.
 42. **The compliance crosswalk render skips the export gate.**
+96. **Deleting a company takes one browser prompt and no reason**
+    (convention 16 asks for one elsewhere). Its stored files and its
+    Stripe subscription are left, with the rows that pointed to them
+    gone, so billing continues (2.15).
+97. **Deleting a person's account also deletes any company where they
+    were the only member**, and that box is ticked to start with.
+98. **The company export is a list, not a copy**: headline fields of
+    five kinds of record, for staff only. Nothing lets a company take
+    its own data out, and nothing is taken before a delete.
+99. **More hard deletes open to any member:** knowledge entries and
+    files, firms, contacts with their history, watchlist items. An
+    admin deleting a notification rule also deletes its delivery
+    history.
+100. **Shortening the audit retention deletes the older entries the
+     next night.**
+101. **Kept for ever:** inbox lines and delivery rows, limit counters,
+     expired links (the purge function has no caller), check results,
+     Stripe events, old usage counters.
+102. **A SAM.gov refresh of a firm overwrites hand-entered details**,
+     blanks included, with no record of the old values.
+103. **Resetting a knowledge candidate and approving it again makes a
+     second entry.**
 
-*Unreachable or duplicated code*
+### 8.9 Unreachable, unfinished or duplicated code
 
+13. **Amazon Bedrock** is selectable as an AI provider but only throws.
+14. **The real-time editing service** is in the repository; whether it
+    is deployed cannot be told from the code (6.2).
+15. **Two capability matrices exist in the data**:
+    `opportunity_capability_matrix` (the one the Evaluate stage uses)
+    and the older `solicitation_capability_matrix`. The older one's
+    only writer, `runCapabilityMatrixAction`
+    (`src/app/(app)/solicitations/[id]/review-actions.ts:406`), is
+    called by no screen, only by tests; because it is exported from a
+    server-action file it can still be called directly. This is the
+    action noted under BL-STAB-14. The older table is still read by
+    one live function, the first layer of "suggested answers" (2.2).
+16. **`session`** (NextAuth's table) exists although sessions are signed
+    tokens.
+17. **The proposal outcome reason list** exists as a database type that
+    no column uses; reasons are stored as free text.
+18. **`opportunity_next_action`**: a comment says one open action per
+    opportunity and kind; no database rule enforces it.
 43. **Exported server actions with no caller:**
     `setOpportunityStageAction`, `getReviewStatusAction`,
     `getLatestOpportunityBriefAction`, `listSolicitationQaAction`,
@@ -1647,9 +2563,71 @@ owner decide what becomes a backlog item.
     two health-scan runners; two near-identical pasted readers; the
     redirect-only addresses `/opportunities/scout`, `/new`,
     `/import/*`, `/solicitations`, `/solicitations/new`.
+104. **More exported server actions with no caller:**
+     `listCompaniesSorted` (an empty body), `getLatestPipelineBriefAction`,
+     the intelligence page's `getProviderStatusAction`,
+     `touchSavedSearchLastRunAction`, `listEntryVersionsAction`,
+     `getBillingSummary`, `getMigrationStatusAction`,
+     `getEnvMarkerStatusAction`, `getCertRetentionMonthsAction`.
+105. **Written or defined and never used:** a saved search's "last
+     run" time; the earlier versions of the company model; the mark
+     for "done while inside a company as staff"; three older
+     notification emails in `lib/email.ts`; the search-pack ledger's
+     reader; four certification types the registry never pulls; the
+     AI judge on a real draft (it runs only inside the check); the
+     checks themselves, which change nothing in the product.
+106. **More parallel paths:** three searches of the knowledge base
+     (text, vector, hybrid); entries created four ways, each doing a
+     different part of the work; two ways to set up a new company at
+     sign-up; two second-step resets; the SAM.gov-to-firm mapping
+     written twice; two screens both titled "Security"; two things
+     called a watchlist; the company's and the staff's copies of the
+     member actions, with different guards; three inbox writers
+     outside the rules.
+107. **One installation-wide switch, checked unevenly:**
+     `AWARDS_INTEL_ENABLED` is checked when searching and saving and
+     by the watchlist and saved-search pages, and not by the actions
+     that remove, edit or list (2.9).
+
+### 8.10 Documents, comments and screens that disagree with the code
+
+8. `docs/SECRETS_ROTATION.md` says the application accepts a second
+   signing secret (`AUTH_SECRET_NEW`) during a rotation. No code reads
+   it, so rotating `AUTH_SECRET` signs everyone out and breaks open
+   editing passes.
+9. The same document's rotation table leaves out the Stripe, OpenAI,
+   CloudConvert, Browserless, transcription, R2, Microsoft Graph, Google
+   and Entra secrets.
+10. `docs/PRODUCTION_DEPLOY_GATE.md` describes a production approval
+    workflow that does not exist.
+11. `src/lib/env-check.ts` lists `USASPENDING_API_KEY`, which nothing
+    reads, and does not list `CRON_SECRET`, the Stripe secrets or the
+    Graph secrets.
+12. The Scout schedule's comment says ten finds are triaged; the limit
+    is 25. The inbound-mail comment says "every couple of minutes"; the
+    schedule is every 15.
 46. **A comment that disagrees with the code, and a reused label:**
     the solicitation review's note says a re-run clears the matrix
     and questions (it keeps them); key-date and Q&A notices are stored
     under the "role assigned" notification kind.
-47. **Public pages without a rate limit:** the partner link (load and
-    save) and the review link's submit.
+108. **Screens that say something the code does not do:** the billing
+     page says a downgrade applies at the period's end (it applies at
+     once); the failed-payment email promises a revert (item 71); the
+     notification rules page promises personal mute settings; the
+     accuracy panel names targets nothing checks and a review step no
+     longer run; "Used N times" on a knowledge entry counts one kind
+     of use (2.10).
+109. **Labels that name the wrong thing:** the menu's "8(a) firms"
+     searches every certification type; "Company Search" in the menu
+     is the firm list and the SAM.gov search is elsewhere; the
+     database-changes page says "this tenant's database" for the one
+     shared database; Help's "View on GitHub" points at a repository
+     named `SYSUSA-INC/FORGE`; the page footer's "Docs · System
+     status · API" is text, not links.
+110. **Comments that are out of date:** the enterprise-invoice and
+     webhook comments on which Stripe event changes the plan; the
+     plans page's "lands in" note for work that exists; the jobs page
+     listing three kinds of five; the audit module listing a
+     `notification.dismiss` action nothing records; a stand-in
+     knowledge candidate whose text tells the reader to set an API key
+     and which can be approved into the knowledge base.
