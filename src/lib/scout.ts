@@ -106,7 +106,7 @@ import {
 } from "@/lib/samgov-match";
 import { DESCRIPTION_READS, findSamOpportunities } from "@/lib/samgov-search";
 import { scoutSourceFields } from "@/lib/opportunity-source";
-import { checkDismissReason, scoutDismissReason, scoutReasonGroup } from "@/lib/scout-reasons";
+import { checkDismissReasons, scoutReasonVerdict } from "@/lib/scout-reasons";
 import {
   awardExpiresWithin,
   DEFAULT_SCOUT_PROFILE,
@@ -1777,17 +1777,17 @@ export async function decideScoutCandidate(input: {
   organizationId: string;
   candidateId: string;
   decision: ScoutDecision;
-  /** Required with "dismissed": a key of SCOUT_DISMISS_REASONS. */
-  reason?: string;
+  /** Required with "dismissed": one or more keys of SCOUT_DISMISS_REASONS. */
+  reasons?: string[];
   note?: string;
   actor: Actor;
 }): Promise<ScoutDecideResult> {
   const { organizationId } = input;
-  let why: { reason: string; note: string } | null = null;
+  let why: { reasons: string[]; reason: string; note: string } | null = null;
   if (input.decision === "dismissed") {
-    const checked = checkDismissReason(input.reason, input.note);
+    const checked = checkDismissReasons(input.reasons, input.note);
     if (!checked.ok) return { ok: false, error: checked.error };
-    why = { reason: checked.reason, note: checked.note };
+    why = { reasons: checked.reasons, reason: checked.stored, note: checked.note };
   }
   const [c] = await db
     .select()
@@ -1881,7 +1881,7 @@ export async function decideScoutCandidate(input: {
       fitScore: c.fitScore,
       opportunityId,
       // Convention 16 — what the person gave when asked why, with the step it covered.
-      ...(why ? { step: "scout.not_for_us", reason: why.reason, reasonLabel: scoutDismissReason(why.reason)?.label ?? "", reasonGroup: scoutReasonGroup(why.reason), note: why.note } : {}),
+      ...(why ? { step: "scout.not_for_us", reasons: why.reasons, reasonLabels: scoutReasonVerdict(why.reason)?.labels ?? [], reasonGroup: scoutReasonVerdict(why.reason)?.group ?? null, note: why.note } : {}),
     },
   });
   return { ok: true, status: input.decision, opportunityId };

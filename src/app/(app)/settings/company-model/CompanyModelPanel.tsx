@@ -48,6 +48,17 @@ export function CompanyModelPanel({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [draft, setDraft] = useState<CompanyModelBody | null>(model?.draft ?? null);
+  // BL-STAB-18 — the draft on screen follows the stored one. It was read
+  // once, when the page opened, so a draft just built never appeared (the
+  // page said "Drafted 7 capabilities… then approve" over an empty panel
+  // until a reload; owner, 2026-12-02), and a discarded one stayed.
+  const storedDraftKey = `${model?.draftGeneratedAt ?? ""}|${model?.draft ? 1 : 0}|${model?.approvedVersion ?? 0}`;
+  const storedDraft = model?.draft ?? null;
+  const [seenDraftKey, setSeenDraftKey] = useState(storedDraftKey);
+  if (seenDraftKey !== storedDraftKey) {
+    setSeenDraftKey(storedDraftKey);
+    setDraft(storedDraft);
+  }
   const approved = model?.approved ?? null;
   const changes = draft ? companyModelChanges(approved, draft) : 0;
   const missingKeywords = approved ? keywordsNotSearched(approved, searchKeywords) : [];

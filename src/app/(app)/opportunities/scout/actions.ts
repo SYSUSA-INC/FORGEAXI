@@ -130,7 +130,7 @@ export async function runScoutNowAction(criteria?: { keywords: string; extraNaic
 export async function decideScoutCandidateAction(
   candidateId: string,
   decision: ScoutDecision,
-  why?: { reason: string; note?: string },
+  why?: { reasons: string[]; note?: string },
 ): Promise<ScoutDecideResult> {
   const actor = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
@@ -141,7 +141,7 @@ export async function decideScoutCandidateAction(
     organizationId,
     candidateId,
     decision,
-    reason: typeof why?.reason === "string" ? why.reason : undefined,
+    reasons: Array.isArray(why?.reasons) ? why.reasons.filter((r): r is string => typeof r === "string").slice(0, 20) : undefined,
     note: typeof why?.note === "string" ? why.note : undefined,
     actor: { userId: actor.id, email: actor.email },
   });

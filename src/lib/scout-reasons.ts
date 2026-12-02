@@ -16,6 +16,15 @@
  *
  * A find set aside before this existed has no reason and is treated as
  * it always was: a plain "passed on".
+ *
+ * Several reasons can be given for one find (owner, 2026-12-02: "there
+ * can be multiple factors"). They are stored in the one column as keys
+ * joined by commas, in the order of the list below (a find set aside
+ * while only one could be chosen holds a single key, which reads the
+ * same). When the groups are mixed, the find takes the group that says
+ * most about fit: any "teaches" reason makes it a "teaches" find (its
+ * strongest reason sets the weight); otherwise any "fit_not_now" reason
+ * makes it count for similar finds; only "notice" reasons teach nothing.
  */
 
 export type ScoutReasonGroup = "teaches" | "notice" | "fit_not_now";
@@ -68,17 +77,42 @@ export function scoutDismissReason(key: string | null | undefined): ScoutDismiss
   return key ? BY_KEY.get(key) ?? null : null;
 }
 
-/** The group of a stored reason; null for none (a find set aside before reasons existed) or an unknown key. */
-export function scoutReasonGroup(key: string | null | undefined): ScoutReasonGroup | null {
-  return scoutDismissReason(key)?.group ?? null;
+/** The reasons a find's stored value holds, in the list's order; unknown keys are dropped, none or null gives []. */
+export function scoutDismissReasons(stored: string | null | undefined): ScoutDismissReason[] {
+  if (!stored) return [];
+  const keys = new Set(stored.split(",").map((k) => k.trim()));
+  return SCOUT_DISMISS_REASONS.filter((r) => keys.has(r.key));
 }
 
-/** What the picker sent, checked: a known reason, a note within the limit, and a note when the reason is "Other". */
-export function checkDismissReason(reason: unknown, note: unknown): { ok: true; reason: string; note: string } | { ok: false; error: string } {
-  const r = typeof reason === "string" ? scoutDismissReason(reason) : null;
-  if (!r) return { ok: false, error: "Choose a reason for setting this find aside." };
+/**
+ * What a find's reasons say, taken together: the group that decides
+ * (teaches over fit_not_now over notice), the weight for the learned fit
+ * adjustment (the strongest "teaches" reason; else the "fit_not_now"
+ * weight; else 0) and the labels. Null when no known reason is stored.
+ */
+export function scoutReasonVerdict(stored: string | null | undefined): { group: ScoutReasonGroup; learnWeight: number; labels: string[] } | null {
+  const reasons = scoutDismissReasons(stored);
+  if (reasons.length === 0) return null;
+  const labels = reasons.map((r) => r.label);
+  const teaches = reasons.filter((r) => r.group === "teaches");
+  if (teaches.length > 0) return { group: "teaches", learnWeight: Math.min(...teaches.map((r) => r.learnWeight)), labels };
+  const fit = reasons.filter((r) => r.group === "fit_not_now");
+  if (fit.length > 0) return { group: "fit_not_now", learnWeight: Math.max(...fit.map((r) => r.learnWeight)), labels };
+  return { group: "notice", learnWeight: 0, labels };
+}
+
+/** The deciding group of a stored value; null for none (a find set aside before reasons existed) or only unknown keys. */
+export function scoutReasonGroup(stored: string | null | undefined): ScoutReasonGroup | null {
+  return scoutReasonVerdict(stored)?.group ?? null;
+}
+
+/** What the picker sent, checked: one or more known reasons, a note within the limit, and a note when "Other" is among them. */
+export function checkDismissReasons(reasons: unknown, note: unknown): { ok: true; reasons: string[]; stored: string; note: string } | { ok: false; error: string } {
+  const asked = Array.isArray(reasons) ? reasons : typeof reasons === "string" ? [reasons] : [];
+  if (asked.length === 0 || asked.some((k) => typeof k !== "string" || !scoutDismissReason(k))) return { ok: false, error: "Choose at least one reason for setting this find aside." };
+  const keys = SCOUT_DISMISS_REASONS.filter((r) => asked.includes(r.key)).map((r) => r.key);
   const n = (typeof note === "string" ? note : "").replace(/\s+/g, " ").trim();
   if (n.length > SCOUT_NOTE_MAX) return { ok: false, error: `Keep the note to ${SCOUT_NOTE_MAX} characters.` };
-  if (r.key === "other" && !n) return { ok: false, error: "Say in a few words why, for “Other”." };
-  return { ok: true, reason: r.key, note: n };
+  if (keys.includes("other") && !n) return { ok: false, error: "Say in a few words why, for “Other”." };
+  return { ok: true, reasons: keys, stored: keys.join(","), note: n };
 }

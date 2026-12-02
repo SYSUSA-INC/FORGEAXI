@@ -10,7 +10,7 @@
  * §2.8 and its C2 addendum.
  */
 import { cosine, findText, type CapabilityBand } from "@/lib/scout-fit";
-import { LEGACY_DISMISS_WEIGHT, scoutDismissReason } from "@/lib/scout-reasons";
+import { LEGACY_DISMISS_WEIGHT, scoutReasonVerdict } from "@/lib/scout-reasons";
 
 // ── the examples ──────────────────────────────────────────────────────
 
@@ -140,14 +140,14 @@ export function buildLearningExamples(src: LearnSources): LearnExample[] {
     // BL-SCOUT-WHY — the reason decides what a set-aside find teaches: a fit
     // reason counts against similar work, "a good fit, but not now" counts
     // for it, and a reason about the one notice is not an example at all.
-    const reason = dismissed ? scoutDismissReason(f.reason) : null;
+    const reason = dismissed ? scoutReasonVerdict(f.reason) : null;
     if (reason?.group === "notice") continue;
     out.push({
       key: `find:${f.id}`,
       text: exampleText(f),
       name: f.title.slice(0, NAME_CHARS),
       weight: !dismissed ? WEIGHTS.imported : reason ? reason.learnWeight : WEIGHTS.dismissed,
-      why: !dismissed ? "which you added to your pipeline" : reason?.group === "fit_not_now" ? "which you said was a good fit, but not now" : reason ? `which you passed on (${reason.label.toLowerCase()})` : "which you passed on",
+      why: !dismissed ? "which you added to your pipeline" : reason?.group === "fit_not_now" ? "which you said was a good fit, but not now" : reason ? `which you passed on (${reason.labels.join("; ").toLowerCase()})` : "which you passed on",
       at: f.at,
     });
   }

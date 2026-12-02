@@ -116,7 +116,8 @@ export function GettingStartedClient({ state }: { state: OnboardingState }) {
         <ol className="grid gap-4 lg:grid-cols-2">
           {/* Step 1 — the registration */}
           <li className="rounded-lg border border-layer/10 bg-layer/[0.02] p-4">
-            <StepHeader n={1} title="Your SAM.gov registration" done={Boolean(profile.uei.trim())} />
+            {/* BL-STAB-18 — done only once there is a NAICS code too: step 2 needs one, and "Done" beside "finish step 1 first" left nothing to do (owner, 2026-12-02). */}
+            <StepHeader n={1} title="Your SAM.gov registration" done={Boolean(profile.uei.trim()) && hasNaics} />
             {profile.uei ? (
               <div className="mt-2 space-y-1 font-body text-[13px] text-text">
                 <div className="font-display text-[15px] font-semibold">{profile.name}</div>
@@ -128,8 +129,13 @@ export function GettingStartedClient({ state }: { state: OnboardingState }) {
                 <div className="font-mono text-[11px] text-muted">
                   {hasNaics
                     ? `NAICS ${[profile.primaryNaics, ...profile.naicsList.filter((n) => n !== profile.primaryNaics)].filter(Boolean).join(", ")}`
-                    : "No NAICS on the registration — add them under Settings."}
+                    : "SAM.gov sent no NAICS codes for this registration."}
                 </div>
+                {!hasNaics ? (
+                  <p className="font-body text-[13px] leading-[1.5] text-text">
+                    One thing left here: <Link href="/settings" className="aur-link">add your NAICS codes in Settings</Link> (the primary code is enough). Step 2 opens once one is saved.
+                  </p>
+                ) : null}
                 {setAsides.length ? (
                   <div className="flex flex-wrap gap-1 pt-1">
                     {setAsides.map((s) => (
@@ -304,7 +310,9 @@ export function GettingStartedClient({ state }: { state: OnboardingState }) {
                   {busy === "propose" ? "Thinking…" : "Propose a starting setup"}
                 </button>
                 {!hasNaics ? (
-                  <p className="font-body text-[13px] leading-[1.5] text-subtle">Needs at least one NAICS code — finish step 1 first.</p>
+                  <p className="font-body text-[13px] leading-[1.5] text-subtle">
+                    Waiting for a NAICS code: the AI starts from your codes. <Link href="/settings" className="aur-link">Add your NAICS codes in Settings</Link>, then come back here.
+                  </p>
                 ) : state.aiStub ? (
                   <p className="font-body text-[13px] leading-[1.5] text-amber-200">AI is in stub mode: the proposal will be built from the registration only.</p>
                 ) : null}

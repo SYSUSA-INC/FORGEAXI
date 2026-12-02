@@ -24,7 +24,7 @@ import {
   type ScoutRunView,
   type ScoutTrack,
 } from "@/lib/scout-logic";
-import { SCOUT_DISMISS_REASONS, SCOUT_NOTE_MAX, SCOUT_REASON_GROUPS, scoutDismissReason } from "@/lib/scout-reasons";
+import { SCOUT_DISMISS_REASONS, SCOUT_NOTE_MAX, SCOUT_REASON_GROUPS, scoutReasonVerdict } from "@/lib/scout-reasons";
 import { decideScoutCandidateAction, resetScoutLearningAction, runScoutNowAction, saveScoutProfileAction, setScoutLearningAction } from "./actions";
 
 /**
@@ -66,9 +66,9 @@ export function ScoutClient({
   return (
     <>
       <SearchBar profile={profile} orgCodes={orgCodes} lastRun={lastRun} track={track} learning={learning ?? null} isAdmin={isAdmin} />
-      <FindsList candidates={candidates} lastRun={lastRun} unreviewedTotal={unreviewedTotal ?? 0} weakTotal={weakTotal ?? 0} skippedTotal={skippedTotal ?? 0} waitingTotal={waitingTotal ?? candidates.length} />
+      {/* BL-STAB-18 — above the finds, not under them: at the foot of a long list nobody found it. */}
       {decided.length > 0 ? (
-        <details className="mb-6 rounded-md border border-layer/10 px-4 py-3">
+        <details className="mb-3 rounded-md border border-layer/10 px-4 py-3">
           <summary className="cursor-pointer font-mono text-[11px] uppercase tracking-label text-muted">
             Recently decided ({decided.length}) · {trackLine(track)}
           </summary>
@@ -86,9 +86,9 @@ export function ScoutClient({
                 ) : (
                   <span className="min-w-0 truncate font-display text-[13px] text-text">{c.title}</span>
                 )}
-                {c.status === "dismissed" && scoutDismissReason(c.dismissReason) ? (
-                  <span className="min-w-0 truncate font-body text-[12px] text-muted" title={c.dismissNote || undefined}>
-                    {scoutDismissReason(c.dismissReason)!.label}
+                {c.status === "dismissed" && scoutReasonVerdict(c.dismissReason) ? (
+                  <span className="min-w-0 truncate font-body text-[12px] text-muted" title={[...scoutReasonVerdict(c.dismissReason)!.labels, c.dismissNote].filter(Boolean).join(" · ")}>
+                    {scoutReasonVerdict(c.dismissReason)!.labels.join("; ")}
                     {c.dismissNote ? `: ${c.dismissNote}` : ""}
                   </span>
                 ) : null}
@@ -100,6 +100,7 @@ export function ScoutClient({
           </ul>
         </details>
       ) : null}
+      <FindsList candidates={candidates} lastRun={lastRun} unreviewedTotal={unreviewedTotal ?? 0} weakTotal={weakTotal ?? 0} skippedTotal={skippedTotal ?? 0} waitingTotal={waitingTotal ?? candidates.length} />
     </>
   );
 }
@@ -305,9 +306,14 @@ const UNREVIEWED_SHOWN = 20;
 function FindsList({ candidates, lastRun, unreviewedTotal, weakTotal, skippedTotal, waitingTotal }: { candidates: ScoutCandidateView[]; lastRun: ScoutRunView | null; unreviewedTotal: number; weakTotal: number; skippedTotal: number; waitingTotal: number }) {
   const [filter, setFilter] = useState<ScoutListFilter>(() => defaultFindsFilter(candidates));
   const [showAll, setShowAll] = useState(false);
-  // BL-SCOUT-FILES — what was just added or set aside, kept in view: the
-  // list reloads with waiting finds only, so a decided row leaves it.
-  const [recent, setRecent] = useState<{ id: string; title: string; status: ScoutDecision; opportunityId: string | null }[]>([]);
+  // BL-STAB-18 — a find added or set aside in this visit stays in its row,
+  // saying what happened: the list reloads with waiting finds only, so the
+  // row used to vanish, and the strip that said so sat at the top of the
+  // list, out of sight of anyone who had scrolled (owner, 2026-12-02).
+  const [kept, setKept] = useState<{ candidate: ScoutCandidateView; status: ScoutDecision; opportunityId: string | null; reason: string | null }[]>([]);
+  const waitingIds = new Set(candidates.map((c) => c.id));
+  const listed = [...candidates, ...kept.filter((k) => !waitingIds.has(k.candidate.id)).map((k) => k.candidate)];
+  const keptById = new Map(kept.map((k) => [k.candidate.id, k]));
   const skippedCount = Math.max(skippedTotal, candidates.filter((c) => c.recommendation === "skip").length);
   const weakCount = Math.max(weakTotal, candidates.filter(isWeakFit).length);
   const tally = scoutFoundShown(Math.max(waitingTotal, candidates.length), weakCount, skippedCount);
@@ -319,7 +325,7 @@ function FindsList({ candidates, lastRun, unreviewedTotal, weakTotal, skippedTot
     skipped: skippedCount,
     weak: weakCount,
   };
-  const shown = filterFinds(candidates, filter);
+  const shown = filterFinds(listed, filter);
   const capped = (filter === "unreviewed" || filter === "all" || filter === "best") && !showAll ? shown.slice(0, filter === "unreviewed" ? UNREVIEWED_SHOWN : 50) : shown;
   const why = unreviewedReason(candidates.filter((c) => !c.recommendation && !isWeakFit(c)), lastRun);
 
@@ -346,26 +352,6 @@ function FindsList({ candidates, lastRun, unreviewedTotal, weakTotal, skippedTot
         </nav>
       }
     >
-      {recent.length > 0 ? (
-        <ul aria-label="Just decided" className="mb-3 flex flex-col gap-1 rounded-md border border-green/30 bg-green/5 px-3 py-2">
-          {recent.map((d) => (
-            <li key={d.id} className="flex flex-wrap items-baseline gap-x-2 font-body text-[13px] text-text">
-              <span className="font-mono text-[10px] uppercase tracking-widest text-muted">{d.status === "imported" ? "Added to Evaluate" : "Set aside"}</span>
-              <span className="min-w-0 truncate">{d.title}</span>
-              {d.opportunityId ? (
-                <>
-                  <Link href={`/opportunities/${d.opportunityId}`} className="aur-link font-mono text-[11px]">
-                    Open
-                  </Link>
-                  <Link href="/pipeline/evaluate" className="aur-link font-mono text-[11px]">
-                    Go to Evaluate
-                  </Link>
-                </>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
       {filter === "best" ? <p className="mb-2 font-body text-[12px] leading-[1.5] text-muted">Everything that fits your codes, the AI's Pursue and Watch with the rest, ordered by fit score. The score already counts what your company does and what you have taken forward or set aside.</p> : null}
       {(filter === "unreviewed" || filter === "all" || filter === "best") && why ? <p className="mb-2 font-body text-[12px] leading-[1.5] text-muted">{why}</p> : null}
       {filter === "weak" ? <p className="mb-2 font-body text-[12px] leading-[1.5] text-muted">These match nothing your company does, so they are kept out of the default views and the AI&apos;s queue. Nothing is deleted: add any that Scout got wrong.</p> : null}
@@ -381,7 +367,7 @@ function FindsList({ candidates, lastRun, unreviewedTotal, weakTotal, skippedTot
           <ResultHead />
           <ul>
             {capped.map((c) => (
-              <FindRow key={c.id} candidate={c} onDecided={(d) => setRecent((prev) => [{ id: c.id, title: c.title, ...d }, ...prev.filter((x) => x.id !== c.id)].slice(0, 8))} />
+              <FindRow key={c.id} candidate={c} decided={keptById.get(c.id) ?? null} onDecided={(d) => setKept((prev) => [...prev.filter((x) => x.candidate.id !== c.id), { candidate: c, ...d }])} />
             ))}
           </ul>
           {capped.length < shown.length || (filter === "unreviewed" && counts.unreviewed > shown.length) ? (
@@ -409,22 +395,26 @@ function callOf(c: ScoutCandidateView): ResultCall {
   };
 }
 
-function FindRow({ candidate: c, onDecided }: { candidate: ScoutCandidateView; onDecided?: (d: { status: ScoutDecision; opportunityId: string | null }) => void }) {
+type FindDecided = { status: ScoutDecision; opportunityId: string | null; reason: string | null };
+
+function FindRow({ candidate: c, decided, onDecided }: { candidate: ScoutCandidateView; decided?: FindDecided | null; onDecided?: (d: FindDecided) => void }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ status: ScoutDecision; opportunityId: string | null } | null>(null);
+  const [justDone, setDone] = useState<FindDecided | null>(null);
+  const done = justDone ?? decided ?? null;
   // BL-SCOUT-WHY — "Not for us" opens the reasons; the find is set aside only once one is chosen.
   const [asking, setAsking] = useState(false);
 
-  function decide(decision: ScoutDecision, why?: { reason: string; note: string }) {
+  function decide(decision: ScoutDecision, why?: { reasons: string[]; note: string }) {
     setError(null);
     startTransition(async () => {
       const res = await decideScoutCandidateAction(c.id, decision, why);
       if (!res.ok) return setError(res.error);
       setAsking(false);
-      setDone({ status: res.status, opportunityId: res.opportunityId });
-      onDecided?.({ status: res.status, opportunityId: res.opportunityId });
+      const d = { status: res.status, opportunityId: res.opportunityId, reason: why?.reasons.join(",") ?? null };
+      setDone(d);
+      onDecided?.(d);
       router.refresh();
     });
   }
@@ -468,11 +458,19 @@ function FindRow({ candidate: c, onDecided }: { candidate: ScoutCandidateView; o
       actions={
         done ? (
           done.opportunityId ? (
-            <Link href={`/opportunities/${done.opportunityId}`} className="font-mono text-[11px] text-cobalt hover:underline">
-              Open →
-            </Link>
+            <span role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-green/30 bg-green/5 px-2 py-1">
+              <span className="font-mono text-[10px] uppercase tracking-widest text-green">✓ Added to Evaluate</span>
+              <Link href={`/opportunities/${done.opportunityId}`} className="aur-link font-mono text-[11px]">
+                Open
+              </Link>
+              <Link href="/pipeline/evaluate" className="aur-link font-mono text-[11px]">
+                Go to Evaluate
+              </Link>
+            </span>
           ) : (
-            <span className="font-mono text-[11px] text-muted">Set aside</span>
+            <span role="status" className="rounded border border-layer/15 bg-layer/[0.04] px-2 py-1 font-mono text-[10px] uppercase tracking-widest text-muted" title={scoutReasonVerdict(done.reason)?.labels.join(" · ")}>
+              Set aside{scoutReasonVerdict(done.reason) ? ` · ${SCOUT_REASON_GROUPS.find((g) => g.key === scoutReasonVerdict(done.reason)!.group)?.title ?? ""}` : ""}
+            </span>
           )
         ) : (
           <>
@@ -492,24 +490,27 @@ function FindRow({ candidate: c, onDecided }: { candidate: ScoutCandidateView; o
 }
 
 /**
- * BL-SCOUT-WHY — the reason asked when a find is set aside: one click on a
- * reason, an optional one-line note (needed for "Other"), then Set aside.
+ * BL-SCOUT-WHY — the reasons asked when a find is set aside: every reason
+ * that applies (owner, 2026-12-02: "there can be multiple factors"), an
+ * optional one-line note (needed for "Other"), then Set aside.
  */
-function NotForUsReason({ title, pending, error, onCancel, onConfirm }: { title: string; pending: boolean; error: string | null; onCancel: () => void; onConfirm: (why: { reason: string; note: string }) => void }) {
-  const [reason, setReason] = useState("");
+function NotForUsReason({ title, pending, error, onCancel, onConfirm }: { title: string; pending: boolean; error: string | null; onCancel: () => void; onConfirm: (why: { reasons: string[]; note: string }) => void }) {
+  const [reasons, setReasons] = useState<string[]>([]);
   const [note, setNote] = useState("");
-  const needsNote = reason === "other" && !note.trim();
+  const needsNote = reasons.includes("other") && !note.trim();
+  const verdict = scoutReasonVerdict(reasons.join(","));
+  const toggle = (key: string) => setReasons((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
   return (
     <form
       aria-label={`Why ${title} is not for us`}
       className="rounded-md border border-layer/15 bg-paper px-3 py-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (reason && !needsNote) onConfirm({ reason, note: note.trim() });
+        if (reasons.length > 0 && !needsNote) onConfirm({ reasons, note: note.trim() });
       }}
     >
       <p className="font-display text-[13px] text-text">Why is this one not for us?</p>
-      <p className="mt-0.5 font-body text-[12px] leading-relaxed text-muted">Pick the closest reason. Scout uses it to choose what it shows you next; it never changes your settings by itself.</p>
+      <p className="mt-0.5 font-body text-[12px] leading-relaxed text-muted">Tick every reason that applies. Scout uses them to choose what it shows you next; it never changes your settings by itself.</p>
       <div className="mt-2 grid gap-3 md:grid-cols-3">
         {SCOUT_REASON_GROUPS.map((g) => (
           <fieldset key={g.key} className="min-w-0">
@@ -517,8 +518,8 @@ function NotForUsReason({ title, pending, error, onCancel, onConfirm }: { title:
             <p className="mb-1 font-body text-[11px] text-muted">{g.hint}</p>
             <div className="flex flex-col gap-1">
               {SCOUT_DISMISS_REASONS.filter((r) => r.group === g.key).map((r) => (
-                <label key={r.key} className={`flex cursor-pointer items-start gap-2 rounded border px-2 py-1 font-body text-[12px] leading-snug text-text ${reason === r.key ? "border-cobalt bg-cobalt/10" : "border-layer/10 hover:border-layer/30"}`}>
-                  <input type="radio" name="scout-reason" className="mt-0.5" value={r.key} checked={reason === r.key} onChange={() => setReason(r.key)} />
+                <label key={r.key} className={`flex cursor-pointer items-start gap-2 rounded border px-2 py-1 font-body text-[12px] leading-snug text-text ${reasons.includes(r.key) ? "border-cobalt bg-cobalt/10" : "border-layer/10 hover:border-layer/30"}`}>
+                  <input type="checkbox" className="mt-0.5" value={r.key} checked={reasons.includes(r.key)} onChange={() => toggle(r.key)} />
                   <span>{r.label}</span>
                 </label>
               ))}
@@ -531,19 +532,30 @@ function NotForUsReason({ title, pending, error, onCancel, onConfirm }: { title:
           type="text"
           className="aur-input min-w-0 flex-1"
           aria-label="A note on why (optional)"
-          placeholder={reason === "other" ? "Say why in a few words" : "A note, if it helps (optional)"}
+          placeholder={reasons.includes("other") ? "Say why in a few words" : "A note, if it helps (optional)"}
           maxLength={SCOUT_NOTE_MAX}
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
-        <button type="submit" className="aur-btn aur-btn-primary" disabled={pending || !reason || needsNote}>
+        <button type="submit" className="aur-btn aur-btn-primary" disabled={pending || reasons.length === 0 || needsNote}>
           {pending ? "…" : "Set aside"}
         </button>
         <button type="button" className="aur-btn aur-btn-ghost" disabled={pending} onClick={onCancel}>
           Cancel
         </button>
       </div>
-      {error ? <p role="alert" className="mt-2 font-mono text-[11px] text-red">{error}</p> : !reason ? <p className="mt-2 font-mono text-[11px] text-muted">A reason is needed to set a find aside.</p> : needsNote ? <p className="mt-2 font-mono text-[11px] text-muted">“Other” needs a few words.</p> : null}
+      {error ? (
+        <p role="alert" className="mt-2 font-mono text-[11px] text-red">{error}</p>
+      ) : reasons.length === 0 ? (
+        <p className="mt-2 font-mono text-[11px] text-muted">At least one reason is needed to set a find aside.</p>
+      ) : needsNote ? (
+        <p className="mt-2 font-mono text-[11px] text-muted">“Other” needs a few words.</p>
+      ) : (
+        <p className="mt-2 font-mono text-[11px] text-muted">
+          {reasons.length} {reasons.length === 1 ? "reason" : "reasons"} ticked.{" "}
+          {verdict?.group === "teaches" ? "Scout will show fewer finds like this one." : verdict?.group === "fit_not_now" ? "Scout will keep showing finds like this one, and counts this one in their favour." : "Scout learns nothing from this one."}
+        </p>
+      )}
     </form>
   );
 }
