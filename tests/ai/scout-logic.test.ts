@@ -213,6 +213,10 @@ describe("gradeTriage", () => {
     // A reason about the one notice says nothing about the call.
     expect(gradeTriage("pursue", "dismissed", "duplicate")).toBe("inconclusive");
     expect(gradeTriage("skip", "dismissed", "other")).toBe("inconclusive");
+    // Several reasons: any "not a fit" reason decides; else a good fit; only notice reasons grade nothing.
+    expect(gradeTriage("pursue", "dismissed", "set_aside,no_bandwidth")).toBe("wrong");
+    expect(gradeTriage("pursue", "dismissed", "no_bandwidth,duplicate")).toBe("correct");
+    expect(gradeTriage("pursue", "dismissed", "duplicate,notice_type")).toBe("inconclusive");
     // A reason never changes what an import says.
     expect(gradeTriage("pursue", "imported", "no_bandwidth")).toBe("correct");
   });
@@ -263,6 +267,13 @@ describe("learningExamples", () => {
     expect(out.fitButNotNow).toEqual(["Zero trust — DHS (scout said pursue) — reason given: No bandwidth: too much workload right now"]);
     expect(out.imported).toEqual(["Added — DOE"]);
     expect(JSON.stringify(out)).not.toMatch(/Seen twice|Odd one/);
+    // Several reasons on one find: all are shown, and the find goes where its deciding group puts it.
+    const multi = learningExamples([
+      { title: "Far away", agency: "", status: "dismissed", recommendation: null, dismissReason: "location,size,no_time", dismissNote: "" },
+      { title: "Busy", agency: "", status: "dismissed", recommendation: null, dismissReason: "no_bandwidth,no_time,duplicate", dismissNote: "" },
+    ]);
+    expect(multi.dismissed).toEqual(["Far away — reasons given: Too large or too small for us; Location or on-site requirement; Not enough time to respond"]);
+    expect(multi.fitButNotNow).toEqual(["Busy — reasons given: No bandwidth: too much workload right now; Not enough time to respond; Already known to us, or a duplicate"]);
   });
 });
 

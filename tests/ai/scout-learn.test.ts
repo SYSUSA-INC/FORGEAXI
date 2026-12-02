@@ -68,7 +68,7 @@ describe("buildLearningExamples — weights by how far it got", () => {
   it("BL-SCOUT-WHY: the reason decides what a set-aside find teaches", () => {
     const find = (id: string, reason: string | null) => ({ id, title: `Find ${id}`, agency: "GSA", description: "Some services", status: "dismissed" as const, reason, opportunityId: null, at: D("2026-10-03") });
     const out = buildLearningExamples({
-      finds: [find("scope", "not_our_work"), find("setaside", "set_aside"), find("busy", "no_bandwidth"), find("late", "no_time"), find("dup", "duplicate"), find("other", "other"), find("old", null), find("unknown", "no_such_reason")],
+      finds: [find("scope", "not_our_work"), find("setaside", "set_aside"), find("busy", "no_bandwidth"), find("late", "no_time"), find("dup", "duplicate"), find("other", "other"), find("old", null), find("unknown", "no_such_reason"), find("mixed", "set_aside,size,no_bandwidth"), find("fitdup", "no_time,duplicate"), find("dups", "duplicate,notice_type")],
       opportunities: [],
       decisions: [],
       outcomes: [],
@@ -87,6 +87,10 @@ describe("buildLearningExamples — weights by how far it got", () => {
     // No reason on record, or a key this version doesn't know: as before.
     expect(w("old")).toBe(WEIGHTS.dismissed);
     expect(w("unknown")).toBe(WEIGHTS.dismissed);
+    // Several reasons: the strongest "not a fit" reason sets the weight; with none, a good fit counts for; notice-only is no example.
+    expect(w("mixed")).toBe(-0.3);
+    expect(w("fitdup")).toBe(WEIGHTS.imported);
+    expect(w("dups")).toBeUndefined();
   });
 
   it("a dismissed find is negative; an import is read through its opportunity, not twice", () => {

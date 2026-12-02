@@ -5,7 +5,7 @@
  * the next prompt is shown, and the expiring-award window. Unit-tested.
  */
 import { setAsideEligibility, type SocioEconomic } from "@/lib/pwin-model";
-import { scoutDismissReason, scoutReasonGroup } from "@/lib/scout-reasons";
+import { scoutReasonGroup, scoutReasonVerdict } from "@/lib/scout-reasons";
 import { hasKeyword, matchNotice, matchStored, mentionsExcluded, parseKeyword, plainText, type DescriptionState, type KeywordQuery, type KeywordSearchCounts } from "@/lib/samgov-match";
 
 export type ScoutRecommendation = "pursue" | "watch" | "skip";
@@ -46,7 +46,7 @@ export type ScoutCandidateView = {
   nextActions: string[];
   stubbed: boolean;
   grade: ScoutGrade | null;
-  /** BL-SCOUT-WHY — why it was set aside; null when added, or set aside before reasons existed. */
+  /** BL-SCOUT-WHY — why it was set aside: one or more reason keys joined by commas; null when added, or set aside before reasons existed. */
   dismissReason: string | null;
   dismissNote: string;
   decidedAt: string | null;
@@ -516,13 +516,13 @@ export function learningExamples(
 ): LearningExamples {
   const out: LearningExamples = { imported: [], dismissed: [], fitButNotNow: [] };
   for (const r of rows) {
-    const reason = r.status === "dismissed" ? scoutDismissReason(r.dismissReason) : null;
+    const reason = r.status === "dismissed" ? scoutReasonVerdict(r.dismissReason) : null;
     if (reason?.group === "notice") continue;
     const bucket = r.status === "imported" ? out.imported : r.status !== "dismissed" ? null : reason?.group === "fit_not_now" ? out.fitButNotNow : out.dismissed;
     if (!bucket || bucket.length >= max) continue;
     const said = isScoutRecommendation(r.recommendation) ? ` (scout said ${r.recommendation})` : "";
     const note = reason && r.dismissNote?.trim() ? `: ${r.dismissNote.trim().slice(0, 120)}` : "";
-    const why = reason ? ` — reason given: ${reason.label}${note}` : "";
+    const why = reason ? ` — ${reason.labels.length > 1 ? "reasons" : "reason"} given: ${reason.labels.join("; ")}${note}` : "";
     bucket.push(`${r.title.trim().slice(0, 120)}${r.agency ? ` — ${r.agency.trim().slice(0, 80)}` : ""}${said}${why}`);
   }
   return out;

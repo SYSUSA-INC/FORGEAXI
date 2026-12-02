@@ -4575,6 +4575,23 @@ session 33 (below).
     the grade); the picker rendered with sample finds, light and dark,
     screenshots sent to the owner. **Not tested:** on a real Scout
     list behind sign-in; a real nightly AI review.
+- **Several reasons at once (owner, 2026-12-02, session 34, with a
+  screenshot of the picker on production after PR #548):** "I am only
+  allowed to choose one option; this is not helpful. I should be able
+  to choose multiple options, as there can be multiple factors, so
+  allow multiple options, and it will help us enhance Scout
+  capabilities with multiple data points". **Built (PR #549):** tick
+  boxes; at least one reason; every reason ticked is stored (keys
+  joined by commas in the same column, so no new migration), audited
+  (`reasons`, `reasonLabels`), shown under Recently decided and given
+  to the nightly AI review. When groups are mixed, told to the owner
+  2026-12-02: any "not a fit" reason decides and its strongest reason
+  sets the weight; with none, a "good fit, but not now" reason counts
+  in favour; only notice reasons teach nothing. Part 2 (suggestions)
+  will count each reason of a find. Tested: unit and database tests,
+  and a signed-in browser on a local copy (three reasons, stored,
+  audited, shown), screenshot sent. Not tested: production data; a
+  real nightly AI review.
 - **Part 2, not started:** after the same reason three times for the
   same code, agency or set-aside, Scout suggests a settings change and
   never makes it itself.

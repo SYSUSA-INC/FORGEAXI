@@ -132,13 +132,13 @@ describe("BL-AIP-7b — scout", () => {
         organizationId: fx.orgA.organizationId,
         candidateId: a1,
         decision: "dismissed",
-        reason: "not_our_work",
+        reasons: ["not_our_work"],
         actor: { userId: fx.orgA.userId },
       }),
     ).toEqual({ ok: false, error: "Candidate not found, or already decided." });
 
     // BL-SCOUT-WHY — a find is not set aside without a reason, an unknown one, or "Other" with no note.
-    for (const why of [{}, { reason: "" }, { reason: "no_such_reason" }, { reason: "other", note: "  " }, { reason: "agency", note: "x".repeat(201) }]) {
+    for (const why of [{}, { reasons: [] }, { reasons: ["no_such_reason"] }, { reasons: ["agency", "no_such_reason"] }, { reasons: ["other"], note: "  " }, { reasons: ["agency", "other"] }, { reasons: ["agency"], note: "x".repeat(201) }]) {
       expect(await decideScoutCandidate({ organizationId: fx.orgA.organizationId, candidateId: a2, decision: "dismissed", ...why, actor: { userId: fx.orgA.userId } })).toMatchObject({ ok: false });
     }
     expect((await db.select().from(scoutCandidates).where(eq(scoutCandidates.id, a2)))[0]).toMatchObject({ status: "new", dismissReason: null });
@@ -147,16 +147,17 @@ describe("BL-AIP-7b — scout", () => {
       organizationId: fx.orgA.organizationId,
       candidateId: a2,
       decision: "dismissed",
-      reason: "not_our_work",
+      // Several reasons (owner, 2026-12-02), given out of order and twice: stored once each, in the list's order.
+      reasons: ["no_bandwidth", "set_aside", "not_our_work", "set_aside"],
       note: "  janitorial   only ",
       actor: { userId: fx.orgA.userId },
     });
     expect(dismissed).toEqual({ ok: true, status: "dismissed", opportunityId: null });
     const [row2] = await db.select().from(scoutCandidates).where(eq(scoutCandidates.id, a2));
-    expect(row2).toMatchObject({ status: "dismissed", grade: "correct", opportunityId: null, dismissReason: "not_our_work", dismissNote: "janitorial only" });
+    expect(row2).toMatchObject({ status: "dismissed", grade: "correct", opportunityId: null, dismissReason: "not_our_work,set_aside,no_bandwidth", dismissNote: "janitorial only" });
     // BL-SCOUT-WHY — the reason and the note are in the audit entry, with the step they covered.
     const [audit] = await db.select().from(auditLogs).where(and(eq(auditLogs.organizationId, fx.orgA.organizationId), eq(auditLogs.action, "scout.candidate.dismiss"), eq(auditLogs.resourceId, a2)));
-    expect(audit!.metadata).toMatchObject({ step: "scout.not_for_us", reason: "not_our_work", reasonGroup: "teaches", reasonLabel: "Not the kind of work we do", note: "janitorial only" });
+    expect(audit!.metadata).toMatchObject({ step: "scout.not_for_us", reasons: ["not_our_work", "set_aside", "no_bandwidth"], reasonGroup: "teaches", reasonLabels: ["Not the kind of work we do", "Set-aside we do not qualify for", "No bandwidth: too much workload right now"], note: "janitorial only" });
 
     expect(await getScoutTrack({ organizationId: fx.orgA.organizationId })).toEqual({
       n: 2,
