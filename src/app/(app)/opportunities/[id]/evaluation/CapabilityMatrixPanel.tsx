@@ -226,6 +226,15 @@ export function CapabilityMatrixPanel({
               Matrix Report v{latestReport.version}
             </Link>
           ) : null}
+          {matrix ? (
+            <a
+              className="aur-btn"
+              href={`/api/opportunities/${opportunityId}/capability-matrix`}
+              title="Download the matrix as an Excel workbook: the table as you see it (every row, your column, each partner's, the comments), and a second sheet with the solicitation's requirements behind each row. No AI request."
+            >
+              Export to Excel
+            </a>
+          ) : null}
           {matrix && answered > 0 ? (
             <button
               type="button"

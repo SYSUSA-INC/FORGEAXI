@@ -7,7 +7,8 @@ PR #531, charging per batch (the default below; the owner can still
 choose one request per Build). 13d shipped in PR #532 (the table,
 answers entered for a partner, Compare leading to it; it also made a
 rebuild move partners' answers with their rows, which it did not do
-before). The rest follows in the order of §8, one PR each.
+before). 13e, Export to Excel (export only), shipped in PR #533. The
+rest follows in the order of §8, one PR each.
 
 ## 1. The two things, in the owner's words
 
