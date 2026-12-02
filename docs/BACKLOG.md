@@ -96,7 +96,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 
 | Entry | What it is | Waits on |
 |---|---|---|
-| BL-PLATFORM-MAP | One document of what the platform does today and how it is put together: every function by lifecycle stage, its data, the AI and outside services it uses and what they cost, the background jobs, how companies are kept apart (owner, 2026-12-02). Approved; documentation only | Parts 1 and 2 of 3 are written (PR #550, PR #552): the platform, its data, its jobs, AI, outside services, the gates, and every function by lifecycle stage. Part 3 (customer relations, the Brain, administration, sign-in, billing; overlaps and gaps) is being written by session 35 |
+| BL-PLATFORM-MAP | One document of what the platform does today and how it is put together: every function by lifecycle stage, its data, the AI and outside services it uses and what they cost, the background jobs, how companies are kept apart (owner, 2026-12-02). Approved; documentation only | Written, parts 1 to 3 (PR #550, #552, #554): the platform, its data, its jobs, AI, outside services, the gates, every function, and 110 overlaps and gaps in section 8. None of the 110 is acted on: they wait for the owner to rank |
 | BL-SCOUT-ALIGN | Scout asks the company what it pursues (a pursuit profile) and reads a notice's attachments, so a find is tied to the business and not to a code, a set-aside or one keyword (owner, 2026-12-02). Nothing built | The owner's choice of what the profile asks, and whether Scout reads attachments before a find is added (a cost) |
 | BL-SCOUT-GWAC (I-7) | Task orders from the contract vehicles a company holds | The owner: which vehicles first, API or email, how a company records its vehicles |
 | FORGE II C-8, C-9, C-10 | Agreements, templates and e-signature with partners | Phase 8 |
@@ -4572,7 +4572,7 @@ and only what is public or offered through an official API.
   a browser (same component; typecheck and lint only).
 
 ### BL-PLATFORM-MAP — One document of what the platform does and how it is built
-**Priority:** P1  ·  **Effort:** L  ·  **Status:** 🟡 parts 1 and 2 of 3 written (PR #550, PR #552); part 3 not written
+**Priority:** P1  ·  **Effort:** L  ·  **Status:** ✅ written, parts 1 to 3 (PR #550, #552, #554)
 
 - **Asked (owner, 2026-12-02, session 34):** "I am giving you lots of
   things to change; please make sure we have a rule in all our
@@ -4635,10 +4635,50 @@ and only what is public or offered through an official API.
     request; interactive AI drafts, chat turns and section saves leave
     no audit entry; twelve exported actions have no caller, the
     BL-STAB-14 one confirmed among them.
-  - **Still to write:** part 3, customer relations, the Brain and
-    knowledge base, notifications, operations, administration,
-    platform staff screens, sign-in and billing, and the full list of
-    overlaps, retired code and gaps (section 8).
+- **Part 3, written (PR #554, sessions 37 and 38).** Sections 2.9 to 2.16
+  and section 8 of the map, read from the code at `69205e0f`. The
+  functions around the lifecycle: customer relations and market
+  intelligence; the knowledge base, the Brain, the company model, next
+  actions and the AI checks; notifications; the home page, getting
+  started, search, help and the audit log; administration by a
+  company's admin, with the API; billing, with every plan switch and
+  limit and where each is enforced; the platform staff's screens, with
+  what deleting a company removes and leaves; sign-in and a person's
+  own security. Section 8 replaces the list at the end of the map: all
+  47 earlier items kept under their numbers, 63 added (48 to 110), in
+  ten groups by kind.
+  - **Found while reading (63 more items, none acted on):** among
+    them, deleting a company is one prompt with no reason, removes its
+    audit log, and leaves its stored files and its Stripe subscription
+    (billing continues); a company's "past due" or "canceled" status
+    restricts nothing, and every new company starts on the unlimited
+    plan; five of the seven roles have no coded difference; Slack and
+    Teams notifications deliver nothing; a rule with a response time
+    and email is always marked missed; platform staff with no company
+    of their own leave no audit record of platform-wide actions; the
+    actions that add a sign-in method accept a session that still owes
+    its second step (read, not run); two addresses for signed-out
+    people are missing from the public list (read, not run); the
+    platform's own promo codes are never redeemed.
+  - **Who did what:** session 37 read the code and wrote the text;
+    session 38 had three independent readers check sections 2.9 to
+    2.16 and section 8 against the code at `c29f6d46`, re-read the
+    findings a reader would act on first (deleting a company, the
+    second sign-in step, payment status, the starting plan) and
+    corrected what was wrong.
+  - **What this did not do:** change any code. Every item is a
+    statement of what the code does, for the owner and the product
+    session to rank; none is a backlog item yet.
+  - **To keep it current:** rule 7 above and `AGENTS.md` convention
+    13: a PR that changes what the platform does updates the map in
+    the same PR.
+  - **Held by GitHub (owner, 2026-12-02):** "554 is stuck", "how do
+    we force github to run checks". Answered in chat: no checks were
+    started anywhere in the repository after 17:32 UTC; closing and
+    reopening PR #554 (done by the owner) did not start them; GitHub's
+    status page showed an Actions incident, with webhooks and pull
+    requests degraded. Nothing to change in the repository; the checks
+    run once GitHub recovers.
 
 ### BL-SCOUT-WHY — "Not for us" asks why, and Scout learns from it
 
