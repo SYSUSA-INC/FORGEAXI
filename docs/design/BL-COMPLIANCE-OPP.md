@@ -164,6 +164,12 @@ database, so the migration can reach production before the merge.
 
 ## 5a. The owner's answers so far (2026-12-02)
 
+- **Later the same day (to session 33): "AI runs and populates both
+  the Capability and Compliance Matrix."** So "both" is reading 2
+  below: one AI run builds the opportunity's capability matrix and its
+  compliance matrix together. §2.2 and §4 are to be rewritten to that
+  before any code.
+
 - To question 1 and 2 together: "2-B", then "I need separate screens,
   but AI runs once and populates both."
 - **Taken as decided:** the screens stay **separate** (nothing is
