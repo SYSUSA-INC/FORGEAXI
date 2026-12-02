@@ -109,6 +109,20 @@ export function matchesEvaluateFilter(r: { analysed: boolean; matrixBuilt: boole
   return true;
 }
 
+/**
+ * BL-EVAL-ORDER (owner, 2026-12-02) — the order of the Evaluate list:
+ * first the opportunities whose capability matrix is built and has rows
+ * without an answer (questions waiting for the team), then the rest. In
+ * each group the earliest response date comes first; an opportunity with
+ * no date follows the dated ones, and an expired one (its date has
+ * passed) goes last. Pure; the sort is stable.
+ */
+export function evaluateOrder<T extends { questions: number; answered: number; days: number | null }>(rows: readonly T[]): T[] {
+  const group = (r: T) => (r.questions > 0 && r.answered < r.questions ? 0 : 1);
+  const dueRank = (r: T) => (r.days === null ? 1 : r.days < 0 ? 2 : 0);
+  return [...rows].sort((a, b) => group(a) - group(b) || dueRank(a) - dueRank(b) || (a.days ?? 0) - (b.days ?? 0));
+}
+
 /** Days until a due date (negative once past), or null. */
 export function daysLeft(dueIso: string | null, now: Date = new Date()): number | null {
   if (!dueIso) return null;

@@ -5,7 +5,7 @@ import { solicitations } from "@/db/schema";
 import { Panel } from "@/components/ui/Panel";
 import { requireCurrentOrg } from "@/lib/auth-helpers";
 import { RECOMMENDATION_LABELS, isRecommendation } from "@/lib/brief-logic";
-import { DECISION_LABELS, daysLeft, decisionGaps, filtersFor, matchesEvaluateFilter, matrixComplete, type EvaluateFilter } from "@/lib/opportunity-decision";
+import { DECISION_LABELS, daysLeft, decisionGaps, evaluateOrder, filtersFor, matchesEvaluateFilter, matrixComplete, type EvaluateFilter } from "@/lib/opportunity-decision";
 import { evaluateSignals, type EvaluateSignals } from "@/lib/opportunity-decision-store";
 import { answerMatrixLabel } from "@/lib/opportunity-steps";
 import { safeQuery } from "@/lib/schema-resilience";
@@ -60,7 +60,8 @@ export async function EvaluateSection({ rows: stageRows, page, filter: asked }: 
   const filters = filtersFor(page);
   const filter = filters.some((f) => f.key === asked) ? asked : "all";
   const counts = Object.fromEntries(filters.map((f) => [f.key, all.filter((x) => matchesEvaluateFilter(x, f.key)).length]));
-  const shown = all.filter((x) => matchesEvaluateFilter(x, filter));
+  // BL-EVAL-ORDER — questions waiting for an answer first, the earliest response date on top, expired last.
+  const shown = evaluateOrder(all.filter((x) => matchesEvaluateFilter(x, filter)).map((x) => ({ ...x, questions: x.s?.questions ?? 0, answered: x.s?.answered ?? 0, days: daysLeft(x.r.responseDueDate) })));
 
   return (
     <div className="flex flex-col gap-4">
@@ -81,8 +82,7 @@ export async function EvaluateSection({ rows: stageRows, page, filter: asked }: 
           <p className="font-body text-[13px] leading-[1.5] text-muted">{rows.length > 0 ? "Nothing under this filter." : page === "decide" ? "Nothing is waiting for a decision. An opportunity arrives here from Evaluate once its capability matrix is built and every row has an answer." : "Nothing is waiting for evaluation. Opportunities you add under Identify arrive here; one whose capability matrix is complete moves on to Decide."}</p>
         ) : (
           <ul className="flex flex-col divide-y divide-layer/10">
-            {shown.map(({ r, s, gaps, analysed, matrixBuilt }) => {
-              const days = daysLeft(r.responseDueDate);
+            {shown.map(({ r, s, gaps, analysed, matrixBuilt, days }) => {
               const call = s?.call && isRecommendation(s.call) ? RECOMMENDATION_LABELS[s.call] : null;
               const decision = s?.decision ?? null;
               return (
@@ -97,7 +97,7 @@ export async function EvaluateSection({ rows: stageRows, page, filter: asked }: 
                     <SourceLink source={r.source} url={r.sourceUrl} className="shrink-0" />
                   </p>
                   </div>
-                  <span className={`font-mono text-[11px] ${days !== null && days < 5 ? "text-red" : "text-muted"}`}>{days === null ? "no due date" : days < 0 ? "past due" : `${days}d left`}</span>
+                  <span className={`font-mono text-[11px] ${days !== null && days < 5 ? "text-red" : "text-muted"}`}>{days === null ? "no due date" : days < 0 ? "Expired" : `${days}d left`}</span>
                   {analysed ? (
                     <Link href={`/opportunities/${r.id}/analysis`} className="font-mono text-[11px] text-text hover:underline">
                       PWin {s?.analysisPwin ?? r.pWin}%{call ? ` · ${call}` : ""}
