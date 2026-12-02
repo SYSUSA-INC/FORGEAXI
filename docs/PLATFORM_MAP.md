@@ -1260,8 +1260,12 @@ at the moment someone tries to use it.
 - **A new company starts on Platinum, status active**, on every road
   in: self-registration, first OAuth sign-in, a workspace made by
   platform staff, an approved trial request
-  (`lib/tenant-subscription.ts` `DEFAULT_TIER_SLUG`). The seeded
-  Platinum has no limit on requests, seats, storage or proposals.
+  (`lib/tenant-subscription.ts` `DEFAULT_TIER_SLUG`). An approved
+  trial request is then set to status "trial" for 14 days
+  (`lib/trial-requests.ts` calls `startTenantTrial`). If the Platinum
+  plan is retired, the first active plan by sort order is used
+  instead (`resolveDefaultTier`). The seeded Platinum has no limit on
+  requests, seats, storage or proposals.
 - **How a company's allowance is worked out**
   (`lib/subscription-gates.ts` `getCurrentTier`), on every gated call:
   the plan's switches and limits; then the company's own overrides;
@@ -1325,7 +1329,8 @@ at the moment someone tries to use it.
 - **Per-company overrides of switches and limits are honoured and have
   no writer**: only a direct database edit sets them.
 - **The Stripe webhook** checks Stripe's signature, files each event
-  once in `payment_event`, and always answers 200 after that; a
+  once in `payment_event` (if writing that row fails, the event is
+  handled anyway), and always answers 200 after that; a
   handler error is recorded on the row. No screen reads or replays
   those rows. A Stripe status of "incomplete" is stored as active.
 - **A second plan checkout is not refused**: it makes a second Stripe
@@ -1356,8 +1361,9 @@ There are no grades of staff: any staff account can do all of it.
 | What staff can do | Where | Stores | Audit (and whose log) |
 |---|---|---|---|
 | Create a company with an invited admin; disable or restore it | `/admin` · `app/admin/actions.ts` | `organization`, `tenant_subscription`, `allowlist` | `org.create`, `org.disable`, `org.restore` (the company's) |
+| Resend the invitation of a company's first admin | `app/admin/actions.ts` `resendOrgAdminInviteAction` (sends an email) | `verification_token`, `allowlist` | `user.resend_invite` |
 | **Delete a company** | `deleteOrganizationAction` | the `organization` row and everything that cascades from it | `org.delete` (the staff member's own company's log) |
-| Make or unmake staff; disable an account; force a password reset; reset a second step (with a reason); delete an account; purge unverified accounts | `app/admin/actions.ts` · `lib/account-hygiene.ts` | `user`; for a delete, also any company where the person was the only member | `user.set_superadmin`, `user.set_disabled`, `user.force_password_reset`, `user.mfa.reset`, `user.delete`, `user.purge_unverified` (staff's own, or the target's) |
+| Make or unmake staff; disable an account; force a password reset; reset a second step (with a reason); delete an account; purge unverified accounts | `app/admin/actions.ts` · `lib/account-hygiene.ts` | `user`; for a delete, also any company where the person was the only member | `user.set_superadmin`, `user.set_disabled`, `user.force_password_reset`, `user.mfa.reset`, `user.delete`, `user.purge_unverified` (the staff member's own company; `user.delete` also in each company the person stays a member of) |
 | Sign everyone out, with a reason | `endAllSessionsAction` | `platform_setting` `auth.session_epoch` | `auth.sessions.end_all` (staff's own) |
 | Look at one company: summary, users, activity | `/admin/orgs/[id]`, `/users`, `/activity` | nothing | `tenant.view_summary`, `tenant.view_users`, `tenant.view_activity` (reads, the company's) |
 | Change a company's plan; start, extend or convert a trial; grant or revoke an add-on; correct its search balance | `app/admin/orgs/[id]/actions.ts`, `addon-actions.ts` | `tenant_subscription`, `tenant_addon`, search credits | `tenant.tier_change`, `tenant.trial_start`, `.trial_extend`, `.trial_convert`, `tenant.addon.grant`, `.revoke`, `admin.search_credit.adjust` (the company's) |
@@ -1410,7 +1416,10 @@ There are no grades of staff: any staff account can do all of it.
   - Two other roads delete a company: deleting an account whose
     owner was its only member (the box for this is ticked to start
     with), and the purge of accounts unverified for N days (1 to 365,
-    7 to start, 500 at a time). Both refuse staff accounts.
+    7 to start, 500 at a time). Both refuse staff accounts. Deleting
+    an account is also refused for oneself and for the only active
+    admin of a company that has other active members
+    (`lib/account-hygiene-logic.ts`).
 - **Entering a company** takes a reason (8 to 500 characters), makes a
   one-hour session row and sets a cookie. Staff then see what the
   company sees, as themselves. Every request that would change
@@ -1426,7 +1435,8 @@ There are no grades of staff: any staff account can do all of it.
   contacts, no billing and no audit log. It is a list of what existed,
   not a copy that could be restored. A company cannot export its own
   data by this road.
-- **The enterprise invoice** creates a Stripe customer and a
+- **The enterprise invoice** reuses the company's Stripe customer
+  (creating one only if there is none) and creates a
   send-invoice subscription (bank transfer, a required PO number, 30
   days to pay unless set, 120 at most). The plan and status change
   only when Stripe reports it. An existing Stripe subscription is not
@@ -2326,7 +2336,8 @@ to the section that has the detail.
 ### 8.4 Plans, billing and limits
 
 70. **Every new company starts on Platinum, status active**, whose
-    seeded limits are all unlimited (2.14).
+    seeded limits are all unlimited (2.14); one that came through an
+    approved trial request is then set to a 14-day trial.
 71. **A company's status restricts nothing except an ended trial.**
     After a failed payment or a cancellation the company keeps its
     plan. The failed-payment email says access will revert; no code
