@@ -158,6 +158,9 @@ continuously, not only at the end:
 - `docs/ENGINEERING_STANDARDS.md` — canonical standards (this is the
   authoritative reference)
 - `docs/BACKLOG.md` — planned work, in BL-N order
+- `docs/PLATFORM_MAP.md` — what the platform does today and how it is
+  put together, read from the code; update it in the same PR as any
+  change to what the platform does (BL-PLATFORM-MAP)
 - `docs/PR_QUALITY.md` — the gate stack in detail
 - `docs/DESIGN_SYSTEM.md` — colour tokens, semantic families and UI
   conventions (BL-UI-THEME)

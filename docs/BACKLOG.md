@@ -94,7 +94,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 
 | Entry | What it is | Waits on |
 |---|---|---|
-| BL-PLATFORM-MAP | One document of what the platform does today and how it is put together: every function by lifecycle stage, its data, the AI and outside services it uses and what they cost, the background jobs, how companies are kept apart (owner, 2026-12-02). Approved; documentation only | Nothing: a separate session writes it (owner: "can we spin off a sub-session") |
+| BL-PLATFORM-MAP | One document of what the platform does today and how it is put together: every function by lifecycle stage, its data, the AI and outside services it uses and what they cost, the background jobs, how companies are kept apart (owner, 2026-12-02). Approved; documentation only | Part 1 of 3 is written (PR #550): the platform, its data, its jobs, AI, outside services, the gates. Parts 2 and 3 (every function by stage; overlaps and gaps) are being written by session 35 |
 | BL-EVAL-EXPIRED | An **Expired** section: an opportunity whose response date has passed leaves its stage's list and count and returns by itself when the date moves (owner, 2026-12-02; recorded under BL-EVAL-ORDER). Nothing built, nothing deleted by it | The owner: which stages it covers (asked 2026-12-02; recommended: every stage before Submitted) |
 | BL-SCOUT-ALIGN | Scout asks the company what it pursues (a pursuit profile) and reads a notice's attachments, so a find is tied to the business and not to a code, a set-aside or one keyword (owner, 2026-12-02). Nothing built | The owner's choice of what the profile asks, and whether Scout reads attachments before a find is added (a cost) |
 | BL-SCOUT-WHY | "Not for us" on a Scout find asks why, with a list of reasons, so Scout learns what the company wants (owner, 2026-12-02). Approved 2026-12-02: a reason is required, Scout suggests and never changes settings itself, the list as proposed plus "a good fit, but not now" reasons. Part 1 built (PR #548): the reason is asked, required, stored, audited and read by both of Scout's learning paths. Left: part 2, Scout suggesting a settings change after the same reason repeats | Part 2: nothing, next to build. The owner may still change the two choices named in the entry |
@@ -4530,7 +4530,7 @@ and only what is public or offered through an official API.
   a browser (same component; typecheck and lint only).
 
 ### BL-PLATFORM-MAP — One document of what the platform does and how it is built
-**Priority:** P1  ·  **Effort:** L  ·  **Status:** 📋 approved (owner, 2026-12-02); not started
+**Priority:** P1  ·  **Effort:** L  ·  **Status:** 🟡 part 1 of 3 written (PR #550); parts 2 and 3 not written
 
 - **Asked (owner, 2026-12-02, session 34):** "I am giving you lots of
   things to change; please make sure we have a rule in all our
@@ -4554,6 +4554,31 @@ and only what is public or offered through an official API.
      companies are kept apart; what is retired or duplicated.
      Documentation only, in a few PRs, written by a separate session
      so the owner's changes are not held up.
+- **Part 1, written (PR #550, session 35).** `docs/PLATFORM_MAP.md`,
+  read from the code at commit `11fa8637` (2026-12-02), not from this
+  backlog or the manuals. It covers: the platform in one page (what it
+  is built from, how a request flows, how companies are kept apart,
+  the ways in that use no sign-in, files); all 122 database tables by
+  area and how each is tied to a company; the 17 scheduled jobs and
+  the work queue, with what each calls and whether it uses AI; how AI
+  is called, metered and estimated in cost; the outside services and
+  the names of the secrets; the checks on a pull request and how a
+  database change reaches production. `AGENTS.md` "Where to look"
+  points to it.
+  - **Found while reading (21 items, listed at the end of the map,
+    none acted on):** among them, no security headers are set in the
+    code; uploaded files are not virus-scanned; the second sign-in
+    step is off whenever `FORGE_SECRET_KEYS` is missing;
+    `docs/SECRETS_ROTATION.md` describes a second signing secret no
+    code reads; `docs/PRODUCTION_DEPLOY_GATE.md` describes a workflow
+    that does not exist. They are for the owner to rank; none is a
+    backlog item yet.
+  - **Still to write:** part 2, every function by lifecycle stage
+    (Identify to Measure), with its screens, actions, tables, AI
+    features and whether each costs an AI request, outside services
+    and audit events; part 3, customer relations, the Brain and
+    knowledge base, operations, administration, sign-in and billing,
+    and the full list of overlaps, retired code and gaps.
 
 ### BL-SCOUT-WHY — "Not for us" asks why, and Scout learns from it
 
