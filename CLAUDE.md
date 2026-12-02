@@ -15,7 +15,10 @@ or copy work. It replaces the EnableNow palette of 2026-10-21. If a
 request conflicts with the standard, say so; do not quietly change it.
 
 - **Name:** always **ForgeAXI**, capitalised exactly so. Descriptor:
-  "Proposal Lifecycle Platform". Brand line: "One connected pursuit.
+  "Framework for Optimized Response Generation & Execution"
+  (owner, 2026-12-02; it replaced "Proposal Lifecycle Platform"),
+  written with the name as "ForgeAXI — Framework for Optimized
+  Response Generation & Execution". Brand line: "One connected pursuit.
   From opportunity to submission."
 - **Logo:** artwork only, never typed and never redrawn. Use
   `<Logo />` or `<LogoEmblem />` from `src/components/brand/Logo.tsx`.
