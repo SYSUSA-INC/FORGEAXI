@@ -4,7 +4,8 @@ What the platform does today and how it is put together.
 
 - **Read at:** commit `11fa8637` on `main`, 2026-12-02.
   Checked again at `712be869` (PR #549): no table, scheduled job, AI
-  gateway or gate changed between the two.
+  gateway or gate changed between the two. Section 2 was read at
+  `712be869`.
 - **Written from the code**, not from the backlog or the manuals. Those
   say what was intended and what a screen looks like; this says what the
   code does.
@@ -20,13 +21,13 @@ What the platform does today and how it is put together.
 
 | Part | Sections | State |
 |---|---|---|
-| 1 | 1 The platform in one page · 3 Data · 4 Background jobs · 5 AI · 6 Outside services and secrets · 7 Quality gates | written (this version) |
-| 2 | 2 Every function, by lifecycle stage (Identify to Measure) | to come |
+| 1 | 1 The platform in one page · 3 Data · 4 Background jobs · 5 AI · 6 Outside services and secrets · 7 Quality gates | written (PR #550) |
+| 2 | 2 Every function, by lifecycle stage (Identify to Measure), with solicitations and compliance | written (PR #552) |
 | 3 | 2 continued (customer relations, platform intelligence, operations, administration, sign-in, billing) · 8 Overlaps, retired code and gaps | to come |
 
 Section 8 will collect every overlap and gap in one place. Until it is
-written, the ones found while reading part 1 are listed at the end of
-this file under "Found while reading part 1".
+written, the ones found while reading parts 1 and 2 are listed at the
+end of this file under "Found while reading parts 1 and 2".
 
 ---
 
@@ -269,6 +270,569 @@ points were read); how `isolation_check_result` rows are produced.
 
 ---
 
+## 2. Every function, by lifecycle stage
+
+**In plain words.** This section walks the eight stages in
+`src/lib/lifecycle.ts` and lists what a person can do at each one.
+For every function it says where it is on screen, what it stores,
+whether it uses AI and whether that use takes one of the company's
+monthly **AI requests**, what it calls outside the platform, and what
+it leaves in the audit log.
+
+How to read the tables:
+
+- **Where**: the screen, then the code that does the work. Paths are
+  shortened: `app/` is `src/app/(app)/`, `lib/` is `src/lib/`.
+- **Stores**: the tables written (section 3 says what each holds).
+- **AI**: the feature name from section 5.6, then **charged** if the
+  code takes an AI request for it or **not charged** if it does not.
+  Every AI call uses AI tokens either way (5.3). "none" means no AI.
+- **Audit**: the action name written to `audit_log`. "none" means the
+  function leaves no audit entry.
+
+### 2.0 Three facts that hold across all eight stages
+
+**1. Almost nothing checks a person's role.** Nearly every function
+below is open to any signed-in member of the company: the code checks
+that the person belongs to the company and stops there. The seven
+roles (1.5) are checked in only these places:
+
+| What | Who may |
+|---|---|
+| Scout settings, run Scout, Scout learning, the bid email address, the company's SAM.gov key, reading held bid emails | company admin |
+| Proposal templates | company admin |
+| Accepting or rejecting tracked changes | the section's owner, or a company admin |
+| Deleting a review comment | its author |
+| Marking a next action done or not now | the opportunity's owner, Capture role, or admin |
+| Sending or recording a submission, attaching a receipt, replying to the government | a company admin, or the person named as the proposal's proposal manager or capture manager |
+| Overriding the export or sign-off gate | a company admin or the proposal's named proposal manager, with a written reason |
+| Confirming, editing or retiring a lesson; drafting lessons by hand | admin or Capture role |
+
+Everything else, including deleting an opportunity or a proposal,
+recording Go or No-Go, signing the charter, moving a stage, closing a
+review and recording an outcome, can be done by any member.
+
+**2. The stage shown on screen is worked out from two stored values.**
+An opportunity stores one of ten pipeline stages
+(`opportunity.stage`); a proposal stores one of ten colour-team stages
+(`proposal.stage`). The eight lifecycle stages are a view over them:
+
+| Lifecycle stage | Stored opportunity stage | What moves it on |
+|---|---|---|
+| Identify | (none: this is where opportunities are created) | creating one puts it in `identified` or `sources_sought` |
+| Evaluate | `identified`, `sources_sought`, matrix not complete | answering the last row of the capability matrix. Nothing is stored: it is worked out each time, and clearing an answer moves it back |
+| Decide | the same two, matrix complete | recording Go or Partner → `qualification`; No-Go → `no_bid` |
+| Capture | `qualification` | "Move to Plan" → `capture` |
+| Plan | `capture` | "Move to Develop" → `pre_proposal` |
+| Develop | `pre_proposal`, `writing` | a submission → `submitted` |
+| Deliver | `submitted` | recording the outcome → `won`, `lost`, `no_bid` |
+| Measure | `won`, `lost`, `no_bid` | (end) |
+
+Stage changes go through one function, `applyOpportunityStage()`
+(`lib/opportunity-stage.ts`), which updates the stage, adds a timeline
+note, writes the audit entry `opportunity.advance_stage` or
+`opportunity.gate_decision`, and fires the notification rules. There is
+one exception (2.2, "Ask for a bid/no-bid view").
+
+**3. Which AI features take an AI request.** Read from each feature's
+own code:
+
+| Takes one AI request per use | Takes none (tokens only) |
+|---|---|
+| Scout triage; reading a bid-alert email; the Analysis Report; building the capability matrix (one per 40 requirements); suggested matrix answers; partner ranking; partner rating; charter draft; outline from Section L; section draft (two for an A/B draft); section chat; web research; health scan; graphics suggestions; AI pre-review (one for up to 8 calls); review summary; compliance pre-flight; compliance auto-map; dictation on the server; reading a government reply; winner analysis; protest check; lesson drafting; loss narrative | reading a solicitation (15 to 39 calls for a large RFP); the solicitation AI review; clarification questions; the pursuit brief; the pasted eBuy and GSA readers; the citation check inside every cited draft; mining a file or a finished proposal for knowledge; every embedding; the compliance auto-map when "prepare ahead" runs it overnight |
+
+### 2.1 Identify
+
+**In plain words.** Where opportunities come from. One page,
+`/pipeline/identify`, with two tabs: **Scout** (what the platform
+found, plus a bar to search SAM.gov, paste an eBuy or GSA notice, or
+read emailed bid alerts) and **Create** (add one by hand or from an
+uploaded document). The older addresses `/opportunities/scout`,
+`/opportunities/new` and `/opportunities/import/*` only redirect here.
+
+| What a person can do | Where | Stores | AI | Audit |
+|---|---|---|---|---|
+| See Scout's finds, with fit and reasons | Scout tab · `lib/scout.ts` | nothing | none | none |
+| Set Scout's criteria (keywords, extra NAICS codes, agencies, look-back). Admin | `app/opportunities/scout/actions.ts` `saveScoutProfileAction` | `scout_profile` | none | `scout.profile.update` |
+| Run Scout now, search once from the bar, or "search every open notice". Admin | same file, `runScoutNowAction` → `runScoutForOrganization` | `scout_run`, `scout_candidate` | `opportunity_triage` **charged**, up to 25 finds a run; Scout keeps a fifth of the month's requests for the rest of the product. Embeddings for fit | `scout.run` |
+| (Nightly) Scout runs by itself | schedule 11 (4.1) | the same | the same, as a half-price batch | **none** for a scheduled run |
+| Add a find to the pipeline | `decideScoutCandidateAction` | `opportunity` (owner = the person), `scout_candidate`; queues the notice's files | none | `scout.candidate.import` |
+| Set a find aside, "Not for us", with a reason | the same action | `scout_candidate` (reason, note) | none | `scout.candidate.dismiss`, with the reason in the entry |
+| Switch Scout's learning on or off; reset it. Admin | `setScoutLearningAction`, `resetScoutLearningAction` | `scout_profile` | none | `scout.learning.switch`, `scout.learning.reset` |
+| Search SAM.gov live | SAM.gov source · `app/opportunities/import/actions.ts` `loadSamGovOpportunitiesAction` | nothing | none | none |
+| Read more notice descriptions for a keyword | `readSamDescriptionsAction` (10 notices a call) | nothing | none | none |
+| Import ticked SAM.gov notices | `importSamGovOpportunitiesAction` (100 at most) | `opportunity` (**no owner set**); queues each notice's files | none | `opportunity.import`, one entry for the batch |
+| Paste a GSA eBuy request | eBuy source · `app/opportunities/import/ebuy/actions.ts` | `opportunity`, `opportunity_activity` | `ebuy_extract` **not charged** | `opportunity.create_from_ebuy` (the reading step itself: none) |
+| Paste a forwarded GSA email with its attachments | GSA source · `app/opportunities/import/gsa/actions.ts` | `opportunity`, `opportunity_activity`, a `solicitation` per attachment; queues their reading | `gsa_extract` **not charged** | `opportunity.create_from_gsa` |
+| Create an opportunity by hand | Create tab · `app/opportunities/actions.ts` `createOpportunityAction` | `opportunity` | none | `opportunity.create` |
+| Create one from an uploaded document | Create tab, after the upload is read (2.3) | `opportunity`, links the `solicitation` | none here | `opportunity.create` |
+| Create the company's bid-alert email address. Admin | Portals source and Settings → Integrations · `app/settings/integrations/inbound-actions.ts` | `inbound_address` | none | `inbound_address.create` |
+| (Automatic) An emailed bid alert becomes Scout finds | schedule 12 → job `inbound_email_parse` · `lib/inbound-bids.ts` | `inbound_email`, `scout_candidate` | `inbound_bids` **charged** | `inbound_email.receive`, `inbound_email.read` |
+| Read a held or failed bid email. Admin | `app/opportunities/scout/inbox-actions.ts` | the same | `inbound_bids` **charged** | `inbound_email.read` |
+| Ask for a new opportunity source | `app/opportunities/import/source-requests/actions.ts` (10 a day per company) | `opportunity_source_request` | none | `source_request.create` |
+| Save or remove the company's own SAM.gov key. Admin | Settings → Integrations · `lib/samgov-key.ts` | `organization_samgov_key` (encrypted; removal deletes it) | none | `settings.samgov_key.set`, `.test_failed`, `.remove` |
+| Edit an opportunity | `updateOpportunityAction` | `opportunity` | none | `opportunity.update` |
+| **Delete an opportunity** (any member; removes it and what hangs from it) | `deleteOpportunityAction` | deletes `opportunity` | none | `opportunity.delete` |
+
+**For an engineer.**
+
+- **Outside calls.** SAM.gov search: one request per NAICS code, up to
+  10 codes, 1,000 rows each; the first "search every open notice" reads
+  up to 8 pages over 364 days. Notice descriptions come from the
+  platform's own copy (`sam_notice`) first, then live from SAM.gov
+  (30 live reads a run on the platform key, 10 on a company key).
+  Emailed alerts come through Microsoft Graph (4.1, row 12).
+- **A sender that fails SPF and DKIM is held**, not read, until an
+  admin reads it.
+- **Scout deletes its own waiting finds** on each full run (stale,
+  folded, re-scored); a find someone has decided on is never deleted.
+- **Platform staff** have three screens here: `/admin/sam-notices`
+  (the notice copy: switch, run now, spot check), `/admin/samgov-keys`
+  (remove a company's key with a reason; re-encrypt all keys) and
+  `/admin/source-requests` (triage). Each writes an audit entry.
+- **In stub mode** Scout scores but does not triage; the pasted readers
+  return an empty form.
+
+**Not read for 2.1:** `lib/scout-logic.ts`, `scout-fit.ts`,
+`scout-learn.ts` (how fit and learning are calculated: constants only);
+`lib/samgov-match.ts`; `lib/recompete-*.ts` bodies; most of
+`lib/samgov.ts`; every browser component (only which actions they call).
+
+### 2.2 Evaluate and Decide
+
+**In plain words.** Two stages over the same opportunities. In
+**Evaluate** the team reads the solicitation, runs the analysis and
+answers the capability matrix. When every row has an answer the
+opportunity appears under **Decide**, where Go, No-Go or Partner is
+recorded. A decision made before the earlier steps are complete needs
+a written justification, and the justification is kept.
+
+| What a person can do | Where | Stores | AI | Audit |
+|---|---|---|---|---|
+| Run the Analysis Report (win probability, brief, and a tying call) | `/opportunities/[id]/analysis` · `lib/opportunity-analysis.ts` | `opportunity_report` (a new numbered version each time), sometimes `ai_brief` | `analysis_report` **charged**; may also call `opportunity_brief`, not charged | `opportunity.report.save` |
+| Get, refresh or rate the pursuit brief | Overview · `app/opportunities/[id]/ai/actions.ts` · `lib/briefs.ts` | `ai_brief` | `opportunity_brief` **not charged**; a brief under 24 hours old on unchanged facts is reused | `opportunity.brief.generate`, `ai_brief.feedback` |
+| Build or rebuild the capability matrix | `/opportunities/[id]/capability` · `lib/capability-matrix-build.ts` | `opportunity_capability_matrix`; partner answers are re-keyed | `capability_questions` **charged**, one per 40 requirements; 10 builds an hour | `opportunity.capability_questions.build` |
+| Answer or clear a row (have it proven, have it unproven, partly, gap a partner fills, gap, not applicable) | `app/opportunities/[id]/capability-matrix-actions.ts` | the matrix | none | `…capability_questions.answer`, `.clear_answer` |
+| Add, edit or remove a row; comment on a row | same file | the matrix | none | `….add`, `.edit`, `.remove`, `.comment` |
+| Ask for suggested answers; dismiss one | same file | the matrix (suggestions only; nothing counts until confirmed) | `capability_suggestions` **charged**, only when the AI layer runs | `….suggest`, `.dismiss` |
+| Export the matrix to Excel | `GET /api/opportunities/[id]/capability-matrix` | nothing | none | `….export` (a read) |
+| Save a dated Matrix Report; open any report | the Capability page; `/report/[reportId]` | `opportunity_report` | none | `opportunity.report.save`; **opening a report: none** |
+| Score the five factors | `/opportunities/[id]/evaluation` · `saveEvaluationAction` | `opportunity_evaluation`, `opportunity_activity` | none | `opportunity.evaluation.save` |
+| **Record Go, No-Go or Partner** | the same page · `decideOpportunityAction` → `lib/opportunity-decision-store.ts` | a new `opportunity_decision` row each time; the stage | none | `opportunity.decision`, with the steps bypassed and the justification in the entry |
+| Change the stage from the older "Gate decision" panel | the same page, once past Evaluate · `setStageWithLogAction` | the stage, a timeline note | none | `opportunity.advance_stage`; **the reason is not in the entry** |
+| Ask a colleague or an outsider for a bid/no-bid view by link | button on the opportunity · `app/opportunities/[id]/review/actions.ts`; the public page `/review/[token]` | `opportunity_review_request`, `opportunity_activity` | none | `opportunity.review.request`, `.link_loaded`, `.submit` |
+| See and apply the win-probability estimate | Overview · `applyPwinEstimateAction` · `lib/pwin.ts` | `opportunity.p_win`, `pwin_snapshot` | none | `opportunity.pwin.apply` |
+| Keep the list of competitors | `/opportunities/[id]/competitors` | `opportunity_competitor` (removal deletes) | none | `opportunity.competitor.create`, `.update`, `.delete` |
+| Add or delete a timeline note | `/opportunities/[id]/activity` | `opportunity_activity` (**delete removes any timeline row, including a stage-change note**) | none | `opportunity.activity.create`, `.delete` |
+| See similar past awards | `/opportunities/[id]/similar` | nothing | none | none |
+| Draft clarification questions for the agency | `/opportunities/[id]/questionnaire` (2.3) | `solicitation_question_set` | `question_generator` **not charged** | `solicitation.questions.run` |
+| Mark a next action done or not now | `app/opportunities/[id]/next-action-actions.ts` | `opportunity_next_action` | none | not read |
+| Check SAM.gov now for amendments | `checkSamNowAction` → `lib/amendment-watch.ts` | new `solicitation` rows; queues their reading | through the queue | `opportunity.sam_watch` |
+
+**For an engineer.**
+
+- **"Matrix complete"** is `questions > 0 && answered >= questions`
+  (`lib/opportunity-decision.ts:96`); "not applicable" counts as
+  answered.
+- **The decision's bypass rule is enforced on the server.** If the
+  analysis has not run, the matrix is not built, or rows are
+  unanswered, a justification of at least 20 characters is required;
+  No-Go needs a category and 20 characters. This is the model for
+  `AGENTS.md` convention 16.
+- **Three roads lead out of Evaluate, and only one keeps a decision
+  record.** (a) `decideOpportunityAction`: decision row, gap check,
+  audited justification. (b) `setStageWithLogAction`: any member can
+  set **any** stage; the reason is required only in the browser, not on
+  the server; no decision row. (c) The review link: when an outside
+  reviewer answers "Bid" and the opportunity is still `identified`, the
+  code moves it straight to `qualification`
+  (`app/opportunities/[id]/review/actions.ts:397-431`), without
+  `applyOpportunityStage()`, without a decision row, without the gap
+  check and without firing the notification rules. The public
+  submit action has no rate limit.
+- **The review link shows an outsider** the title, agency, NAICS,
+  set-aside, value range and full description.
+- **Similar awards** calls USAspending (20 results) on every page load,
+  with no plan check and no audit entry. The brief calls USAspending
+  only when `AWARDS_INTEL_ENABLED=1`.
+- **Rebuilding the matrix** clears every suggestion and drops any
+  answer (the company's or a partner's) whose row no longer exists.
+- **Nothing deletes** a decision, a report, a brief or a
+  win-probability snapshot.
+
+**Not read for 2.2:** the prompt files; `lib/pwin-model.ts`,
+`pwin-movers.ts`; the next-action libraries; most of `lib/briefs.ts`
+outside the call; the browser components.
+
+### 2.3 Solicitations and the compliance matrix
+
+**In plain words.** A solicitation is the government's document (RFP,
+RFI, RFQ) with its amendments, attachments and questions and answers.
+The platform reads it, pulls out the instructions (Section L), the
+evaluation criteria (Section M), the requirements and the key dates,
+and people check what it pulled out. On a proposal, the requirements
+become the **compliance matrix**. These functions serve Evaluate
+through Develop, so they have their own subsection.
+
+`/solicitations` and `/solicitations/new` only redirect to the pipeline
+pages; the working screens are `/solicitations/[id]`, its `/verify` and
+`/diff` pages, and `/proposals/[id]/compliance`.
+
+| What a person can do | Where | Stores | AI | Audit |
+|---|---|---|---|---|
+| Upload a solicitation | `app/solicitations/actions.ts` `createSolicitationFromUploadAction` | `solicitation`; queues `solicitation_parse` | see "the reading" below | `solicitation.upload` |
+| Upload several files at once; the platform labels each (base, amendment, Q&A, PWS, SOW, …) by rules | `app/solicitations/batch-actions.ts` (25 files) | the same, per file | none for the labelling | `solicitation.batch.upload` plus each file's own entry |
+| Add a companion document | `app/solicitations/[id]/document-actions.ts` | `solicitation_document`; queues its reading | as the reading; pricing, forms and Q&A files are never sent to AI | `solicitation.document.upload` |
+| Read it again | `reparseSolicitationAction`, `reparseSolicitationDocumentAction` | the same | the whole reading again; **no limit on how often** | **none** |
+| Add an amendment; see what it changed | `/solicitations/[id]/diff` · `lib/solicitation-amendment-diff.ts` | a child `solicitation`; the comparison is worked out on each view | none for the comparison | `solicitation.amendment.upload` |
+| Check and correct the extracted requirements | `/solicitations/[id]/verify` · `app/solicitations/[id]/verify-actions.ts` | `requirement_correction`; corrections survive a re-read | none | `solicitation.requirement.review`, `.add`, `.review_undo` |
+| Assign roles on the solicitation | `app/solicitations/[id]/team-actions.ts` | `solicitation_assignment` | none | `solicitation.role.assign`, `.unassign` |
+| Add government Q&A (paste, upload, or check SAM.gov) | `app/solicitations/[id]/qa-actions.ts` | `solicitation_qa`; flags the `compliance_item` rows an answer changes | none (read by rules) | `solicitation.qa.add`, `.poll` |
+| Run the AI review | `runSolicitationReviewAction` (5 an hour) | `solicitation_review` | `solicitation_review` **not charged** | `solicitation.review.run` |
+| Draft clarification questions | `runQuestionGeneratorAction` (10 an hour) | `solicitation_question_set` | `question_generator` **not charged** | `solicitation.questions.run` |
+| Turn a solicitation into an opportunity | `convertToOpportunityAction` | `opportunity`, links | none | **none** |
+| Delete a solicitation or a companion document | `deleteSolicitationAction`, `deleteSolicitationDocumentAction` | deletes the row and, with it, its amendments, documents, Q&A, roles, review and corrections; the files are released for deletion. Compliance rows already made from it stay | none | `solicitation.delete`, `solicitation.document.delete` |
+| Compliance matrix: add, edit, delete, paste in rows | `/proposals/[id]/compliance` · `app/proposals/[id]/compliance/actions.ts` | `compliance_item`, `compliance_seed_dismissal` | none | `proposal.compliance.create`, `.update`, `.delete`, `.bulk_import` |
+| Fill the matrix from the solicitation | `seedComplianceFromSolicitationAction` (400 rows; also automatic when a proposal is created) | `compliance_item` | none | `proposal.compliance.seed` |
+| Map requirements to sections | `runComplianceAutoMapAction`, `applyComplianceAutoMapAction` (5 an hour) | `compliance_item` | `compliance_automap` **charged**, one request a run | `proposal.compliance.automap.run`, `.apply`, `.auto_apply` |
+| AI pre-flight: does each section meet its requirements? | `runCompliancePreflightAction` (10 an hour); accept or dismiss each finding | `compliance_item` | `compliance_preflight` **charged**, one request a run, one AI call per section | `proposal.compliance.preflight.run`, `.ai_accept`, `.ai_dismiss` |
+| Link evidence to a requirement | `attachComplianceEvidenceAction`, `detachComplianceEvidenceAction` | `compliance_item_evidence` | none | `proposal.compliance.evidence.attach`, `.detach` |
+| Export the compliance crosswalk | `renderComplianceCrosswalkAction` (2.7) | `proposal_pdf_render` | none | `proposal.compliance.crosswalk.render` |
+
+**The reading, for an engineer** (`lib/solicitation-parse.ts`,
+`lib/solicitation-extract.ts`; job `solicitation_parse`):
+
+- **File types:** PDF, Word, Excel, PowerPoint, text, and images. Old
+  `.doc`, `.xls`, `.ppt` are refused. A file larger than the reading
+  budget for its type (PDF 150 MiB, Word 100, Excel 40) is stored but
+  not read.
+- **AI calls for one document with text:** one for the front matter;
+  then the requirement sweep in windows of 60,000 characters, **12
+  windows at most** (about 700,000 characters; anything beyond is not
+  read and is reported as not covered); then up to two for the
+  structure of Sections L and M. A typical large RFP is **15 calls**;
+  the worst case, when windows have to be split and re-read, is **39**.
+  At most 400 requirements are kept per document.
+- **A scanned PDF** (almost no text layer) is sent whole to the model
+  in **one** call with a short answer allowed, so a long scanned RFP
+  yields only its front matter; there is no requirement sweep. Needs
+  Anthropic; refused over 24 MB.
+- **None of this takes an AI request.** A parse, a re-parse, the AI
+  review and the questions cost tokens only.
+- Where each requirement came from (page, part, paragraph, word for
+  word or not) is worked out without AI.
+- **Roles on a solicitation are labels.** Nothing checks them for
+  permission; they decide who is notified and seed the plan's team.
+- **Only one plan switch** applies in this area: `complianceMatrix`,
+  on auto-map and pre-flight.
+
+**Not read for 2.3:** `lib/solicitation-segments.ts`,
+`solicitation-sections.ts`, `solicitation-lm.ts`,
+`requirement-provenance.ts` (bodies); parts of `lib/solicitation-qa.ts`,
+`compliance-seed.ts`, `compliance-automap.ts`; the prompts; the browser
+components.
+
+### 2.4 Capture
+
+**In plain words.** The Go and Partner decisions. The team finds and
+qualifies a teaming partner where one is needed: search for firms, have
+AI rank them, send a partner a link to answer the capability questions,
+compare the answers, choose, and move to Plan.
+
+| What a person can do | Where | Stores | AI | Audit |
+|---|---|---|---|---|
+| Add one of the company's known companies as a candidate | `/opportunities/[id]/partners` · `app/opportunities/[id]/partners/actions.ts` → `lib/capture-store.ts` | `opportunity_partner` | none | `opportunity.partner.add` (the optional reason is stored but is not in the entry) |
+| Search for candidate partners | `searchPartnersAction` → `lib/partner-search.ts` (40 results) | nothing | none | `opportunity.partner.search` (a read) |
+| Have AI rank the results | `rankPartnersAction` → `lib/partner-rank.ts` (20 an hour) | nothing | `partner_rank` **charged** | `opportunity.partner.rank` |
+| Add a found firm | `addSearchedPartnerAction` | `company` (from SAM.gov when it answers), `opportunity_partner` | none | `company.import_samgov` or `company.create`, then `opportunity.partner.add` |
+| Invite a partner to answer by link | `invitePartnerAction` → `lib/partner-invite-store.ts` | `opportunity_partner_invite` (14 days; earlier unanswered links for that partner are deleted) | none | `opportunity.partner.invite` |
+| (The partner, no account) Answer on the public page | `/partner/[token]` · `app/partner/[token]/actions.ts` | `opportunity_partner` (answers, certifications) | none | `opportunity.partner.invite.open` on every load; `opportunity.partner.answers.save`, `.submit` |
+| Enter a partner's answer for them | the Capability page | `opportunity_partner` | none | `opportunity.partner.answers.enter_on_behalf` |
+| Compare partners side by side | `/opportunities/[id]/partners/compare` | nothing | none | none |
+| Have AI rate the partners that answered | `ratePartnersAction` → `lib/partner-rate.ts` (10 an hour) | nothing (the rating is not kept) | `partner_rate` **charged** | `opportunity.partner.rate` |
+| Choose, decline or reconsider a partner | `setPartnerStatusAction` | `opportunity_partner` | none | `opportunity.partner.choose`, `.decline`, `.reconsider` |
+| Remove a partner | `removePartnerAction` | deletes the row and its answers | none | `opportunity.partner.remove` |
+| Move to Plan | `moveToPlanAction` | the stage → `capture`; a timeline note | none | `opportunity.advance_stage` |
+
+**For an engineer.**
+
+- **The partner search** draws on: the platform's certification
+  registry (`cert_firm`); one SAM.gov company search on the company's
+  or the platform's key; the company's own `company` records; and
+  USAspending award history **only when `AWARDS_INTEL_ENABLED=1`**.
+  The search has no rate limit, and ranking runs the search again.
+- **The public partner page** has no rate limit on loading or saving.
+  The partner never sees the inviting company's own answers. The
+  invite email goes by Resend when email is configured; the link can
+  always be copied by hand. The inviter is told in-app when the
+  partner answers (written straight to the inbox, not through the
+  notification rules).
+- **Move to Plan** is refused unless the opportunity is in
+  `qualification`, was not No-Go, and, on a Partner decision, has at
+  least one chosen partner.
+
+**Not read for 2.4:** `lib/partner-compare-logic.ts`,
+`partner-rank-logic.ts`, `partner-search-logic.ts`,
+`partner-invite-logic.ts` (bodies); whether deleting a partner also
+deletes its invites (the database rule was not checked); the browser
+components.
+
+### 2.5 Plan
+
+**In plain words.** The response plan on one page,
+`/opportunities/[id]/plan`: the team and who is responsible for what,
+the charter (strategy and win themes) and its sign-off, the teaming
+agreement, budget, risks, the schedule back from the due date, and who
+writes which part. When it is complete the plan is frozen and the
+opportunity moves to Develop.
+
+| What a person can do | Where | Stores | AI | Audit |
+|---|---|---|---|---|
+| Open the plan | the page itself · `lib/plan-store.ts` `loadPlan` | **creates** `opportunity_plan` on first view and brings the team in line with the solicitation's roles (adds and removes `opportunity_plan_role` rows) | none | `opportunity.plan.create`, `opportunity.plan.team.seed` |
+| Add or remove a team member, including colour-team reviewers | `app/opportunities/[id]/plan/actions.ts` | `opportunity_plan_role`; mirrored into `solicitation_assignment` | none | `opportunity.plan.role.add`, `.remove` |
+| Set the RACI letters | `setPlanRaciAction` | `opportunity_plan_role` | none | `opportunity.plan.raci.set` |
+| Write the charter | `app/opportunities/[id]/plan/charter-actions.ts` → `lib/plan-charter-store.ts` | `opportunity_plan` | none | `opportunity.plan.charter.save` |
+| Have AI draft the charter | `draftCharterAction` → `lib/plan-charter-draft.ts` (10 an hour) | overwrites the charter text (refused once signed) | `plan_charter_draft` **charged** | `opportunity.plan.charter.draft_ai`, `.draft` |
+| Sign the charter; reopen it | `signCharterAction`, `reopenCharterAction` | sign-off stamp; copies up to three win themes into the proposal if it has none | none | `opportunity.plan.charter.sign`, `.reopen` |
+| Record the teaming agreement's status; attach and download the file | `setAgreementAction`, `attachAgreementFileAction`; `GET /api/opportunities/[id]/plan-agreement` | `opportunity_plan`; the file in storage (a replaced file is deleted) | none | `opportunity.plan.agreement`, `.agreement.file`, `.agreement.download` |
+| Budget, cut-off dates, risks | `saveBudgetAction`, `saveRisksAction` | `opportunity_plan` | none | `opportunity.plan.budget`, `.risks` |
+| Build the schedule back from the due date; add, change, remove milestones | `lib/milestone-store.ts` | `opportunity_milestone` | none | `opportunity.milestone.build`, `.add`, `.update`, `.remove` |
+| Say who writes each part and by when | `setPartOwnerAction`, `setPartDueDateAction` → `lib/section-plan-store.ts` | `proposal_section` (owner, due date) | none | `proposal.section.owner.set`, `.due_date.set` |
+| Freeze or unfreeze the plan | `lib/plan-freeze-store.ts` | freeze stamps; a timeline note | none | `opportunity.plan.freeze`, `.unfreeze` |
+| Move to Develop | `moveToDevelopAction` | a `plan` row in `opportunity_decision`; the stage → `pre_proposal` | none | `opportunity.plan.move_to_develop`, `opportunity.advance_stage` |
+
+**For an engineer.**
+
+- **Opening the plan page writes.** `loadPlan()` runs on every view at
+  any stage: it creates the plan if missing and adds or deletes team
+  rows to match the solicitation's roles, with an audit entry each
+  time something changes.
+- **The freeze is advisory.** Nothing is blocked after a freeze; a
+  later change to the compliance matrix or the outline only adds a
+  timeline note (`noteFrozenChange`).
+- **Move to Develop** is refused unless: the stage is `capture`; every
+  RACI area has an Accountable person; the charter is signed; there is
+  at least one milestone; the matrix and outline are frozen; and, on a
+  Partner bid, the agreement's status is "signed". The status is typed
+  by hand; nothing ties it to a file being attached.
+- **The plan does not create the proposal or the review rounds.** The
+  proposal is created in Develop (2.6); a new review round takes its
+  default reviewers and due date from the plan's colour-team roles and
+  milestones at that moment.
+- **Notifications:** `plan_role_assigned`, `proposal_section_assigned`,
+  and from the daily schedule `milestone_due_soon` (7, 3 and 1 days)
+  and `proposal_section_overdue`.
+- The schedule's default count-back from the due date: submit 2 days
+  before, white gloves 4, gold 10, red 20, pink 30.
+
+**Not read for 2.5:** `lib/plan-logic.ts`, `plan-charter-logic.ts`,
+`milestone-logic.ts`, `section-plan-logic.ts` (in part or exports
+only); the browser components.
+
+### 2.6 Develop
+
+**In plain words.** The proposal itself: the outline, the sections and
+who writes them, AI drafting and chat, research, the health scan, and
+the colour-team reviews (pink, red, green, gold, white gloves).
+
+**Creating and shaping the proposal**
+
+| What a person can do | Where | Stores | AI | Audit |
+|---|---|---|---|---|
+| Create the draft from the opportunity, in one click | `/opportunities/[id]/develop` · `createDraftAction` | `proposal`, `proposal_section`, `compliance_item` | as the next row | `opportunity.develop.draft_create`, `proposal.create` |
+| Create a proposal from an opportunity and a template | `/proposals/new` · `app/proposals/actions.ts` `createProposalAction` | the same. Counts against the plan's proposals-a-month limit | optional: `proposal_bootstrap` **charged**; background `compliance_automap` **charged** | `proposal.create` |
+| Build or rebuild the outline from Section L | Overview · `bootstrapProposalAction` → `lib/proposal-bootstrap.ts` | `proposal_section` (adds, updates, and **deletes empty sections the outline no longer asks for**) | `proposal_bootstrap` **charged** | `proposal.bootstrap` |
+| Edit the overview and the win themes | `updateProposalAction`, `updateWinThemesAction` | `proposal` | none | `proposal.update`, `proposal.win_themes.update` |
+| Move the proposal's stage | `advanceProposalStageAction` | `proposal.stage` | none | `proposal.advance_stage` |
+| Delete a proposal | `deleteProposalAction` | deletes the proposal and its sections | none | `proposal.delete` |
+| File the proposal into the knowledge base | Overview · `harvestProposalToCorpusAction` | `knowledge_artifact` and candidates (part 3) | `knowledge_extract`, `embedding` **not charged** | `proposal.harvest` |
+| Manage export templates. Admin | `/settings/templates` · `app/settings/templates/actions.ts` | `proposal_template` (archived, not deleted) | none | `template.create`, `.update`, `.set_default`, `.archive`, `.unarchive`, `.set_kind`, `.upload_docx`, `.clear_docx` |
+
+**Sections and the editor**
+
+| What a person can do | Where | Stores | AI | Audit |
+|---|---|---|---|---|
+| Add or remove a section | `/proposals/[id]/sections` · `addCustomSectionAction`, `removeSectionAction` | `proposal_section` (removal deletes) | none | **none** |
+| Write and save a section; set its status, page limit, author | `saveSectionAction` | `proposal_section`; a version is kept whenever the status changes | none | **none: saving is not audited** |
+| Edit together in real time | the editor, only when the editing service is switched on (6.2) | `yjs_doc`, by that service | none | none |
+| See who else has the section open | `app/proposals/[id]/sections/presence-actions.ts` | `section_presence` | none | none |
+| Accept or reject tracked changes. Section owner or admin | `recordChangeDecisionsAction` | `section_change_decision` | none | `proposal_section.changes_resolved`, `.changes_resolve_denied` |
+| Keep, view, restore or delete a version | `app/proposals/[id]/sections/snapshot-actions.ts` | `proposal_section_snapshot` (a version saved before an AI draft cannot be deleted) | none | `proposal_section.snapshot_create`, `_restore`, `_delete` |
+| See and resolve review comments beside the text | `resolveSectionReviewCommentAction` | `proposal_review_comment` | none | not read |
+
+**AI help while writing** (all need the plan feature `aiAutoDraft`)
+
+| What a person can do | Where | Stores | AI | Audit |
+|---|---|---|---|---|
+| Draft, improve or tighten one section, with sources cited | `POST /api/ai/draft` (streamed) · `lib/section-draft.ts` | `section_draft_signal` | `section_draft` **charged**; the citation check that follows is a second call, **not charged**. **No hourly or daily limit on this route** | **none** |
+| Get two versions and pick one | `generateSectionDraftABAction` | `section_draft_signal` | `section_draft` **charged twice** | none |
+| Draft every empty section in the background | `startAutoDraftAction` → job `section_auto_draft` | `proposal_section`, versions before and after; over existing text the draft lands as tracked changes | `section_draft` **charged** per section; 200 drafts a day per company | `proposal.auto_draft.start`, `proposal.section.auto_draft` |
+| Web research with numbered sources | runs only as the first step of the background draft · job `proposal_research` | `proposal_research_source` (each run replaces the last) | `develop_research` **charged**; up to 5 web searches reserved from the monthly allowance; Anthropic only | `proposal.research.run` |
+| Research rail: company knowledge, uncovered requirements, the customer's own phrases | `researchForSectionAction` (40 calls in 10 minutes per person) | nothing | one embedding, not charged | none |
+| Search the Brain for a section | `brainSuggestForSectionAction` | nothing | one embedding, not charged | none |
+| Chat with AI about a section; slash commands; @mentions | `POST /api/ai/chat` (streamed) · `lib/section-chat.ts` | `section_chat_message` | `section_chat` **charged**; 30 an hour per section | **none** for an AI turn |
+| Team notes in the thread; clear the thread | `app/proposals/[id]/sections/ai/chat-actions.ts` | `section_chat_message`, `section_chat_read` (clearing deletes the messages and the attachments) | none | `section_chat.note`, `.notes_to_model`, `.clear` |
+| Attach a file to the chat; save it to Knowledge | same file (5 files a section) | `section_chat_attachment`, `knowledge_artifact` | text extraction; an embedding on save | `section_chat.attach`, `.detach`, `.attachment.save_to_knowledge` |
+| Dictate | the browser's own speech recognition; else `POST /api/ai/transcribe` | nothing (the clip is not kept) | on the server: **charged**; 60 clips an hour | none |
+| Health scan of the whole proposal | `runProposalScanAction` (10 an hour); also automatic after saves and by schedule 5 | `proposal_scan_result` | `proposal_scan` / `proposal_scan_background` **charged** | none seen |
+| Tone check | in the browser · `lib/tone-check.ts` | nothing | none | none |
+| Suggest graphics | `suggestSectionGraphicsAction` | nothing | `graphics_suggest` **charged** | `section.graphics.suggest` |
+| Insert a ready-made block | `app/proposals/[id]/sections/block-actions.ts` | `knowledge_entry` (use count) | none | `knowledge_entry.reuse` |
+| Voice check against the author's own style | `sectionVoiceProfileAction`; `/proposals/[id]/voices` | `author_voice_profile` | none | `voice.*` (the settings actions: not read) |
+| See how much AI text survived, and the style notes | `getDraftInsightsAction` | nothing | none | none |
+
+**Colour-team reviews** (`/proposals/[id]/reviews`,
+`app/proposals/[id]/reviews/actions.ts`)
+
+| What a person can do | Stores | AI | Audit |
+|---|---|---|---|
+| Start a round (pink, red, gold, white gloves, green) with reviewers, their sections, instructions and a checklist; carry open comments forward | `proposal_review`, `proposal_review_assignment`, `proposal_review_section_assignment`, `section_draft_retention` | starts the pre-review below | `proposal.review.start`, `.carry` |
+| (Automatic) AI pre-review: first comments from the platform | `proposal_review_comment` (no author) | `review_preflight` **charged once** for up to 8 section calls | `proposal.review.preflight` |
+| Add or remove reviewers; set their sections | the assignment tables (removal deletes) | none | `proposal.review.assign`, `.unassign`, `.sections.set` |
+| Tick the checklist | `proposal_review_checklist_item` | none | `proposal.review.checklist.set` |
+| Comment, mention a colleague, resolve, delete | `proposal_review_comment` | none | `proposal.review.comment`, `.comment.delete` |
+| Submit my verdict (pass, conditional, fail) | `proposal_review_assignment` | none | `proposal.review.verdict_submit` |
+| AI summary of the round | `proposal_review` | `review_summary` **charged** | `proposal.review.summarize` |
+| Set the review meeting; send calendar invites | `proposal_review`; an email to each reviewer | none | `proposal.review.meeting_invites` |
+| Set how often reviewers are reminded | `proposal_review` | none | `proposal.review.reminder_cadence` |
+| Close the round with an overall verdict; cancel it | `proposal_review` | none | `proposal.review.close`, `.cancel` |
+
+**For an engineer.**
+
+- **Three drafting entry points share one engine**
+  (`prepareSectionDraft`): the streamed route, the A/B action, and the
+  background job. Only the background job has the 200-a-day limit,
+  writes the text into the section itself, and leaves an audit entry.
+- **A section's text is stored twice**: `body_doc` (the editor's
+  document, the source) and `content` (plain text, rewritten on each
+  save). The scan, chat and graphics read `content`.
+- **Stage and reviews are two separate tracks.** Starting or closing a
+  round never changes the proposal's stage or a section's status.
+  `advanceProposalStageAction` accepts any stage from any member in any
+  order, except `submitted`, which only a recorded submission (2.7) can
+  set. A section's status changes only when a person picks it, or to
+  "in progress" when a background draft lands. Any member can close a
+  round, whether or not the reviewers have submitted.
+- **Section saves are a button**, with a warning on leaving the page;
+  there is no autosave to the server in the single-user editor.
+- **Notifications fired here:** `proposal_created`,
+  `proposal_advanced`, `proposal_section_assigned`,
+  `review_request_pending`, `review_assignment_added`,
+  `comment_mentioned`, `review_completed`, and from the daily schedule
+  `review_due_soon` and the meeting reminder.
+
+**Not read for 2.6:** this is the largest area and the least deeply
+read. Bodies not read: nearly every browser component; `lib/tiptap-*.ts`;
+`components/editor`; `services/collab`; `lib/citations.ts`,
+`citation-verify.ts`, `tracked-diff.ts`, `style-note*.ts`, `voice*.ts`,
+`draft-learning*.ts`, `review-workflow*.ts`, `review-meeting*.ts`,
+`review-reminders.ts`, `brain-retrieval.ts`, `brain-rank.ts` (their
+exported names and limits were read). Functions and their audit names
+were taken from the action files.
+
+### 2.7 Deliver
+
+**In plain words.** Produce the final document, confirm every colour
+team has signed off, send it (from the platform, or record that it was
+sent elsewhere), and keep the exact files that went, with a
+fingerprint of each. Replies from the government arrive back on the
+opportunity.
+
+| What a person can do | Where | Stores | AI | Audit |
+|---|---|---|---|---|
+| Render the PDF from an HTML template | Overview → Export · `app/proposals/[id]/pdf/actions.ts` `renderProposalPdfAction` | `proposal_pdf_render`; the file in storage | none | `proposal.export.render`; `proposal.export.gate_override` when the gate is overridden |
+| Render Word from a Word template | `renderProposalDocxAction` | the same | none | `proposal.export.render` |
+| Render PDF from the Word template | `renderProposalDocxAsPdfAction` | the same | none | `proposal.export.render` |
+| Download a render | `GET /api/proposals/[id]/pdf/[renderId]` | nothing | none | `proposal.export.download` (a read) |
+| Record a submission made elsewhere (own email, government portal). Admin, or the proposal's named proposal or capture manager | `/opportunities/[id]/deliver` · `recordSubmissionAction` → `lib/deliver-store.ts` | `proposal_submission`; a kept copy of the file with its SHA-256; both stages → `submitted` | none | `proposal.submission.recorded`; `proposal.submission.gate_override` with the reason |
+| Send the submission by email from the platform. Same people | `sendSubmissionAction` → job `submission_send` | the same, status sending → sent or failed | none | `proposal.submission.sent`, `.send_failed` |
+| Attach a receipt | `attachReceiptAction` (5 at most) | `proposal_submission` | none | `proposal.submission.receipt_attached` |
+| Download a kept file | `GET /api/opportunities/[id]/submissions/[submissionId]/file` | nothing | none | `proposal.submission.download` (a read, with the fingerprint) |
+| (Automatic) A government reply is filed on the opportunity | schedule 12 → job `submission_reply_parse` · `lib/correspondence.ts` | `inbound_email`, `opportunity_activity` | `delivery_reply` **charged**; if refused, the reply is still filed | `opportunity.correspondence.received` |
+| Read a reply; download its attachment; file an attachment as a solicitation document | `readReplyAction`, `fileReplyAttachmentAction` | `solicitation` when filed | none | `opportunity.correspondence.read`, `.filed` |
+| Reply from the platform. Same people as may submit | `sendReplyAction` → `lib/deliver-reply.ts` | a `proposal_submission` row linked to the reply | none | `opportunity.correspondence.replied` |
+
+**For an engineer.**
+
+- **Two gates.** The *export gate* (`lib/compliance-gate.ts`) blocks a
+  render while any compliance row is not addressed or partial, or a
+  `[NEEDS CITATION]` marker remains. The *sign-off gate*
+  (`lib/deliver-logic.ts`) is clear only when the newest round of each
+  of pink, red, green, gold and white gloves is complete with a pass
+  and every reviewer signed, the White Gloves "submission pack" item is
+  ticked, and the export gate is clean. Either can be overridden by an
+  admin or proposal manager with a reason of at least 10 characters,
+  which goes into the audit entry. **The compliance crosswalk render
+  does not pass through the export gate.**
+- **Three routes to a document, two outside services.** HTML template
+  → Browserless → PDF. Word template → Word file (made inside the
+  platform). Word template → CloudConvert → PDF. **If a service is not
+  configured the code falls back silently**: the "PDF" is stored as an
+  HTML page, or the Word file is returned unchanged.
+- **A render is stamped to expire after 24 hours**, but nothing was
+  found that deletes it or refuses a download after that.
+- **Sending** needs both Resend and the inbound mail domain. The email
+  goes from "*Company* via ForgeAXI" at a per-opportunity address on
+  that domain, with replies returning to the same address. Limits: 20
+  recipients a field, 10 files, 35 MB. The job's id is used as the
+  send's idempotency key, so a retry cannot send twice. **A sent
+  submission cannot be recalled or deleted**; a failed one is never
+  re-sent, the person sends again as a new record.
+- **What a submission sets off:** both stages to `submitted`, a
+  timeline note, the `proposal_submitted` notification, and, the first
+  time, the job that files the proposal into the knowledge base.
+
+**Not read for 2.7:** `lib/pdf-template-render.ts`, `docx-render.ts`,
+`docx-template.ts`, `tiptap-to-ooxml.ts`, `tiptap-html.ts`,
+`compliance-crosswalk-render.ts` (bodies); part of
+`lib/deliver-store.ts` (lines 421-535); the browser components.
+
+### 2.8 Measure
+
+**In plain words.** How it ended and what the next bid learns: the
+outcome, the debrief, an AI comparison with the winner, a view on
+whether a protest has grounds, lessons, loss patterns and reports.
+
+| What a person can do | Where | Stores | AI | Audit |
+|---|---|---|---|---|
+| Record the outcome (won, lost, no-bid, withdrawn) with reasons | `/proposals/[id]/outcome` · `app/proposals/[id]/outcome/actions.ts` `saveOutcomeAction` | `proposal_outcome`; both stages; outcome labels on the knowledge base; a `pwin_snapshot`; lesson results | on the first won or lost save, `lessons_extract` **charged** | `proposal.outcome.save` |
+| Record the debrief | `saveDebriefAction` | `proposal_debrief` | when the debrief is held, `lessons_extract` **charged** | `proposal.debrief.save` |
+| Produce a debrief request letter | `generateDebriefRequestLetterAction` | nothing | none (a fixed letter with the FAR citation and deadline) | none |
+| AI comparison with the winner | `app/proposals/[id]/outcome/winner-actions.ts` (5 an hour) | `proposal_winner_analysis` | `winner_analysis` **charged**; plan feature `winnerAnalysis` | `proposal.winner_analysis.run` |
+| AI view on a protest | `app/proposals/[id]/outcome/protest-actions.ts` (5 an hour) | `proposal_protest_check` | `protest_viability` **charged**; the same plan feature | `proposal.protest_check.run` |
+| Draft lessons by hand (admin or Capture); add one (any member); confirm, edit, retire (admin or Capture) | `app/proposals/[id]/outcome/lessons-actions.ts`; `/intelligence/lessons` | `opportunity_lesson` (retired, never deleted) | `lessons_extract` **charged** | `opportunity.lesson.draft`, `.create`, `.confirm`, `.edit`, `.retire` |
+| See loss patterns; ask for a written narrative | `/intelligence/losses` · `lib/loss-intelligence.ts` | nothing (the narrative is not kept) | `loss_intelligence` **charged**; 10 an hour | none |
+| Reports: win rate by agency, NAICS and set-aside, the funnel, a 12-month series; export CSV | `/reports` · `lib/reports.ts` (plan feature `advancedReporting`) | nothing; the CSV is built in the browser | none | `report.export` (a read) |
+| (Automatic) Finished proposals are filed into the knowledge base | job `proposal_harvest` · `lib/proposal-harvest.ts` | `knowledge_artifact`, extraction candidates | `knowledge_extract`, `embedding` **not charged** | `proposal.harvest` |
+
+**For an engineer.**
+
+- **What recording an outcome sets off**, each step best-effort: the
+  proposal's stage (won → `awarded`, lost → `lost`, no-bid or withdrawn
+  → `no_bid`); the opportunity's stage and its notification
+  (`opportunity_won`, `_lost`, `_no_bid`); the outcome label on the
+  proposal's knowledge-base file and the entries made from it; the
+  harvest job on a win; a win-probability snapshot marked "outcome";
+  the result written onto every place a lesson was applied; and, the
+  first time, the lesson draft.
+- **An outcome can be saved again**; each won or lost save adds another
+  outcome snapshot (no check for a repeat was seen).
+- **Any member can record an outcome or a debrief**, and that click can
+  spend an AI request (the lesson draft).
+- **The winner analysis** looks the winner up on USAspending (8
+  awards); a failed lookup is tolerated.
+- **How well win probability is calibrated** is worked out in
+  `lib/pwin.ts` from the "outcome" snapshots (a Brier score, and a
+  correction applied once there are 10 decided bids). It has no screen
+  of its own; the estimate and the brief use it.
+- **Nothing in this stage deletes a record.**
+
+**Not read for 2.8:** `lib/loss-intelligence.ts`, `reports-logic.ts`,
+`pwin-model.ts`, `knowledge-outcome.ts`, `lessons.ts` (bodies); the
+prompts; the browser components.
+
+---
+
 ## 3. Data
 
 **In plain words.** Everything is in one database of 122 tables. The
@@ -374,7 +938,7 @@ and `organization` itself).
 | `solicitation_qa` | yes | Government questions and answers, and which requirements they touch |
 | `solicitation_assignment` | yes | Who holds which role on a solicitation |
 | `solicitation_review` | yes | The AI review of a solicitation (one per solicitation) |
-| `solicitation_capability_matrix` | yes | An older matrix: each requirement against the company's evidence, with a win-probability range (see "Found while reading part 1") |
+| `solicitation_capability_matrix` | yes | An older matrix: each requirement against the company's evidence, with a win-probability range (see "Found while reading parts 1 and 2") |
 | `solicitation_question_set` | yes | AI-drafted clarification questions for the contracting officer |
 | `requirement_correction` | yes | A person's correction of an extracted requirement, kept for that company only |
 | `compliance_item` | via proposal | A row of the compliance matrix: the requirement, its status, owner, linked section, the AI pre-check |
@@ -564,7 +1128,7 @@ writing each row under its own company.
 | `solicitation_document_parse` | Adding a companion document | The same for one companion file | `solicitation_extract` (not confirmed per call) |
 | `section_auto_draft` | "Draft" on a proposal | Drafts one section. Over existing text it saves a version first and lands the draft as tracked changes. 200 drafts a day per company | `section_draft` |
 | `proposal_research` | The same button, when research is on | Gathers public web sources for the proposal; the searches are reserved against the monthly allowance first | `develop_research` (with web search) |
-| `proposal_harvest` | Recording an outcome; a submission | Files the finished proposal into the library | not read |
+| `proposal_harvest` | Recording an outcome; a submission | Files the finished proposal into the library | `knowledge_extract`, `embedding` (neither takes an AI request) |
 | `knowledge_artifact_extract` | Adding a file to the library | Extracts and indexes its text | `knowledge_classify`, sometimes `image_ocr`, `embedding` |
 | `inbound_email_parse` | The `inbound-mail` schedule | Reads a bid-alert email and turns each bid into a Scout find | `inbound_bids` |
 | `submission_reply_parse` | The `inbound-mail` schedule | Reads a government reply to a submission | `delivery_reply` |
@@ -665,8 +1229,8 @@ work out money.
 - **The rule for "does this feature cost an AI request":** it does if
   its code calls `enforceQuota(organizationId, "aiRequestsPerMonth")`
   (`src/lib/subscription-gates.ts`). About 30 files do. Nothing central
-  lists which features charge and which do not; section 2 will say it
-  feature by feature.
+  in the code lists which features charge and which do not; section
+  2.0 lists them as read from each feature's code.
 - **Every** call through the doorway costs tokens. **Embeddings** are
   recorded but charged to neither meter. **Dictation** costs one
   request and is not recorded in `ai_call_log`.
@@ -898,7 +1462,7 @@ step before production; **the workflow it describes does not exist**.
 
 ---
 
-## Found while reading part 1
+## Found while reading parts 1 and 2
 
 To be carried into section 8 (part 3). Each is a statement of what the
 code does, not a judgement of how urgent it is. Session 34 and the
@@ -949,9 +1513,13 @@ owner decide what becomes a backlog item.
     is deployed cannot be told from the code (6.2).
 15. **Two capability matrices exist in the data**:
     `opportunity_capability_matrix` (the one the Evaluate stage uses)
-    and the older `solicitation_capability_matrix`. Which screens still
-    reach the older one is for part 2; the older scoring action is
-    already noted under BL-STAB-14.
+    and the older `solicitation_capability_matrix`. The older one's
+    only writer, `runCapabilityMatrixAction`
+    (`src/app/(app)/solicitations/[id]/review-actions.ts:406`), is
+    called by no screen, only by tests; because it is exported from a
+    server-action file it can still be called directly. This is the
+    action noted under BL-STAB-14. The older table is still read by
+    one live function, the first layer of "suggested answers" (2.2).
 16. **`session`** (NextAuth's table) exists although sessions are signed
     tokens.
 17. **The proposal outcome reason list** exists as a database type that
@@ -961,9 +1529,114 @@ owner decide what becomes a backlog item.
 
 **Cost**
 
-19. **No central list says which AI features charge a request** (5.3).
+19. **No central list in the code says which AI features charge a
+    request** (5.3); section 2.0 now lists them as read.
 20. **Four pieces of AI work run after the response with no queue
     row** (end of 4.2), so they are lost, not retried, if the server
     stops.
 21. **The AI cost shown to platform staff is one blended estimate**
     (5.4), not what the provider bills.
+
+**Found while reading part 2 (section 2)**
+
+*Who may do what*
+
+22. **Almost nothing checks a role** (2.0). Any member can delete an
+    opportunity or a proposal, record a decision, sign the charter,
+    freeze the plan, move a stage, close a review round, and record an
+    outcome or a debrief.
+23. **Solicitation roles and plan roles are labels.** They decide who
+    is notified; they grant and withhold nothing.
+
+*Stages and decisions*
+
+24. **The bid/no-bid review link moves an opportunity by itself.** An
+    outside reviewer's "Bid" takes it from `identified` straight to
+    `qualification`, without the decision record, the gap check or the
+    notification rules, and the stage update looks the opportunity up
+    by its id alone. The public submit action has no rate limit.
+25. **The older "Gate decision" panel** lets any member set any stage;
+    the reason is required only in the browser, and it is kept in the
+    timeline note but not in the audit entry (convention 16).
+26. **A proposal's stage can be set to anything by any member**, in
+    any order, except "submitted". Nothing was seen stopping a move to
+    "awarded" or "lost" without an outcome.
+27. **Reviews and stage are not linked.** Closing a round changes no
+    stage and no section status, and a round can be closed before the
+    reviewers have submitted.
+28. **The plan's freeze blocks nothing.**
+29. **Opening the plan page writes**: it creates the plan and adds or
+    deletes team rows.
+30. **Two roads from a SAM.gov notice to an opportunity differ.**
+    Importing from the search sets no owner and checks for duplicates
+    by notice id only; adding a Scout find sets the owner and also
+    checks the solicitation number.
+
+*AI cost*
+
+31. **Features that take no AI request** although they call AI:
+    reading a solicitation (15 to 39 calls for a large RFP), reading
+    it again (no limit on how often, and no audit entry), the
+    solicitation AI review, the clarification questions, the pursuit
+    brief, the pasted eBuy and GSA readers, the citation check, and
+    mining a file or a proposal for knowledge. They are bounded only
+    by the monthly token cap.
+32. **One request can cover many calls, or one click two requests**:
+    the AI pre-review is up to 8 calls for one request; compliance
+    pre-flight is one call per section for one request; an A/B draft
+    is two requests.
+33. **The interactive draft route has no hourly or daily limit**; the
+    200-a-day limit applies only to background drafts. A comment says
+    the limit is shared; no other code uses it.
+34. **The overnight "prepare ahead" compliance auto-map** takes no AI
+    request; the same function from the button does.
+35. **A scanned PDF is read in one short call**, so a long scanned RFP
+    yields its front matter and no requirement list.
+36. **Recording an outcome or a held debrief spends an AI request**
+    (the lesson draft), and any member can do it.
+
+*Audit*
+
+37. **No audit entry for:** an interactive AI draft, an AI chat turn,
+    saving, adding or removing a section, turning a solicitation into
+    an opportunity, re-reading a solicitation, opening a dated report,
+    the loss narrative, a scheduled Scout run, and the pasted readers'
+    AI step.
+38. **The optional reason for adding a partner** is stored but is not
+    in the audit entry.
+
+*Deleting and keeping*
+
+39. **Hard deletes open to any member:** an opportunity, a proposal, a
+    solicitation, a section, a timeline note (including a stage-change
+    note), a competitor, a partner with its answers, a milestone, a
+    saved version (except one made before an AI draft).
+40. **A render's 24-hour expiry is written but not enforced.**
+41. **When a PDF service is not configured the fallback is silent**: an
+    HTML page or an unconverted Word file is stored as the render, and
+    an HTML render is served from the platform's own address.
+42. **The compliance crosswalk render skips the export gate.**
+
+*Unreachable or duplicated code*
+
+43. **Exported server actions with no caller:**
+    `setOpportunityStageAction`, `getReviewStatusAction`,
+    `getLatestOpportunityBriefAction`, `listSolicitationQaAction`,
+    `listMyAssignmentsAction`, `listProposalSectionsLite`,
+    `chatWithSectionAction`, `plainifyAction`,
+    `getSectionPlainContent`, `startReviewAndGoAction`,
+    `createTemplateAndGoAction`, and `runCapabilityMatrixAction`
+    (item 15). Each is still callable directly.
+44. **`src/lib/pipeline.ts`** is imported by nothing (an older
+    nine-stage model).
+45. **Parallel code paths:** three drafting entry points over one
+    engine; two solicitation parsers with the same branches copied;
+    two health-scan runners; two near-identical pasted readers; the
+    redirect-only addresses `/opportunities/scout`, `/new`,
+    `/import/*`, `/solicitations`, `/solicitations/new`.
+46. **A comment that disagrees with the code, and a reused label:**
+    the solicitation review's note says a re-run clears the matrix
+    and questions (it keeps them); key-date and Q&A notices are stored
+    under the "role assigned" notification kind.
+47. **Public pages without a rate limit:** the partner link (load and
+    save) and the review link's submit.
