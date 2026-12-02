@@ -5,7 +5,7 @@ import { solicitations } from "@/db/schema";
 import { Panel } from "@/components/ui/Panel";
 import { requireCurrentOrg } from "@/lib/auth-helpers";
 import { RECOMMENDATION_LABELS, isRecommendation } from "@/lib/brief-logic";
-import { DECISION_LABELS, daysLeft, decisionGaps, filtersFor, matchesEvaluateFilter, type EvaluateFilter } from "@/lib/opportunity-decision";
+import { DECISION_LABELS, daysLeft, decisionGaps, filtersFor, matchesEvaluateFilter, matrixComplete, type EvaluateFilter } from "@/lib/opportunity-decision";
 import { evaluateSignals, type EvaluateSignals } from "@/lib/opportunity-decision-store";
 import { safeQuery } from "@/lib/schema-resilience";
 import type { StageListRow } from "./StageList";
@@ -21,8 +21,9 @@ const DECISION_TONE = { go: "text-green", no_go: "text-red", partner: "text-indi
  * (the old Solicitations list), each with Create opportunity from it.
  *
  * BL-NAV-DECIDE (owner, 2026-12-02) — the same rows serve two pages:
- * Evaluate keeps the opportunities whose capability matrix is not built,
- * Decide the ones whose matrix is, each with the Decide button. A row
+ * Evaluate keeps the opportunities whose capability matrix is not
+ * complete (not built, or a row without an answer), Decide the ones
+ * whose matrix is, each with the Decide button. A row
  * on Decide that has not been analysed keeps its Analyze control.
  */
 export async function EvaluateSection({ rows: stageRows, page, filter: asked }: { rows: StageListRow[]; page: "evaluate" | "decide"; filter: EvaluateFilter }) {
@@ -46,7 +47,7 @@ export async function EvaluateSection({ rows: stageRows, page, filter: asked }: 
       const gaps = decisionGaps({ analysed: !!s?.analysed, questions: s?.questions ?? 0, answered: s?.answered ?? 0 });
       return { r, s, gaps, analysed: !!s?.analysed, matrixBuilt: (s?.questions ?? 0) > 0 };
     })
-    .filter((x) => x.matrixBuilt === (page === "decide"));
+    .filter((x) => matrixComplete({ questions: x.s?.questions ?? 0, answered: x.s?.answered ?? 0 }) === (page === "decide"));
   const rows = all.map((x) => x.r);
   const base = page === "decide" ? "/pipeline/decide" : "/pipeline/evaluate";
   const filters = filtersFor(page);
@@ -70,7 +71,7 @@ export async function EvaluateSection({ rows: stageRows, page, filter: asked }: 
           ))}
         </nav>
         {shown.length === 0 ? (
-          <p className="font-body text-[13px] leading-[1.5] text-muted">{rows.length > 0 ? "Nothing under this filter." : page === "decide" ? "Nothing is waiting for a decision. An opportunity arrives here from Evaluate once its capability matrix is built." : "Nothing is waiting for evaluation. Opportunities you add under Identify arrive here; one whose capability matrix is built moves on to Decide."}</p>
+          <p className="font-body text-[13px] leading-[1.5] text-muted">{rows.length > 0 ? "Nothing under this filter." : page === "decide" ? "Nothing is waiting for a decision. An opportunity arrives here from Evaluate once its capability matrix is built and every row has an answer." : "Nothing is waiting for evaluation. Opportunities you add under Identify arrive here; one whose capability matrix is complete moves on to Decide."}</p>
         ) : (
           <ul className="flex flex-col divide-y divide-layer/10">
             {shown.map(({ r, s, gaps, analysed, matrixBuilt }) => {

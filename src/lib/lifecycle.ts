@@ -3,7 +3,9 @@
  * Identify · Evaluate · Decide · Capture · Plan · Develop · Deliver ·
  * Measure. Eight since BL-NAV-DECIDE (owner, 2026-12-02): Evaluate and
  * Decide cover the same stored pipeline stages, and what separates them
- * is whether the opportunity's capability matrix has been built. Each is a page under /pipeline with the chevron on top; the
+ * is whether the opportunity's capability matrix is complete: built,
+ * with an answer on every row (owner, 2026-12-02). The compliance matrix
+ * joins that rule when it exists (BL-COMPLIANCE-OPP). Each is a page under /pipeline with the chevron on top; the
  * chevron on an opportunity or proposal shows where it is. Pure;
  * unit-tested.
  */
@@ -19,7 +21,7 @@ export type LifecycleStage = {
   description: string;
   /** The pipeline stages whose opportunities this page lists (none for Identify: it finds and creates). */
   lists: OpportunityStage[];
-  /** BL-NAV-DECIDE — set where two stages list the same pipeline stages: this one holds the opportunities with, or without, a built capability matrix. */
+  /** BL-NAV-DECIDE — set where two stages list the same pipeline stages: this one holds the opportunities with, or without, a complete capability matrix. */
   matrix?: "with" | "without";
 };
 
@@ -35,7 +37,7 @@ export const LIFECYCLE: readonly LifecycleStage[] = [
     key: "evaluate",
     label: "Evaluate",
     href: "/pipeline/evaluate",
-    description: "What was identified: analyze it and build the capability matrix. Once the matrix is built, the opportunity moves on to Decide.",
+    description: "What was identified: analyze it, build the capability matrix and answer every row. Once the matrix is complete, the opportunity moves on to Decide.",
     lists: ["identified", "sources_sought"],
     matrix: "without",
   },
@@ -43,7 +45,7 @@ export const LIFECYCLE: readonly LifecycleStage[] = [
     key: "decide",
     label: "Decide",
     href: "/pipeline/decide",
-    description: "The opportunities whose capability matrix is built, waiting for the call: Go, No-Go with a reason, or Partner. A call made before the earlier steps are complete needs a written justification.",
+    description: "The opportunities whose capability matrix is complete, waiting for the call: Go, No-Go with a reason, or Partner. A call made before the earlier steps are complete needs a written justification.",
     lists: ["identified", "sources_sought"],
     matrix: "with",
   },
@@ -94,12 +96,12 @@ export function lifecycleIndex(key: LifecycleKey): number {
 
 /**
  * Where an opportunity's pipeline stage sits on the lifecycle (the stored
- * keys predate the chevron). `matrixBuilt` tells Evaluate from Decide.
+ * keys predate the chevron). `matrixComplete` tells Evaluate from Decide.
  */
-export function lifecycleForOpportunity(stage: string, matrixBuilt = false): LifecycleKey {
+export function lifecycleForOpportunity(stage: string, matrixComplete = false): LifecycleKey {
   for (const s of LIFECYCLE) {
     if (!(s.lists as readonly string[]).includes(stage)) continue;
-    if (s.matrix && (s.matrix === "with") !== matrixBuilt) continue;
+    if (s.matrix && (s.matrix === "with") !== matrixComplete) continue;
     return s.key;
   }
   return "identify";

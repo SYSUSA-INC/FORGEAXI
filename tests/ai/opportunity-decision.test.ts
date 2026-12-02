@@ -13,6 +13,7 @@ import {
   checkBypass,
   decisionGaps,
   filtersFor,
+  matrixComplete,
   evaluateFilter,
   matchesEvaluateFilter,
   NO_GO_REASON_MIN,
@@ -75,7 +76,9 @@ describe("the Evaluate list", () => {
   });
 
   it("offers each page its own filters", () => {
-    expect(filtersFor("evaluate").map((f) => f.key)).toEqual(["all", "needs_analysis"]);
+    expect(filtersFor("evaluate").map((f) => f.key)).toEqual(["all", "needs_analysis", "needs_matrix"]);
+    // The matrix is complete when it is built and every row has an answer: that is what moves an opportunity to Decide.
+    expect([matrixComplete({ questions: 0, answered: 0 }), matrixComplete({ questions: 10, answered: 9 }), matrixComplete({ questions: 10, answered: 10 })]).toEqual([false, false, true]);
     expect(filtersFor("decide").map((f) => f.key)).toEqual(["all", "needs_analysis", "ready"]);
   });
 

@@ -92,9 +92,14 @@ export function evaluateFilter(v: string | undefined): EvaluateFilter {
 }
 
 /** Whether an Evaluate row belongs under a filter: analysed or not, the matrix built or not. */
-/** BL-NAV-DECIDE — the filters each of the two pages offers: Evaluate holds no built matrix, Decide holds nothing without one. */
+/** BL-NAV-DECIDE — the capability matrix is complete: built, with an answer (N/A counts) on every row. Pure. */
+export function matrixComplete(r: { questions: number; answered: number }): boolean {
+  return r.questions > 0 && r.answered >= r.questions;
+}
+
+/** BL-NAV-DECIDE — the filters each of the two pages offers: Evaluate holds no complete matrix, Decide nothing without one. */
 export function filtersFor(page: "evaluate" | "decide"): readonly (typeof EVALUATE_FILTERS)[number][] {
-  return EVALUATE_FILTERS.filter((f) => f.key === "all" || f.key === "needs_analysis" || (page === "decide" && f.key === "ready"));
+  return EVALUATE_FILTERS.filter((f) => f.key === "all" || f.key === "needs_analysis" || f.key === (page === "decide" ? "ready" : "needs_matrix"));
 }
 
 export function matchesEvaluateFilter(r: { analysed: boolean; matrixBuilt: boolean }, f: EvaluateFilter): boolean {

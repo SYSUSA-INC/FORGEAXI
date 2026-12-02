@@ -32,7 +32,7 @@ describe("lifecycle", () => {
     // An identified opportunity is waiting in Evaluate; Identify itself holds no list.
     expect(lifecycleForOpportunity("identified")).toBe("evaluate");
     expect(lifecycleForOpportunity("sources_sought")).toBe("evaluate");
-    // BL-NAV-DECIDE — with its capability matrix built it is under Decide; later stages do not look at the matrix.
+    // BL-NAV-DECIDE — with its capability matrix complete it is under Decide; later stages do not look at the matrix.
     expect(lifecycleForOpportunity("identified", true)).toBe("decide");
     expect(lifecycleForOpportunity("sources_sought", true)).toBe("decide");
     expect(lifecycleForOpportunity("qualification", true)).toBe("capture");
