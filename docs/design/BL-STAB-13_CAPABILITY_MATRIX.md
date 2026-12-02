@@ -150,6 +150,22 @@ workbook is not read back in.
   the knowledge-base citation) appears as suggested answers and
   evidence on the one matrix.
 
+**As built (2026-12-02).** Both Documents & AI review panels (the
+opportunity's and the document's own page) show **Open the capability
+matrix**, a plain link to the Capability page: it does not start a
+build. The strong / partial / gap list, its buttons and the "N matrix
+cells" badge are gone from the screen. Stored scores still feed Suggest
+answers. Two things were NOT done, on purpose:
+
+- Build does **not** run the older scoring step. It would add one AI
+  request per 20 requirements to every Build, and no owner answer asks
+  for that. A document reviewed from now on therefore has no such
+  scores; Suggest answers falls back to earlier matrices, past
+  performance and the knowledge base (one AI request, as before).
+- The scoring code (its server action, the runner and the prompt) is
+  still in the codebase with its tests, reached by no screen. Whether
+  to delete it or have Build use it goes on the BL-STAB-14 inventory.
+
 ## 8. Order of work
 
 1. 13b part 1, the names (with this document).

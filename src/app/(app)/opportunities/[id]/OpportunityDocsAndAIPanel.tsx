@@ -2,7 +2,6 @@ import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import {
   solicitations,
-  solicitationCapabilityMatrices,
   solicitationQuestionSets,
   solicitationReviews,
 } from "@/db/schema";
@@ -19,7 +18,7 @@ import { UploadSolicitationForm } from "@/app/(app)/solicitations/new/UploadSoli
  * BL-23b — opportunity-mirror surface for BL-23's AI doc review.
  *
  * Mirrors the three-button workflow (Initiate Review / Capability
- * Matrix / Generate Questions) on the opportunity detail page,
+ * matrix / Generate Questions) on the opportunity detail page,
  * scoped to every solicitation attached to the opportunity.
  *
  * Empty state when no linked solicitation. Per-doc rows with status
@@ -84,7 +83,7 @@ export async function OpportunityDocsAndAIPanel({
         <p className="font-body text-[13px] leading-relaxed text-muted">
           {fetch && !fetch.error && (fetch.status === "queued" || fetch.status === "running")
             ? "No documents yet: ForgeAXI is downloading this notice's attachments from SAM.gov (below)."
-            : "No documents on this opportunity yet. Add the solicitation's files below (or, for a SAM.gov notice, Check SAM.gov now) for AI document review, capability matrix scoring and clarification questions."}
+            : "No documents on this opportunity yet. Add the solicitation's files below (or, for a SAM.gov notice, Check SAM.gov now) for AI document review, the capability matrix and clarification questions."}
         </p>
         {samWatch}
         {addDocument}
@@ -92,11 +91,11 @@ export async function OpportunityDocsAndAIPanel({
     );
   }
 
-  // Load review / matrix / questions state for each solicitation in
+  // Load review / questions state for each solicitation in
   // parallel. Stays under the isolation gate (every query scoped by
   // organizationId).
   const solicitationIds = linkedSolicitations.map((s) => s.id);
-  const [reviewRows, matrixRows, questionRows] = await Promise.all([
+  const [reviewRows, questionRows] = await Promise.all([
     db
       .select({
         solicitationId: solicitationReviews.solicitationId,
@@ -115,14 +114,6 @@ export async function OpportunityDocsAndAIPanel({
       ),
     db
       .select({
-        solicitationId: solicitationCapabilityMatrices.solicitationId,
-        cellCount: solicitationCapabilityMatrices.cells,
-        stubbed: solicitationCapabilityMatrices.stubbed,
-      })
-      .from(solicitationCapabilityMatrices)
-      .where(eq(solicitationCapabilityMatrices.organizationId, organizationId)),
-    db
-      .select({
         solicitationId: solicitationQuestionSets.solicitationId,
         questionsBlob: solicitationQuestionSets.questions,
         stubbed: solicitationQuestionSets.stubbed,
@@ -137,11 +128,6 @@ export async function OpportunityDocsAndAIPanel({
       .filter((r) => solicitationIds.includes(r.solicitationId))
       .map((r) => [r.solicitationId, r]),
   );
-  const matrixById = new Map(
-    matrixRows
-      .filter((r) => solicitationIds.includes(r.solicitationId))
-      .map((r) => [r.solicitationId, r]),
-  );
   const questionById = new Map(
     questionRows
       .filter((r) => solicitationIds.includes(r.solicitationId))
@@ -150,7 +136,6 @@ export async function OpportunityDocsAndAIPanel({
 
   const rows = linkedSolicitations.map((s) => {
     const review = reviewById.get(s.id) ?? null;
-    const matrix = matrixById.get(s.id) ?? null;
     const question = questionById.get(s.id) ?? null;
     return {
       id: s.id,
@@ -166,10 +151,6 @@ export async function OpportunityDocsAndAIPanel({
         | "failed",
       reviewComplete: review?.status === "complete",
       reviewStubbed: !!review?.stubbed,
-      matrixCount: Array.isArray(matrix?.cellCount)
-        ? matrix!.cellCount.length
-        : 0,
-      matrixStubbed: !!matrix?.stubbed,
       questionCount: Array.isArray(question?.questionsBlob)
         ? question!.questionsBlob.length
         : 0,
@@ -178,7 +159,6 @@ export async function OpportunityDocsAndAIPanel({
   });
 
   const reviewsComplete = rows.filter((r) => r.reviewComplete).length;
-  const matricesBuilt = rows.filter((r) => r.matrixCount > 0).length;
   const questionsGenerated = rows.filter((r) => r.questionCount > 0).length;
 
   return (
@@ -188,15 +168,14 @@ export async function OpportunityDocsAndAIPanel({
       actions={
         rows.length > 1 ? (
           <div className="font-mono text-[10px] uppercase tracking-widest text-muted">
-            {reviewsComplete}/{rows.length} reviews · {matricesBuilt}{" "}
-            matrice{matricesBuilt === 1 ? "" : "s"} ·{" "}
+            {reviewsComplete}/{rows.length} reviews ·{" "}
             {questionsGenerated} question set
             {questionsGenerated === 1 ? "" : "s"}
           </div>
         ) : null
       }
     >
-      <OpportunityDocsAndAIClient solicitations={rows} />
+      <OpportunityDocsAndAIClient opportunityId={opportunityId} solicitations={rows} />
       {samWatch}
       {addDocument}
     </Panel>

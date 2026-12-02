@@ -6,12 +6,10 @@ import { useRouter } from "next/navigation";
 import { Panel } from "@/components/ui/Panel";
 import { StubModeBanner } from "@/components/ui/StubModeBanner";
 import {
-  runCapabilityMatrixAction,
   runQuestionGeneratorAction,
   runSolicitationReviewAction,
 } from "./review-actions";
 import type {
-  CapabilityMatrixCell,
   SolicitationQuestion,
   SolicitationReviewResult,
   SolicitationReviewStatus,
@@ -33,20 +31,6 @@ const STATUS_TONE: Record<SolicitationReviewStatus | "none", string> = {
   failed: "border-rose/40 bg-rose/10 text-rose",
 };
 
-const CELL_TONE: Record<CapabilityMatrixCell["status"], string> = {
-  strong: "border-emerald-400/40 bg-emerald-400/10 text-emerald-300",
-  partial: "border-amber-400/40 bg-amber-400/10 text-amber-200",
-  gap: "border-rose/40 bg-rose/10 text-rose",
-  not_addressed: "border-layer/15 bg-layer/[0.04] text-muted",
-};
-
-const CELL_LABEL: Record<CapabilityMatrixCell["status"], string> = {
-  strong: "Strong",
-  partial: "Partial",
-  gap: "Gap",
-  not_addressed: "Not addressed",
-};
-
 const CATEGORY_LABEL: Record<SolicitationQuestion["category"], string> = {
   scope_ambiguity: "Scope ambiguity",
   evaluation_criteria: "Evaluation criteria",
@@ -65,45 +49,34 @@ type ReviewState = {
   completedAt: string | null;
 };
 
-type MatrixState = {
-  cells: CapabilityMatrixCell[];
-  pwinLow: number;
-  pwinHigh: number;
-  stubbed: boolean;
-  createdAt: string | null;
-} | null;
-
 type QuestionState = {
   questions: SolicitationQuestion[];
   stubbed: boolean;
   createdAt: string | null;
 } | null;
 
-type KnowledgeIndexEntry = { id: string; title: string; kind: string };
-
 /**
  * BL-23 orchestrator panel — surfaces the three-button workflow on
- * a solicitation detail page (Initiate Review / Create Capability
- * Matrix / Generate Questions) plus collapsible result sections for
- * each. Buttons 2 and 3 are disabled until review completes; tooltip
- * explains why. All three call dedicated server actions.
+ * a solicitation detail page (Initiate Review / Open the capability
+ * matrix / Generate Questions) plus collapsible result sections for
+ * the review and the questions. BL-STAB-13f: the capability matrix is
+ * the opportunity's one matrix on the Capability page; this panel
+ * links to it and no longer scores or shows a matrix of its own.
  */
 export function SolicitationReviewPanel({
   solicitationId,
   initialReview,
-  initialMatrix,
   initialQuestions,
-  knowledgeIndex,
+  opportunityId,
   hasRawText,
   parsed,
   freshness,
 }: {
   solicitationId: string;
   initialReview: ReviewState;
-  initialMatrix: MatrixState;
   initialQuestions: QuestionState;
-  /** Lookup table for resolving capabilityRef → entry title. */
-  knowledgeIndex: KnowledgeIndexEntry[];
+  /** BL-STAB-13f — the opportunity this document belongs to (null: none yet); its Capability page holds the one matrix. */
+  opportunityId: string | null;
   /** Whether the underlying solicitation has parsed text yet. */
   hasRawText: boolean;
   /** BL-STAB-9 — the parse finished; the review builds on it. */
@@ -113,39 +86,23 @@ export function SolicitationReviewPanel({
 }) {
   const router = useRouter();
   const [review, setReview] = useState<ReviewState>(initialReview);
-  const [matrix, setMatrix] = useState<MatrixState>(initialMatrix);
   const [questions, setQuestions] = useState<QuestionState>(initialQuestions);
   // BL-AIP-2 — adopt fresh server state after each action's
   // router.refresh(). The state was copied from props once and never
   // updated, so a finished review kept showing "Not started" and the
-  // matrix / question buttons stayed disabled until a full reload.
+  // question button stayed disabled until a full reload.
   useEffect(() => setReview(initialReview), [initialReview]);
-  useEffect(() => setMatrix(initialMatrix), [initialMatrix]);
   useEffect(() => setQuestions(initialQuestions), [initialQuestions]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [reviewing, startReview] = useTransition();
-  const [matrixing, startMatrix] = useTransition();
   const [questioning, startQuestion] = useTransition();
   const [openSection, setOpenSection] = useState<
-    "review" | "matrix" | "questions" | null
-  >(initialMatrix ? "matrix" : initialReview.status === "complete" ? "review" : null);
+    "review" | "questions" | null
+  >(initialReview.status === "complete" ? "review" : null);
 
   const reviewComplete = review.status === "complete";
   const downstreamDisabled = !reviewComplete;
-  // BL-STAB-9 — requirements of this review the matrix has not scored yet.
-  const unscored = useMemo(() => {
-    if (!matrix || !review.result) return 0;
-    const scored = new Set(matrix.cells.map((c) => c.requirementId));
-    return review.result.requirements.filter((r) => !scored.has(r.id)).length;
-  }, [matrix, review.result]);
-
-  const knowledgeIndexById = useMemo(() => {
-    const m = new Map<string, KnowledgeIndexEntry>();
-    for (const k of knowledgeIndex) m.set(k.id, k);
-    return m;
-  }, [knowledgeIndex]);
-
   function runReview() {
     setError(null);
     setNotice(null);
@@ -160,25 +117,6 @@ export function SolicitationReviewPanel({
       // The server action already revalidated the page; ask Next to
       // re-fetch so we get the persisted review state cleanly.
       router.refresh();
-    });
-  }
-
-  function runMatrix(rebuild: boolean) {
-    setError(null);
-    setNotice(null);
-    startMatrix(async () => {
-      const res = await runCapabilityMatrixAction(solicitationId, { rebuild });
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      if (res.unscoredCount > 0) {
-        setNotice(
-          `Scored ${res.cellCount} requirements; ${res.unscoredCount} are still to score (a long RFP takes more than one run). Click "Score remaining" to finish.`,
-        );
-      }
-      router.refresh();
-      setOpenSection("matrix");
     });
   }
 
@@ -213,9 +151,9 @@ export function SolicitationReviewPanel({
       <div className="flex flex-col gap-3">
         <p className="font-body text-[13px] leading-relaxed text-muted">
           Run a deep AI read of this solicitation. Once the review is
-          complete you can build a capability matrix scoring the company
-          against the requirements, and generate clarification questions
-          for the contracting officer.
+          complete you can generate clarification questions for the
+          contracting officer. What the solicitation requires of a
+          bidder is answered on the opportunity&apos;s capability matrix.
         </p>
 
         <div className="flex flex-wrap gap-2">
@@ -240,38 +178,19 @@ export function SolicitationReviewPanel({
                 ? "Re-run review"
                 : "Initiate review"}
           </button>
-          {matrix && unscored > 0 && !downstreamDisabled ? (
-            <button
-              type="button"
-              onClick={() => runMatrix(false)}
-              disabled={matrixing}
-              className="aur-btn aur-btn-ghost disabled:opacity-50"
-              title="Score the requirements the matrix does not cover yet; scored ones are kept."
+          {opportunityId ? (
+            <Link
+              href={`/opportunities/${opportunityId}/capability`}
+              className="aur-btn aur-btn-ghost"
+              title="Opens the opportunity's capability matrix: every required capability, your answers and your partners'."
             >
-              {matrixing ? "Scoring…" : `Score remaining (${unscored})`}
-            </button>
-          ) : null}
-          <button
-            type="button"
-            onClick={() => runMatrix(Boolean(matrix))}
-            disabled={downstreamDisabled || matrixing}
-            className="aur-btn aur-btn-ghost disabled:opacity-50"
-            title={
-              downstreamDisabled
-                ? "Run the document review first."
-                : matrixing
-                  ? "Running…"
-                  : matrix
-                    ? "Score every requirement again from scratch."
-                    : "Score the company's knowledge corpus against each requirement."
-            }
-          >
-            {matrixing
-              ? "Building matrix…"
-              : matrix
-                ? "Re-build capability matrix"
-                : "Create capability matrix"}
-          </button>
+              Open the capability matrix
+            </Link>
+          ) : (
+            <span className="self-center font-mono text-[11px] text-muted">
+              Capability matrix: link this document to an opportunity first.
+            </span>
+          )}
           <button
             type="button"
             onClick={runQuestions}
@@ -305,7 +224,7 @@ export function SolicitationReviewPanel({
           <div className="rounded-md border border-amber-400/40 bg-amber-400/[0.06] px-3 py-2 font-mono text-[11px] text-amber-200">
             The requirements or evaluation factors changed since this review
             (a re-parse, an amendment or a verdict). Re-run the review to
-            bring them in; the matrix keeps the scores it has.
+            bring them in.
           </div>
         ) : null}
         {reviewComplete && freshness === "legacy" ? (
@@ -355,25 +274,6 @@ export function SolicitationReviewPanel({
           >
             <ReviewView result={review.result} />
           </Section>
-
-          {matrix ? (
-            <Section
-              title="Capability matrix"
-              eyebrow={`${review.result.requirements.length - unscored} of ${review.result.requirements.length} scored · PWin recommendation ${matrix.pwinLow}–${matrix.pwinHigh}%${matrix.stubbed ? " · stub mode" : ""}`}
-              open={openSection === "matrix"}
-              onToggle={() =>
-                setOpenSection((cur) =>
-                  cur === "matrix" ? null : "matrix",
-                )
-              }
-            >
-              <MatrixView
-                cells={matrix.cells}
-                requirements={review.result.requirements}
-                knowledgeIndexById={knowledgeIndexById}
-              />
-            </Section>
-          ) : null}
 
           {questions ? (
             <Section
@@ -581,117 +481,6 @@ function ReviewView({ result }: { result: SolicitationReviewResult }) {
           ) : null}
         </div>
       )}
-    </div>
-  );
-}
-
-function MatrixView({
-  cells,
-  requirements,
-  knowledgeIndexById,
-}: {
-  cells: CapabilityMatrixCell[];
-  requirements: SolicitationReviewResult["requirements"];
-  knowledgeIndexById: Map<string, KnowledgeIndexEntry>;
-}) {
-  const reqsById = useMemo(() => {
-    const m = new Map<string, (typeof requirements)[number]>();
-    for (const r of requirements) m.set(r.id, r);
-    return m;
-  }, [requirements]);
-
-  // BL-STAB-9 — cells for requirements this review no longer lists (a
-  // re-parse or a verdict removed them) are not shown.
-  const shown = useMemo(() => cells.filter((c) => reqsById.has(c.requirementId)), [cells, reqsById]);
-  const counts = useMemo(() => {
-    const c = { strong: 0, partial: 0, gap: 0, not_addressed: 0 };
-    for (const cell of shown) c[cell.status]++;
-    return c;
-  }, [shown]);
-
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-2 font-mono text-[10px] uppercase tracking-widest">
-        <span className={`rounded border px-2 py-0.5 ${CELL_TONE.strong}`}>
-          {counts.strong} strong
-        </span>
-        <span className={`rounded border px-2 py-0.5 ${CELL_TONE.partial}`}>
-          {counts.partial} partial
-        </span>
-        <span className={`rounded border px-2 py-0.5 ${CELL_TONE.gap}`}>
-          {counts.gap} gap
-        </span>
-        <span
-          className={`rounded border px-2 py-0.5 ${CELL_TONE.not_addressed}`}
-        >
-          {counts.not_addressed} not addressed
-        </span>
-      </div>
-
-      <ul className="flex flex-col">
-        {shown.map((cell) => {
-          const req = reqsById.get(cell.requirementId);
-          const knowledgeId = cell.capabilityRef.startsWith("knowledge:")
-            ? cell.capabilityRef.slice("knowledge:".length)
-            : "";
-          const knowledge = knowledgeId
-            ? knowledgeIndexById.get(knowledgeId)
-            : null;
-
-          return (
-            <li
-              key={cell.requirementId}
-              className="border-t border-layer/10 py-2"
-            >
-              <div className="flex items-start gap-3">
-                <span
-                  className={`mt-0.5 shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-widest ${CELL_TONE[cell.status]}`}
-                >
-                  {CELL_LABEL[cell.status]}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="font-body text-[13px] leading-relaxed text-text">
-                    {req?.text}
-                  </p>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-x-3 font-mono text-[10px] uppercase tracking-widest text-subtle">
-                    {req?.sectionRef ? <span>{req.sectionRef}</span> : null}
-                    {req?.capabilityArea ? (
-                      <span className="text-cobalt">
-                        {req.capabilityArea}
-                      </span>
-                    ) : null}
-                  </div>
-                  {cell.narrative ? (
-                    <p className="mt-1.5 font-body text-[12px] leading-relaxed text-muted">
-                      {cell.narrative}
-                    </p>
-                  ) : null}
-                  {knowledge ? (
-                    <div className="mt-1 rounded border border-cobalt-400/30 bg-cobalt-400/5 px-2 py-1 font-mono text-[10px]">
-                      <span className="text-cobalt">supporting:</span>{" "}
-                      <Link
-                        href={`/knowledge-base/${knowledge.id}`}
-                        className="text-text underline decoration-dotted underline-offset-2 hover:text-cobalt"
-                      >
-                        {knowledge.title}
-                      </Link>
-                      {cell.citation ? (
-                        <span className="ml-2 text-muted">
-                          &mdash; "{cell.citation}"
-                        </span>
-                      ) : null}
-                    </div>
-                  ) : cell.citation ? (
-                    <p className="mt-1 font-mono text-[10px] text-muted">
-                      cited: "{cell.citation}"
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
     </div>
   );
 }

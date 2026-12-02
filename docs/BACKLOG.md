@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-02, `main` at `a82af3a`, through PR #543, plus BL-EVAL-ORDER part 1 (PR #544).** Checked
+**As of 2026-12-02, `main` at `628bb0f`, through PR #544, plus BL-STAB-13f + 13g (PR #545).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -61,7 +61,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 
 | Entry | What remains | Waits on |
 |---|---|---|
-| BL-STAB-13 | The capability matrix against FORGE II (owner, 2026-12-01). 13a, Build no longer fails on a long answer, shipped (PR #528). 13b part 1, the names (capability matrix and required capability, not questionnaire), and the Evaluate row's Capability Matrix button building the matrix as it opens, shipped with the design `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md` (PR #530). 13c, every requirement covered in passes of 40 with no limit of 20 rows, shipped (PR #531). 13d, one table with a column per partner and a Comments column, answers entered on a partner's behalf, Compare leading to the table, shipped (PR #532). 13e, Export to Excel, shipped (PR #533). **Share with partners** on the Capability page, leading to the Partners tab's Invite, shipped (PR #534; owner, 2026-12-02: "I also don't see an option to share with partners"). 13h, the owner's edits to the table (add a row by hand, a visible Edit, take an answer off, row numbers and a pop-up naming the rows missed), shipped (PR #535). 13i, a reference on every row (every section it draws on, each one a button that shows the requirement's text), shipped (PR #538). Left, in order: 13f + 13g one capability matrix behind every button, 13b part 2 the Questionnaire (questions to the agency) in its own place | Nothing to start 13f + 13g. Three owner answers, each with a default in the design: an AI request per 40 requirements or one per Build; partners by link or in the table; Excel re-import |
+| BL-STAB-13 | The capability matrix against FORGE II (owner, 2026-12-01). 13a, Build no longer fails on a long answer, shipped (PR #528). 13b part 1, the names (capability matrix and required capability, not questionnaire), and the Evaluate row's Capability Matrix button building the matrix as it opens, shipped with the design `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md` (PR #530). 13c, every requirement covered in passes of 40 with no limit of 20 rows, shipped (PR #531). 13d, one table with a column per partner and a Comments column, answers entered on a partner's behalf, Compare leading to the table, shipped (PR #532). 13e, Export to Excel, shipped (PR #533). **Share with partners** on the Capability page, leading to the Partners tab's Invite, shipped (PR #534; owner, 2026-12-02: "I also don't see an option to share with partners"). 13h, the owner's edits to the table (add a row by hand, a visible Edit, take an answer off, row numbers and a pop-up naming the rows missed), shipped (PR #535). 13i, a reference on every row (every section it draws on, each one a button that shows the requirement's text), shipped (PR #538). 13f + 13g, one capability matrix behind every button (the older per-document score screen retired, its buttons replaced by Open the capability matrix), shipped (PR #545). Left: 13b part 2 the Questionnaire (questions to the agency) in its own place | Nothing to start 13b part 2. Three owner answers, each with a default in the design: an AI request per 40 requirements or one per Build; partners by link or in the table; Excel re-import |
 | BL-AI-COST | An admin dashboard for AI usage and cost with controls (owner, 2026-12-01). Settings → AI engine already has a token and request budget with a hard stop and a per-feature table; missing are dollars, use per person, limits per feature or person, warnings and notices, longer history | A design, then three owner answers in the entry |
 | BL-NAV-OPP-STEPS | The opportunity's eleven tabs as a chevron of steps shown stage by stage and coloured by completion; the Evaluate row's Decide button renamed and pointed at the capability questions (owner, 2026-12-02). The proposal was approved (owner, "yes", 2026-12-02). Built (PR #542; the dots on the lifecycle chevron, PR #543). Left: the Compliance matrix step, which appears once that matrix exists (BL-COMPLIANCE-OPP) | BL-COMPLIANCE-OPP; open owner decision 23 |
 | BL-EVAL-ORDER | The Evaluate list: "Expired" for "past due" and questions-to-answer first by response date, built (PR #544). Left: removing an expired opportunity two weeks after its date (owner, 2026-12-02) | Open owner decision 24: what "removed from the system" means |
@@ -2008,8 +2008,8 @@ mind. Bandage will come off but a true fix will stay."
   part 1 (the names) and the Evaluate button building the matrix
   shipped (PR #530), with the design
   `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md`. 13c shipped (PR #531).
-  13d shipped (PR #532). 13e shipped (PR #533). 13f, 13g and 13b part 2
-  not started.
+  13d shipped (PR #532). 13e shipped (PR #533). 13f and 13g shipped
+  (PR #545). 13b part 2 not started.
   - **Shipped in PR #538 (13i).** Owner, 2026-12-02, of rows where
     only some had a reference: "it would be better to include one for
     all questions so people can easily relate to them and refer to the
@@ -2194,13 +2194,28 @@ mind. Bandage will come off but a true fix will stay."
   - **13f. One capability matrix.** The older per-document matrix under
     Documents & AI review (`solicitation_capability_matrix`, AI feature
     `capability_matrix`) is folded into this one or removed; see
-    BL-STAB-14.
+    BL-STAB-14. **Shipped in PR #545.** Under Documents & AI review,
+    on the opportunity and on a document's own page, the Create /
+    Re-build / Score remaining buttons and the strong / partial / gap
+    list are replaced by **Open the capability matrix**, a link to the
+    Capability page that starts no AI request. Nothing is deleted from
+    the database: the stored scores still feed Suggest answers. NOT
+    done, and said so in the design (§7, "As built"): Build does not
+    run the older scoring (it would add an AI request per 20
+    requirements to every Build), so documents reviewed from now on
+    have no such scores; and the scoring code stays in the codebase,
+    reached by no screen, for the BL-STAB-14 inventory to settle
+    (delete it, or have Build use it). Not seen in a browser behind
+    sign-in; rendered with sample data only.
   - **13g. Every "Capability Matrix" button leads to it** (owner,
     2026-12-01, of the button on Pipeline → Evaluate: "when I click
     Capability Matrix, it should result in the capability matrix we
     discussed above"). The button on each Evaluate row, the one under
     Documents & AI review and any other open the one capability matrix
     of 13b to 13e, and "Needs matrix" on that page counts that matrix.
+    **Shipped in PR #545**: the two buttons under Documents & AI
+    review were the last that led elsewhere. The Evaluate row's button
+    and "Needs matrix" already read the one matrix (PR #530, #542).
 
 - **BL-AI-COST — An admin dashboard for AI usage and cost, with controls.**
   📋 planned (owner, 2026-12-01); a design first, nothing built.
@@ -2241,7 +2256,9 @@ mind. Bandage will come off but a true fix will stay."
     features do the same job or carry the same name, with for each
     what it does, where it is reached from, whether data exists in it,
     and a proposal: keep, merge into the newer one, or remove. Known
-    already: the two capability matrices (BL-STAB-13f); the question
+    already: the two capability matrices (BL-STAB-13f: the older screen
+    is retired by PR #545, its scoring code is still there, unreached:
+    delete it or have Build use it); the question
     sets under Documents & AI review against the Q&A panel; the
     Evaluation tab's five scores against the Capability page's
     coverage score; the old pipeline stage names against the lifecycle
