@@ -2,15 +2,16 @@ import Link from "next/link";
 import { and, eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
-import { opportunities, opportunityCapabilityMatrices, users } from "@/db/schema";
+import { opportunities, users } from "@/db/schema";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { LifecycleChevron } from "@/components/lifecycle/LifecycleChevron";
 import { lifecycleForOpportunity } from "@/lib/lifecycle";
-import { computeCapabilityCoverage } from "@/lib/capability-coverage";
 import { matrixComplete } from "@/lib/opportunity-decision";
 import { STAGE_COLORS, STAGE_LABELS } from "@/lib/opportunity-types";
-import { OpportunityTabs } from "./OpportunityTabs";
+import { opportunitySteps } from "@/lib/opportunity-steps";
+import { loadStepSignals } from "@/lib/opportunity-steps-store";
+import { OpportunitySteps } from "./OpportunitySteps";
 import { DeleteOpportunityButton } from "./DeleteOpportunityButton";
 import { SendForReviewButton } from "./review/SendForReviewButton";
 import { withAlpha } from "@/lib/theme-colors";
@@ -47,16 +48,10 @@ export default async function OpportunityDetailLayout({
   if (!row) notFound();
   const { opp } = row;
   // BL-NAV-DECIDE — at the Evaluate stages, a complete capability matrix puts the opportunity under Decide.
-  let complete = false;
-  if (opp.stage === "identified" || opp.stage === "sources_sought") {
-    const [m] = await db
-      .select({ questions: opportunityCapabilityMatrices.questions, answers: opportunityCapabilityMatrices.answers })
-      .from(opportunityCapabilityMatrices)
-      .where(and(eq(opportunityCapabilityMatrices.organizationId, organizationId), eq(opportunityCapabilityMatrices.opportunityId, opp.id)))
-      .limit(1);
-    const c = computeCapabilityCoverage(m?.questions ?? [], m?.answers ?? {});
-    complete = matrixComplete({ questions: c.total, answered: c.answered });
-  }
+  // BL-NAV-OPP-STEPS — the same read feeds the steps row under the chevron.
+  const signals = await loadStepSignals(organizationId, opp);
+  const complete = matrixComplete(signals);
+  const steps = opportunitySteps(signals);
   const stageColor = STAGE_COLORS[opp.stage];
   const stageLabel = STAGE_LABELS[opp.stage];
   const sourceUrl = normalizeSourceUrl(opp.sourceUrl);
@@ -134,7 +129,7 @@ export default async function OpportunityDetailLayout({
         </div>
       </div>
 
-      <OpportunityTabs id={opp.id} />
+      <OpportunitySteps id={opp.id} shown={steps.shown} later={steps.later} />
 
       {children}
     </>

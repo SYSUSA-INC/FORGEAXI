@@ -35,6 +35,7 @@ This manual covers what each role can do and where to find the trail ForgeAXI le
 
 A short tour of what arrived recently; each line points to the section that explains it.
 
+- **An opportunity's pages are now steps, shown stage by stage** — the eleven tabs on an opportunity are replaced by a row of steps under the lifecycle chevron, grouped by stage and shown only up to the stage the opportunity has reached. Each step is coloured by how far along it is: green complete, orange partly done, grey not started, red blocked or overdue. On Pipeline → Evaluate the row's button now reads **Answer capability matrix · 1 of 38** and opens the capability questions; **Decide** appears only on Pipeline → Decide (§5.4, §5.3.1)
 - **The line under the name** — the foot of every page, the sign-in page and every email now read "ForgeAXI — Framework for Optimized Response Generation & Execution".
 - **Capability matrix: a reference on every row, and the text behind it** — each required capability now lists every section of the solicitation it comes from, and each reference is a button: press it to read the requirement's own words in a pop-up. Rows that apply to every bid say "standing: not from the document". A matrix built before this needs **Rebuild** to fill in rows that had no reference (§5.4).
 - **A new step: Decide** — the lifecycle is now Identify, Evaluate, **Decide**, Capture, Plan, Develop, Deliver, Measure. Pipeline → Decide lists the opportunities whose capability matrix is complete (built, with an answer on every row), each with a **Decide** button; they no longer appear under Evaluate. Recording a decision with a step still open (the analysis not run, or a row unanswered) asks for a written justification, which is kept with the decision (§5.3.1)
@@ -631,8 +632,8 @@ Both pages show one row per opportunity:
 | Opportunity | Title, agency, number and owner; the title opens the opportunity |
 | Due | Days left, in red under five |
 | Analysis | **Analyze** until the opportunity has a pursuit brief, then its PWin and the brief's call (Pursue, Watch, Consider no-bid) |
-| Capability | **Capability Matrix** until the matrix is built (the button opens the Capability tab and builds it: one AI request), then its coverage |
-| Decision | On **Decide**: the **Decide** button; hover over it to see what is not complete yet. On **Evaluate**: what the opportunity still needs (the button still opens the Decision panel) |
+| Capability | **Capability Matrix** until the matrix is built (the button opens the capability matrix and builds it: one AI request per 40 requirements). Then, on **Evaluate**, how many rows have an answer ("1 of 38 answered"); on **Decide**, where every row has one, its coverage |
+| Decision | On **Decide**: the **Decide** button; hover over it to see what is not complete yet. On **Evaluate**: **Answer capability matrix · 1 of 38**, which opens the capability questions (once every row has an answer the opportunity moves to Decide); before the matrix is built, a note of what is still needed. A decision already recorded shows as GO, NO-GO or PARTNER on both |
 
 A row on Decide that has not been analysed keeps its **Analyze** button. The filters above each list narrow it: *Needs analysis* on both, *Needs matrix* (not built yet) on Evaluate, *Ready to decide* on Decide.
 
@@ -716,9 +717,35 @@ Each button opens the opportunity's **Plan** tab (BL-NAV-LIFECYCLE 4a):
 
 Creating the plan, seeding the team, every naming, removal and RACI letter, building the schedule, every milestone added, moved, marked or removed, every part's owner and due date set, and every charter save, draft, signature and reopening, agreement record and file, budget and risk-list save is recorded in the Audit Log.
 
-### 5.4 Opportunity detail — tabs
+### 5.4 Opportunity detail — steps
 
-Every opportunity has eight tabs: **Overview**, **Analysis** (the Analysis Report, §5.3.1), **Evaluation**, **Capability** (the capability matrix, below), **Partners** (§5.3.2), **Competitors**, **Similar awards** and **Activity**.
+An opportunity's pages are a **row of steps** under the lifecycle chevron (BL-NAV-OPP-STEPS, December 2026; it replaces the row of eleven tabs). The steps are grouped by stage, and a stage's steps appear when the opportunity reaches it:
+
+| Stage reached | Steps added |
+|---|---|
+| Evaluate | **Overview**, **Analysis** (the Analysis Report, §5.3.1), **Capability matrix** (below), **Partners** (§5.3.2) |
+| Decide (every row of the capability matrix has an answer) | **Scorecard** and **Decision** (both on the Evaluation page: the qualification scorecard, and under it GO / NO-GO / PARTNER) |
+| Capture | **Competitors**, **Similar awards** |
+| Plan, Develop, Deliver | **Plan**, **Develop**, **Deliver**, one each |
+
+**Activity** is a plain link at the right of the row, at every stage. An opportunity that was won or lost shows every step; a no-bid shows the steps up to the Decision. A page of a later stage is not removed: a link or an email that points to it still opens it, and the row then shows that step too, marked **later stage**.
+
+**What the colours mean.** Each step carries a dot and a tint; hover over a step to read why.
+
+| Step | Green: complete | Orange: partly done | Grey: not started |
+|---|---|---|---|
+| Overview | Agency, response date and owner are all set | One of the three is not set (the hover says which) | never |
+| Analysis | The analysis has run | never | It has not run |
+| Capability matrix | Every row has an answer (N/A counts) | Built, with rows unanswered ("1 of 38 answered") | Not built |
+| Partners | A partner is chosen | Partners are listed, none chosen | None listed |
+| Scorecard | The scorecard is saved | never | Not saved |
+| Decision | GO, NO-GO or PARTNER is recorded | never | No decision |
+| Competitors | At least one competitor is recorded | never | None recorded |
+| Plan | The opportunity moved on to Develop | A person, a milestone or a charter is on the plan | Nothing on the plan |
+| Develop | The response was submitted | A draft proposal exists | No draft |
+| Deliver | The response was submitted | never | Not submitted |
+
+**Red** is kept for blocked or overdue: Partners turns red when the decision was PARTNER and no partner is listed (the plan cannot start without one), and any step that is not complete turns red once the response date has passed on a pursuit that is still open. **Similar awards** is a reference page with nothing to complete, so it has no colour; Partners has none either when the decision was GO and no partner is listed, because none is required. The step for the page you are on is in bold with a line under it.
 
 ![Opportunity detail tabs](docs/images/opportunity-detail.png)
 
