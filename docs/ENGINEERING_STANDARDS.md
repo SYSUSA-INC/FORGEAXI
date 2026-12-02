@@ -174,6 +174,17 @@ Three helpers in `src/lib/audit-log.ts`:
 | `recordRead(input)` | On **sensitive reads**: PDF / DOCX renders, share-link loads, USAspending lookups, anything that surfaces or exports data beyond the current request. Stamps `metadata.category = "read"` so the audit-log viewer can filter. |
 | `recordAuthDenied(input)` | Called by the `require*` helpers before redirecting on a deny path. Writes `action: "auth_denied"`, `resourceType: "auth"`, `resourceId: <reason>`. |
 
+### Justifications and bypasses (owner, 2026-12-02)
+
+"For all pop-ups we have mentioned, now or in the future, the data
+should be captured in the audit log so we have a history of everything
+and every bypassed process." Whenever a screen asks a user why (a
+decision made with a step open, a gate overridden, a warning passed
+with "anyway", a score changed by hand), the server writes the reason,
+and what was bypassed, into the `metadata` of that action's audit
+entry. A warning that collects no text still records what was passed
+(for example the rows left unanswered).
+
 ### `action` naming convention
 
 `"<resource>.<verb>"` — examples:

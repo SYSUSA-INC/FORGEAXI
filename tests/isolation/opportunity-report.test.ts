@@ -58,6 +58,12 @@ describe("BL-NAV-LIFECYCLE 2b-2 — Matrix Reports", () => {
     expect(await latestReports(fx.orgA.organizationId, fx.orgA.opportunityId)).toEqual([expect.objectContaining({ kind: "matrix", version: 2, versions: 2 })]);
     const audits = await db.select().from(auditLogs).where(and(eq(auditLogs.organizationId, fx.orgA.organizationId), eq(auditLogs.action, "opportunity.report.save")));
     expect(audits).toHaveLength(2);
+    // BL-AUDIT-POPUPS — the audit says how many rows had an answer and which had none.
+    for (const a of audits) {
+      const m = a.metadata as { questions: number; answered: number; unansweredRows: number[] };
+      expect(Array.isArray(m.unansweredRows)).toBe(true);
+      expect(m.answered + m.unansweredRows.length).toBe(m.questions);
+    }
   });
 
   it("refuses another tenant's opportunity and never reads another tenant's report", async () => {

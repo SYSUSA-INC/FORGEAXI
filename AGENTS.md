@@ -109,6 +109,16 @@ When writing code yourself (Claude, Cursor, etc.):
     `docs/BACKLOG.md` with the owner's words and the date: in its BL
     entry, or a new one. Small, answered-in-chat and declined items
     included. See "How to keep this current", rule 6.
+14. **Every session is titled "FORGE AXI n"** (owner, 2026-11-08), n
+    one more than the session before it.
+15. **Explain a question before asking it** (owner, 2026-11-17 and
+    2026-12-02). A question for the owner says in plain words what is
+    being decided, what each choice does for a user and what it costs,
+    and which one is recommended. No code names, no file names.
+16. **A pop-up that asks why is audited** (owner, 2026-12-02). Whatever
+    a user enters to justify, bypass or override a step goes into the
+    audit entry's metadata with the step it covered
+    (`docs/ENGINEERING_STANDARDS.md` §2).
 
 ## Session token discipline (mandatory)
 

@@ -4,6 +4,7 @@ import { and, desc, eq, inArray, max } from "drizzle-orm";
 import { db } from "@/db";
 import { companies, opportunities, opportunityCapabilityMatrices, opportunityReports, users, type OpportunityReportKind } from "@/db/schema";
 import { recordAudit } from "@/lib/audit-log";
+import { unansweredRowNumbers } from "@/lib/capability-matrix-types";
 import { buildMatrixReport } from "@/lib/opportunity-report";
 
 /**
@@ -35,6 +36,8 @@ export async function saveMatrixReport(input: { organizationId: string; opportun
   const partners = partnerIds.length
     ? await db.select({ id: companies.id, name: companies.name }).from(companies).where(and(eq(companies.organizationId, organizationId), inArray(companies.id, partnerIds)))
     : [];
+  // BL-AUDIT-POPUPS (owner, 2026-12-02) — a report saved past the "rows missed" pop-up says in the audit which rows had no answer.
+  const unanswered = unansweredRowNumbers(matrix.questions, answers);
   const body = buildMatrixReport({
     opportunity: { title: opp.title, agency: opp.agency, solicitationNumber: opp.solicitationNumber, naics: opp.naics, dueDate: opp.due ? opp.due.toISOString() : null },
     questions: matrix.questions,
@@ -43,7 +46,7 @@ export async function saveMatrixReport(input: { organizationId: string; opportun
     now: input.now ?? new Date(),
   });
 
-  return insertReport({ organizationId, opportunityId, kind: "matrix", body: body as unknown as Record<string, unknown>, actor: input.actor, audit: { coverage: body.coverage, questions: body.total } });
+  return insertReport({ organizationId, opportunityId, kind: "matrix", body: body as unknown as Record<string, unknown>, actor: input.actor, audit: { coverage: body.coverage, questions: body.total, answered: body.total - unanswered.length, unansweredRows: unanswered } });
 }
 
 /**
