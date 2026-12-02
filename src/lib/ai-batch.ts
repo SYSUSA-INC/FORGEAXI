@@ -128,6 +128,8 @@ export async function submitTenantBatch(input: {
   const promptVersion = input.promptVersion || promptVersionFor(input.feature);
   await refuseIfOverCap(input.organizationId, tier, (error) =>
     recordAiCall({ organizationId: input.organizationId, feature: input.feature, variant: "batch", promptVersion, status: "quota_refused", latencyMs: 0, error, batched: true }),
+    // BL-AI-COST part 2 — a feature cap covers batches; no person here.
+    { feature: input.feature, userId: null },
   );
 
   const metas: BatchRequestMeta[] = [];

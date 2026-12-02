@@ -2383,6 +2383,33 @@ mind. Bandage will come off but a true fix will stay."
       sent. **Not tested:** `/admin/usage` in the browser (its cost
       reader is covered by a database test); real provider tokens;
       production data.
+  - **Part 2 design (session 38, 2026-12-02), limits:**
+    - **Stored** in the subscription's settings field beside the
+      company budget (`custom_overrides.aiCaps`: `everyone`, `people`
+      by person, `features` by AI feature), so no migration, as the
+      budget had none.
+    - **What counts:** a request is one AI call recorded this calendar
+      month (UTC) that was not itself refused: the same number the "Use
+      per person" table shows. Counted from `ai_call_log` with the
+      existing indexes, only when a cap applies to the call.
+    - **Whose cap:** a person's own cap if set, otherwise the cap for
+      everyone if set, otherwise none. A person's own cap may be higher
+      than the everyone cap (for a heavy user). The company's limit
+      still applies on top. Scheduled work (no person) is never stopped
+      by a person cap; a feature cap covers every call of that feature,
+      scheduled work and batches included.
+    - **Refused:** at the gateway, after the company check, before any
+      provider call; logged as `quota_refused` as today. The person is
+      told in plain words whose limit it is, the number, that it resets
+      on the 1st, and that a company admin can change it.
+    - **Screen:** Settings → AI Engine, a "Monthly limits" panel for
+      company admins: a cap for everyone, a cap per member (with their
+      requests so far), a cap per AI feature (with its requests so far).
+      Blank means no cap.
+    - **Audited:** `ai_engine.person_cap.update` (a person, or everyone)
+      and `ai_engine.feature_cap.update`, each with before and after.
+    - **No new outside service or cost;** a refused request costs
+      nothing.
 
 - **BL-STAB-14 — Sweep the platform for older functionality that conflicts with the new.**
   📋 planned (owner, 2026-12-01); the inventory first, nothing removed.

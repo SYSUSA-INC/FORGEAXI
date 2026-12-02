@@ -1195,6 +1195,7 @@ other systems use to read the company's data.
 | Set the house style and a style per volume (company admin) | `app/settings/voice-actions.ts` · `lib/voice.ts` | `organization.house_style`, `house_style_by_volume` | none | `voice.house_style.update`, `voice.volume_style.update` |
 | Build your own writing profile; add or remove a sample; switch it on or off (any member, their own) | the same file | `author_voice_profile`, `author_voice_sample` (a sample is hard-deleted) | none: it is measured, not generated | `voice.profile.rebuild`, `voice.sample.add`, `.remove`, `voice.settings.update` |
 | See AI use per person this month: requests, share, tokens, refusals (company admin; BL-AI-COST) | `/settings/ai-engine` `PeopleUsagePanel` · `lib/ai-engine-control.ts` `getTenantAiUsage` | nothing (reads `ai_call_log.user_id`) | none | none |
+| Set monthly AI request limits: for everyone, per person, per AI feature (company admin; BL-AI-COST part 2) | `/settings/ai-engine` `AiLimitsPanel` · `setAiCapsAction` · `lib/ai-engine-control.ts` `setAiCaps` · enforced in `lib/ai.ts` `refuseIfOverCap` | `tenant_subscription.custom_overrides.aiCaps` | none | `ai_engine.person_cap.update`, `ai_engine.feature_cap.update` (before and after) |
 | Choose a model class per AI feature; set a lower AI budget; switch prepare-ahead; set web research (company admin) | `/settings/ai-engine` · `app/settings/ai-engine/actions.ts` · `lib/ai-engine-control.ts` | `tenant_subscription.custom_overrides` | none | `ai_engine.routing.update`, `.budget.update`, `.prepare_ahead.update`, `.research.update` |
 | Save, test or remove the company's own SAM.gov key (company admin) | `/settings/integrations` · `samgov-key-actions.ts` · `lib/samgov-key.ts` | `organization_samgov_key` (encrypted; remove is a hard delete) | none | `settings.samgov_key.set`, `.test_failed`, `.remove`; the system writes `.accepted`, `.rejected` |
 | Create the company's bid-alert email address (company admin) | `inbound-actions.ts` · `lib/inbound-email.ts` | `inbound_address` | none | `inbound_address.create` |
@@ -1964,7 +1965,10 @@ without a key.
 1. Take the feature's prompt version (5.6).
 2. Read the company's plan and pick the model.
 3. `refuseIfOverCap()`: refuse if the trial has ended, or if this
-   month's tokens have reached the cap. A refusal is recorded.
+   month's tokens have reached the cap; then, when the company admin
+   set one, if the person's or the feature's monthly request cap is
+   reached (`custom_overrides.aiCaps`, counted from `ai_call_log` by
+   `countMonthRequests`; BL-AI-COST part 2). A refusal is recorded.
 4. Refuse a request with documents if the provider cannot read them.
 5. Limit the answer length to what the model allows; add the
    quoted-material rule to the system prompt.

@@ -1289,6 +1289,7 @@ export async function refuseIfOverCap(
   organizationId: string,
   tier: TenantTier,
   refuse: (error: string) => Promise<void>,
+  who?: { feature: AiFeature; userId: string | null },
 ): Promise<void> {
   const { getCurrentUsage, QuotaExceededError, trialRefusal } = await import("@/lib/subscription-gates");
   // BL-AUTH-ABUSE Slice 2a — a workspace whose trial ended keeps editing
@@ -1314,6 +1315,38 @@ export async function refuseIfOverCap(
         tier.effectiveQuotas.aiTokensPerMonth,
         used,
         tier.tierName,
+      );
+    }
+  }
+
+  // BL-AI-COST part 2 — the company admin's caps per person and per
+  // feature, in requests this month. Counted only when one applies.
+  if (tier && who) {
+    const { personCapFor, featureCapFor, capRefusalMessage } = await import("@/lib/ai-control");
+    const caps = tier.overrides?.aiCaps;
+    const personCap = personCapFor(caps, who.userId);
+    const featureCap = featureCapFor(caps, who.feature);
+    if (personCap === null && featureCap === null) return;
+    const { countMonthRequests } = await import("@/lib/ai-telemetry");
+    const used = await countMonthRequests({
+      organizationId,
+      userId: personCap === null ? null : who.userId,
+      feature: featureCap === null ? null : who.feature,
+    });
+    const now = new Date();
+    if (personCap !== null && used.person >= personCap) {
+      await refuse(`person cap ${personCap} reached (${used.person} used)`);
+      throw new QuotaExceededError("aiRequestsPerMonth", personCap, used.person, tier.tierName, capRefusalMessage({ kind: "person", cap: personCap, now }));
+    }
+    if (featureCap !== null && used.feature >= featureCap) {
+      await refuse(`feature cap ${featureCap} reached (${used.feature} used)`);
+      const { aiFeatureLabel } = await import("@/lib/ai-features");
+      throw new QuotaExceededError(
+        "aiRequestsPerMonth",
+        featureCap,
+        used.feature,
+        tier.tierName,
+        capRefusalMessage({ kind: "feature", cap: featureCap, featureLabel: aiFeatureLabel(who.feature), now }),
       );
     }
   }
@@ -1363,8 +1396,11 @@ async function runTenantCompletion<T>(
     hasDocuments: (rest.documents?.length ?? 0) > 0,
   };
 
-  await refuseIfOverCap(organizationId, tier, (error) =>
-    recordAiCall({ ...telemetryBase, status: "quota_refused", latencyMs: 0, error }),
+  await refuseIfOverCap(
+    organizationId,
+    tier,
+    (error) => recordAiCall({ ...telemetryBase, status: "quota_refused", latencyMs: 0, error }),
+    { feature, userId: telemetryBase.userId },
   );
 
   // BL-AIX Phase 1f — what the provider can do. A request with documents

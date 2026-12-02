@@ -25,9 +25,9 @@ import "server-only";
 
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { aiCallLogs, tenantSubscriptions, users } from "@/db/schema";
+import { aiCallLogs, memberships, tenantSubscriptions, users } from "@/db/schema";
 import { getAIProviderStatus, type AIProviderName } from "@/lib/ai";
-import { sanitizeBudget, type AiBudget } from "@/lib/ai-control";
+import { diffCaps, sanitizeBudget, sanitizeCaps, type AiBudget, type AiCaps, type AiCapsInput } from "@/lib/ai-control";
 import { AI_FEATURES, type AiFeature } from "@/lib/ai-features";
 import { isModelClass, routingEnabled, type AiModelClass } from "@/lib/ai-routing";
 import { getAiFeatureBreakdown, type AiFeatureBreakdownRow } from "@/lib/ai-telemetry";
@@ -46,6 +46,8 @@ export type AiControlState = {
   effectiveTokenCap: number;
   effectiveRequestCap: number;
   budget: AiBudget;
+  /** BL-AI-COST part 2 — monthly request caps per person and per feature. */
+  caps: AiCaps;
   aiModels: Record<string, string>;
   tokensUsed: number;
   requestsUsed: number;
@@ -70,6 +72,7 @@ export async function getAiControlState(input: { organizationId: string }): Prom
     effectiveTokenCap: tier?.effectiveQuotas.aiTokensPerMonth ?? 0,
     effectiveRequestCap: tier?.effectiveQuotas.aiRequestsPerMonth ?? 0,
     budget: tier?.overrides.aiBudget ?? {},
+    caps: tier?.overrides.aiCaps ?? {},
     aiModels: tier?.overrides.aiModels ?? {},
     tokensUsed,
     requestsUsed,
@@ -167,7 +170,7 @@ async function readOverrides(organizationId: string) {
     .limit(1);
   // BL-NEXT-ACTION 5c — `prepareAhead` lives in the same jsonb; typed here
   // rather than on the column so the type-only change needs no migration.
-  return row ? ((row.overrides ?? {}) as typeof row.overrides & { prepareAhead?: boolean }) : null;
+  return row ? ((row.overrides ?? {}) as typeof row.overrides & { prepareAhead?: boolean; aiCaps?: AiCaps }) : null;
 }
 
 /**
@@ -244,4 +247,66 @@ export async function setAiBudget(input: {
     metadata: { from: previous ?? null, to: budget },
   });
   return { ok: true, budget };
+}
+
+export type AiCapMember = { userId: string; name: string; email: string };
+
+/** BL-AI-COST part 2 — the organization's active members, for a cap each. */
+export async function listAiCapMembers(input: { organizationId: string }): Promise<AiCapMember[]> {
+  const rows = await db
+    .select({ userId: users.id, name: users.name, email: users.email })
+    .from(memberships)
+    .innerJoin(users, eq(users.id, memberships.userId))
+    .where(and(eq(memberships.organizationId, input.organizationId), eq(memberships.status, "active")))
+    .orderBy(users.name, users.email);
+  return rows.map((r) => ({ userId: r.userId, name: r.name ?? "", email: r.email ?? "" }));
+}
+
+/**
+ * BL-AI-COST part 2 — replace the organization's monthly request caps
+ * (everyone, per person, per feature). Blank clears a cap; a person who
+ * is not an active member is dropped. One audit entry per changed cap,
+ * with before and after.
+ */
+export async function setAiCaps(input: {
+  organizationId: string;
+  caps: AiCapsInput;
+  actor: Actor;
+}): Promise<AiControlResult & { caps?: AiCaps }> {
+  const { organizationId } = input;
+  const overrides = await readOverrides(organizationId);
+  if (!overrides) return { ok: false, error: "This organization has no subscription yet." };
+  const members = await listAiCapMembers({ organizationId });
+  const caps = sanitizeCaps(input.caps, { people: new Set(members.map((m) => m.userId)) });
+  const { aiCaps: previous, ...rest } = overrides;
+  const changes = diffCaps(previous, caps);
+  if (changes.people.length === 0 && changes.features.length === 0) return { ok: true, caps };
+  const next = Object.keys(caps).length === 0 ? rest : { ...rest, aiCaps: caps };
+
+  await db
+    .update(tenantSubscriptions)
+    .set({ customOverrides: next, updatedAt: new Date() })
+    .where(eq(tenantSubscriptions.organizationId, organizationId));
+
+  for (const c of changes.people) {
+    await recordAudit({
+      organizationId,
+      actor: input.actor,
+      action: "ai_engine.person_cap.update",
+      resourceType: c.key === "everyone" ? "tenant_subscription" : "user",
+      resourceId: c.key === "everyone" ? organizationId : c.key,
+      metadata: { person: c.key, from: c.from, to: c.to },
+    });
+  }
+  for (const c of changes.features) {
+    await recordAudit({
+      organizationId,
+      actor: input.actor,
+      action: "ai_engine.feature_cap.update",
+      resourceType: "tenant_subscription",
+      resourceId: organizationId,
+      metadata: { feature: c.key, from: c.from, to: c.to },
+    });
+  }
+  return { ok: true, caps };
 }

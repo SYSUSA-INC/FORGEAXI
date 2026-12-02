@@ -18,7 +18,7 @@ import {
 } from "@/db/schema";
 import { activeAddonEffects } from "@/lib/addons";
 import { applyAddonEffects } from "@/lib/addons-logic";
-import { applyAiBudget, type AiBudget } from "@/lib/ai-control";
+import { applyAiBudget, type AiBudget, type AiCaps } from "@/lib/ai-control";
 import { log } from "@/lib/log";
 import { UPLOAD_POLICIES, UPLOAD_PURPOSES } from "@/lib/upload-policy";
 import { TRIAL_PAUSED_FLAGS, pauseAiFlags, trialExpiredMessage, trialState, type TrialState } from "@/lib/trial-logic";
@@ -95,6 +95,8 @@ export type CurrentTier = {
      * Engine control panel. Only ever lowers the effective quota.
      */
     aiBudget?: AiBudget;
+    /** BL-AI-COST part 2 — the tenant admin's monthly request caps per person and per feature (read by the AI gateway). */
+    aiCaps?: AiCaps;
     /** BL-NAV-LIFECYCLE 5b — the tenant's web research switch, domain lists and own monthly search cap. */
     research?: { enabled?: boolean; allowedDomains?: string[]; blockedDomains?: string[]; monthlyCap?: number };
   };
@@ -162,6 +164,7 @@ export async function getCurrentTier(
     quotas?: Partial<TierQuotas>;
     aiModels?: Record<string, string>;
     aiBudget?: AiBudget;
+    aiCaps?: AiCaps;
     research?: { enabled?: boolean; allowedDomains?: string[]; blockedDomains?: string[]; monthlyCap?: number };
   };
 
