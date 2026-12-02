@@ -147,6 +147,26 @@ export function opportunitySteps(s: StepSignals): { reached: StepGroupKey; shown
   return { reached, shown, later };
 }
 
+/**
+ * The dot on each lifecycle chevron (owner, 2026-12-02): one status per
+ * stage reached, summing up its steps. Red if any step is blocked or
+ * overdue; green when every step is complete; grey when none is begun;
+ * otherwise brass. Reference steps do not count. A stage with no steps
+ * (Identify, Measure) or not reached yet has no dot.
+ */
+export function stageRollup(shown: readonly OpportunityStep[]): Partial<Record<StepGroupKey, Exclude<StepStatus, "reference">>> {
+  const out: Partial<Record<StepGroupKey, Exclude<StepStatus, "reference">>> = {};
+  for (const g of GROUPS) {
+    const st = shown.filter((s) => s.group === g && s.status !== "reference").map((s) => s.status);
+    if (st.length === 0) continue;
+    out[g] = st.includes("blocked") ? "blocked" : st.every((x) => x === "complete") ? "complete" : st.every((x) => x === "not_started") ? "not_started" : "partial";
+  }
+  return out;
+}
+
+/** Dot classes per status, shared by the steps row and the lifecycle chevron. */
+export const STEP_DOT: Record<StepStatus, string> = { complete: "bg-green", partial: "bg-brass", not_started: "border border-muted", blocked: "bg-red", reference: "hidden" };
+
 /** The Evaluate row's button while the capability matrix has rows without an answer. */
 export function answerMatrixLabel(r: { questions: number; answered: number }): string {
   return `Answer capability matrix · ${r.answered} of ${r.questions}`;
