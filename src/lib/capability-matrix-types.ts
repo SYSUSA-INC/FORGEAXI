@@ -19,6 +19,8 @@ export type CapabilityQuestion = {
   kind: CapabilityQuestionKind;
   /** Short grouping label ("Security", "Staffing", "Past performance"). */
   area: string;
+  /** BL-STAB-13h — a row a person added by hand (id "u…"); a rebuild keeps it. */
+  added?: boolean;
 };
 
 export const CAPABILITY_ANSWER_VALUES = [
@@ -142,6 +144,8 @@ export const CAPABILITY_EVIDENCE_MAX = 1_000;
 export const CAPABILITY_QUESTION_TEXT_MAX = 400;
 /** BL-STAB-13d — the Comments column: one note per row, ours, never shown to a partner. */
 export const CAPABILITY_ROW_COMMENT_MAX = 500;
+/** BL-STAB-13h — rows a person may add by hand to one matrix. */
+export const CAPABILITY_ADDED_MAX = 100;
 /**
  * BL-STAB-13c — no ceiling of 20 rows any more: every requirement lands
  * in a row. This is only a guard against a runaway answer.
@@ -258,6 +262,23 @@ export function buildQuestionSet(
 }
 
 const KIND_RANK: Record<CapabilityQuestionKind, number> = { shall: 0, should: 1, may: 2, standing: 3 };
+
+/**
+ * BL-STAB-13h — the rows a person added by hand survive a rebuild: each
+ * is put back, with its id, unless the rebuilt set already has a row
+ * with the same wording. They sit after the extracted rows; the page
+ * groups rows by area. Pure.
+ */
+export function keepAddedRows(previous: readonly CapabilityQuestion[], next: readonly CapabilityQuestion[]): CapabilityQuestion[] {
+  const seen = new Set(next.map((q) => normalise(q.text)));
+  const kept = previous.filter((q) => q.added && !seen.has(normalise(q.text)));
+  return [...next, ...kept];
+}
+
+/** The row numbers (1-based, in the matrix's order) of the rows with no answer. Pure. */
+export function unansweredRowNumbers(questions: readonly Pick<CapabilityQuestion, "id">[], answers: Readonly<Record<string, unknown>>): number[] {
+  return questions.flatMap((q, i) => (answers[q.id] ? [] : [i + 1]));
+}
 
 /**
  * After a rebuild, keep an answer when its row still exists: standing
