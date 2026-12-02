@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-02, `main` at `758f640`, through PR #540, plus the BL-NAV-OPP-STEPS entry (PR #541).** Checked
+**As of 2026-12-02, `main` at `bc6ad33`, through PR #541, plus BL-NAV-OPP-STEPS (PR #542).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -63,7 +63,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 |---|---|---|
 | BL-STAB-13 | The capability matrix against FORGE II (owner, 2026-12-01). 13a, Build no longer fails on a long answer, shipped (PR #528). 13b part 1, the names (capability matrix and required capability, not questionnaire), and the Evaluate row's Capability Matrix button building the matrix as it opens, shipped with the design `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md` (PR #530). 13c, every requirement covered in passes of 40 with no limit of 20 rows, shipped (PR #531). 13d, one table with a column per partner and a Comments column, answers entered on a partner's behalf, Compare leading to the table, shipped (PR #532). 13e, Export to Excel, shipped (PR #533). **Share with partners** on the Capability page, leading to the Partners tab's Invite, shipped (PR #534; owner, 2026-12-02: "I also don't see an option to share with partners"). 13h, the owner's edits to the table (add a row by hand, a visible Edit, take an answer off, row numbers and a pop-up naming the rows missed), shipped (PR #535). 13i, a reference on every row (every section it draws on, each one a button that shows the requirement's text), shipped (PR #538). Left, in order: 13f + 13g one capability matrix behind every button, 13b part 2 the Questionnaire (questions to the agency) in its own place | Nothing to start 13f + 13g. Three owner answers, each with a default in the design: an AI request per 40 requirements or one per Build; partners by link or in the table; Excel re-import |
 | BL-AI-COST | An admin dashboard for AI usage and cost with controls (owner, 2026-12-01). Settings → AI engine already has a token and request budget with a hard stop and a per-feature table; missing are dollars, use per person, limits per feature or person, warnings and notices, longer history | A design, then three owner answers in the entry |
-| BL-NAV-OPP-STEPS | The opportunity's eleven tabs as a chevron of steps shown stage by stage and coloured by completion; the Evaluate row's Decide button renamed and pointed at the capability questions (owner, 2026-12-02). Not started | The owner's answer to the proposal of 2026-12-02 (colours, order, the button's name) |
+| BL-NAV-OPP-STEPS | The opportunity's eleven tabs as a chevron of steps shown stage by stage and coloured by completion; the Evaluate row's Decide button renamed and pointed at the capability questions (owner, 2026-12-02). The proposal was approved (owner, "yes", 2026-12-02). Built (PR #542). Left: the Compliance matrix step, which appears once that matrix exists (BL-COMPLIANCE-OPP) | BL-COMPLIANCE-OPP; open owner decision 23 |
 | BL-EVAL-AUTO | The qualification scorecard filled from the capability matrix's answers, still editable, a manual change asking why (owner, 2026-12-02). Not started | The owner's answer on how answers map to the five scores (Open owner decisions, 21) |
 | BL-STAB-17 | The Partners tab, "buttons don't work" (owner, 2026-12-02): the circled items are panel headings. Nothing changed | The owner's answer: restyle the headings or leave them |
 | BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | A design for the owner's approval |
@@ -163,6 +163,12 @@ Asked and not answered. A merge is not an answer.
     both". Recorded in the design (§5a): the screens stay separate and
     the build uses AI, run once. Still to confirm: which two screens
     "both" means, and whether the two keep the same name.
+23. **BL-NAV-OPP-STEPS, deciding early:** since PR #542 nothing on
+    screen leads to the Decision before every capability row has an
+    answer (the owner's approved rule: Decide shows only then). The
+    early decision with a written justification (BL-NAV-DECIDE) still
+    works by the page's address. To decide: leave it so, or add a
+    small "Decide early" link on the Evaluate row. Asked 2026-12-02.
 22. **BL-NAV-DECIDE, the empty Decide page:** answered (owner,
     2026-12-02: "1 - A"): keep the rule. An opportunity is listed under
     Decide only when every row of its matrix has an answer.
@@ -2341,8 +2347,45 @@ mind. Bandage will come off but a true fix will stay."
 
 - **BL-NAV-OPP-STEPS — The opportunity's tabs become a chevron of steps, and the Evaluate row's button is renamed.**
   📋 asked (owner, 2026-12-02, with four screenshots of the Navy
-  opportunity N5523627Q0003); not started; a proposal was put to the
-  owner the same day, for the owner's answer.
+  opportunity N5523627Q0003); the proposal put to the owner the same
+  day was approved ("yes", with no changes); ✅ built (PR #542),
+  except the Compliance matrix step, which waits for BL-COMPLIANCE-OPP.
+  - **Built (PR #542):** the eleven tabs are replaced by the steps row
+    (the old tab row is deleted, not kept beside it). The rules for
+    each step's colour are one function with unit tests, and are
+    listed in the user manual §5.4. Red is used in two cases only:
+    Partners when the decision was PARTNER and no partner is listed,
+    and any unfinished step once the response date has passed on an
+    open pursuit. A page of a later stage still opens by its address
+    and then joins the row marked "later stage" (nothing returns "not
+    found"). Similar awards carries no colour (a reference page). A
+    screenshot with sample data (light and dark) was sent to the owner
+    before the PR was opened. Not seen behind sign-in: the row was
+    rendered on a temporary page with sample data, not on a real
+    opportunity.
+  - **A consequence put to the owner (open owner decision 23):** on
+    Pipeline → Evaluate the last button no longer opens the Decision
+    panel, and on the opportunity the Decision step appears only at
+    Decide. Deciding before the matrix is complete (with the written
+    justification of BL-NAV-DECIDE) still works, but only by the
+    page's address; nothing on screen leads to it.
+  - **Approved (owner, 2026-12-02, "yes"), as proposed:** (1) the tab
+    row becomes steps grouped by stage, shown only up to the stage the
+    opportunity has reached: Evaluate shows Overview, Analysis,
+    Capability matrix, Compliance matrix (when it exists) and Partners;
+    Decide adds the scorecard and the Decision (today's Evaluation
+    tab); Capture adds Competitors and Similar awards; Plan, Develop
+    and Deliver add one step each as reached; Activity stays a plain
+    link at the right. (2) Each step is coloured by completion: green
+    complete, orange partly done, **grey not started**; red only for
+    something blocked or overdue (the design standard's meaning, kept).
+    (3) Partners shows from Evaluate on. (4) The name stays "capability
+    matrix": while rows are unanswered the Evaluate row's button reads
+    "Answer capability matrix · 1 of 38" and opens the capability
+    questions; **Decide** shows only when every row is answered. (5)
+    The lifecycle chevron stays; the steps row sits under it, smaller.
+    (6) The row shows "1 of 38 answered", not "Coverage 75%", until the
+    matrix is complete. A screenshot goes to the owner before merge.
   - **Asked:** "when I click on the yellow-highlighted area [the row's
     title], it takes me to the solicitation page. On this page, the
     green-highlighted section [the tabs Overview … Activity] is

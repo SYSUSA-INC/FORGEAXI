@@ -7,6 +7,7 @@ import { requireCurrentOrg } from "@/lib/auth-helpers";
 import { RECOMMENDATION_LABELS, isRecommendation } from "@/lib/brief-logic";
 import { DECISION_LABELS, daysLeft, decisionGaps, filtersFor, matchesEvaluateFilter, matrixComplete, type EvaluateFilter } from "@/lib/opportunity-decision";
 import { evaluateSignals, type EvaluateSignals } from "@/lib/opportunity-decision-store";
+import { answerMatrixLabel } from "@/lib/opportunity-steps";
 import { safeQuery } from "@/lib/schema-resilience";
 import type { StageListRow } from "./StageList";
 import { SourceLink } from "@/components/opportunities/SourceLink";
@@ -25,6 +26,12 @@ const DECISION_TONE = { go: "text-green", no_go: "text-red", partner: "text-indi
  * complete (not built, or a row without an answer), Decide the ones
  * whose matrix is, each with the Decide button. A row
  * on Decide that has not been analysed keeps its Analyze control.
+ *
+ * BL-NAV-OPP-STEPS (owner, 2026-12-02) — Decide shows only on the Decide
+ * page. On Evaluate the last control names what is left: answer the
+ * capability matrix (with the count, opening the questions), or what has
+ * not been run yet; and the matrix reads "1 of 38 answered", its
+ * coverage only once every row has an answer.
  */
 export async function EvaluateSection({ rows: stageRows, page, filter: asked }: { rows: StageListRow[]; page: "evaluate" | "decide"; filter: EvaluateFilter }) {
   const { organizationId } = await requireCurrentOrg();
@@ -79,7 +86,7 @@ export async function EvaluateSection({ rows: stageRows, page, filter: asked }: 
               const call = s?.call && isRecommendation(s.call) ? RECOMMENDATION_LABELS[s.call] : null;
               const decision = s?.decision ?? null;
               return (
-                <li key={r.id} className="grid grid-cols-1 gap-2 py-2.5 md:grid-cols-[minmax(0,1fr)_5rem_9rem_10rem_11rem] md:items-center">
+                <li key={r.id} className={`grid grid-cols-1 gap-2 py-2.5 md:items-center ${page === "decide" ? "md:grid-cols-[minmax(0,1fr)_5rem_9rem_10rem_11rem]" : "md:grid-cols-[minmax(0,1fr)_5rem_9rem_10rem_17rem]"}`}>
                   <div className="min-w-0">
                     <Link href={`/opportunities/${r.id}`} className="block truncate font-body text-[14px] text-text hover:underline">
                       {r.title}
@@ -102,7 +109,7 @@ export async function EvaluateSection({ rows: stageRows, page, filter: asked }: 
                   )}
                   {matrixBuilt ? (
                     <Link href={`/opportunities/${r.id}/capability`} className="font-mono text-[11px] text-text hover:underline">
-                      {s?.coverage == null ? `${s?.answered ?? 0} of ${s?.questions ?? 0} answered` : `Coverage ${Math.round(s.coverage * 100)}%`}
+                      {s?.coverage == null || page === "evaluate" ? `${s?.answered ?? 0} of ${s?.questions ?? 0} answered` : `Coverage ${Math.round(s.coverage * 100)}%`}
                     </Link>
                   ) : (
                     <Link href={`/opportunities/${r.id}/capability?build=1`} className="aur-btn aur-btn-ghost justify-self-start whitespace-nowrap" title="Opens the capability matrix and builds it from the solicitation: one AI request per 40 requirements">
@@ -118,9 +125,13 @@ export async function EvaluateSection({ rows: stageRows, page, filter: asked }: 
                       Decide
                     </Link>
                   ) : (
-                    <Link href={`/opportunities/${r.id}/evaluation#decision`} className={`aur-btn justify-self-start whitespace-nowrap ${analysed && matrixBuilt ? "aur-btn-primary" : "aur-btn-ghost"}`} title={analysed && matrixBuilt ? undefined : "Analyze it and build the capability matrix first for a well-informed call"}>
-                      {analysed && matrixBuilt ? "Decide" : !analysed && !matrixBuilt ? "Needs both reports" : !analysed ? "Needs analysis" : "Needs matrix"}
+                    matrixBuilt ? (
+                    <Link href={`/opportunities/${r.id}/capability`} className="aur-btn aur-btn-primary justify-self-start whitespace-nowrap" title="Opens the capability questions. Once every row has an answer, the opportunity moves to Decide.">
+                      {answerMatrixLabel({ questions: s?.questions ?? 0, answered: s?.answered ?? 0 })}
                     </Link>
+                    ) : (
+                    <span className="font-mono text-[11px] text-muted">{analysed ? "Needs matrix" : "Needs both reports"}</span>
+                    )
                   )}
                 </li>
               );
