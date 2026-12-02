@@ -155,14 +155,20 @@ Asked and not answered. A merge is not an answer.
     outstanding").
 19. **BL-STAB-3c:** when.
 20. **BL-COMPLIANCE-OPP:** the design's six questions
-    (`docs/design/BL-COMPLIANCE-OPP.md` §5).
-22. **BL-NAV-DECIDE, the empty Decide page (owner, 2026-12-02):** keep
-    the rule (listed only when every matrix row is answered), or list
-    an opportunity under Decide sooner, and on what condition?
+    (`docs/design/BL-COMPLIANCE-OPP.md` §5). The owner answered "2-B"
+    (2026-12-02) to a question that had two parts (how the list is
+    built; what the old proposal screen is called): which part "B"
+    answers was asked the same day and is not yet known.
+22. **BL-NAV-DECIDE, the empty Decide page:** answered (owner,
+    2026-12-02: "1 - A"): keep the rule. An opportunity is listed under
+    Decide only when every row of its matrix has an answer.
 21. **BL-EVAL-AUTO:** how the capability matrix's answers set each of
     the five scores (Financial attractiveness has no plain source in
     the matrix), and whether "the customer's authorized person" means
-    the company's own user who answers the matrix.
+    the company's own user who answers the matrix. Partly answered
+    (owner, 2026-12-02: "3 - C"): all five scores are set from the
+    matrix. How each is calculated is still to be agreed: a proposal
+    was put to the owner the same day.
 
 ### The owner's requests log: what an audit of 2026-12-02 added
 
