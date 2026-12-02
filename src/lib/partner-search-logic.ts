@@ -15,6 +15,25 @@
 import type { CompanyRelationship } from "@/db/schema";
 
 export const PARTNER_SEARCH_YEARS = 5;
+/** BL-STAB-16 — the windows a user may search past performance over. */
+export const PARTNER_SEARCH_YEAR_OPTIONS = [3, 5, 10] as const;
+
+/** The chosen window, or five years when it is not one of the options. Pure. */
+export function searchYearsOf(raw: unknown): number {
+  const n = Number(raw);
+  return PARTNER_SEARCH_YEAR_OPTIONS.find((y) => y === n) ?? PARTNER_SEARCH_YEARS;
+}
+
+/**
+ * BL-STAB-16 — a NAICS code a user typed for the search: a full code
+ * (six digits), or a broader group of two or four digits (54, 5415).
+ * Empty when nothing was typed; null when it is not one of those. Pure.
+ */
+export function searchNaicsOf(raw: unknown): string | null {
+  const digits = String(raw ?? "").replace(/[^0-9]/g, "");
+  if (!digits) return "";
+  return digits.length === 2 || digits.length === 4 || digits.length === 6 ? digits : null;
+}
 /** How many partners one search returns. */
 export const PARTNER_SEARCH_LIMIT = 40;
 
@@ -205,6 +224,8 @@ export function mergePartnerHits(input: {
   agency: string;
   filters?: { state?: string; cert?: PartnerCert | "" };
   limit?: number;
+  /** The window the awards were searched over; five years when not given. */
+  years?: number;
 }): PartnerHit[] {
   const own = input.ownUei.trim().toUpperCase();
   const norm = (u: string) => u.trim().toUpperCase();
@@ -243,7 +264,7 @@ export function mergePartnerHits(input: {
     const facts: string[] = [];
     if (rec) {
       sources.push("usaspending");
-      facts.push(`${rec.awards} contract award${rec.awards === 1 ? "" : "s"} under NAICS ${input.naics} in the last ${PARTNER_SEARCH_YEARS} years, ${formatMoney(rec.value)} (USAspending)`);
+      facts.push(`${rec.awards} contract award${rec.awards === 1 ? "" : "s"} under NAICS ${input.naics} in the last ${input.years ?? PARTNER_SEARCH_YEARS} years, ${formatMoney(rec.value)} (USAspending)`);
       if (rec.atAgency > 0) facts.push(`${rec.atAgency} at ${input.agency}, ${formatMoney(rec.atAgencyValue)} (USAspending)`);
     }
     if (certRows.length > 0 || (sam?.certs.length ?? 0) > 0) {

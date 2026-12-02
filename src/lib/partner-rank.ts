@@ -45,6 +45,8 @@ export async function rankPartners(input: {
   state?: string;
   cert?: PartnerCert | "";
   widen?: boolean;
+  naics?: string;
+  years?: number;
 }): Promise<PartnerRankResult> {
   const { organizationId, opportunityId } = input;
   try {
@@ -64,7 +66,7 @@ export async function rankPartners(input: {
   if (!limit.ok) return fail(`Ranking limit reached (${RATE.limit}/hour). Retry in ${Math.ceil(limit.retryAfter / 60)} min.`);
 
   try {
-    const search = await searchPartners({ organizationId, opportunityId, actor: input.actor, state: input.state, cert: input.cert, widen: input.widen });
+    const search = await searchPartners({ organizationId, opportunityId, actor: input.actor, state: input.state, cert: input.cert, widen: input.widen, naics: input.naics, years: input.years });
     if (!search.ok) return fail(search.error);
     if (search.hits.length === 0) return fail("The search found no firm to rank. Try without a state or certification, or Find more.");
 
