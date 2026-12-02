@@ -94,7 +94,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 
 | Entry | What it is | Waits on |
 |---|---|---|
-| BL-PLATFORM-MAP | One document of what the platform does today and how it is put together: every function by lifecycle stage, its data, the AI and outside services it uses and what they cost, the background jobs, how companies are kept apart (owner, 2026-12-02). Approved; documentation only | Part 1 of 3 is written (PR #550): the platform, its data, its jobs, AI, outside services, the gates. Parts 2 and 3 (every function by stage; overlaps and gaps) are being written by session 35 |
+| BL-PLATFORM-MAP | One document of what the platform does today and how it is put together: every function by lifecycle stage, its data, the AI and outside services it uses and what they cost, the background jobs, how companies are kept apart (owner, 2026-12-02). Approved; documentation only | Parts 1 and 2 of 3 are written (PR #550, PR #552): the platform, its data, its jobs, AI, outside services, the gates, and every function by lifecycle stage. Part 3 (customer relations, the Brain, administration, sign-in, billing; overlaps and gaps) is being written by session 35 |
 | BL-EVAL-EXPIRED | An **Expired** section: an opportunity whose response date has passed leaves its stage's list and count and returns by itself when the date moves (owner, 2026-12-02; recorded under BL-EVAL-ORDER). Nothing built, nothing deleted by it | The owner: which stages it covers (asked 2026-12-02; recommended: every stage before Submitted) |
 | BL-SCOUT-ALIGN | Scout asks the company what it pursues (a pursuit profile) and reads a notice's attachments, so a find is tied to the business and not to a code, a set-aside or one keyword (owner, 2026-12-02). Nothing built | The owner's choice of what the profile asks, and whether Scout reads attachments before a find is added (a cost) |
 | BL-SCOUT-WHY | "Not for us" on a Scout find asks why, with a list of reasons, so Scout learns what the company wants (owner, 2026-12-02). Approved 2026-12-02: a reason is required, Scout suggests and never changes settings itself, the list as proposed plus "a good fit, but not now" reasons. Part 1 built (PR #548): the reason is asked, required, stored, audited and read by both of Scout's learning paths. Left: part 2, Scout suggesting a settings change after the same reason repeats | Part 2: nothing, next to build. The owner may still change the two choices named in the entry |
@@ -4530,7 +4530,7 @@ and only what is public or offered through an official API.
   a browser (same component; typecheck and lint only).
 
 ### BL-PLATFORM-MAP — One document of what the platform does and how it is built
-**Priority:** P1  ·  **Effort:** L  ·  **Status:** 🟡 part 1 of 3 written (PR #550); parts 2 and 3 not written
+**Priority:** P1  ·  **Effort:** L  ·  **Status:** 🟡 parts 1 and 2 of 3 written (PR #550, PR #552); part 3 not written
 
 - **Asked (owner, 2026-12-02, session 34):** "I am giving you lots of
   things to change; please make sure we have a rule in all our
@@ -4573,12 +4573,30 @@ and only what is public or offered through an official API.
     code reads; `docs/PRODUCTION_DEPLOY_GATE.md` describes a workflow
     that does not exist. They are for the owner to rank; none is a
     backlog item yet.
-  - **Still to write:** part 2, every function by lifecycle stage
-    (Identify to Measure), with its screens, actions, tables, AI
-    features and whether each costs an AI request, outside services
-    and audit events; part 3, customer relations, the Brain and
-    knowledge base, operations, administration, sign-in and billing,
-    and the full list of overlaps, retired code and gaps.
+- **Part 2, written (PR #552, session 35).** Section 2 of the map,
+  read from the code at `712be869`: about 150 functions across the
+  eight lifecycle stages (Identify with Scout; Evaluate and Decide;
+  solicitations and the compliance matrix; Capture; Plan; Develop
+  with the colour-team reviews; Deliver; Measure). For each: what a
+  person can do, the screen and the code behind it, the tables
+  written, the AI feature and whether it takes an AI request, and the
+  audit entry. It opens with three facts that hold everywhere: where
+  roles are checked (few places), how the eight stages are worked out
+  from the stored ones, and which AI features take a request.
+  - **Found while reading (26 more items, 22 to 47 in the map's list,
+    none acted on):** among them, almost nothing checks a role (any
+    member can delete an opportunity or record a decision); an
+    outside reviewer's "Bid" by link moves an opportunity on with no
+    decision record; the older "Gate decision" panel sets any stage
+    and its reason is not in the audit entry; reading a solicitation
+    (15 to 39 AI calls) and several other AI features take no AI
+    request; interactive AI drafts, chat turns and section saves leave
+    no audit entry; twelve exported actions have no caller, the
+    BL-STAB-14 one confirmed among them.
+  - **Still to write:** part 3, customer relations, the Brain and
+    knowledge base, notifications, operations, administration,
+    platform staff screens, sign-in and billing, and the full list of
+    overlaps, retired code and gaps (section 8).
 
 ### BL-SCOUT-WHY — "Not for us" asks why, and Scout learns from it
 
