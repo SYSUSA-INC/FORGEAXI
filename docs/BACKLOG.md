@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-01, `main` at `7a0a0c4`, through PR #531, plus BL-STAB-13d (PR #532).** Checked
+**As of 2026-12-02, `main` at `45f129c`, through PR #532, plus BL-STAB-13e (PR #533).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -61,7 +61,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 
 | Entry | What remains | Waits on |
 |---|---|---|
-| BL-STAB-13 | The capability matrix against FORGE II (owner, 2026-12-01). 13a, Build no longer fails on a long answer, shipped (PR #528). 13b part 1, the names (capability matrix and required capability, not questionnaire), and the Evaluate row's Capability Matrix button building the matrix as it opens, shipped with the design `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md` (PR #530). 13c, every requirement covered in passes of 40 with no limit of 20 rows, shipped (PR #531). 13d, one table with a column per partner and a Comments column, answers entered on a partner's behalf, Compare leading to the table, shipped (PR #532). Left, in order: 13e Excel export, 13f + 13g one capability matrix behind every button, 13b part 2 the Questionnaire (questions to the agency) in its own place | Nothing to start 13e. Three owner answers, each with a default in the design: an AI request per 40 requirements or one per Build; partners by link or in the table; Excel re-import |
+| BL-STAB-13 | The capability matrix against FORGE II (owner, 2026-12-01). 13a, Build no longer fails on a long answer, shipped (PR #528). 13b part 1, the names (capability matrix and required capability, not questionnaire), and the Evaluate row's Capability Matrix button building the matrix as it opens, shipped with the design `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md` (PR #530). 13c, every requirement covered in passes of 40 with no limit of 20 rows, shipped (PR #531). 13d, one table with a column per partner and a Comments column, answers entered on a partner's behalf, Compare leading to the table, shipped (PR #532). 13e, Export to Excel, shipped (PR #533). Left, in order: 13f + 13g one capability matrix behind every button, 13b part 2 the Questionnaire (questions to the agency) in its own place | Nothing to start 13f + 13g. Three owner answers, each with a default in the design: an AI request per 40 requirements or one per Build; partners by link or in the table; Excel re-import |
 | BL-AI-COST | An admin dashboard for AI usage and cost with controls (owner, 2026-12-01). Settings → AI engine already has a token and request budget with a hard stop and a per-feature table; missing are dollars, use per person, limits per feature or person, warnings and notices, longer history | A design, then three owner answers in the entry |
 | BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | A design for the owner's approval |
 | BL-STAB-14 | A sweep for older functionality that conflicts with the new (owner, 2026-12-01): the inventory first, for the owner to mark keep, merge or remove | The inventory, then the owner's marks |
@@ -1904,7 +1904,19 @@ mind. Bandage will come off but a true fix will stay."
   part 1 (the names) and the Evaluate button building the matrix
   shipped (PR #530), with the design
   `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md`. 13c shipped (PR #531).
-  13d shipped (PR #532). 13e to 13g and 13b part 2 not started.
+  13d shipped (PR #532). 13e shipped (PR #533). 13f, 13g and 13b part 2
+  not started.
+  - **Shipped in PR #533 (13e).** **Export to Excel** on the Capability
+    page (`GET /api/opportunities/[id]/capability-matrix`,
+    `src/lib/capability-matrix-xlsx.ts`): sheet 1 the table in the
+    samples' layout (area headings, a row per required capability, a
+    column per company, Comments), sheet 2 the requirements behind each
+    row and those in no row. Every value is written as text, never a
+    formula. No AI request; each download is a read row in the audit
+    log. Export only: a filled workbook is not read back (the OPEN
+    question's default). The workbook includes our own answers and
+    comments; there is no partner-safe variant. The file was read back
+    with exceljs in a test; it was not opened in Excel itself.
   - **Shipped in PR #532 (13d).** The Capability page is one table:
     rows under area headings, a column for the company (the scored
     answer, unchanged, so coverage and PWin are untouched), a column
