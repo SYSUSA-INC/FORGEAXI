@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-02, `main` at `df8917c`, through PR #539, plus the BL-COMPLIANCE-OPP design, the owner's requests log and BL-AUDIT-POPUPS (PR #540).** Checked
+**As of 2026-12-02, `main` at `758f640`, through PR #540, plus the BL-NAV-OPP-STEPS entry (PR #541).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
