@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-02, `main` at `b06504f`, through PR #552, plus BL-EVAL-EXPIRED part 1 (PR #553).** Checked
+**As of 2026-12-02, `main` at `0ebd4eb`, through PR #553; BL-SCOUT-WHY part 2 design and its counting (PR #555).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -97,7 +97,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 |---|---|---|
 | BL-PLATFORM-MAP | One document of what the platform does today and how it is put together: every function by lifecycle stage, its data, the AI and outside services it uses and what they cost, the background jobs, how companies are kept apart (owner, 2026-12-02). Approved; documentation only | Parts 1 and 2 of 3 are written (PR #550, PR #552): the platform, its data, its jobs, AI, outside services, the gates, and every function by lifecycle stage. Part 3 (customer relations, the Brain, administration, sign-in, billing; overlaps and gaps) is being written by session 35 |
 | BL-SCOUT-ALIGN | Scout asks the company what it pursues (a pursuit profile) and reads a notice's attachments, so a find is tied to the business and not to a code, a set-aside or one keyword (owner, 2026-12-02). Nothing built | The owner's choice of what the profile asks, and whether Scout reads attachments before a find is added (a cost) |
-| BL-SCOUT-WHY | "Not for us" on a Scout find asks why, with a list of reasons, so Scout learns what the company wants (owner, 2026-12-02). Approved 2026-12-02: a reason is required, Scout suggests and never changes settings itself, the list as proposed plus "a good fit, but not now" reasons. Part 1 built (PR #548): the reason is asked, required, stored, audited and read by both of Scout's learning paths. Left: part 2, Scout suggesting a settings change after the same reason repeats | Part 2: nothing, next to build. The owner may still change the two choices named in the entry |
+| BL-SCOUT-WHY | "Not for us" on a Scout find asks why, with a list of reasons, so Scout learns what the company wants (owner, 2026-12-02). Approved 2026-12-02: a reason is required, Scout suggests and never changes settings itself, the list as proposed plus "a good fit, but not now" reasons. Part 1 built (PR #548): the reason is asked, required, stored, audited and read by both of Scout's learning paths. Left: part 2, Scout suggesting a settings change after the same reason repeats; its design and counting are in PR #555 | Part 2: the screen and the settings wait on open decision 29. The owner may still change the two choices named in the entry |
 | BL-SCOUT-GWAC (I-7) | Task orders from the contract vehicles a company holds | The owner: which vehicles first, API or email, how a company records its vehicles |
 | FORGE II C-8, C-9, C-10 | Agreements, templates and e-signature with partners | Phase 8 |
 | FORGE II S-5 | Submission to a portal by FORGE | The owner recorded it for later |
@@ -176,6 +176,13 @@ Asked and not answered. A merge is not an answer.
     together. The design (§2.2, §4, §5a) is to be updated before any
     code; its questions 3 to 6 and the name of the proposal's existing
     Compliance screen are still open.
+29. **BL-SCOUT-WHY part 2, what a suggestion can change:** (a)
+    add three new "leave out" settings to Scout (NAICS codes,
+    agencies, set-asides we do not qualify for) so every repeated
+    reason gets a one-click suggestion (recommended); or (b) only
+    offer changes to the settings that exist today, so most
+    suggestions are a note without a button. Also open: whether 3
+    repeats is right. Asked 2026-12-02 (session 37).
 28. **BL-SCOUT-WHY, two choices made in PR #548:** "Not enough time
     to respond" counts as "a good fit, but not now" (in a find's
     favour), and "Other pursuits come first right now" was added to
@@ -4637,8 +4644,8 @@ and only what is public or offered through an official API.
 
 ### BL-SCOUT-WHY — "Not for us" asks why, and Scout learns from it
 
-🟡 part 1 built (PR #548); part 2, the suggestions after repeats, not
-started. Asked by the owner 2026-12-02; first recorded by session 33
+🟡 part 1 built (PR #548); part 2, the suggestions after repeats:
+design and counting (PR #555), the screen waits on open decision 29. Asked by the owner 2026-12-02; first recorded by session 33
 from two notes sent by session 32, then confirmed by the owner to
 session 33 (below).
 
@@ -4703,9 +4710,62 @@ session 33 (below).
   and a signed-in browser on a local copy (three reasons, stored,
   audited, shown), screenshot sent. Not tested: production data; a
   real nightly AI review.
-- **Part 2, not started:** after the same reason three times for the
-  same code, agency or set-aside, Scout suggests a settings change and
-  never makes it itself.
+- **Part 2, design note (session 37, 2026-12-02), put to the owner
+  before anything beyond the counting is built (open decision 29).**
+  - **The counting, built (PR #555):** `src/lib/scout-suggest.ts`,
+    pure, tested in `tests/ai/scout-suggest.test.ts`; nothing on screen
+    yet, nothing stored. Each reason of a find counts: "NAICS code is
+    not really ours" counts towards the find's code, "Agency or
+    customer we do not pursue" towards its agency (as SAM.gov names
+    it, department and sub-agency), "Set-aside we do not qualify for"
+    towards its set-aside (an unrestricted notice counts nothing). A
+    value is suggested when its finds were set aside for that reason
+    **3 times or more**, and more often than finds with the same
+    value were added to the pipeline in the same period (so an agency
+    the company also pursues is not suggested). Finds set aside before
+    reasons existed, and finds decided before a learning reset, are
+    not counted. A suggestion the admin declines comes back only after
+    3 more repeats. The count also says where the value sits today:
+    on Scout's own codes, on the company's codes, among the focus
+    agencies, a set-aside the company profile says it qualifies for,
+    one FORGE already knows it does not, or in no setting at all.
+  - **What we found:** most repeats have no setting to change today.
+    A code Scout found through a keyword is on no list; an agency that
+    is not a focus agency is on no list; Scout already ranks a
+    set-aside the company does not qualify for lower, but keeps it.
+  - **Proposed on screen:** on Identify → Scout, for company admins
+    only, a short "Scout suggests" strip above the finds. Each
+    suggestion is one sentence ("You set aside 3 finds from DEPT OF
+    THE ARMY as an agency you do not pursue"), the finds it counted
+    (linked), one button for the change and **No thanks**. Nothing
+    changes until an admin clicks; others see nothing. The button
+    does: a code on Scout's own list → remove it (one SAM.gov search
+    fewer each night); any other code → add it to a new **Leave out
+    these NAICS codes** list on Scout (the company's codes in Settings
+    → Company are not touched, because the win probability and other
+    screens read them); an agency → add it to a new **Leave out these
+    agencies** list (a focus agency is removed from focus first); a
+    set-aside FORGE knows the company does not qualify for → switch on
+    a new **Leave out set-asides we do not qualify for**; a set-aside
+    the company profile says it qualifies for → no button, a link to
+    Settings → Company to check the tick. The leave-out lists show in
+    Scout's settings, where an admin can take an entry off again.
+  - **Audited:** accepting is `scout.suggestion.accept` (the
+    suggestion, the count, the finds, the setting before and after);
+    No thanks is `scout.suggestion.decline`. Nothing is typed, so
+    convention 16 has nothing to record; if the owner wants a reason
+    asked on No thanks, it goes in the audit entry.
+  - **Stored (if the owner chooses the leave-out lists):** on
+    `scout_profile`, `excluded_naics` and `excluded_agencies` (text
+    lists), `skip_ineligible_set_asides` (on/off) and
+    `suggestions_declined` (what was declined and at what count): one
+    migration, additive and idempotent (`ADD COLUMN IF NOT EXISTS`
+    with defaults), safe on the production database the previews
+    use. Without the lists, only `suggestions_declined`.
+  - **Cost:** plain counting over finds already stored: no AI request,
+    no SAM.gov request (leaving a code out of the search saves one).
+  - **Replaces nothing.** The learned fit adjustment and the nightly AI
+    review keep reading the reasons as in part 1.
 - **Asked in passing (owner, 2026-12-02, session 34):** "in the Scout
   screen, when I click on an opportunity to 'Add to Pipeline,' it
   disappears from the screen. My question is: where does it go?"
