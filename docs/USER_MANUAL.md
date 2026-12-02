@@ -35,6 +35,7 @@ This manual covers what each role can do and where to find the trail ForgeAXI le
 
 A short tour of what arrived recently; each line points to the section that explains it.
 
+- **The line under the name** — the foot of every page, the sign-in page and every email now read "ForgeAXI — Framework for Optimized Response Generation & Execution".
 - **Capability matrix: a reference on every row, and the text behind it** — each required capability now lists every section of the solicitation it comes from, and each reference is a button: press it to read the requirement's own words in a pop-up. Rows that apply to every bid say "standing: not from the document". A matrix built before this needs **Rebuild** to fill in rows that had no reference (§5.4).
 - **A new step: Decide** — the lifecycle is now Identify, Evaluate, **Decide**, Capture, Plan, Develop, Deliver, Measure. Pipeline → Decide lists the opportunities whose capability matrix is complete (built, with an answer on every row), each with a **Decide** button; they no longer appear under Evaluate. Recording a decision with a step still open (the analysis not run, or a row unanswered) asks for a written justification, which is kept with the decision (§5.3.1)
 - **Find partners: change what is searched** — the Find partners panel now has a **NAICS code** box (the opportunity's code to start; type another, or two or four digits for a whole group) and **Awards from** (the last 3, 5 or 10 years), so you can broaden or redirect the search (§5.3.2)

@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-02, `main` at `22ffa8a`, through PR #537, plus BL-STAB-13i (PR #538).** Checked
+**As of 2026-12-02, `main` at `0ef0b1b`, through PR #538, plus the brand descriptor (BL-BRAND-FORGEAXI, PR #539).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -6156,7 +6156,7 @@ proposal's chances. Over time FORGE owns the proposal lifecycle.
 
 **Priority:** P1  ·  **Effort:** L (three PRs after the standard)  ·  **Status:** 🔄 the standard is recorded (PR #517); the look shipped (PR #518); the name on every screen shipped (PR #521); emails with the logo shipped (PR #522); prompts, reports and PDFs shipped (PR #524); both manuals shipped (PR #525); the type sizes follow, on hold (owner, 2026-12-01: Scout first)
 
-**The descriptor changed (owner, 2026-12-02; PR for `claude/brand-descriptor`).**
+**The descriptor changed (owner, 2026-12-02; PR #539).**
 Asked, with a screenshot of the page footer: "change the Description of
 the Acronym 'ForgeAXI · Proposal Lifecycle Platform' across the
 platform to 'ForgeAXI — Framework for Optimized Response Generation &
