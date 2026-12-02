@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-02, `main` at `e09e16f`, through PR #555; BL-AI-COST part 1, use per person and cost per model (PR #556).** Checked
+**As of 2026-12-02, `main` at `9f3fa6b`, through PR #556; BL-AI-COST part 2, monthly request limits per person and per feature (PR #557).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -65,7 +65,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | Entry | What remains | Waits on |
 |---|---|---|
 | BL-STAB-13 | The capability matrix against FORGE II (owner, 2026-12-01). 13a, Build no longer fails on a long answer, shipped (PR #528). 13b part 1, the names (capability matrix and required capability, not questionnaire), and the Evaluate row's Capability Matrix button building the matrix as it opens, shipped with the design `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md` (PR #530). 13c, every requirement covered in passes of 40 with no limit of 20 rows, shipped (PR #531). 13d, one table with a column per partner and a Comments column, answers entered on a partner's behalf, Compare leading to the table, shipped (PR #532). 13e, Export to Excel, shipped (PR #533). **Share with partners** on the Capability page, leading to the Partners tab's Invite, shipped (PR #534; owner, 2026-12-02: "I also don't see an option to share with partners"). 13h, the owner's edits to the table (add a row by hand, a visible Edit, take an answer off, row numbers and a pop-up naming the rows missed), shipped (PR #535). 13i, a reference on every row (every section it draws on, each one a button that shows the requirement's text), shipped (PR #538). 13f + 13g, one capability matrix behind every button (the older per-document score screen retired, its buttons replaced by Open the capability matrix), shipped (PR #545). 13b part 2, the Questionnaire (questions to the agency) in its own place on the opportunity beside the agency's answers, shipped (PR #546). Every part is built | Three owner answers, each with a default in the design: an AI request per 40 requirements or one per Build; partners by link or in the table; Excel re-import |
-| BL-AI-COST | An admin dashboard for AI usage and cost with controls (owner, 2026-12-01). Designed and answered 2026-12-02: companies see requests (not dollars), use and caps per person, warnings to admins by inbox and email; the platform owner sees cost per model | Part 1 (use per person, cost per model) in PR #556; parts 2 (limits) and 3 (warnings) after |
+| BL-AI-COST | An admin dashboard for AI usage and cost with controls (owner, 2026-12-01). Designed and answered 2026-12-02: companies see requests (not dollars), use and caps per person, warnings to admins by inbox and email; the platform owner sees cost per model | Part 1 (use per person, cost per model) in PR #556; part 2 (limits per person and per feature) in PR #557; part 3 (warnings) next |
 | BL-NAV-OPP-STEPS | The opportunity's eleven tabs as a chevron of steps shown stage by stage and coloured by completion; the Evaluate row's Decide button renamed and pointed at the capability questions (owner, 2026-12-02). The proposal was approved (owner, "yes", 2026-12-02). Built (PR #542; the dots on the lifecycle chevron, PR #543). Left: the Compliance matrix step, which appears once that matrix exists (BL-COMPLIANCE-OPP) | BL-COMPLIANCE-OPP; open owner decision 23 |
 | BL-EVAL-ORDER | The Evaluate list: "Expired" for "past due" and questions-to-answer first by response date, built (PR #544). Left: removing an expired opportunity two weeks after its date (owner, 2026-12-02) | Open owner decision 24: what "removed from the system" means |
 | BL-EVAL-EXPIRED | An **Expired** section (owner, 2026-12-02; recorded under BL-EVAL-ORDER). Built for Identified and Evaluated (PR #553): an Expired tile on the Command Center and the Opportunities list, an Expired panel on Pipeline → Evaluate and Decide, one shared rule. Nothing deleted by it. Left: the later stages before Submitted | Open owner decision 27: every stage before Submitted, or only these two |
@@ -2307,7 +2307,7 @@ mind. Bandage will come off but a true fix will stay."
     and "Needs matrix" already read the one matrix (PR #530, #542).
 
 - **BL-AI-COST — An admin dashboard for AI usage and cost, with controls.**
-  🟡 designed and answered (session 37, 2026-12-02); part 1 built (PR #556); parts 2 and 3 next.
+  🟡 designed and answered (session 37, 2026-12-02); part 1 built (PR #556); part 2, limits, built (PR #557); part 3 (warnings) next, and part 2b (the quiet fallbacks below).
   - **Asked (owner, 2026-12-01):** "an admin dashboard component to
     monitor AI token usage and costs. The admin should be able to
     control the amount of token usage/cost for running their company's
@@ -2410,6 +2410,50 @@ mind. Bandage will come off but a true fix will stay."
       and `ai_engine.feature_cap.update`, each with before and after.
     - **No new outside service or cost;** a refused request costs
       nothing.
+  - **Part 2, built (PR #557).**
+    - **Screens:** Settings → AI Engine, new "Monthly limits" panel
+      for company admins (a limit for everyone; each member with their
+      requests so far and their own limit; each AI feature in use or
+      limited, with "Show all AI features"). The message a person sees
+      when a limit refuses them ("You have used your 200 AI requests for
+      December, the monthly limit your company admin set for you. It
+      resets on 1 January; …"; a feature's own wording likewise).
+    - **Data:** `tenant_subscription.custom_overrides.aiCaps`; no
+      migration. Refusals are `ai_call_log` rows with `quota_refused`
+      and "person cap N reached" or "feature cap N reached".
+    - **Outside services and cost:** none new. A refused request makes
+      no provider call.
+    - **Also fixed:** four AI actions let a refusal at the gateway escape
+      as an unexplained error and kept the request counted: Build the
+      company model, Suggest capability answers, Draft lessons, and a new
+      proposal's outline from the solicitation. They now give the request
+      back and say why. (The company token cap refused the same way
+      before; it is fixed for these four as well.)
+    - **Read from the code, not changed (follow-up, part 2b):** some
+      screens fall back quietly when the AI is refused, so a person at a
+      limit sees a fallback rather than the limit message: Ask the Brain
+      (answers from the top source), compliance preflight ("0
+      assessed"), compliance auto-map ("no usable mappings"), Suggest
+      graphics and review summary (rule-based versions), Run the Scout
+      now ("N errors"), Build capability questions, the opportunity
+      analysis, reading a bid email, the onboarding proposal, and the
+      new-proposal form, which does not show why the template outline
+      was used. The most used screens show the message already: section
+      drafting and chat, the proposal scan, the pursuit brief, partner
+      ranking and rating, the charter draft, the protest check, the
+      winner analysis.
+    - **Tested:** unit tests of the caps (which apply, what changed,
+      the messages); gateway tests against Postgres (a person's limit,
+      the limit for everyone and a person's own limit replacing it, a
+      feature's limit covering scheduled work, scheduled work never
+      stopped by a person's limit, the other company unaffected,
+      refusals not counted); database test of saving (other companies'
+      members dropped, one audit entry per change with before and after,
+      clearing). Seen in a signed-in browser on a local copy: the panel
+      with sample use, saving limits, and a person over their limit of
+      1 pressing Build the model and reading the message; screenshots
+      sent. **Not tested:** production data; the other refusal paths in
+      the browser.
 
 - **BL-STAB-14 — Sweep the platform for older functionality that conflicts with the new.**
   📋 planned (owner, 2026-12-01); the inventory first, nothing removed.

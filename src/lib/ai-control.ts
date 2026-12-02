@@ -238,9 +238,9 @@ export function capRefusalMessage(
   input: { kind: "person"; cap: number; now: Date } | { kind: "feature"; cap: number; featureLabel: string; now: Date },
 ): string {
   const { month, next } = monthNames(input.now);
-  const count = input.cap.toLocaleString("en-US");
+  const count = `${input.cap.toLocaleString("en-US")} AI request${input.cap === 1 ? "" : "s"}`;
   const tail = `It resets on 1 ${next}; a company admin can change it on Settings → AI Engine.`;
   return input.kind === "person"
-    ? `You have used your ${count} AI requests for ${month}, the monthly limit your company admin set for you. ${tail}`
-    : `${input.featureLabel} has used its ${count} AI requests for ${month}, the monthly limit your company admin set for it. ${tail}`;
+    ? `You have used your ${count} for ${month}, the monthly limit your company admin set for you. ${tail}`
+    : `${input.featureLabel} has used its ${count} for ${month}, the monthly limit your company admin set for it. ${tail}`;
 }

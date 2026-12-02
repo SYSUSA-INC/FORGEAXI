@@ -58,6 +58,9 @@ export async function buildCompanyModelAction(): Promise<
     ...inputs.prompt,
     approved: existing?.approved ? JSON.stringify(existing.approved, null, 1).slice(0, 8_000) : null,
   });
+  // BL-AI-COST part 2 — a monthly limit refuses at the gateway: give the
+  // request back and say why.
+  let refused: string | null = null;
   const res = await completeStructuredForTenant({
     organizationId,
     feature: "company_model",
@@ -69,7 +72,15 @@ export async function buildCompanyModelAction(): Promise<
     maxTokens: 4000,
     temperature: 0.2,
     cacheSystem: true,
+  }).catch((err: unknown) => {
+    if (!(err instanceof QuotaExceededError)) throw err;
+    refused = err.message;
+    return null;
   });
+  if (!res) {
+    await refundQuota(organizationId, "aiRequestsPerMonth");
+    return { ok: false, error: refused ?? "A monthly AI limit was reached." };
+  }
   if (res.stubbed) {
     await refundQuota(organizationId, "aiRequestsPerMonth");
     return { ok: false, error: "AI provider is in stub mode — configure a provider to build the model." };

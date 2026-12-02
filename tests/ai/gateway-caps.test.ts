@@ -102,7 +102,7 @@ describe("BL-AI-COST part 2 — person and feature caps at the gateway", () => {
     await call(org);
     const refused = await call(org).catch((e: unknown) => e);
     expect(refused).toBeInstanceOf(QuotaExceededError);
-    expect((refused as Error).message).toContain("has used its 1 AI requests for");
+    expect((refused as Error).message).toContain("has used its 1 AI request for");
     sessionUserId = fx.orgA.userId;
     await expect(call(org)).rejects.toBeInstanceOf(QuotaExceededError);
     await call(org, "section_draft");

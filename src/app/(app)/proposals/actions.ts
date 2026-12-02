@@ -255,9 +255,13 @@ export async function createProposalAction(input: {
     // the template and reports why.
     let bootstrap: { applied: boolean; sections?: number; error?: string } | undefined;
     if (input.bootstrapFromSolicitation) {
+      // BL-AI-COST part 2 — a refusal by a monthly limit at the gateway
+      // comes after the request was counted, so it is given back.
+      let reserved = false;
       try {
         await ensureFeature(organizationId, "aiAutoDraft");
         await enforceQuota(organizationId, "aiRequestsPerMonth");
+        reserved = true;
         const built = await bootstrapProposal({
           organizationId,
           proposalId: row.id,
@@ -272,6 +276,7 @@ export async function createProposalAction(input: {
         }
       } catch (err) {
         if (err instanceof FeatureGateError || err instanceof QuotaExceededError) {
+          if (reserved) await refundQuota(organizationId, "aiRequestsPerMonth");
           bootstrap = { applied: false, error: err.message };
         } else {
           await refundQuota(organizationId, "aiRequestsPerMonth");
