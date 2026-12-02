@@ -20,8 +20,10 @@ import {
   modelTableFor,
   routingEnabled,
 } from "@/lib/ai-routing";
+import { blendedPerMTok, priceTable } from "@/lib/ai-pricing";
 import {
   aiCallLogRetentionDays,
+  getAiCostBreakdown,
   getAiFeatureBreakdown,
 } from "@/lib/ai-telemetry";
 
@@ -41,16 +43,10 @@ const FEATURE_WINDOW_DAYS = 30;
  *
  * Read-only. No tenant data — only counter aggregates + tier metadata.
  *
- * Cost estimation uses a per-tier average $/1M tokens. Anthropic
- * Sonnet pricing as of 2026-06: $3/MTok input, $15/MTok output.
- * We assume a 50/50 input/output mix → ~$9/MTok blended. Adjust
- * by setting AI_COST_PER_MTOK env var.
+ * Cost (BL-AI-COST, 2026-12-02): each call is priced by its model from
+ * ai_call_log (src/lib/ai-pricing.ts); a model not in the price table is
+ * priced at the flat blended rate (AI_COST_PER_MTOK, else $9/MTok).
  */
-function blendedCostPerMTok(): number {
-  const env = Number(process.env.AI_COST_PER_MTOK || "");
-  if (Number.isFinite(env) && env > 0) return env;
-  return 9; // dollars
-}
 
 function currentMonthStart(): Date {
   const now = new Date();
@@ -78,7 +74,7 @@ export default async function AdminUsagePage() {
   await requireSuperadmin();
 
   const periodStart = currentMonthStart();
-  const costPerMTok = blendedCostPerMTok();
+  const costPerMTok = blendedPerMTok();
 
   // Pull every tenant + their tier defaults + overrides in one query.
   const tenantRows = await db
@@ -189,6 +185,15 @@ export default async function AdminUsagePage() {
   } catch {
     featureRows = [];
   }
+  // BL-AI-COST — provider cost priced per model: this month per company, the window per feature.
+  let orgCost = new Map<string, { usd: number; unpricedTokens: number }>();
+  let featureCost = new Map<string, { usd: number; unpricedTokens: number }>();
+  try {
+    [orgCost, featureCost] = await Promise.all([getAiCostBreakdown(periodStart, "organization"), getAiCostBreakdown(featureSince, "feature")]);
+  } catch {
+    // Best-effort, like the feature table: costs read as $0.
+  }
+  const unpricedTokens = [...orgCost.values()].reduce((s, c) => s + c.unpricedTokens, 0);
   const featureErrors = featureRows.reduce((s, r) => s + r.errors, 0);
   const featureRefused = featureRows.reduce((s, r) => s + r.quotaRefused, 0);
   const featureCalls = featureRows.reduce((s, r) => s + r.calls, 0);
@@ -209,7 +214,7 @@ export default async function AdminUsagePage() {
 
   const totalTokens = rows.reduce((sum, r) => sum + r.tokensUsed, 0);
   const totalRequests = rows.reduce((sum, r) => sum + r.requestsUsed, 0);
-  const totalCostUsd = (totalTokens / 1_000_000) * costPerMTok;
+  const totalCostUsd = [...orgCost.values()].reduce((s, c) => s + c.usd, 0);
   const overCapCount = rows.filter(
     (r) => r.tokenPercent !== null && r.tokenPercent >= 100,
   ).length;
@@ -310,7 +315,7 @@ export default async function AdminUsagePage() {
                 </thead>
                 <tbody>
                   {rows.map((r) => {
-                    const rowCost = (r.tokensUsed / 1_000_000) * costPerMTok;
+                    const rowCost = orgCost.get(r.organizationId)?.usd ?? 0;
                     const verdict = verdictFor(r.tokenPercent);
                     return (
                       <tr
@@ -364,8 +369,8 @@ export default async function AdminUsagePage() {
           )}
 
           <p className="mt-3 font-body text-[13px] leading-[1.5] text-muted">
-            Cost estimate: ${costPerMTok}/M tokens (blended Anthropic Sonnet
-            input + output). Override via AI_COST_PER_MTOK env var.
+            Cost: each AI call this month priced by its model ({priceTable().map((p) => `${p.label} $${p.input} in / $${p.output} out`).join("; ")} per million tokens; cache reads at a tenth of the input price, cache writes at 1.25 times, batched calls at half).{" "}
+            {unpricedTokens > 0 ? `${unpricedTokens.toLocaleString()} tokens from models not in the table are priced at $${costPerMTok}/M (AI_COST_PER_MTOK).` : `A model not in the table is priced at $${costPerMTok}/M (AI_COST_PER_MTOK).`}
           </p>
         </Panel>
       </div>
@@ -435,17 +440,8 @@ export default async function AdminUsagePage() {
                 </thead>
                 <tbody>
                   {featureRows.map((f) => {
-                    // BL-AIX Phase 1g — cache reads bill at about a
-                    // tenth of input, cache writes at 1.25x, and batched
-                    // calls at half.
-                    const cost =
-                      ((f.inputTokens -
-                        0.9 * f.cacheReadTokens +
-                        0.25 * f.cacheWriteTokens +
-                        f.outputTokens -
-                        0.5 * f.batchedTokens) /
-                        1_000_000) *
-                      costPerMTok;
+                    // BL-AI-COST — priced per model (cache, batch included).
+                    const cost = featureCost.get(f.feature)?.usd ?? 0;
                     const cachedShare =
                       f.inputTokens > 0
                         ? (f.cacheReadTokens / f.inputTokens) * 100
@@ -527,9 +523,9 @@ export default async function AdminUsagePage() {
             at the token-cap pre-check. Parse fail = the model&apos;s answer did
             not match the feature&apos;s schema. Via tool = answered through a
             forced tool call rather than prose. Cached = share of input
-            tokens read from the prompt cache; the cost estimate prices
-            those at a tenth, cache writes at 1.25x and batched calls at
-            half. Latency is provider round-trip on successful live calls
+            tokens read from the prompt cache; the cost is priced per model,
+            with cache reads at a tenth, cache writes at 1.25x and batched
+            calls at half. Latency is provider round-trip on successful live calls
             (batched calls carry none). Rows are pruned after{" "}
             {retentionDays} days (AI_CALL_LOG_RETENTION_DAYS).
             {featureRefused > 0

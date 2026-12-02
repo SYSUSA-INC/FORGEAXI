@@ -1194,6 +1194,7 @@ other systems use to read the company's data.
 | Set review reminders (company admin) | `setReviewReminderCadenceAction` | `organization` | none | `settings.review_reminders.update` |
 | Set the house style and a style per volume (company admin) | `app/settings/voice-actions.ts` · `lib/voice.ts` | `organization.house_style`, `house_style_by_volume` | none | `voice.house_style.update`, `voice.volume_style.update` |
 | Build your own writing profile; add or remove a sample; switch it on or off (any member, their own) | the same file | `author_voice_profile`, `author_voice_sample` (a sample is hard-deleted) | none: it is measured, not generated | `voice.profile.rebuild`, `voice.sample.add`, `.remove`, `voice.settings.update` |
+| See AI use per person this month: requests, share, tokens, refusals (company admin; BL-AI-COST) | `/settings/ai-engine` `PeopleUsagePanel` · `lib/ai-engine-control.ts` `getTenantAiUsage` | nothing (reads `ai_call_log.user_id`) | none | none |
 | Choose a model class per AI feature; set a lower AI budget; switch prepare-ahead; set web research (company admin) | `/settings/ai-engine` · `app/settings/ai-engine/actions.ts` · `lib/ai-engine-control.ts` | `tenant_subscription.custom_overrides` | none | `ai_engine.routing.update`, `.budget.update`, `.prepare_ahead.update`, `.research.update` |
 | Save, test or remove the company's own SAM.gov key (company admin) | `/settings/integrations` · `samgov-key-actions.ts` · `lib/samgov-key.ts` | `organization_samgov_key` (encrypted; remove is a hard delete) | none | `settings.samgov_key.set`, `.test_failed`, `.remove`; the system writes `.accepted`, `.rejected` |
 | Create the company's bid-alert email address (company admin) | `inbound-actions.ts` · `lib/inbound-email.ts` | `inbound_address` | none | `inbound_address.create` |
@@ -1483,8 +1484,8 @@ There are no grades of staff: any staff account can do all of it.
   features) takes no AI request and counts its tokens against the
   staff member's own company. The accuracy targets shown (98% of
   requirements, 100% of limits) are text; nothing checks them.
-- **The cost on `/admin/usage`** is tokens times one figure
-  (`AI_COST_PER_MTOK`, $9 a million unless set), as in 5.4.
+- **The cost on `/admin/usage`** is priced per model since BL-AI-COST
+  part 1 (see 5.4).
 - **Jobs** can be run now, five at a time; there is no button to
   retry, cancel or purge one job.
 
@@ -1780,7 +1781,7 @@ and `organization` itself).
 | Table | Company? | What it holds |
 |---|---|---|
 | `audit_log` | yes | Who did what to which record, when, from where. Kept for the company's retention period, then deleted nightly |
-| `ai_call_log` | yes | Every AI call: feature, model, prompt version, tokens, time taken, result. Kept 90 days by default, then deleted nightly |
+| `ai_call_log` | yes | Every AI call: feature, model, prompt version, tokens, time taken, result, and since BL-AI-COST the person who asked (none for scheduled work). Kept 90 days by default, then deleted nightly |
 | `ai_batch` | yes | AI work sent as an overnight batch |
 | `background_job` | yes | The work queue (section 4.2) |
 | `file_upload` | yes | Every upload (1.6) |
@@ -2003,12 +2004,16 @@ work out money.
 
 ### 5.4 What it costs the platform
 
-The code holds no price list. The only money figure is on the platform
-staff's usage screen (`/admin/usage`): one blended rate,
-`AI_COST_PER_MTOK`, default **$9 per million tokens** (the code's note:
-Sonnet at $3 in and $15 out), applied as
-
-`(input − 0.9 × cache reads + 0.25 × cache writes + output − 0.5 × batched) ÷ 1,000,000 × rate`.
+Since BL-AI-COST part 1 (PR #556), `src/lib/ai-pricing.ts` holds a price list
+per model (Claude Sonnet 4.6 $3 in / $15 out per million tokens, Claude
+Haiku 4.5 $1 / $5, Opus 4.6 $5 / $25, Sonnet 4.5 $3 / $15). The only money
+figure is on the platform staff's usage screen (`/admin/usage`): each
+`ai_call_log` row is priced by its model, its cache reads at a tenth of
+the input price, cache writes at 1.25 times, batched calls at half. A
+model not in the list is priced at one blended rate, `AI_COST_PER_MTOK`
+(default **$9 per million tokens**), and the screen says how many tokens
+were. Companies see requests and tokens, never dollars (owner,
+2026-12-02).
 
 It is an estimate for watching trends, not a bill.
 

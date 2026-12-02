@@ -1319,6 +1319,20 @@ export async function refuseIfOverCap(
   }
 }
 
+/**
+ * BL-AI-COST — the signed-in person of the current request, or null when
+ * there is none (a scheduled job, a background worker, a test). Never
+ * throws: reading the session outside a request fails, and that is "none".
+ */
+async function requestUserId(): Promise<string | null> {
+  try {
+    const { getSessionUser } = await import("@/lib/auth-helpers");
+    return (await getSessionUser())?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 async function runTenantCompletion<T>(
   opts: AITenantCompleteOptions,
   validate: ((result: AICompleteResult) => AIStructuredValidation<T>) | null,
@@ -1338,6 +1352,8 @@ async function runTenantCompletion<T>(
   // BL-AI-TELEMETRY — fields common to every outcome row.
   const telemetryBase = {
     organizationId,
+    // BL-AI-COST — the person whose request this is; none for scheduled work.
+    userId: await requestUserId(),
     feature,
     variant,
     promptVersion,

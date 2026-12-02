@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-02, `main` at `b384dcf`, through PR #554; BL-SCOUT-WHY part 2, suggestions and leave-out settings (PR #555).** Checked
+**As of 2026-12-02, `main` at `e09e16f`, through PR #555; BL-AI-COST part 1, use per person and cost per model (PR #556).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -65,7 +65,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | Entry | What remains | Waits on |
 |---|---|---|
 | BL-STAB-13 | The capability matrix against FORGE II (owner, 2026-12-01). 13a, Build no longer fails on a long answer, shipped (PR #528). 13b part 1, the names (capability matrix and required capability, not questionnaire), and the Evaluate row's Capability Matrix button building the matrix as it opens, shipped with the design `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md` (PR #530). 13c, every requirement covered in passes of 40 with no limit of 20 rows, shipped (PR #531). 13d, one table with a column per partner and a Comments column, answers entered on a partner's behalf, Compare leading to the table, shipped (PR #532). 13e, Export to Excel, shipped (PR #533). **Share with partners** on the Capability page, leading to the Partners tab's Invite, shipped (PR #534; owner, 2026-12-02: "I also don't see an option to share with partners"). 13h, the owner's edits to the table (add a row by hand, a visible Edit, take an answer off, row numbers and a pop-up naming the rows missed), shipped (PR #535). 13i, a reference on every row (every section it draws on, each one a button that shows the requirement's text), shipped (PR #538). 13f + 13g, one capability matrix behind every button (the older per-document score screen retired, its buttons replaced by Open the capability matrix), shipped (PR #545). 13b part 2, the Questionnaire (questions to the agency) in its own place on the opportunity beside the agency's answers, shipped (PR #546). Every part is built | Three owner answers, each with a default in the design: an AI request per 40 requirements or one per Build; partners by link or in the table; Excel re-import |
-| BL-AI-COST | An admin dashboard for AI usage and cost with controls (owner, 2026-12-01). Settings → AI engine already has a token and request budget with a hard stop and a per-feature table; missing are dollars, use per person, limits per feature or person, warnings and notices, longer history | A design, then three owner answers in the entry |
+| BL-AI-COST | An admin dashboard for AI usage and cost with controls (owner, 2026-12-01). Designed and answered 2026-12-02: companies see requests (not dollars), use and caps per person, warnings to admins by inbox and email; the platform owner sees cost per model | Part 1 (use per person, cost per model) in PR #556; parts 2 (limits) and 3 (warnings) after |
 | BL-NAV-OPP-STEPS | The opportunity's eleven tabs as a chevron of steps shown stage by stage and coloured by completion; the Evaluate row's Decide button renamed and pointed at the capability questions (owner, 2026-12-02). The proposal was approved (owner, "yes", 2026-12-02). Built (PR #542; the dots on the lifecycle chevron, PR #543). Left: the Compliance matrix step, which appears once that matrix exists (BL-COMPLIANCE-OPP) | BL-COMPLIANCE-OPP; open owner decision 23 |
 | BL-EVAL-ORDER | The Evaluate list: "Expired" for "past due" and questions-to-answer first by response date, built (PR #544). Left: removing an expired opportunity two weeks after its date (owner, 2026-12-02) | Open owner decision 24: what "removed from the system" means |
 | BL-EVAL-EXPIRED | An **Expired** section (owner, 2026-12-02; recorded under BL-EVAL-ORDER). Built for Identified and Evaluated (PR #553): an Expired tile on the Command Center and the Opportunities list, an Expired panel on Pipeline → Evaluate and Decide, one shared rule. Nothing deleted by it. Left: the later stages before Submitted | Open owner decision 27: every stage before Submitted, or only these two |
@@ -2307,7 +2307,7 @@ mind. Bandage will come off but a true fix will stay."
     and "Needs matrix" already read the one matrix (PR #530, #542).
 
 - **BL-AI-COST — An admin dashboard for AI usage and cost, with controls.**
-  📋 planned (owner, 2026-12-01); a design first, nothing built.
+  🟡 designed and answered (session 37, 2026-12-02); part 1 built (PR #556); parts 2 and 3 next.
   - **Asked (owner, 2026-12-01):** "an admin dashboard component to
     monitor AI token usage and costs. The admin should be able to
     control the amount of token usage/cost for running their company's
@@ -2327,10 +2327,62 @@ mind. Bandage will come off but a true fix will stay."
     feature or per person; a warning before the hard stop and an email
     or inbox notice at a threshold; months of history beyond 90 days;
     CSV export.
-  - **OPEN (owner):** whether the dollar figure is ForgeAXI's provider
-    cost or the price the company pays ForgeAXI; whether limits per
-    person are wanted or per company is enough; who is told at the
-    threshold.
+  - **Asked and answered (owner, 2026-12-02, session 37)**, three
+    choices put in plain words:
+    - Money figure: "Requests, not dollars (Recommended)". Company
+      admins see use in AI requests and tokens against their plan's
+      monthly allowance, no dollars; the platform owner sees the real
+      provider cost in dollars per company, priced per model (with
+      cached and batch prices) instead of one flat rate.
+    - Per person: "Per person too (Recommended)". The dashboard shows
+      use per person, and an admin can give one person a monthly cap.
+      Needs who made each AI call recorded; calls before that show as
+      "not recorded".
+    - Warnings: "Company admins, inbox+email (Recommended)". At 80% and
+      100% of the monthly limit every company admin gets an inbox
+      notice and an email, once a month per threshold; a person who
+      reaches their own cap is told why on the screen they are using.
+  - **Design (session 37), in three PRs, each under the size limit:**
+    - **Part 1, see who uses what:** `ai_call_log.user_id` (additive
+      migration; the signed-in person of the request, read once at the
+      AI gateway; none for scheduled work such as the nightly Scout,
+      shown as "Scheduled work"). Settings → AI engine gains "Use per
+      person this month" (requests and tokens, for company admins).
+      `/admin/usage` prices each call by its model (Sonnet 4.6: $3 in,
+      $15 out per million tokens; Haiku 4.5: $1 and $5; cache reads a
+      tenth of the input price, cache writes 1.25 times, batch half),
+      the flat `AI_COST_PER_MTOK` rate kept only for a model not in the
+      table. No new AI or outside-service cost.
+    - **Part 2, limits:** a monthly request cap per person and per
+      feature, set by a company admin on Settings → AI engine, enforced
+      at the gateway like the company cap (a refused call is logged as
+      today), audited when changed.
+    - **Part 3, warnings:** at 80% and 100% of the company's monthly
+      limit, an inbox notice and an email to every company admin, once
+      per month per threshold (stored so it is not sent twice).
+    - Longer history than 90 days and CSV export: not asked for again;
+      left for later unless the owner wants them.
+  - **Part 1, built (PR #556).**
+    - **Screens:** Settings → AI Engine, new "Use per person" table for
+      company admins (requests, share, tokens, refused at the limit;
+      a line for scheduled work); `/admin/usage` (platform owner):
+      the company and feature cost columns are priced per model.
+    - **Data:** migration 0187, `ai_call_log.user_id` (nullable, set
+      null when the person is deleted) and an index; additive and
+      idempotent. The gateway reads the signed-in person once per call
+      (best effort: none outside a request).
+    - **Outside services and cost:** none new; no AI request.
+    - **Replaced:** the flat $9-a-million estimate on `/admin/usage`,
+      now kept only for a model not in the price table.
+    - **Tested:** unit tests of the pricing (model, cache, batch,
+      unknown model); database tests of use per person (refusals
+      apart, scheduled work, own company only) and cost per company and
+      per feature. Seen in a signed-in browser on a local copy: a real
+      request (Build the model, stub AI) was recorded against the person
+      who clicked, and the table showed it with sample rows; screenshot
+      sent. **Not tested:** `/admin/usage` in the browser (its cost
+      reader is covered by a database test); real provider tokens;
+      production data.
 
 - **BL-STAB-14 — Sweep the platform for older functionality that conflicts with the new.**
   📋 planned (owner, 2026-12-01); the inventory first, nothing removed.

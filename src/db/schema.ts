@@ -1090,6 +1090,8 @@ export const aiCallLogs = pgTable(
     // BL-AIX Phase 1g-2 — served through a Message Batch (half price;
     // latency_ms is 0 because queue time is not provider latency).
     batched: boolean("batched").notNull().default(false),
+    /** BL-AI-COST — the signed-in person of the request; null for scheduled work and for calls before drizzle/0187. */
+    userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -1103,6 +1105,7 @@ export const aiCallLogs = pgTable(
       t.feature,
       t.createdAt,
     ),
+    orgUserCreatedIdx: index("acl_org_user_created_idx").on(t.organizationId, t.userId, t.createdAt),
   }),
 );
 

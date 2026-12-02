@@ -131,4 +131,38 @@ describe("BL-AIP-7c — AI Engine control", () => {
     const b = await getTenantAiUsage({ organizationId: fx.orgB.organizationId, since });
     expect(b.byFeature.map((f) => [f.feature, f.inputTokens + f.outputTokens])).toEqual([["section_draft", 18_000]]);
   });
+
+  it("BL-AI-COST — use per person, refusals apart, scheduled work without a person, own company only", async () => {
+    const since = new Date(Date.now() - 60_000);
+    await db.insert(aiCallLogs).values([
+      { organizationId: fx.orgA.organizationId, userId: fx.orgA.userId, feature: "section_draft", status: "ok", inputTokens: 1_000, outputTokens: 500, latencyMs: 10 },
+      { organizationId: fx.orgA.organizationId, userId: fx.orgA.userId, feature: "section_draft", status: "ok", inputTokens: 100, outputTokens: 100, latencyMs: 10 },
+      { organizationId: fx.orgA.organizationId, userId: fx.orgA.userId, feature: "section_draft", status: "quota_refused", latencyMs: 0 },
+      { organizationId: fx.orgA.organizationId, feature: "opportunity_triage", status: "ok", inputTokens: 50, outputTokens: 50, latencyMs: 10 },
+      { organizationId: fx.orgB.organizationId, userId: fx.orgB.userId, feature: "section_draft", status: "ok", inputTokens: 9_000, outputTokens: 9_000, latencyMs: 10 },
+    ]);
+    const a = await getTenantAiUsage({ organizationId: fx.orgA.organizationId, since });
+    expect(a.byPerson?.map((p) => [p.userId, p.calls, p.refused, p.tokens])).toEqual([
+      [fx.orgA.userId, 2, 1, 1_700],
+      [null, 1, 0, 100],
+    ]);
+    const b = await getTenantAiUsage({ organizationId: fx.orgB.organizationId, since });
+    expect(b.byPerson?.map((p) => p.userId)).toEqual([fx.orgB.userId]);
+  });
+
+  it("BL-AI-COST — provider cost per company and per feature, priced by model", async () => {
+    const since = new Date(Date.now() - 60_000);
+    await db.insert(aiCallLogs).values([
+      // Sonnet 4.6: 1M uncached in ($3) + 0.1M out ($1.50) = $4.50
+      { organizationId: fx.orgA.organizationId, feature: "section_draft", model: "claude-sonnet-4-6", status: "ok", inputTokens: 1_000_000, outputTokens: 100_000, latencyMs: 10 },
+      // Haiku 4.5 batched: (1M in $1 + 1M out $5) / 2 = $3
+      { organizationId: fx.orgA.organizationId, feature: "opportunity_triage", model: "claude-haiku-4-5-20251001", status: "ok", inputTokens: 1_000_000, outputTokens: 1_000_000, batched: true, latencyMs: 0 },
+    ]);
+    const { getAiCostBreakdown } = await import("@/lib/ai-telemetry");
+    const byOrg = await getAiCostBreakdown(since, "organization");
+    expect(byOrg.get(fx.orgA.organizationId)?.usd).toBeCloseTo(7.5, 6);
+    expect(byOrg.get(fx.orgA.organizationId)?.unpricedTokens).toBe(0);
+    const byFeature = await getAiCostBreakdown(since, "feature");
+    expect(byFeature.get("opportunity_triage")?.usd).toBeCloseTo(3, 6);
+  });
 });

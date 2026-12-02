@@ -14,6 +14,7 @@ import { safeQuery } from "@/lib/schema-resilience";
 import { getAIEngineStatus } from "@/lib/settings-status";
 import { AIEngineTab } from "../AIEngineTab";
 import { AiControlPanel } from "./AiControlPanel";
+import { PeopleUsagePanel } from "./PeopleUsagePanel";
 import { GoldenEvalPanel, type MyRatings } from "./GoldenEvalPanel";
 import { RetrievalEvalPanel } from "./RetrievalEvalPanel";
 import { ResearchPanel } from "./ResearchPanel";
@@ -133,6 +134,8 @@ export default async function AiEnginePage() {
         routingOn={state.routingOn}
         isAdmin={isAdmin}
       />
+      {/* BL-AI-COST — who uses the AI this month; for company admins (owner, 2026-12-02). */}
+      {isAdmin ? <PeopleUsagePanel monthLabel={monthLabel} people={usage.byPerson ?? []} /> : null}
       <div className="mt-4">
         <ResearchPanel
           isAdmin={isAdmin}

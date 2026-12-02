@@ -23,9 +23,9 @@
  */
 import "server-only";
 
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { aiCallLogs, tenantSubscriptions } from "@/db/schema";
+import { aiCallLogs, tenantSubscriptions, users } from "@/db/schema";
 import { getAIProviderStatus, type AIProviderName } from "@/lib/ai";
 import { sanitizeBudget, type AiBudget } from "@/lib/ai-control";
 import { AI_FEATURES, type AiFeature } from "@/lib/ai-features";
@@ -109,9 +109,13 @@ export async function setPrepareAhead(input: { organizationId: string; enabled: 
 
 export type AiDailyUsage = { day: string; tokens: number; calls: number };
 
+/** BL-AI-COST — one person's AI use; userId null = scheduled work, or calls made before people were recorded. */
+export type AiPersonUsage = { userId: string | null; name: string; email: string; calls: number; refused: number; tokens: number };
+
 export type TenantAiUsage = {
   byFeature: AiFeatureBreakdownRow[];
   daily: AiDailyUsage[];
+  byPerson?: AiPersonUsage[];
 };
 
 /** Month-to-date (or any window) usage of one tenant from ai_call_log. */
@@ -131,9 +135,25 @@ export async function getTenantAiUsage(input: {
     .where(and(eq(aiCallLogs.organizationId, organizationId), gte(aiCallLogs.createdAt, input.since)))
     .groupBy(sql`1`)
     .orderBy(sql`1`);
+  // BL-AI-COST — who used it: requests (refusals counted apart) and tokens per person.
+  const people = await db
+    .select({
+      userId: aiCallLogs.userId,
+      name: users.name,
+      email: users.email,
+      calls: sql<string>`count(*) filter (where ${aiCallLogs.status} <> 'quota_refused')`,
+      refused: sql<string>`count(*) filter (where ${aiCallLogs.status} = 'quota_refused')`,
+      tokens: sql<string>`coalesce(sum(${aiCallLogs.inputTokens} + ${aiCallLogs.outputTokens}), 0)`,
+    })
+    .from(aiCallLogs)
+    .leftJoin(users, eq(users.id, aiCallLogs.userId))
+    .where(and(eq(aiCallLogs.organizationId, organizationId), gte(aiCallLogs.createdAt, input.since)))
+    .groupBy(aiCallLogs.userId, users.name, users.email)
+    .orderBy(desc(sql`count(*)`));
   return {
     byFeature,
     daily: rows.map((r) => ({ day: r.day, tokens: Number(r.tokens), calls: Number(r.calls) })),
+    byPerson: people.map((r) => ({ userId: r.userId, name: r.name ?? "", email: r.email ?? "", calls: Number(r.calls), refused: Number(r.refused), tokens: Number(r.tokens) })),
   };
 }
 
