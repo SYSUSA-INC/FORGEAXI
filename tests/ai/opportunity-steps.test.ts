@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerMatrixLabel, opportunitySteps, reachedGroup, type StepSignals } from "@/lib/opportunity-steps";
+import { answerMatrixLabel, opportunitySteps, reachedGroup, stageRollup, type StepSignals } from "@/lib/opportunity-steps";
 
 /** BL-NAV-OPP-STEPS — which steps an opportunity shows at its stage, and each step's status. */
 const base: StepSignals = {
@@ -103,6 +103,16 @@ describe("opportunity steps", () => {
     expect(r.shown.map((s) => s.status)).toEqual(["complete", "complete", "blocked", "blocked"]);
     expect(r.shown[2].note).toBe("Overdue, the response date has passed: 1 of 38 answered");
     expect(status({ overdue: true, stage: "qualification" }, "similar")).toBe("reference");
+  });
+
+  it("sums each reached stage's steps into one dot for the lifecycle chevron", () => {
+    expect(stageRollup(of({}).shown)).toEqual({ evaluate: "partial" });
+    expect(stageRollup(of({ overview: { agency: false, dueDate: false, owner: false }, overdue: true }).shown)).toEqual({ evaluate: "blocked" });
+    const done = { analysed: true, questions: 2, answered: 2, partners: { listed: 1, chosen: 1 } };
+    expect(stageRollup(of(done).shown)).toEqual({ evaluate: "complete", decide: "not_started" });
+    expect(stageRollup(of({ ...done, scorecardSaved: true }).shown)).toEqual({ evaluate: "complete", decide: "partial" });
+    // Similar awards is a reference: Capture is complete on its competitors alone.
+    expect(stageRollup(of({ ...done, stage: "capture", decision: "partner", scorecardSaved: true, competitors: 1 }).shown)).toEqual({ evaluate: "complete", decide: "complete", capture: "complete", plan: "not_started" });
   });
 
   it("names the Evaluate row's button with the count", () => {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { STEP_GROUP_LABELS, STEP_STATUS_LABELS, type OpportunityStep, type StepGroupKey, type StepStatus } from "@/lib/opportunity-steps";
+import { STEP_DOT as DOT, STEP_GROUP_LABELS, STEP_STATUS_LABELS, type OpportunityStep, type StepGroupKey, type StepStatus } from "@/lib/opportunity-steps";
 
 /** Fill and dot per status: green complete, brass partly done, muted not started, red blocked or overdue (DESIGN_SYSTEM §4). */
 const FILL: Record<StepStatus, string> = {
@@ -11,13 +11,6 @@ const FILL: Record<StepStatus, string> = {
   not_started: "bg-layer/5 hover:bg-layer/10",
   blocked: "bg-red/15 hover:bg-red/25",
   reference: "bg-layer/5 hover:bg-layer/10",
-};
-const DOT: Record<StepStatus, string> = {
-  complete: "bg-green",
-  partial: "bg-brass",
-  not_started: "border border-muted",
-  blocked: "bg-red",
-  reference: "hidden",
 };
 const LEGEND: readonly StepStatus[] = ["complete", "partial", "not_started", "blocked"];
 

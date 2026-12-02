@@ -9,7 +9,7 @@ import { LifecycleChevron } from "@/components/lifecycle/LifecycleChevron";
 import { lifecycleForOpportunity } from "@/lib/lifecycle";
 import { matrixComplete } from "@/lib/opportunity-decision";
 import { STAGE_COLORS, STAGE_LABELS } from "@/lib/opportunity-types";
-import { opportunitySteps } from "@/lib/opportunity-steps";
+import { opportunitySteps, stageRollup } from "@/lib/opportunity-steps";
 import { loadStepSignals } from "@/lib/opportunity-steps-store";
 import { OpportunitySteps } from "./OpportunitySteps";
 import { DeleteOpportunityButton } from "./DeleteOpportunityButton";
@@ -107,7 +107,7 @@ export default async function OpportunityDetailLayout({
       />
 
       {/* BL-NAV-LIFECYCLE — where this pursuit is on the seven-stage lifecycle. */}
-      <LifecycleChevron current={lifecycleForOpportunity(opp.stage, complete)} />
+      <LifecycleChevron current={lifecycleForOpportunity(opp.stage, complete)} dots={stageRollup(steps.shown)} />
 
       <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-layer/10 bg-layer/[0.02] px-4 py-3">
         <span
