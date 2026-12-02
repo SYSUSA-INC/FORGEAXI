@@ -20,7 +20,7 @@ const drafted = (n: number) =>
     kind: "shall" as const,
     area: "Technical",
   }));
-const known = new Set(["C.1", "C.2", "C.3", "C.4", "C.5"]);
+const known = ["C.1", "C.2", "C.3", "C.4", "C.5"].map((ref) => ({ kind: "shall" as const, text: `Requirement ${ref}`, ref }));
 const answer = (value: CapabilityAnswer["value"]): CapabilityAnswer => ({
   value,
   evidence: "",
@@ -75,7 +75,7 @@ describe("buildQuestionSet", () => {
     };
     const parsed = draftedQuestionSchema.safeParse(answer);
     expect(parsed.success).toBe(true);
-    const allKnown = new Set(manyRefs);
+    const allKnown = manyRefs.map((ref) => ({ kind: "shall" as const, text: `Requirement ${ref}`, ref }));
     const qs = buildQuestionSet(parsed.data!.questions, allKnown).filter((q) => q.kind !== "standing");
     expect(qs.length).toBe(42);
     expect(qs[0]!.refs).toHaveLength(CAPABILITY_REFS_MAX);
@@ -178,3 +178,59 @@ describe("BL-STAB-13h — rows added by hand, and the rows missed", () => {
   });
 });
 
+
+describe("BL-STAB-13i — each row keeps the requirements it covers", () => {
+  // Three requirements share a section, one has no section at all: a section reference cannot tell them apart.
+  const list = [
+    { kind: "shall" as const, ref: "SOW Section 3.1", text: "Each developer holds an interim Top Secret clearance." },
+    { kind: "shall" as const, ref: "SOW Section 3.1", text: "Each developer meets the DCWF System Developer role." },
+    { kind: "should" as const, ref: "SOW Section 4.2", text: "Developers complete annual cybersecurity training." },
+    { kind: "shall" as const, ref: "", text: "A statement confirming each developer's clearance eligibility." },
+  ];
+  const rows = () =>
+    buildQuestionSet(
+      [
+        { text: "Developers hold an interim Top Secret clearance", refs: ["R1"], kind: "shall", area: "Security" },
+        { text: "Developers meet the DCWF role and keep their training current", refs: ["[R2]", "r3", "R99"], kind: "shall", area: "Security" },
+        { text: "Statement of clearance eligibility in the proposal", refs: ["R4"], kind: "shall", area: "Security" },
+      ],
+      list,
+    ).filter((q) => q.kind !== "standing");
+
+  it("gives every row its sections, all of them, and the text behind each", () => {
+    const [a, b, c] = rows();
+    expect(a!.refs).toEqual(["SOW Section 3.1"]);
+    expect(a!.sources).toEqual([{ ref: "SOW Section 3.1", kind: "shall", text: list[0]!.text }]);
+    // Two requirements in two sections: both sections are listed; an invented number is dropped.
+    expect(b!.refs).toEqual(["SOW Section 3.1", "SOW Section 4.2"]);
+    expect(b!.sources!.map((s) => s.text)).toEqual([list[1]!.text, list[2]!.text]);
+    // The solicitation gave this requirement no section: no reference to show, but its text is kept.
+    expect(c!.refs).toEqual([]);
+    expect(c!.sources).toEqual([{ ref: "", kind: "shall", text: list[3]!.text }]);
+  });
+
+  it("counts coverage requirement by requirement, so a shared or missing section hides nothing", () => {
+    expect(uncoveredRequirements(list, rows())).toEqual([]);
+    const two = rows().slice(0, 1);
+    expect(uncoveredRequirements(list, two).map((r) => r.text)).toEqual([list[1]!.text, list[2]!.text, list[3]!.text]);
+    // A matrix built before keeps the old check, by section.
+    expect(uncoveredRequirements(list, [{ refs: ["SOW Section 3.1"] }]).map((r) => r.ref)).toEqual(["SOW Section 4.2", ""]);
+  });
+
+  it("still accepts a citation written as the section: it stands for every requirement under it", () => {
+    const [q] = buildQuestionSet([{ text: "Cleared and qualified developers", refs: ["sow section 3.1"], kind: "shall", area: "Security" }], list).filter((x) => x.kind !== "standing");
+    expect(q!.sources!.map((s) => s.text)).toEqual([list[0]!.text, list[1]!.text]);
+  });
+
+  it("two rows saying the same thing become one that keeps both sets of requirements", () => {
+    const [q] = buildQuestionSet(
+      [
+        { text: "Cleared developers", refs: ["R1"], kind: "should", area: "Security" },
+        { text: "Cleared developers.", refs: ["R3", "R1"], kind: "shall", area: "Security" },
+      ],
+      list,
+    ).filter((x) => x.kind !== "standing");
+    expect(q!.refs).toEqual(["SOW Section 3.1", "SOW Section 4.2"]);
+    expect(q!.sources).toHaveLength(2);
+  });
+});

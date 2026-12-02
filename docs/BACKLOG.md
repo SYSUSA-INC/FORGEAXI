@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-02, `main` at `dce3a3d`, through PR #536, plus BL-NAV-DECIDE (PR #537).** Checked
+**As of 2026-12-02, `main` at `22ffa8a`, through PR #537, plus BL-STAB-13i (PR #538).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -61,7 +61,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 
 | Entry | What remains | Waits on |
 |---|---|---|
-| BL-STAB-13 | The capability matrix against FORGE II (owner, 2026-12-01). 13a, Build no longer fails on a long answer, shipped (PR #528). 13b part 1, the names (capability matrix and required capability, not questionnaire), and the Evaluate row's Capability Matrix button building the matrix as it opens, shipped with the design `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md` (PR #530). 13c, every requirement covered in passes of 40 with no limit of 20 rows, shipped (PR #531). 13d, one table with a column per partner and a Comments column, answers entered on a partner's behalf, Compare leading to the table, shipped (PR #532). 13e, Export to Excel, shipped (PR #533). **Share with partners** on the Capability page, leading to the Partners tab's Invite, shipped (PR #534; owner, 2026-12-02: "I also don't see an option to share with partners"). 13h, the owner's edits to the table (add a row by hand, a visible Edit, take an answer off, row numbers and a pop-up naming the rows missed), shipped (PR #535). Left: the partner search's criteria made editable (owner, 2026-12-02), then in order: 13f + 13g one capability matrix behind every button, 13b part 2 the Questionnaire (questions to the agency) in its own place | Nothing to start 13f + 13g. Three owner answers, each with a default in the design: an AI request per 40 requirements or one per Build; partners by link or in the table; Excel re-import |
+| BL-STAB-13 | The capability matrix against FORGE II (owner, 2026-12-01). 13a, Build no longer fails on a long answer, shipped (PR #528). 13b part 1, the names (capability matrix and required capability, not questionnaire), and the Evaluate row's Capability Matrix button building the matrix as it opens, shipped with the design `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md` (PR #530). 13c, every requirement covered in passes of 40 with no limit of 20 rows, shipped (PR #531). 13d, one table with a column per partner and a Comments column, answers entered on a partner's behalf, Compare leading to the table, shipped (PR #532). 13e, Export to Excel, shipped (PR #533). **Share with partners** on the Capability page, leading to the Partners tab's Invite, shipped (PR #534; owner, 2026-12-02: "I also don't see an option to share with partners"). 13h, the owner's edits to the table (add a row by hand, a visible Edit, take an answer off, row numbers and a pop-up naming the rows missed), shipped (PR #535). 13i, a reference on every row (every section it draws on, each one a button that shows the requirement's text), shipped (PR #538). Left, in order: 13f + 13g one capability matrix behind every button, 13b part 2 the Questionnaire (questions to the agency) in its own place | Nothing to start 13f + 13g. Three owner answers, each with a default in the design: an AI request per 40 requirements or one per Build; partners by link or in the table; Excel re-import |
 | BL-AI-COST | An admin dashboard for AI usage and cost with controls (owner, 2026-12-01). Settings → AI engine already has a token and request budget with a hard stop and a per-feature table; missing are dollars, use per person, limits per feature or person, warnings and notices, longer history | A design, then three owner answers in the entry |
 | BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | A design for the owner's approval |
 | BL-STAB-14 | A sweep for older functionality that conflicts with the new (owner, 2026-12-01): the inventory first, for the owner to mark keep, merge or remove | The inventory, then the owner's marks |
@@ -1908,6 +1908,27 @@ mind. Bandage will come off but a true fix will stay."
   `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md`. 13c shipped (PR #531).
   13d shipped (PR #532). 13e shipped (PR #533). 13f, 13g and 13b part 2
   not started.
+  - **Shipped in PR #538 (13i).** Owner, 2026-12-02, of rows where
+    only some had a reference: "it would be better to include one for
+    all questions so people can easily relate to them and refer to the
+    original document… Some questions may have references in multiple
+    sections… we should list all those sections. Also, if possible,
+    make the reference a clickable hyperlink that opens a pop-up window
+    showing the actual rfp/rfq text." The build prompt numbers each
+    requirement ([R1], [R2], …) and the model cites numbers, since a
+    section reference is not unique and can be empty; each row keeps
+    its `sources` (reference, kind, text) and lists every distinct
+    section; a reference is a button that opens the requirement's text
+    as ForgeAXI extracted it (not a page image); standing rows say
+    "standing: not from the document"; the Excel export lists a row's
+    own sources; the count of requirements in no row is made
+    requirement by requirement when rows have sources. A matrix built
+    earlier gets clickable references at once (everything under that
+    section); a row of it with no reference gets one on a Rebuild (one
+    AI request per 40 requirements; answers carry over). Prompt
+    `capability_questions` 2026-12-02.1. **Not tested with a real AI
+    provider:** it is not shown that the model cites every requirement
+    on a real solicitation. A row added by hand has no reference.
   - **Shipped in PR #535 (13h).** Owner, 2026-12-02, after seeing the
     table: "1. Questions should be editable 2. I should be able to add
     questions 3. If I select an answer ... I should be able to unselect

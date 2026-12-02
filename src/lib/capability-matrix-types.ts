@@ -21,7 +21,28 @@ export type CapabilityQuestion = {
   area: string;
   /** BL-STAB-13h — a row a person added by hand (id "u…"); a rebuild keeps it. */
   added?: boolean;
+  /**
+   * BL-STAB-13i — the solicitation requirements this row covers, as they
+   * were read when the matrix was built: the section each sits in and
+   * its text. `refs` is the list of their sections. Absent on a matrix
+   * built before, on standing rows and on rows added by hand.
+   */
+  sources?: CapabilitySource[];
 };
+
+export type CapabilitySource = { ref: string; kind: "shall" | "should" | "may"; text: string };
+/** How many requirements one row keeps the text of, and how much of each. */
+export const CAPABILITY_SOURCES_MAX = 40;
+export const CAPABILITY_SOURCE_TEXT_MAX = 1500;
+
+/** BL-STAB-13i — the number a requirement is cited by in the build prompt: R1, R2, … in the solicitation's order. */
+export function requirementCiteKey(index: number): string {
+  return `R${index + 1}`;
+}
+
+function sameSource(a: { ref: string; text: string }, b: { ref: string; text: string }): boolean {
+  return a.ref === b.ref && a.text.slice(0, CAPABILITY_SOURCE_TEXT_MAX) === b.text.slice(0, CAPABILITY_SOURCE_TEXT_MAX);
+}
 
 export const CAPABILITY_ANSWER_VALUES = [
   "have_proven",
@@ -168,8 +189,16 @@ export function capabilityBuildCost(requirementCount: number): number {
   return Math.max(1, Math.ceil(requirementCount / CAPABILITY_BATCH_SIZE));
 }
 
-/** The requirements no row of the matrix cites, in the given order. Pure. */
-export function uncoveredRequirements<R extends { ref: string }>(requirements: readonly R[], questions: readonly Pick<CapabilityQuestion, "refs">[]): R[] {
+/**
+ * The requirements no row of the matrix cites, in the given order. Pure.
+ * BL-STAB-13i — a matrix that keeps its rows' requirements is checked
+ * requirement by requirement; one built before is checked by section
+ * reference, as it was (several requirements under one section then
+ * count as covered together, and one with no section never does).
+ */
+export function uncoveredRequirements<R extends { ref: string; text?: string }>(requirements: readonly R[], questions: readonly Pick<CapabilityQuestion, "refs" | "sources">[]): R[] {
+  const sources = questions.flatMap((q) => q.sources ?? []);
+  if (questions.some((q) => q.sources)) return requirements.filter((r) => !sources.some((s) => sameSource(s, { ref: r.ref, text: r.text ?? "" })));
   const cited = new Set(questions.flatMap((q) => q.refs));
   return requirements.filter((r) => !cited.has(r.ref));
 }
@@ -220,16 +249,40 @@ export type DraftedQuestions = z.infer<typeof draftedQuestionSchema>;
 
 /**
  * The full set of rows: the standing ones first, then the extracted ones
- * with ids q1.., and with refs trimmed to ones the requirement list
- * actually has (the model may invent a ref). BL-STAB-13c: rows that say
+ * with ids q1.., and with citations trimmed to requirements the list
+ * actually has (the model may invent one). BL-STAB-13i: the model cites
+ * a requirement by its number (R1, R2, …), because a section reference
+ * is not unique (five requirements can sit under "SOW Section 3.1") and
+ * can be empty; each row keeps the requirements it covers (`sources`)
+ * and lists every section they sit in (`refs`). A citation written as a
+ * section reference is still accepted, and stands for every requirement
+ * under that section. BL-STAB-13c: rows that say
  * the same thing (two batches can) become one row citing both sets of
  * requirements, areas that differ only in case are one area, and the
  * rows of an area sit together, areas in the order they first appear.
  */
 export function buildQuestionSet(
   drafted: DraftedQuestions["questions"],
-  knownRefs: ReadonlySet<string>,
+  requirements: readonly SolicitationRequirement[],
 ): CapabilityQuestion[] {
+  const byCite = new Map<string, number[]>();
+  requirements.forEach((r, i) => {
+    byCite.set(requirementCiteKey(i).toLowerCase(), [i]);
+  });
+  requirements.forEach((r, i) => {
+    const ref = r.ref.trim().toLowerCase();
+    // A section reference that looks like a number key ("R1") never shadows the key.
+    if (!ref || /^r\d+$/.test(ref)) return;
+    byCite.set(ref, [...(byCite.get(ref) ?? []), i]);
+  });
+  const cited = (raw: readonly string[]): number[] => [...new Set(raw.flatMap((c) => byCite.get(c.replace(/^[\s\[(]+|[\s\])]+$/g, "").toLowerCase()) ?? []))].sort((a, b) => a - b);
+  const finish = (row: CapabilityQuestion, indexes: number[]) => {
+    const all = [...new Set([...(rowIndexes.get(row) ?? []), ...indexes])].sort((a, b) => a - b);
+    rowIndexes.set(row, all);
+    row.sources = all.slice(0, CAPABILITY_SOURCES_MAX).map((i) => ({ ref: requirements[i]!.ref.trim(), kind: requirements[i]!.kind, text: requirements[i]!.text.slice(0, CAPABILITY_SOURCE_TEXT_MAX) }));
+    row.refs = [...new Set(all.map((i) => requirements[i]!.ref.trim()).filter(Boolean))].slice(0, CAPABILITY_REFS_MAX);
+  };
+  const rowIndexes = new Map<CapabilityQuestion, number[]>();
   const standing: CapabilityQuestion[] = STANDING_QUESTIONS.map((q) => ({ ...q, refs: [], kind: "standing" }));
   const seen = new Set<string>(standing.map((q) => normalise(q.text)));
   const rows: CapabilityQuestion[] = [];
@@ -240,10 +293,10 @@ export function buildQuestionSet(
     const key = normalise(text);
     // Too short to be a capability ("Yes?"), or a standing row said again.
     if (text.length < 8 || !key || seen.has(key)) continue;
-    const refs = [...new Set(q.refs.map((r) => r.trim()).filter((r) => r && knownRefs.has(r)))];
+    const indexes = cited(q.refs);
     const same = byKey.get(key);
     if (same) {
-      same.refs = [...new Set([...same.refs, ...refs])].slice(0, CAPABILITY_REFS_MAX);
+      finish(same, indexes);
       if (KIND_RANK[q.kind] < KIND_RANK[same.kind]) same.kind = q.kind;
       continue;
     }
@@ -251,7 +304,8 @@ export function buildQuestionSet(
     const rawArea = q.area.replace(/\s+/g, " ").trim().slice(0, CAPABILITY_AREA_MAX).trim() || "General";
     const areaKey = rawArea.toLowerCase();
     if (!areas.has(areaKey)) areas.set(areaKey, rawArea);
-    const row: CapabilityQuestion = { id: "", text, refs: refs.slice(0, CAPABILITY_REFS_MAX), kind: q.kind, area: areas.get(areaKey)! };
+    const row: CapabilityQuestion = { id: "", text, refs: [], kind: q.kind, area: areas.get(areaKey)! };
+    finish(row, indexes);
     byKey.set(key, row);
     rows.push(row);
   }

@@ -36,9 +36,11 @@ vi.mock("@/lib/ai", async (orig) => ({
   completeStructuredForTenant: vi.fn(async (o: { messages: { content: string }[] }) => {
     const content = o.messages[0]!.content;
     prompts.push(content);
-    const refs = [...content.matchAll(/^- \[([^\]]+)\]/gm)].map((m) => m[1]!);
+    // BL-STAB-13i — a requirement line is "- [R12] (shall; C.12) text": cited by its number, named here by its section.
+    const lines = [...content.matchAll(/^- \[(R\d+)\] \(\w+; ([^)]+)\)/gm)].map((m) => ({ cite: m[1]!, ref: m[2]! }));
+    const refs = lines.map((l) => l.ref);
     if (failOn && refs.includes(failOn)) return { stubbed: false, data: null, parseError: "bad", truncated: false, provider: "test", model: "test", viaTool: true };
-    const questions = refs.length > 0 ? refs.map((ref) => ({ text: `Capability for requirement ${ref}`, refs: [ref], kind: "shall" as const, area: "Technical" })) : [{ text: "Capability stated by the notice", refs: [], kind: "shall" as const, area: "Technical" }];
+    const questions = refs.length > 0 ? lines.map((l) => ({ text: `Capability for requirement ${l.ref}`, refs: [l.cite], kind: "shall" as const, area: "Technical" })) : [{ text: "Capability stated by the notice", refs: [], kind: "shall" as const, area: "Technical" }];
     return { stubbed: false, data: { questions }, provider: "test", model: "test", viaTool: true };
   }),
 }));

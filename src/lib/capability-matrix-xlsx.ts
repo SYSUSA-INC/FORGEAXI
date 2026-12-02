@@ -70,8 +70,13 @@ export function capabilityWorkbookModel(input: CapabilityWorkbookInput): Capabil
     refLines.push({ heading: g.area });
     for (const q of g.questions) {
       matrixLines.push({ cells: [q.text, WEIGHT[q.kind], ourCell(input.answers[q.id]), ...input.partners.map((p) => partnerCell(p.answers[q.id], p.enteredBy[q.id])), input.rowComments[q.id] ?? ""] });
-      if (q.refs.length === 0) {
+      if (q.refs.length === 0 && !(q.sources && q.sources.length > 0)) {
         refLines.push({ cells: [q.text, "", "", q.kind === "standing" ? "A standing capability, on every opportunity's matrix; it cites no requirement." : "This row cites no requirement."] });
+        continue;
+      }
+      if (q.sources && q.sources.length > 0) {
+        // BL-STAB-13i — the requirements the row itself covers, one line each.
+        q.sources.forEach((s, i) => refLines.push({ cells: [i === 0 ? q.text : "", s.ref, s.kind, s.text] }));
         continue;
       }
       q.refs.forEach((ref, i) => {

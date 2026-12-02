@@ -105,6 +105,7 @@ export async function buildCapabilityQuestions(input: {
       opportunity: opp,
       requirements: batches[index]!,
       batch: { index, count: batches.length, total: reqs.requirements.length },
+      offset: batches.slice(0, index).reduce((n, b) => n + b.length, 0),
       sectionLSummary: reqs.sectionLSummary,
       sectionMSummary: reqs.sectionMSummary,
     });
@@ -116,7 +117,7 @@ export async function buildCapabilityQuestions(input: {
         feature: "capability_questions",
         schema: draftedQuestionSchema,
         toolName: "record_capability_questions",
-        toolDescription: "Record the required capabilities, each with the requirement references it covers.",
+        toolDescription: "Record the required capabilities, each with the numbers of the requirements it covers.",
         system: prompt.system,
         messages: prompt.messages,
         maxTokens: 6000,
@@ -170,8 +171,7 @@ export async function buildCapabilityQuestions(input: {
     };
   }
 
-  const knownRefs = new Set(reqs.requirements.map((r) => r.ref));
-  const extracted = buildQuestionSet(drafted, knownRefs);
+  const extracted = buildQuestionSet(drafted, reqs.requirements);
   const uncovered = uncoveredRequirements(reqs.requirements, extracted).length;
   const parseVersion = parseVersionOf(reqs);
   const previous = await loadMatrix(opp.id, organizationId);

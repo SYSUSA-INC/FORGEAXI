@@ -14,8 +14,8 @@
       "sha256": "1bbe1f469d47afcbf997e9d085e203616687c9a2c9a21a7eb975db51edd90fba"
     },
     "capability_questions": {
-      "version": "2026-12-01.3",
-      "sha256": "a52f352010ddf72d663e101ec88d86b3d96fae4c9d3ef7dbaab810c7586c2df4"
+      "version": "2026-12-02.1",
+      "sha256": "0d80dfe58b2df6787d1e8aeee34b981c4a290cbfef26c4b02c906d8b1a1770a4"
     },
     "capability_suggestions": {
       "version": "2026-12-01.1",
