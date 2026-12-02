@@ -1,6 +1,6 @@
 # ForgeAXI — User Manual
 
-*Proposal Lifecycle Platform*
+*Framework for Optimized Response Generation & Execution*
 
 A step-by-step guide for day-to-day users. For admin tasks (inviting teammates, managing roles, platform admin), see **ADMIN_MANUAL.md**.
 

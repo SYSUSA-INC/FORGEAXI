@@ -122,12 +122,14 @@ This is the primary ForgeAXI positioning line.
 
 ## 3.2 Brand Descriptor
 
-> **Proposal Lifecycle Platform**
+> **Framework for Optimized Response Generation & Execution**
+
+Changed by the owner on 2026-12-02; it replaced "Proposal Lifecycle Platform". On one line it is written "ForgeAXI — Framework for Optimized Response Generation & Execution".
 
 Preferred presentation:
 
 **ForgeAXI**  
-Proposal Lifecycle Platform
+Framework for Optimized Response Generation & Execution
 
 ## 3.3 Core Value Proposition
 
@@ -792,7 +794,7 @@ Unless the brand owner explicitly approves a change, treat the following as lock
 - Microsoft 365 fallback: **Aptos**
 - Core brand concept: **Convergence → Coordination → Momentum**
 - Primary brand line: **One connected pursuit. From opportunity to submission.**
-- Brand descriptor: **Proposal Lifecycle Platform**
+- Brand descriptor: **Framework for Optimized Response Generation & Execution** (owner, 2026-12-02; before that, Proposal Lifecycle Platform)
 
 ---
 

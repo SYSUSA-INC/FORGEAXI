@@ -114,7 +114,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
           <footer className="mt-16 border-t border-layer/10 pt-4">
             <div className="flex flex-wrap items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-label text-subtle">
               <span>
-                ForgeAXI · Proposal Lifecycle Platform
+                ForgeAXI — Framework for Optimized Response Generation &amp; Execution
               </span>
               <span>Docs · System status · API</span>
               <span>

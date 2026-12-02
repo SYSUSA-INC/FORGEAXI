@@ -6156,6 +6156,20 @@ proposal's chances. Over time FORGE owns the proposal lifecycle.
 
 **Priority:** P1  ·  **Effort:** L (three PRs after the standard)  ·  **Status:** 🔄 the standard is recorded (PR #517); the look shipped (PR #518); the name on every screen shipped (PR #521); emails with the logo shipped (PR #522); prompts, reports and PDFs shipped (PR #524); both manuals shipped (PR #525); the type sizes follow, on hold (owner, 2026-12-01: Scout first)
 
+**The descriptor changed (owner, 2026-12-02; PR for `claude/brand-descriptor`).**
+Asked, with a screenshot of the page footer: "change the Description of
+the Acronym 'ForgeAXI · Proposal Lifecycle Platform' across the
+platform to 'ForgeAXI — Framework for Optimized Response Generation &
+Execution'". This reverses part of the rebrand of 2026-11-26, which
+had dropped that expansion, and it changes a locked decision of the
+brand standard (§3.2 and §16), so the standard and `CLAUDE.md` are
+changed with it. Changed: the footer of every page behind sign-in, the
+public pages' header and footer, the sign-in and sign-up cards, the
+browser tab's title, the footer of every email, the README and the
+User Manual's title page. Not changed: sentences that describe the
+product as "a proposal lifecycle platform", and the standard's
+"Category" line (§18).
+
 **Ask (owner, 2026-11-26):** "Here is your ForgeAXI logo and brand guide,
 please update your information and follow this to rebrand the platform
 and introduce the logo."

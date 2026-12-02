@@ -34,7 +34,7 @@ describe("the email logo", () => {
     expect(img).toContain(`width="${EMAIL_LOGO.width}"`);
     expect(img).toContain(`height="${EMAIL_LOGO.height}"`);
     expect(html.indexOf("<img")).toBeLessThan(html.indexOf("<p>Body</p>"));
-    expect(html).toContain("ForgeAXI · Proposal Lifecycle Platform");
+    expect(html).toContain("ForgeAXI — Framework for Optimized Response Generation &amp; Execution");
     expect(html).not.toMatch(/\bFORGE\b/);
   });
 });

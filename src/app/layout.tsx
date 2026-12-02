@@ -38,7 +38,7 @@ const mono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "ForgeAXI — Proposal Lifecycle Platform",
+  title: "ForgeAXI — Framework for Optimized Response Generation & Execution",
   description:
     "One connected pursuit. From opportunity to submission. ForgeAXI connects opportunity capture, pursuit management, response development, review, approval and submission.",
 };

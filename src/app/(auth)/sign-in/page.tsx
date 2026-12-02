@@ -29,7 +29,7 @@ export default async function SignInPage({
     <div className="grid min-h-[calc(100vh-3.5rem)] place-items-center px-4 py-12">
       <div className="aur-card w-full max-w-md overflow-hidden">
         <div className="px-8 py-10">
-          <div className="font-mono text-[10px] uppercase tracking-label text-muted">Proposal Lifecycle Platform</div>
+          <div className="font-mono text-[10px] uppercase tracking-label text-muted">Framework for Optimized Response Generation &amp; Execution</div>
 
           <h1 className="mt-8 font-display text-2xl font-semibold tracking-tight text-text">
             Sign in to ForgeAXI

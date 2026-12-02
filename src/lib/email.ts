@@ -113,7 +113,7 @@ export function emailShell(title: string, body: string): string {
             </tr>
             <tr>
               <td style="padding:16px 40px;border-top:1px solid ${EMAIL_HEX.line};font-size:11px;color:${EMAIL_HEX.muted};">
-                ForgeAXI · Proposal Lifecycle Platform
+                ForgeAXI — Framework for Optimized Response Generation &amp; Execution
               </td>
             </tr>
           </table>
