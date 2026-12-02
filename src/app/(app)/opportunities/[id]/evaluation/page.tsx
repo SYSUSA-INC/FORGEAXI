@@ -12,7 +12,7 @@ import { EvaluationForm } from "./EvaluationForm";
 import { GateDecisionPanel } from "./GateDecisionPanel";
 import { DecisionPanel } from "./DecisionPanel";
 import { decisionHistory, evaluateSignals, partnerSuggestions } from "@/lib/opportunity-decision-store";
-import { decisionReadiness } from "@/lib/opportunity-decision";
+import { decisionGaps } from "@/lib/opportunity-decision";
 import { LessonsThatApplyPanel } from "./LessonsThatApplyPanel";
 import Link from "next/link";
 import { computeCapabilityCoverage } from "@/lib/capability-coverage";
@@ -70,7 +70,7 @@ export default async function OpportunityEvaluationPage({
   const sig = signals.get(params.id);
   const coverage = matrix ? computeCapabilityCoverage(matrix.questions, matrix.answers) : null;
   const counts = threeAnswerCounts(matrix?.questions ?? [], matrix?.answers ?? {});
-  const readiness = decisionReadiness({ analysed: !!sig?.analysed, matrixBuilt: (matrix?.questions?.length ?? 0) > 0 });
+  const gaps = decisionGaps({ analysed: !!sig?.analysed, questions: sig?.questions ?? 0, answered: sig?.answered ?? 0 });
 
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
@@ -81,7 +81,7 @@ export default async function OpportunityEvaluationPage({
       </div>
       <div className="flex flex-col gap-4">
         {inEvaluate || history.length > 0 ? (
-          <DecisionPanel opportunityId={params.id} history={history} partners={suggestions} readiness={inEvaluate ? readiness : null} naics={opp.naicsCode} canDecide={inEvaluate || opp.stage === "qualification"} />
+          <DecisionPanel opportunityId={params.id} history={history} partners={suggestions} gaps={gaps} naics={opp.naicsCode} canDecide={inEvaluate || opp.stage === "qualification"} />
         ) : null}
         {inEvaluate ? null : <GateDecisionPanel opportunityId={params.id} currentStage={opp.stage} />}
         {/* BL-LESSONS-LOOP 4b — confirmed lessons from bids like this one. */}

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { and, eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
-import { opportunities, users } from "@/db/schema";
+import { opportunities, opportunityCapabilityMatrices, users } from "@/db/schema";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { LifecycleChevron } from "@/components/lifecycle/LifecycleChevron";
@@ -44,6 +44,16 @@ export default async function OpportunityDetailLayout({
 
   if (!row) notFound();
   const { opp } = row;
+  // BL-NAV-DECIDE — at the Evaluate stages, a built capability matrix puts the opportunity under Decide.
+  let matrixBuilt = false;
+  if (opp.stage === "identified" || opp.stage === "sources_sought") {
+    const [m] = await db
+      .select({ questions: opportunityCapabilityMatrices.questions })
+      .from(opportunityCapabilityMatrices)
+      .where(and(eq(opportunityCapabilityMatrices.organizationId, organizationId), eq(opportunityCapabilityMatrices.opportunityId, opp.id)))
+      .limit(1);
+    matrixBuilt = (m?.questions?.length ?? 0) > 0;
+  }
   const stageColor = STAGE_COLORS[opp.stage];
   const stageLabel = STAGE_LABELS[opp.stage];
   const sourceUrl = normalizeSourceUrl(opp.sourceUrl);
@@ -99,7 +109,7 @@ export default async function OpportunityDetailLayout({
       />
 
       {/* BL-NAV-LIFECYCLE — where this pursuit is on the seven-stage lifecycle. */}
-      <LifecycleChevron current={lifecycleForOpportunity(opp.stage)} />
+      <LifecycleChevron current={lifecycleForOpportunity(opp.stage, matrixBuilt)} />
 
       <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-layer/10 bg-layer/[0.02] px-4 py-3">
         <span

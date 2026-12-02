@@ -5688,6 +5688,9 @@ export const opportunityDecisions = pgTable(
     /** The PWin and capability coverage (0..1) when the decision was made. */
     pwin: integer("pwin"),
     coverage: real("coverage"),
+    /** BL-NAV-DECIDE — the steps not complete when the decision was made (plain sentences), and the justification given; empty when all were. */
+    bypassedSteps: jsonb("bypassed_steps").$type<string[]>().notNull().default([]),
+    bypassReason: text("bypass_reason").notNull().default(""),
     decidedByUserId: text("decided_by_user_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

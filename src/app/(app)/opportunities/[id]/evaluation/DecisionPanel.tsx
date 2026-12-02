@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Panel } from "@/components/ui/Panel";
 import type { OpportunityDecisionKind } from "@/db/schema";
-import { DECISION_LABELS, NO_GO_CATEGORIES, NO_GO_REASON_MIN } from "@/lib/opportunity-decision";
+import { BYPASS_REASON_MIN, DECISION_LABELS, NO_GO_CATEGORIES, NO_GO_REASON_MIN } from "@/lib/opportunity-decision";
 import type { DecisionView, PartnerSuggestion } from "@/lib/opportunity-decision-store";
 import { decideOpportunityAction } from "../decision-actions";
 
@@ -22,22 +22,34 @@ const TONE: Record<OpportunityDecisionKind, string> = {
  * own reason are required), PARTNER (to Capture, partner needed, with the
  * company's own partners that could cover the gaps). Every decision is
  * kept; the history is below.
+ *
+ * BL-NAV-DECIDE (owner, 2026-12-02) — `gaps` names the steps before the
+ * decision that are not complete. Recording a decision with any of them
+ * open asks, in a pop-up, for a written justification, which is kept
+ * with the decision; the server refuses the decision without it.
  */
-export function DecisionPanel({ opportunityId, history, partners, readiness, naics, canDecide }: { opportunityId: string; history: DecisionView[]; partners: PartnerSuggestion[]; readiness: string | null; naics: string; canDecide: boolean }) {
+export function DecisionPanel({ opportunityId, history, partners, gaps, naics, canDecide }: { opportunityId: string; history: DecisionView[]; partners: PartnerSuggestion[]; gaps: string[]; naics: string; canDecide: boolean }) {
   const router = useRouter();
   const [choice, setChoice] = useState<OpportunityDecisionKind | null>(null);
   const [category, setCategory] = useState("");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [bypassOpen, setBypassOpen] = useState(false);
+  const [bypassReason, setBypassReason] = useState("");
   const [pending, start] = useTransition();
   const latest = history[0] ?? null;
+  const bypassOk = bypassReason.trim().length >= BYPASS_REASON_MIN;
 
   function submit() {
     if (!choice) return;
+    // A step is missing: ask why before anything is saved.
+    if (gaps.length > 0 && !bypassOpen) return setBypassOpen(true);
     setError(null);
     start(async () => {
-      const res = await decideOpportunityAction({ opportunityId, decision: choice, category, reason });
+      const res = await decideOpportunityAction({ opportunityId, decision: choice, category, reason, bypassReason: gaps.length > 0 ? bypassReason : undefined });
       if (!res.ok) return setError(res.error);
+      setBypassOpen(false);
+      setBypassReason("");
       setChoice(null);
       setReason("");
       setCategory("");
@@ -48,7 +60,17 @@ export function DecisionPanel({ opportunityId, history, partners, readiness, nai
   return (
     <Panel title="Decision" eyebrow={latest ? `${DECISION_LABELS[latest.decision]} · ${new Date(latest.at).toLocaleDateString()}` : "GO, NO-GO or PARTNER"}>
       <div id="decision" className="scroll-mt-24" />
-      {readiness ? <p className="mb-3 font-body text-[12px] leading-[1.5] text-brass">{readiness}: the decision is better informed with both reports.</p> : null}
+      {canDecide && gaps.length > 0 ? (
+        <div className="mb-3 font-body text-[12px] leading-[1.5] text-brass">
+          <p>Not complete yet:</p>
+          <ul className="ml-4 list-disc">
+            {gaps.map((g) => (
+              <li key={g}>{g}</li>
+            ))}
+          </ul>
+          <p className="text-muted">You can still decide; ForgeAXI will ask you to say why.</p>
+        </div>
+      ) : null}
       {canDecide ? null : <p className="font-body text-[12px] leading-[1.5] text-muted">Decided in Evaluate. The stage panel below moves it on from here.</p>}
       <div className={canDecide ? "flex flex-wrap gap-2" : "hidden"}>
         {(["go", "no_go", "partner"] as const).map((d) => (
@@ -126,9 +148,42 @@ export function DecisionPanel({ opportunityId, history, partners, readiness, nai
               {h.coverage !== null ? ` · coverage ${Math.round(h.coverage * 100)}%` : ""}
               {h.category ? ` · ${NO_GO_CATEGORIES.find((c) => c.key === h.category)?.label ?? h.category}` : ""}
               {h.reason ? <span className="block pl-1 font-body text-[12px] text-text">{h.reason}</span> : null}
+              {h.bypassedSteps.length > 0 ? (
+                <span className="block pl-1 font-body text-[12px] text-brass">
+                  Decided before these were complete: {h.bypassedSteps.join("; ")}. <span className="text-text">Justification: {h.bypassReason}</span>
+                </span>
+              ) : null}
             </li>
           ))}
         </ul>
+      ) : null}
+      {bypassOpen && choice ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-layer/40 p-4" role="alertdialog" aria-modal="true" aria-labelledby="decide-bypass-title">
+          <div className="w-full max-w-md rounded border border-layer/15 bg-paper p-5 shadow-lg">
+            <h2 id="decide-bypass-title" className="font-display text-[16px] font-semibold text-text">
+              {gaps.length === 1 ? "A step before the decision is not complete" : "Steps before the decision are not complete"}
+            </h2>
+            <ul className="ml-4 mt-2 list-disc font-body text-[13px] leading-[1.5] text-text">
+              {gaps.map((g) => (
+                <li key={g}>{g}</li>
+              ))}
+            </ul>
+            <label className="mt-3 block">
+              <span className="aur-label">Why are you recording {DECISION_LABELS[choice]} without {gaps.length === 1 ? "it" : "them"}? (at least {BYPASS_REASON_MIN} characters)</span>
+              <textarea className="aur-input mt-1 min-h-[90px]" autoFocus value={bypassReason} onChange={(e) => setBypassReason(e.target.value)} />
+            </label>
+            <p className="mt-1 font-body text-[12px] leading-[1.5] text-muted">Your justification is kept with the decision, in its history and in the audit log.</p>
+            {error ? <p className="mt-2 font-mono text-[11px] text-red">{error}</p> : null}
+            <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+              <button type="button" className="aur-btn" disabled={pending} onClick={() => setBypassOpen(false)}>
+                Go back and finish
+              </button>
+              <button type="button" className="aur-btn aur-btn-primary" disabled={pending || !bypassOk} onClick={submit}>
+                {pending ? "Saving…" : `Record ${DECISION_LABELS[choice]} anyway`}
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
     </Panel>
   );

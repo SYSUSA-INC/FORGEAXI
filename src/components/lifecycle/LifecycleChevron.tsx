@@ -2,8 +2,8 @@ import Link from "next/link";
 import { LIFECYCLE, lifecycleIndex, type LifecycleKey } from "@/lib/lifecycle";
 
 /**
- * BL-NAV-LIFECYCLE — the process chevron: Identify → Evaluate → Capture →
- * Plan → Develop → Deliver → Measure. The current stage in blue, the
+ * BL-NAV-LIFECYCLE — the process chevron: Identify → Evaluate → Decide →
+ * Capture → Plan → Develop → Deliver → Measure. The current stage in blue, the
  * stages before it in a pale blue, the rest on paper; each chevron
  * links to its stage page. Server component; on every stage page and on
  * every opportunity and proposal.

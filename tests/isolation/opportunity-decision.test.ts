@@ -36,6 +36,8 @@ describe("BL-NAV-LIFECYCLE 2a — the Evaluate decision", () => {
       ],
       answers: { q1: answer("have_proven"), q2: answer("gap_partner") },
     });
+    // BL-NAV-DECIDE — orgA's opportunity has every step before the decision: an analysis and a fully answered matrix.
+    await db.insert(aiBriefs).values({ organizationId: fx.orgA.organizationId, kind: "pursuit", opportunityId: fx.orgA.opportunityId, recommendation: "watch", createdAt: new Date(Date.now() - 120_000) });
     await db.insert(companies).values([
       { organizationId: fx.orgA.organizationId, name: "Alpha Partner", relationship: "teaming_partner", primaryNaics: "541519", naicsList: ["541512"] },
       { organizationId: fx.orgA.organizationId, name: "Beta Sub", relationship: "subcontractor", primaryNaics: "561210", naicsList: [] },
@@ -80,6 +82,36 @@ describe("BL-NAV-LIFECYCLE 2a — the Evaluate decision", () => {
     const history = await decisionHistory(fx.orgA.organizationId, fx.orgA.opportunityId);
     expect(history.map((h) => h.decision)).toEqual(["no_go", "go"]);
     expect(history[0]).toMatchObject({ category: "competition", reason: "The incumbent has held it for ten years." });
+  });
+
+  it("BL-NAV-DECIDE: a decision with a step missing needs a justification, kept with the decision", async () => {
+    const opp = { organizationId: fx.orgA.organizationId, opportunityId: fx.orgA.opportunityId, actor: actor() };
+    await db.update(opportunityCapabilityMatrices).set({ answers: { q1: answer("have_proven") } }).where(eq(opportunityCapabilityMatrices.opportunityId, fx.orgA.opportunityId));
+    const gap = "1 of 2 required capability has no answer in the capability matrix";
+    for (const bypassReason of [undefined, "", "too short"]) {
+      const refused = await recordDecision({ ...opp, decision: { decision: "go", bypassReason } });
+      expect(refused.ok).toBe(false);
+      if (!refused.ok) expect(refused.error).toContain(gap);
+    }
+    expect(await stageOf(fx.orgA.opportunityId)).toBe("identified");
+    expect(await db.select().from(opportunityDecisions).where(eq(opportunityDecisions.opportunityId, fx.orgA.opportunityId))).toHaveLength(0);
+
+    const why = "The customer asked us to bid and the response is due tomorrow.";
+    expect(await recordDecision({ ...opp, decision: { decision: "go", bypassReason: why } })).toEqual({ ok: true, decision: "go" });
+    expect(await stageOf(fx.orgA.opportunityId)).toBe("qualification");
+    const history = await decisionHistory(fx.orgA.organizationId, fx.orgA.opportunityId);
+    expect(history[0]).toMatchObject({ decision: "go", bypassedSteps: [gap], bypassReason: why });
+    const [audit] = await db.select().from(auditLogs).where(and(eq(auditLogs.organizationId, fx.orgA.organizationId), eq(auditLogs.action, "opportunity.decision")));
+    expect(audit!.metadata).toMatchObject({ bypassedSteps: [gap], bypassReason: why });
+    const notes = await db.select({ body: opportunityActivities.body, title: opportunityActivities.title }).from(opportunityActivities).where(eq(opportunityActivities.opportunityId, fx.orgA.opportunityId));
+    expect(notes.some((n) => `${n.title} ${n.body}`.includes(why))).toBe(true);
+  });
+
+  it("with every step complete no justification is asked for or kept", async () => {
+    const opp = { organizationId: fx.orgA.organizationId, opportunityId: fx.orgA.opportunityId, actor: actor() };
+    expect((await recordDecision({ ...opp, decision: { decision: "go", bypassReason: "not needed, so not kept" } })).ok).toBe(true);
+    const history = await decisionHistory(fx.orgA.organizationId, fx.orgA.opportunityId);
+    expect(history[0]).toMatchObject({ bypassedSteps: [], bypassReason: "" });
   });
 
   it("refuses another tenant's opportunity and leaves it as it was", async () => {

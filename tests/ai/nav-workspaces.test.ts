@@ -103,7 +103,7 @@ describe("BL-NAV-RESTORE — the chosen workspace is remembered", () => {
 });
 
 describe("BL-NAV-LIFECYCLE — Opportunity Management is the document's tree; every other group as it was", () => {
-  it("nests the seven stages under Pipeline and Scout and Create under Identify", () => {
+  it("nests the eight stages under Pipeline and Scout and Create under Identify", () => {
     const groups = visibleNavGroups(NAV_BY_WORKSPACE.work, member);
     expect(groups.map((g) => g.id)).toEqual(["command", "opps", "customers", "intel", "ops", "help"]);
     const opps = groups.find((g) => g.id === "opps")!;
@@ -112,8 +112,8 @@ describe("BL-NAV-LIFECYCLE — Opportunity Management is the document's tree; ev
     expect(top.map((c) => c.label)).toEqual(["Dashboard", "Pipeline"]);
     const pipeline = top[1]!;
     expect(pipeline.href).toBe("/pipeline");
-    expect((pipeline.children ?? []).map((c) => c.label)).toEqual(["Identify", "Evaluate", "Capture", "Plan", "Develop", "Deliver", "Measure"]);
-    expect((pipeline.children ?? []).map((c) => c.href)).toEqual(["/pipeline/identify", "/pipeline/evaluate", "/pipeline/capture", "/pipeline/plan", "/pipeline/develop", "/pipeline/deliver", "/pipeline/measure"]);
+    expect((pipeline.children ?? []).map((c) => c.label)).toEqual(["Identify", "Evaluate", "Decide", "Capture", "Plan", "Develop", "Deliver", "Measure"]);
+    expect((pipeline.children ?? []).map((c) => c.href)).toEqual(["/pipeline/identify", "/pipeline/evaluate", "/pipeline/decide", "/pipeline/capture", "/pipeline/plan", "/pipeline/develop", "/pipeline/deliver", "/pipeline/measure"]);
     const identify = pipeline.children![0]!;
     expect((identify.children ?? []).map((c) => c.label)).toEqual(["Scout", "Create"]);
   });

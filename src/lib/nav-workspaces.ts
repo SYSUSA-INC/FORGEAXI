@@ -106,6 +106,7 @@ const WORK_NAV: WorkspaceNavGroup[] = [
             ],
           },
           { href: "/pipeline/evaluate", label: "Evaluate" },
+          { href: "/pipeline/decide", label: "Decide" },
           { href: "/pipeline/capture", label: "Capture" },
           { href: "/pipeline/plan", label: "Plan" },
           { href: "/pipeline/develop", label: "Develop" },
