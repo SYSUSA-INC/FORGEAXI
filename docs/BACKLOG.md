@@ -157,6 +157,9 @@ Asked and not answered. A merge is not an answer.
 19. **BL-STAB-3c:** when.
 20. **BL-COMPLIANCE-OPP:** the design's six questions
     (`docs/design/BL-COMPLIANCE-OPP.md` §5).
+22. **BL-NAV-DECIDE, the empty Decide page (owner, 2026-12-02):** keep
+    the rule (listed only when every matrix row is answered), or list
+    an opportunity under Decide sooner, and on what condition?
 21. **BL-EVAL-AUTO:** how the capability matrix's answers set each of
     the five scores (Financial attractiveness has no plain source in
     the matrix), and whether "the customer's authorized person" means
@@ -2292,6 +2295,21 @@ mind. Bandage will come off but a true fix will stay."
     wants two and the red-review check must not become a third; where
     the red flag shows; the submission step that asks for the reasoning
     (Deliver, `src/lib/deliver-pipeline.ts`); the AI cost of a build.
+
+- **BL-NAV-DECIDE, follow-up — "there is nothing under it".**
+  📋 reported (owner, 2026-12-02, after PR #537 deployed, with a
+  screenshot of Pipeline → Decide showing 0 opportunities); nothing
+  changed; waiting on the owner (Open owner decisions, 22).
+  - **Reported:** "You added Decide, but there is nothing under it; we
+    should have our current test opportunity under it. Navy one, as
+    that was in the decide phase".
+  - **What the code does:** Decide lists an opportunity only when its
+    stage is Identified or Sources sought **and** its capability matrix
+    is built with an answer on every row (the owner's rule of
+    2026-12-02). Otherwise it is under Evaluate, or under Capture or
+    later once a Go or Partner decision is recorded. Which of these
+    holds for the Navy opportunity is not confirmed: no session can see
+    production data.
 
 - **BL-EVAL-AUTO — The qualification scorecard fills itself from the capability matrix.**
   📋 asked (owner, 2026-12-02, to session 30, relayed); not started; a
