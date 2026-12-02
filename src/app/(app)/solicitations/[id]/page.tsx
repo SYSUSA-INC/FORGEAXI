@@ -10,8 +10,6 @@ import { LmPanel } from "./LmPanel";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import {
-  knowledgeEntries,
-  solicitationCapabilityMatrices,
   solicitationQuestionSets,
   solicitationReviews,
   solicitations,
@@ -163,10 +161,11 @@ export default async function SolicitationDetail({
   const located = requirements.filter((r) => r.source);
   const verbatim = located.filter((r) => r.source!.quote === "exact").length;
 
-  // BL-23: review + matrix + question state for the review panel.
+  // BL-23: review + question state for the review panel (BL-STAB-13f: the
+  // capability matrix is the opportunity's, on its Capability page).
   // Wrapped in safeQuery so a missing 0033 migration on a deployed
   // DB degrades to "no review yet" rather than crashing the page.
-  const [reviewRow, matrixRow, questionRow, knowledgeRows] =
+  const [reviewRow, questionRow] =
     await Promise.all([
       safeQuery(
         () =>
@@ -188,25 +187,6 @@ export default async function SolicitationDetail({
         () =>
           db
             .select()
-            .from(solicitationCapabilityMatrices)
-            .where(
-              and(
-                eq(solicitationCapabilityMatrices.solicitationId, s.id),
-                eq(
-                  solicitationCapabilityMatrices.organizationId,
-                  organizationId,
-                ),
-              ),
-            )
-            .limit(1)
-            .then((r) => r[0] ?? null),
-        null,
-        { tag: "solicitationCapabilityMatrices" },
-      ),
-      safeQuery(
-        () =>
-          db
-            .select()
             .from(solicitationQuestionSets)
             .where(
               and(
@@ -219,14 +199,6 @@ export default async function SolicitationDetail({
         null,
         { tag: "solicitationQuestionSets" },
       ),
-      db
-        .select({
-          id: knowledgeEntries.id,
-          title: knowledgeEntries.title,
-          kind: knowledgeEntries.kind,
-        })
-        .from(knowledgeEntries)
-        .where(eq(knowledgeEntries.organizationId, organizationId)),
     ]);
 
   // BL-STAB-9 — the review is built on this parse; say when it no longer matches.
@@ -246,15 +218,6 @@ export default async function SolicitationDetail({
       ? reviewRow.completedAt.toISOString()
       : null,
   };
-  const matrixState = matrixRow
-    ? {
-        cells: matrixRow.cells,
-        pwinLow: matrixRow.pwinRecommendationLow,
-        pwinHigh: matrixRow.pwinRecommendationHigh,
-        stubbed: matrixRow.stubbed,
-        createdAt: matrixRow.createdAt.toISOString(),
-      }
-    : null;
   const questionState = questionRow
     ? {
         questions: questionRow.questions,
@@ -398,9 +361,8 @@ export default async function SolicitationDetail({
         <SolicitationReviewPanel
           solicitationId={s.id}
           initialReview={reviewState}
-          initialMatrix={matrixState}
           initialQuestions={questionState}
-          knowledgeIndex={knowledgeRows}
+          opportunityId={s.opportunityId}
           hasRawText={!!s.rawText && s.rawText.trim().length > 0}
           parsed={s.parseStatus === "parsed"}
           freshness={freshness}

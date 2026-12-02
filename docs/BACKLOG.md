@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-02, `main` at `a82af3a`, through PR #543, plus BL-EVAL-ORDER part 1 (PR #544).** Checked
+**As of 2026-12-02, `main` at `628bb0f`, through PR #544, plus BL-STAB-13f + 13g (PR #545).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -61,7 +61,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 
 | Entry | What remains | Waits on |
 |---|---|---|
-| BL-STAB-13 | The capability matrix against FORGE II (owner, 2026-12-01). 13a, Build no longer fails on a long answer, shipped (PR #528). 13b part 1, the names (capability matrix and required capability, not questionnaire), and the Evaluate row's Capability Matrix button building the matrix as it opens, shipped with the design `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md` (PR #530). 13c, every requirement covered in passes of 40 with no limit of 20 rows, shipped (PR #531). 13d, one table with a column per partner and a Comments column, answers entered on a partner's behalf, Compare leading to the table, shipped (PR #532). 13e, Export to Excel, shipped (PR #533). **Share with partners** on the Capability page, leading to the Partners tab's Invite, shipped (PR #534; owner, 2026-12-02: "I also don't see an option to share with partners"). 13h, the owner's edits to the table (add a row by hand, a visible Edit, take an answer off, row numbers and a pop-up naming the rows missed), shipped (PR #535). 13i, a reference on every row (every section it draws on, each one a button that shows the requirement's text), shipped (PR #538). Left, in order: 13f + 13g one capability matrix behind every button, 13b part 2 the Questionnaire (questions to the agency) in its own place | Nothing to start 13f + 13g. Three owner answers, each with a default in the design: an AI request per 40 requirements or one per Build; partners by link or in the table; Excel re-import |
+| BL-STAB-13 | The capability matrix against FORGE II (owner, 2026-12-01). 13a, Build no longer fails on a long answer, shipped (PR #528). 13b part 1, the names (capability matrix and required capability, not questionnaire), and the Evaluate row's Capability Matrix button building the matrix as it opens, shipped with the design `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md` (PR #530). 13c, every requirement covered in passes of 40 with no limit of 20 rows, shipped (PR #531). 13d, one table with a column per partner and a Comments column, answers entered on a partner's behalf, Compare leading to the table, shipped (PR #532). 13e, Export to Excel, shipped (PR #533). **Share with partners** on the Capability page, leading to the Partners tab's Invite, shipped (PR #534; owner, 2026-12-02: "I also don't see an option to share with partners"). 13h, the owner's edits to the table (add a row by hand, a visible Edit, take an answer off, row numbers and a pop-up naming the rows missed), shipped (PR #535). 13i, a reference on every row (every section it draws on, each one a button that shows the requirement's text), shipped (PR #538). 13f + 13g, one capability matrix behind every button (the older per-document score screen retired, its buttons replaced by Open the capability matrix), shipped (PR #545). Left: 13b part 2 the Questionnaire (questions to the agency) in its own place | Nothing to start 13b part 2. Three owner answers, each with a default in the design: an AI request per 40 requirements or one per Build; partners by link or in the table; Excel re-import |
 | BL-AI-COST | An admin dashboard for AI usage and cost with controls (owner, 2026-12-01). Settings → AI engine already has a token and request budget with a hard stop and a per-feature table; missing are dollars, use per person, limits per feature or person, warnings and notices, longer history | A design, then three owner answers in the entry |
 | BL-NAV-OPP-STEPS | The opportunity's eleven tabs as a chevron of steps shown stage by stage and coloured by completion; the Evaluate row's Decide button renamed and pointed at the capability questions (owner, 2026-12-02). The proposal was approved (owner, "yes", 2026-12-02). Built (PR #542; the dots on the lifecycle chevron, PR #543). Left: the Compliance matrix step, which appears once that matrix exists (BL-COMPLIANCE-OPP) | BL-COMPLIANCE-OPP; open owner decision 23 |
 | BL-EVAL-ORDER | The Evaluate list: "Expired" for "past due" and questions-to-answer first by response date, built (PR #544). Left: removing an expired opportunity two weeks after its date (owner, 2026-12-02) | Open owner decision 24: what "removed from the system" means |
@@ -92,6 +92,8 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 
 | Entry | What it is | Waits on |
 |---|---|---|
+| BL-SCOUT-ALIGN | Scout asks the company what it pursues (a pursuit profile) and reads a notice's attachments, so a find is tied to the business and not to a code, a set-aside or one keyword (owner, 2026-12-02). Nothing built | The owner's choice of what the profile asks, and whether Scout reads attachments before a find is added (a cost) |
+| BL-SCOUT-WHY | "Not for us" on a Scout find asks why, with a list of reasons, so Scout learns what the company wants (owner, 2026-12-02). Nothing built | The owner's confirmation, in session 33, of the answers relayed by session 32 (required; suggest; the list as proposed) |
 | BL-SCOUT-GWAC (I-7) | Task orders from the contract vehicles a company holds | The owner: which vehicles first, API or email, how a company records its vehicles |
 | FORGE II C-8, C-9, C-10 | Agreements, templates and e-signature with partners | Phase 8 |
 | FORGE II S-5 | Submission to a portal by FORGE | The owner recorded it for later |
@@ -164,6 +166,19 @@ Asked and not answered. A merge is not an answer.
     both". Recorded in the design (§5a): the screens stay separate and
     the build uses AI, run once. Still to confirm: which two screens
     "both" means, and whether the two keep the same name.
+26. **BL-SCOUT-ALIGN:** which questions the pursuit profile asks the
+    company (session 33 proposed a list, 2026-12-02), and whether Scout
+    reads a notice's attachments for its best finds before anyone adds
+    them (downloads from SAM.gov and a longer AI review per find: a
+    cost to be sized in the design), or only lists and links them.
+    Asked 2026-12-02.
+25. **BL-SCOUT-WHY, the reasons for "Not for us":** the owner's
+    answer of 2026-12-02 ("1- required, 2 suggest, 3 list") reached
+    session 33 through session 32, not from the owner directly. Taken
+    as decided: a reason is required; after repeats Scout suggests a
+    settings change and never makes it by itself. To confirm: that
+    "3 list" means the proposed list of reasons unchanged (see the
+    entry). Asked 2026-12-02.
 24. **BL-EVAL-ORDER, expired opportunities "removed from the system
     after 2 weeks":** what removed means. Close it automatically as No
     bid with the reason "Expired" (it leaves Evaluate, stays under
@@ -2008,8 +2023,8 @@ mind. Bandage will come off but a true fix will stay."
   part 1 (the names) and the Evaluate button building the matrix
   shipped (PR #530), with the design
   `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md`. 13c shipped (PR #531).
-  13d shipped (PR #532). 13e shipped (PR #533). 13f, 13g and 13b part 2
-  not started.
+  13d shipped (PR #532). 13e shipped (PR #533). 13f and 13g shipped
+  (PR #545). 13b part 2 not started.
   - **Shipped in PR #538 (13i).** Owner, 2026-12-02, of rows where
     only some had a reference: "it would be better to include one for
     all questions so people can easily relate to them and refer to the
@@ -2194,13 +2209,28 @@ mind. Bandage will come off but a true fix will stay."
   - **13f. One capability matrix.** The older per-document matrix under
     Documents & AI review (`solicitation_capability_matrix`, AI feature
     `capability_matrix`) is folded into this one or removed; see
-    BL-STAB-14.
+    BL-STAB-14. **Shipped in PR #545.** Under Documents & AI review,
+    on the opportunity and on a document's own page, the Create /
+    Re-build / Score remaining buttons and the strong / partial / gap
+    list are replaced by **Open the capability matrix**, a link to the
+    Capability page that starts no AI request. Nothing is deleted from
+    the database: the stored scores still feed Suggest answers. NOT
+    done, and said so in the design (§7, "As built"): Build does not
+    run the older scoring (it would add an AI request per 20
+    requirements to every Build), so documents reviewed from now on
+    have no such scores; and the scoring code stays in the codebase,
+    reached by no screen, for the BL-STAB-14 inventory to settle
+    (delete it, or have Build use it). Not seen in a browser behind
+    sign-in; rendered with sample data only.
   - **13g. Every "Capability Matrix" button leads to it** (owner,
     2026-12-01, of the button on Pipeline → Evaluate: "when I click
     Capability Matrix, it should result in the capability matrix we
     discussed above"). The button on each Evaluate row, the one under
     Documents & AI review and any other open the one capability matrix
     of 13b to 13e, and "Needs matrix" on that page counts that matrix.
+    **Shipped in PR #545**: the two buttons under Documents & AI
+    review were the last that led elsewhere. The Evaluate row's button
+    and "Needs matrix" already read the one matrix (PR #530, #542).
 
 - **BL-AI-COST — An admin dashboard for AI usage and cost, with controls.**
   📋 planned (owner, 2026-12-01); a design first, nothing built.
@@ -2241,7 +2271,9 @@ mind. Bandage will come off but a true fix will stay."
     features do the same job or carry the same name, with for each
     what it does, where it is reached from, whether data exists in it,
     and a proposal: keep, merge into the newer one, or remove. Known
-    already: the two capability matrices (BL-STAB-13f); the question
+    already: the two capability matrices (BL-STAB-13f: the older screen
+    is retired by PR #545, its scoring code is still there, unreached:
+    delete it or have Build use it); the question
     sets under Documents & AI review against the Q&A panel; the
     Evaluation tab's five scores against the Capability page's
     coverage score; the old pipeline stage names against the lifecycle
@@ -4275,6 +4307,84 @@ and only what is public or offered through an official API.
 3. Which states and which enterprise portals first.
 4. Whether the customer-registered bid address (BL-SCOUT-INBOX) stays
    as it is beside this, or is retired once coverage is good.
+
+### BL-SCOUT-ALIGN — Scout finds what the company really pursues
+
+📋 planned (owner, 2026-12-02); nothing built, a design first.
+
+- **Asked (owner, 2026-12-02, with a screenshot of two Scout finds,
+  the chips "Set-aside you qualify for" and "Your keyword ServiceNow
+  is mentioned once, in passing" marked, and the description "SEE
+  ATTACHED RFQ AND SOW" highlighted):** "I want to enhance our Scout
+  capabilities, as statements like 'set aside you qualify for' or
+  'your keyword ServiceNow is mentioned' are not enough to ensure full
+  alignment with the company's business. So my first question to you:
+  what do you need from the customer to make your search rock-solid
+  and ensure every opportunity Scout finds is closely aligned with the
+  company's objectives? I know we cannot get to 100% alignment, but
+  the closest we can get will be preferred. Secondly, see the green
+  highlighted; where are the attachments?"
+- **Answered in chat by session 33 (a proposal, NOT approved):** a
+  pursuit profile the company fills once and Scout reads: what it
+  sells (services, products or both) and what it never bids; contract
+  size range; role (prime, subcontractor, either); where it can work
+  and whether on site; clearances, certifications and contract
+  vehicles held; agencies pursued and avoided; notice types wanted;
+  the least time needed to respond; and three to five past wins it
+  wants more of. A notice failing a hard limit is kept out; the rest
+  shape the fit score and the AI review. BL-SCOUT-WHY's reasons are
+  the same facts learned one click at a time, so the two share one
+  design.
+- **The attachments, read from the code 2026-12-02:** a Scout find
+  shows the notice's title (a link to SAM.gov) and its description
+  text; Scout neither lists nor reads the attachments. They are
+  downloaded and read only after **Add to pipeline** (BL-SCOUT-FILES).
+  So a notice whose description is "see attached" is judged on its
+  title, code and set-aside alone. Proposed: list the attachments on
+  the find, and for the best finds read them before the AI review
+  (open owner decision 26, a cost).
+
+### BL-SCOUT-WHY — "Not for us" asks why, and Scout learns from it
+
+📋 planned (owner, 2026-12-02); nothing built. Recorded by session 33
+from two notes sent by session 32, which the owner wrote to after the
+handoff; session 33 did not hear these from the owner directly.
+
+- **Asked (owner, 2026-12-02, with a screenshot of Scout → Best
+  first):** "In our Scout screen, we have two options: 1. Add to
+  Pipeline 2. Not for Us. If a person selects Not for Us, we should ask
+  for the reason and maybe provide options so we can enhance the
+  platform's search capabilities based on customer preferences. So
+  compile a list of feedback options our platform AI and Scout will
+  need from the customer when they select #2 to enhance search
+  capabilities and improve what is captured. What do you think?"
+- **Proposed to the owner by session 32:** on "Not for us", one click
+  on a reason, with an optional one-line note.
+  - Reasons that teach Scout: not the kind of work we do; a product or
+    licence purchase, not services; NAICS code is not really ours;
+    set-aside we do not qualify for; agency or customer we do not
+    pursue; too large or too small for us; location or on-site
+    requirement; needs a clearance, certification or contract vehicle
+    we lack; incumbent too strong.
+  - Reasons about this one notice only, which must not teach Scout:
+    not enough time to respond; already known to us or a duplicate;
+    notice type not useful (an award notice, a cancellation); other,
+    with a short note.
+  - The reason goes into the audit entry (convention 16) and into the
+    nightly AI review as examples (a prompt change). The same reason
+    three times for the same code, agency or set-aside makes Scout
+    suggest a settings change.
+- **Answered (owner, 2026-12-02, to session 32):** "1- required, 2
+  suggest, 3 list". Certain: a reason is **required**; Scout
+  **suggests** a settings change and never applies one by itself.
+  Session 32's reading, told to the owner: "3 list" means the proposed
+  list, unchanged. Open owner decision 25 asks the owner to confirm it.
+- **Read from the code by session 32 (a search, not a full read):** a
+  dismissed find is stored with the status "dismissed" and used as a
+  learning example; no reason is stored today. So the build needs a
+  place for the reason and the note (a migration, additive and
+  idempotent) and a prompt version bump. To check before designing:
+  whether finds from other sources on the same page share the button.
 
 ### BL-SCOUT-PORTALS — Enterprise portals as Scout sources
 **Priority:** P1  ·  **Effort:** L  ·  **Status:** 🟡 the email route shipped as BL-SCOUT-INBOX (PR #460 to #462); the connectors to aggregators proposed below are dropped (owner, 2026-12-01: "they are competitors, not providers or partners"); ForgeAXI's own readers are BL-SCOUT-SOURCES

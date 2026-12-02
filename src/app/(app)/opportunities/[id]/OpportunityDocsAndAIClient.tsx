@@ -4,7 +4,6 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  runCapabilityMatrixAction,
   runQuestionGeneratorAction,
   runSolicitationReviewAction,
 } from "../../solicitations/[id]/review-actions";
@@ -20,8 +19,6 @@ type SolicitationRow = {
   reviewStatus: ReviewStatus;
   reviewComplete: boolean;
   reviewStubbed: boolean;
-  matrixCount: number;
-  matrixStubbed: boolean;
   questionCount: number;
   questionStubbed: boolean;
 };
@@ -49,8 +46,11 @@ const STATUS_LABEL: Record<ReviewStatus, string> = {
  * surface — single source of truth, no duplicated business logic.
  */
 export function OpportunityDocsAndAIClient({
+  opportunityId,
   solicitations,
 }: {
+  /** BL-STAB-13f — the Capability page of this opportunity holds the one matrix. */
+  opportunityId: string;
   solicitations: SolicitationRow[];
 }) {
   const router = useRouter();
@@ -66,7 +66,7 @@ export function OpportunityDocsAndAIClient({
 
   function run(
     solicitationId: string,
-    actionName: "review" | "matrix" | "questions",
+    actionName: "review" | "questions",
     fn: () => Promise<{ ok: true } | { ok: false; error: string }>,
   ) {
     setError(null);
@@ -97,7 +97,6 @@ export function OpportunityDocsAndAIClient({
         {solicitations.map((s) => {
           const pendingAction = pendingById[s.id] ?? null;
           const reviewing = pendingAction === "review";
-          const matrixing = pendingAction === "matrix";
           const questioning = pendingAction === "questions";
           const anyPending = pendingAction !== null;
           const downstreamDisabled = !s.reviewComplete || anyPending;
@@ -117,7 +116,7 @@ export function OpportunityDocsAndAIClient({
                   </Link>
                   <div className="font-mono text-[10px] text-muted">
                     {s.solicitationNumber || "(no solicitation number)"}
-                    {s.reviewStubbed || s.matrixStubbed || s.questionStubbed ? (
+                    {s.reviewStubbed || s.questionStubbed ? (
                       <span className="ml-2 text-amber-300">stub mode</span>
                     ) : null}
                   </div>
@@ -128,12 +127,6 @@ export function OpportunityDocsAndAIClient({
                   >
                     {STATUS_LABEL[s.reviewStatus]}
                   </span>
-                  {s.matrixCount > 0 ? (
-                    <span className="rounded border border-cobalt-400/40 bg-cobalt-400/10 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-cobalt">
-                      {s.matrixCount} matrix cell
-                      {s.matrixCount === 1 ? "" : "s"}
-                    </span>
-                  ) : null}
                   {s.questionCount > 0 ? (
                     <span className="rounded border border-violet/40 bg-violet/10 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-violet">
                       {s.questionCount} question
@@ -167,29 +160,13 @@ export function OpportunityDocsAndAIClient({
                       ? "Re-review"
                       : "Initiate review"}
                 </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    run(s.id, "matrix", () =>
-                      runCapabilityMatrixAction(s.id),
-                    )
-                  }
-                  disabled={downstreamDisabled}
-                  className="aur-btn aur-btn-ghost disabled:opacity-50"
-                  title={
-                    !s.reviewComplete
-                      ? "Run the document review first"
-                      : s.matrixCount > 0
-                        ? "Re-build the capability matrix"
-                        : "Score the company against each requirement"
-                  }
+                <Link
+                  href={`/opportunities/${opportunityId}/capability`}
+                  className="aur-btn aur-btn-ghost"
+                  title="Opens this opportunity's capability matrix: every required capability, your answers and your partners'."
                 >
-                  {matrixing
-                    ? "Building…"
-                    : s.matrixCount > 0
-                      ? "Re-build matrix"
-                      : "Build matrix"}
-                </button>
+                  Open the capability matrix
+                </Link>
                 <button
                   type="button"
                   onClick={() =>
