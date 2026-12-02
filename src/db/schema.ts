@@ -5371,6 +5371,14 @@ export const scoutProfiles = pgTable("scout_profile", {
   focusAgencies: text("focus_agencies").array().notNull().default(sql`ARRAY[]::text[]`),
   /** BL-SCOUT-AGENCY — "prefer": focus agencies rank higher; "only": other agencies' notices are left out. */
   agencyMode: text("agency_mode").notNull().default("prefer"),
+  /** BL-SCOUT-WHY part 2 — NAICS codes whose SAM.gov notices are left out (drizzle/0186). */
+  excludedNaics: text("excluded_naics").array().notNull().default(sql`ARRAY[]::text[]`),
+  /** BL-SCOUT-WHY part 2 — agencies whose SAM.gov notices are left out. */
+  excludedAgencies: text("excluded_agencies").array().notNull().default(sql`ARRAY[]::text[]`),
+  /** BL-SCOUT-WHY part 2 — leave out notices set aside for a status the company does not hold. */
+  skipIneligibleSetAsides: boolean("skip_ineligible_set_asides").notNull().default(false),
+  /** BL-SCOUT-WHY part 2 — suggestions an admin declined, with the count each had then. */
+  suggestionsDeclined: jsonb("suggestions_declined").$type<{ key: string; count: number; at: string }[]>().notNull().default(sql`'[]'::jsonb`),
   lastRunAt: timestamp("last_run_at", { withTimezone: true }),
   /** BL-SCOUT-LEARN — an org admin can switch learning from outcomes off (drizzle/0169). */
   learningEnabled: boolean("learning_enabled").notNull().default(true),

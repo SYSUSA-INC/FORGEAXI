@@ -370,11 +370,13 @@ uploaded document). The older addresses `/opportunities/scout`,
 | What a person can do | Where | Stores | AI | Audit |
 |---|---|---|---|---|
 | See Scout's finds, with fit and reasons | Scout tab · `lib/scout.ts` | nothing | none | none |
-| Set Scout's criteria (keywords, extra NAICS codes, agencies, look-back). Admin | `app/opportunities/scout/actions.ts` `saveScoutProfileAction` | `scout_profile` | none | `scout.profile.update` |
+| Set Scout's criteria (keywords, extra NAICS codes, agencies, look-back, and what to leave out: codes, agencies, set-asides we do not qualify for). Admin | `app/opportunities/scout/actions.ts` `saveScoutProfileAction` | `scout_profile` | none | `scout.profile.update` |
 | Run Scout now, search once from the bar, or "search every open notice". Admin | same file, `runScoutNowAction` → `runScoutForOrganization` | `scout_run`, `scout_candidate` | `opportunity_triage` **charged**, up to 25 finds a run; Scout keeps a fifth of the month's requests for the rest of the product. Embeddings for fit | `scout.run` |
 | (Nightly) Scout runs by itself | schedule 11 (4.1) | the same | the same, as a half-price batch | **none** for a scheduled run |
 | Add a find to the pipeline | `decideScoutCandidateAction` | `opportunity` (owner = the person), `scout_candidate`; queues the notice's files | none | `scout.candidate.import` |
 | Set a find aside, "Not for us", with a reason | the same action | `scout_candidate` (reason, note) | none | `scout.candidate.dismiss`, with the reason in the entry |
+| See Scout's suggestions after the same "Not for us" reason repeats five times (BL-SCOUT-WHY). Admin | Scout tab · `lib/scout-suggest.ts`, `lib/scout.ts` `listScoutSuggestions` | nothing | none | none |
+| Accept a suggestion (a code or agency goes on a leave-out list, or the set-aside switch goes on) or decline it. Admin | `answerScoutSuggestionAction` | `scout_profile` | none | `scout.suggestion.accept`, `scout.suggestion.decline` |
 | Switch Scout's learning on or off; reset it. Admin | `setScoutLearningAction`, `resetScoutLearningAction` | `scout_profile` | none | `scout.learning.switch`, `scout.learning.reset` |
 | Search SAM.gov live | SAM.gov source · `app/opportunities/import/actions.ts` `loadSamGovOpportunitiesAction` | nothing | none | none |
 | Read more notice descriptions for a keyword | `readSamDescriptionsAction` (10 notices a call) | nothing | none | none |
@@ -1678,7 +1680,7 @@ and `organization` itself).
 
 | Table | Company? | What it holds |
 |---|---|---|
-| `scout_profile` | yes (key) | A company's Scout settings: keywords, extra NAICS codes, focus agencies, whether Scout learns from decisions |
+| `scout_profile` | yes (key) | A company's Scout settings: keywords, extra NAICS codes, focus agencies, what to leave out (codes, agencies, ineligible set-asides), the suggestions declined, whether Scout learns from decisions |
 | `scout_run` | yes | Each Scout run and its counts |
 | `scout_candidate` | yes | A find: the notice or expiring award, its signals and fit, the AI's triage, the person's decision and the reason given |
 | `organization_samgov_key` | yes (key) | A company's own SAM.gov key, encrypted; the last four characters in clear |

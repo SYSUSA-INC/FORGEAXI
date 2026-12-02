@@ -64,6 +64,11 @@ export type ScoutProfileView = {
   /** BL-SCOUT-AGENCY — the agencies the company wants finds from; empty means every agency. */
   focusAgencies: string[];
   agencyMode: ScoutAgencyMode;
+  /** BL-SCOUT-WHY part 2 — NAICS codes and agencies whose SAM.gov notices are left out. */
+  excludedNaics: string[];
+  excludedAgencies: string[];
+  /** Leave out notices set aside for a socio-economic status the company does not hold. */
+  skipIneligibleSetAsides: boolean;
   lastRunAt: string | null;
 };
 
@@ -74,10 +79,32 @@ export const DEFAULT_SCOUT_PROFILE: ScoutProfileView = {
   postedDaysBack: 3,
   focusAgencies: [],
   agencyMode: "prefer",
+  excludedNaics: [],
+  excludedAgencies: [],
+  skipIneligibleSetAsides: false,
   lastRunAt: null,
 };
 
 export const MAX_FOCUS_AGENCIES = 15;
+/** BL-SCOUT-WHY part 2 — at most this many codes on the leave-out list. */
+export const MAX_EXCLUDED_NAICS = 20;
+
+/**
+ * BL-SCOUT-WHY part 2 — why a SAM.gov notice is left out by the company's
+ * leave-out settings, or null: its code is on the list, its agency matches
+ * an agency on the list (the same matching as focus agencies), or it is
+ * set aside for a status the company does not hold and the switch is on.
+ */
+export function leftOutBy(
+  n: { naicsCode: string; agency: string; setAside: string },
+  rules: { excludedNaics: readonly string[]; excludedAgencies: readonly string[]; skipIneligibleSetAsides: boolean; socio: SocioEconomic | null },
+): "naics" | "agency" | "set_aside" | null {
+  const code = naicsCodeOf(n.naicsCode);
+  if (code && rules.excludedNaics.includes(code)) return "naics";
+  if (rules.excludedAgencies.length > 0 && focusAgencyOf(n.agency, rules.excludedAgencies)) return "agency";
+  if (rules.skipIneligibleSetAsides && setAsideEligibility(n.setAside, rules.socio) === false) return "set_aside";
+  return null;
+}
 
 /**
  * BL-SCOUT-AGENCY — SAM.gov's top-level departments and the independent
