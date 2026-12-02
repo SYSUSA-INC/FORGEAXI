@@ -8,7 +8,8 @@ What the platform does today and how it is put together.
   read at `712be869`; sections 2.9 to 2.16 and the new items in
   section 8 at `69205e0f` (PR #550), and checked a second time
   against the code at `c29f6d46` (PR #551, which changed only the
-  layout of the Scout list).
+  layout of the Scout list). PR #553 (the Expired section) is
+  reflected in 2.0 and in the Command Center row of 2.12.
 - **Written from the code**, not from the backlog or the manuals. Those
   say what was intended and what a screen looks like; this says what the
   code does.
