@@ -244,3 +244,41 @@ export function capRefusalMessage(
     ? `You have used your ${count} for ${month}, the monthly limit your company admin set for you. ${tail}`
     : `${input.featureLabel} has used its ${count} for ${month}, the monthly limit your company admin set for it. ${tail}`;
 }
+
+/**
+ * BL-AI-COST part 3 — the warnings due for one measure: 80 from 80% of
+ * the cap, 100 at the cap; none for an unlimited cap (0).
+ */
+export type AiUsageThreshold = 80 | 100;
+export type AiUsageMetric = "tokens" | "requests";
+
+export function usageThresholdsReached(used: number, cap: number): AiUsageThreshold[] {
+  if (cap <= 0) return [];
+  if (used >= cap) return [80, 100];
+  return used * 100 >= cap * 80 ? [80] : [];
+}
+
+/** The inbox and email wording of one warning. */
+export function usageAlertText(input: {
+  metric: AiUsageMetric;
+  threshold: AiUsageThreshold;
+  used: number;
+  cap: number;
+  orgName: string;
+  now: Date;
+}): { subject: string; body: string } {
+  const { month, next } = monthNames(input.now);
+  const unit = input.metric === "tokens" ? "AI tokens" : "AI requests";
+  const used = input.used.toLocaleString("en-US");
+  const cap = input.cap.toLocaleString("en-US");
+  if (input.threshold === 100) {
+    return {
+      subject: `${input.orgName} has reached its monthly limit of ${unit}`,
+      body: `${input.orgName} has used ${used} of its ${cap} ${unit} for ${month}. The AI is paused for everyone until 1 ${next}. A company admin can raise the company's budget on Settings → AI Engine, up to what the plan includes; beyond that, change the plan.`,
+    };
+  }
+  return {
+    subject: `${input.orgName} has used 80% of its monthly ${unit}`,
+    body: `${input.orgName} has used ${used} of its ${cap} ${unit} for ${month}. When the limit is reached, the AI pauses for everyone until 1 ${next}. See who uses what, and set limits, on Settings → AI Engine.`,
+  };
+}

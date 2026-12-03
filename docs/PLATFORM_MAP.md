@@ -1196,6 +1196,7 @@ other systems use to read the company's data.
 | Build your own writing profile; add or remove a sample; switch it on or off (any member, their own) | the same file | `author_voice_profile`, `author_voice_sample` (a sample is hard-deleted) | none: it is measured, not generated | `voice.profile.rebuild`, `voice.sample.add`, `.remove`, `voice.settings.update` |
 | See AI use per person this month: requests, share, tokens, refusals (company admin; BL-AI-COST) | `/settings/ai-engine` `PeopleUsagePanel` · `lib/ai-engine-control.ts` `getTenantAiUsage` | nothing (reads `ai_call_log.user_id`) | none | none |
 | Set monthly AI request limits: for everyone, per person, per AI feature (company admin; BL-AI-COST part 2) | `/settings/ai-engine` `AiLimitsPanel` · `setAiCapsAction` · `lib/ai-engine-control.ts` `setAiCaps` · enforced in `lib/ai.ts` `refuseIfOverCap` | `tenant_subscription.custom_overrides.aiCaps` | none | `ai_engine.person_cap.update`, `ai_engine.feature_cap.update` (before and after) |
+| Be warned at 80% and 100% of the company's monthly AI limit (company admins, automatically; BL-AI-COST part 3) | `lib/ai-usage-alerts.ts` `alertIfNearAiLimit`, called by the AI gateway | `ai_usage_alert`, `notification` (kind `ai_usage_threshold`) | Resend email, at most four a company a month | `ai_engine.usage_alert.sent` (system) |
 | Choose a model class per AI feature; set a lower AI budget; switch prepare-ahead; set web research (company admin) | `/settings/ai-engine` · `app/settings/ai-engine/actions.ts` · `lib/ai-engine-control.ts` | `tenant_subscription.custom_overrides` | none | `ai_engine.routing.update`, `.budget.update`, `.prepare_ahead.update`, `.research.update` |
 | Save, test or remove the company's own SAM.gov key (company admin) | `/settings/integrations` · `samgov-key-actions.ts` · `lib/samgov-key.ts` | `organization_samgov_key` (encrypted; remove is a hard delete) | none | `settings.samgov_key.set`, `.test_failed`, `.remove`; the system writes `.accepted`, `.rejected` |
 | Create the company's bid-alert email address (company admin) | `inbound-actions.ts` · `lib/inbound-email.ts` | `inbound_address` | none | `inbound_address.create` |
@@ -1783,6 +1784,7 @@ and `organization` itself).
 |---|---|---|
 | `audit_log` | yes | Who did what to which record, when, from where. Kept for the company's retention period, then deleted nightly |
 | `ai_call_log` | yes | Every AI call: feature, model, prompt version, tokens, time taken, result, and since BL-AI-COST the person who asked (none for scheduled work). Kept 90 days by default, then deleted nightly |
+| `ai_usage_alert` | yes | The 80% and 100% warnings sent to a company's admins about its monthly AI limit: one row per month, measure (tokens or requests) and threshold, with the use, the cap and how many admins (BL-AI-COST part 3, migration 0188) |
 | `ai_batch` | yes | AI work sent as an overnight batch |
 | `background_job` | yes | The work queue (section 4.2) |
 | `file_upload` | yes | Every upload (1.6) |
@@ -1977,6 +1979,12 @@ without a key.
 7. For structured answers, check the shape and repair small faults.
 8. Record the call in `ai_call_log`.
 9. Add the tokens used to the company's monthly meter.
+10. Warn the company's admins at 80% and 100% of a monthly limit
+    (`alertIfNearAiLimit` in `src/lib/ai-usage-alerts.ts`; BL-AI-COST
+    part 3): an inbox notice `ai_usage_threshold` and an email to each
+    active company admin, once a month per measure and threshold
+    (`ai_usage_alert`). Also run at a refusal at the company token cap
+    and after a batch result. It never fails the call.
 
 What the doorway does **not** do: it does not check who is signed in
 (the caller has already), it does not count the AI *request* (the

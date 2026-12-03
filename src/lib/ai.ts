@@ -1310,6 +1310,9 @@ export async function refuseIfOverCap(
     if (used >= tier.effectiveQuotas.aiTokensPerMonth) {
       // Refusals are demand we could not serve — worth counting.
       await refuse(`aiTokensPerMonth cap ${tier.effectiveQuotas.aiTokensPerMonth} reached (${used} used)`);
+      // BL-AI-COST part 3 — the admins hear of it if they have not yet this month.
+      const { alertIfNearAiLimit } = await import("@/lib/ai-usage-alerts");
+      await alertIfNearAiLimit(organizationId, tier);
       throw new QuotaExceededError(
         "aiTokensPerMonth",
         tier.effectiveQuotas.aiTokensPerMonth,
@@ -1522,6 +1525,11 @@ async function runTenantCompletion<T>(
       });
     }
   }
+
+  // BL-AI-COST part 3 — warn the company's admins at 80% and 100% of a
+  // monthly limit, once a month each. Never throws.
+  const { alertIfNearAiLimit } = await import("@/lib/ai-usage-alerts");
+  await alertIfNearAiLimit(organizationId, tier);
 
   return { result, validation };
 }
