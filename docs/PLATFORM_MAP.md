@@ -660,11 +660,11 @@ the colour-team reviews (pink, red, green, gold, white gloves).
 |---|---|---|---|---|
 | Create the draft from the opportunity, in one click | `/opportunities/[id]/develop` · `createDraftAction` | `proposal`, `proposal_section`, `compliance_item` | as the next row | `opportunity.develop.draft_create`, `proposal.create` |
 | Create a proposal from an opportunity and a template | `/proposals/new` · `app/proposals/actions.ts` `createProposalAction` | the same. Counts against the plan's proposals-a-month limit | optional: `proposal_bootstrap` **charged**; background `compliance_automap` **charged** | `proposal.create` |
-| Build or rebuild the outline from Section L | Overview · `bootstrapProposalAction` → `lib/proposal-bootstrap.ts` | `proposal_section` (adds, updates, and **deletes empty sections the outline no longer asks for**) | `proposal_bootstrap` **charged** | `proposal.bootstrap` |
+| Build or rebuild the outline from Section L | Overview · `startProposalOutlineAction`, a background job (BL-STAB-15 part 3a, `handleProposalOutline` in `lib/ai-jobs-develop.ts`) → `lib/proposal-bootstrap.ts` | `proposal_section` (adds, updates, and **deletes empty sections the outline no longer asks for**) | `proposal_bootstrap` **charged** | `proposal.bootstrap` |
 | Edit the overview and the win themes | `updateProposalAction`, `updateWinThemesAction` | `proposal` | none | `proposal.update`, `proposal.win_themes.update` |
 | Move the proposal's stage | `advanceProposalStageAction` | `proposal.stage` | none | `proposal.advance_stage` |
 | Delete a proposal | `deleteProposalAction` | deletes the proposal and its sections | none | `proposal.delete` |
-| File the proposal into the knowledge base | Overview · `harvestProposalToCorpusAction` | `knowledge_artifact` and candidates (part 3) | `knowledge_extract`, `embedding` **not charged** | `proposal.harvest` |
+| File the proposal into the knowledge base | Overview · `startProposalMineAction`, a background job (BL-STAB-15 part 3a, `handleProposalMine`) → `lib/proposal-harvest.ts` | `knowledge_artifact` and candidates (part 3) | `knowledge_extract`, `embedding` **not charged** | `proposal.harvest` |
 | Manage export templates. Admin | `/settings/templates` · `app/settings/templates/actions.ts` | `proposal_template` (archived, not deleted) | none | `template.create`, `.update`, `.set_default`, `.archive`, `.unarchive`, `.set_kind`, `.upload_docx`, `.clear_docx` |
 
 **Sections and the editor**
@@ -693,7 +693,7 @@ the colour-team reviews (pink, red, green, gold, white gloves).
 | Team notes in the thread; clear the thread | `app/proposals/[id]/sections/ai/chat-actions.ts` | `section_chat_message`, `section_chat_read` (clearing deletes the messages and the attachments) | none | `section_chat.note`, `.notes_to_model`, `.clear` |
 | Attach a file to the chat; save it to Knowledge | same file (5 files a section) | `section_chat_attachment`, `knowledge_artifact` | text extraction; an embedding on save | `section_chat.attach`, `.detach`, `.attachment.save_to_knowledge` |
 | Dictate | the browser's own speech recognition; else `POST /api/ai/transcribe` | nothing (the clip is not kept) | on the server: **charged**; 60 clips an hour | none |
-| Health scan of the whole proposal | `runProposalScanAction` (10 an hour); also automatic after saves and by schedule 5 | `proposal_scan_result` | `proposal_scan` / `proposal_scan_background` **charged** | none seen |
+| Health scan of the whole proposal | `startProposalScanAction`, a background job (BL-STAB-15 part 3a, `handleProposalScan`); the scan is `runProposalScan` in `lib/proposal-scan-run.ts` (10 an hour); also automatic after saves and by schedule 5 | `proposal_scan_result` | `proposal_scan` / `proposal_scan_background` **charged** | none seen |
 | Tone check | in the browser · `lib/tone-check.ts` | nothing | none | none |
 | Suggest graphics | `POST /api/sections/[id]/assist` tool `graphics` (part 2c) → `suggestSectionGraphicsAction` | nothing | `graphics_suggest` **charged** | `section.graphics.suggest` |
 | Insert a ready-made block | `app/proposals/[id]/sections/block-actions.ts` | `knowledge_entry` (use count) | none | `knowledge_entry.reuse` |
@@ -711,7 +711,7 @@ the colour-team reviews (pink, red, green, gold, white gloves).
 | Tick the checklist | `proposal_review_checklist_item` | none | `proposal.review.checklist.set` |
 | Comment, mention a colleague, resolve, delete | `proposal_review_comment` | none | `proposal.review.comment`, `.comment.delete` |
 | Submit my verdict (pass, conditional, fail) | `proposal_review_assignment` | none | `proposal.review.verdict_submit` |
-| AI summary of the round | `proposal_review` | `review_summary` **charged** | `proposal.review.summarize` |
+| AI summary of the round (`startReviewSummaryAction`, a background job, BL-STAB-15 part 3a, `handleReviewSummary`) | `proposal_review` | `review_summary` **charged** | `proposal.review.summarize` |
 | Set the review meeting; send calendar invites | `proposal_review`; an email to each reviewer | none | `proposal.review.meeting_invites` |
 | Set how often reviewers are reminded | `proposal_review` | none | `proposal.review.reminder_cadence` |
 | Close the round with an overall verdict; cancel it | `proposal_review` | none | `proposal.review.close`, `.cancel` |
@@ -1888,9 +1888,12 @@ writing each row under its own company.
 - **AI work a person starts (BL-STAB-15, `src/lib/ai-jobs.ts`,
   `src/lib/ai-jobs-policy.ts`).** Analyze, the capability matrix
   Build and Suggest answers, the pursuit brief, the document review and
-  its questionnaire, the charter draft and the pipeline brief are jobs
+  its questionnaire, the charter draft, the pipeline brief, a proposal's
+  outline, health scan and Brain mining, and a review round's debrief are jobs
   (part 2a added four, migration 0190; part 2b two, migration 0191, the
-  pipeline brief keyed by the organization's own id; a list screen reads each row's newest job with
+  pipeline brief keyed by the organization's own id; part 3a four,
+  migration 0192, handlers in `src/lib/ai-jobs-develop.ts`, the debrief
+  keyed by the review with its proposal's id kept on the payload for the link; a list screen reads each row's newest job with
   `loadResourceJobs`, one query): the click checks access and the AI limits, queues the
   row (the person in `requested_by_user_id`) and returns. Two runs at
   most (a failed first run is run again at once); presumed dead after

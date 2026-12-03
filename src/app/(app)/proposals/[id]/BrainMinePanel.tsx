@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import { useAiJob } from "@/components/ai-jobs/useAiJob";
 import { Panel } from "@/components/ui/Panel";
-import { harvestProposalToCorpusAction } from "./harvest-actions";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
+import { startProposalMineAction } from "./harvest-actions";
 import type { BrainMineStatus } from "./brain-actions";
 import { THEME, withAlpha } from "@/lib/theme-colors";
 
@@ -47,37 +48,20 @@ const OUTCOME_TONE: Record<
 export function BrainMinePanel({
   proposalId,
   initial,
+  initialJob = null,
 }: {
   proposalId: string;
   initial: BrainMineStatus;
+  initialJob?: AiJobView | null;
 }) {
-  const router = useRouter();
-  const [status, setStatus] = useState<BrainMineStatus>(initial);
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // BL-STAB-15 part 3a — the mining runs in the background; the page
+  // refreshes when it is done and brings the new status.
+  const status = initial;
+  const job = useAiJob({ kind: "proposal_mine", resourceId: proposalId, initial: initialJob });
+  const busy = job.starting || job.open;
 
   function mineNow() {
-    setError(null);
-    setNotice(null);
-    startTransition(async () => {
-      const res = await harvestProposalToCorpusAction(proposalId);
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      setNotice(
-        `${res.reused ? "Re-harvested" : "Harvested"} into the Brain — ${res.candidateCount} candidate entr${res.candidateCount === 1 ? "y" : "ies"} ready for review, ${res.embeddedChunks} chunks embedded.`,
-      );
-      setStatus((prev) => ({
-        ...prev,
-        mined: true,
-        artifactId: res.artifactId,
-        candidateCount: res.candidateCount,
-        harvestedAt: new Date().toISOString(),
-      }));
-      router.refresh();
-    });
+    void job.start(() => startProposalMineAction(proposalId));
   }
 
   const outcomeIsWin = status.outcomeType === "won";
@@ -98,7 +82,7 @@ export function BrainMinePanel({
         <button
           type="button"
           onClick={mineNow}
-          disabled={pending}
+          disabled={busy}
           className="aur-btn aur-btn-primary disabled:opacity-60"
           title={
             status.mined
@@ -106,7 +90,9 @@ export function BrainMinePanel({
               : "Index this proposal's content into the Brain so future drafts can retrieve from it."
           }
         >
-          {pending
+          {job.starting
+            ? "Starting…"
+            : job.open
             ? "Mining…"
             : status.mined
               ? "Re-mine"
@@ -122,16 +108,9 @@ export function BrainMinePanel({
         lost) further steers drafts toward proven-winning patterns.
       </p>
 
-      {error ? (
-        <div className="mt-3 rounded-md border border-rose/40 bg-rose/10 px-3 py-2 font-mono text-[11px] text-rose">
-          {error}
-        </div>
-      ) : null}
-      {notice ? (
-        <div className="mt-3 rounded-md border border-emerald-400/40 bg-emerald-400/10 px-3 py-2 font-mono text-[11px] text-emerald">
-          {notice}
-        </div>
-      ) : null}
+      <div className="mt-3">
+        <AiJobStatus job={job.job} error={job.error} align="left" />
+      </div>
 
       <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat label="Mined" value={status.mined ? "Yes" : "No"} />

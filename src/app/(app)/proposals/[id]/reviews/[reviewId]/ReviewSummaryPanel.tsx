@@ -1,35 +1,31 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import { useAiJob } from "@/components/ai-jobs/useAiJob";
 import { Panel } from "@/components/ui/Panel";
-import { StubModeBanner } from "@/components/ui/StubModeBanner";
 import type { ReviewAiSummary } from "@/db/schema";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
 import { summaryMarkdown } from "@/lib/review-workflow-logic";
-import { summarizeReviewAction } from "../actions";
+import { startReviewSummaryAction } from "../actions";
 
 /**
  * BL-FB-X-COLOR-TEAM Slice 2 — the debrief of the round: themes across
  * reviewers, what must be fixed, what to keep, what the lead does next.
  * Generated on demand, stored on the round, copied as Markdown.
+ * BL-STAB-15 part 3a — written in the background; the page refreshes
+ * with it when done, and the job's line says how it went (stub mode, a
+ * monthly limit, or read from the comments themselves).
  */
-export function ReviewSummaryPanel({ reviewId, summary, summaryAt }: { reviewId: string; summary: ReviewAiSummary | null; summaryAt: string | null }) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
+export function ReviewSummaryPanel({ reviewId, summary, summaryAt, initialJob = null }: { reviewId: string; summary: ReviewAiSummary | null; summaryAt: string | null; initialJob?: AiJobView | null }) {
   const [error, setError] = useState<string | null>(null);
-  const [stubbed, setStubbed] = useState(false);
-  const [limit, setLimit] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const job = useAiJob({ kind: "review_summary", resourceId: reviewId, initial: initialJob });
+  const busy = job.starting || job.open;
 
   function run() {
     setError(null);
-    startTransition(async () => {
-      const res = await summarizeReviewAction({ reviewId });
-      if (!res.ok) return setError(res.error);
-      setStubbed(res.stubbed);
-      setLimit(res.limit ?? null);
-      router.refresh();
-    });
+    void job.start(() => startReviewSummaryAction({ reviewId }));
   }
 
   async function copy() {
@@ -70,17 +66,16 @@ export function ReviewSummaryPanel({ reviewId, summary, summaryAt }: { reviewId:
               {copied ? "Copied" : "Copy"}
             </button>
           ) : null}
-          <button type="button" onClick={run} disabled={pending} className="aur-btn aur-btn-primary disabled:opacity-50">
-            {pending ? "Reading…" : summary ? "Summarise again" : "Summarise this round"}
+          <button type="button" onClick={run} disabled={busy} className="aur-btn aur-btn-primary disabled:opacity-50">
+            {job.starting ? "Starting…" : job.open ? "Reading…" : summary ? "Summarise again" : "Summarise this round"}
           </button>
         </div>
       }
     >
       {error ? <div className="mb-2 rounded-md border border-rose/40 bg-rose/10 px-3 py-2 font-mono text-[11px] text-rose">{error}</div> : null}
-      {stubbed ? <StubModeBanner variant="inline" /> : null}
-      {limit ? (
-        <p className="mb-2 font-body text-[11px] text-brass">{limit} This summary is read from the comments themselves.</p>
-      ) : null}
+      <div className="mb-2">
+        <AiJobStatus job={job.job} error={job.error} align="left" />
+      </div>
       {!summary ? (
         <p className="font-body text-[12px] text-muted">
           One click reads every reviewer's comments, the verdicts and the checklist, and writes the debrief: themes, must-fix items, strengths to keep, next steps. Counts one AI request.

@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-03, `main` at `d342b67`, through PR #563 (BL-STAB-15 part 2b). BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests (PR #564).** Checked
+**As of 2026-12-03, `main` at `c5bd95e`, through PR #564 (BL-STAB-15 part 2c). BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests, shipped (PR #564); part 3a, a proposal's Build outline, Scan now and Mine into Brain and a round's debrief in the background (PR for `claude/background-ai-part3a`).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -71,7 +71,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | BL-EVAL-EXPIRED | An **Expired** section (owner, 2026-12-02; recorded under BL-EVAL-ORDER). Built for Identified and Evaluated (PR #553): an Expired tile on the Command Center and the Opportunities list, an Expired panel on Pipeline → Evaluate and Decide, one shared rule. Nothing deleted by it. Left: the later stages before Submitted | Open owner decision 27: every stage before Submitted, or only these two |
 | BL-EVAL-AUTO | The qualification scorecard filled from the capability matrix's answers, still editable, a manual change asking why (owner, 2026-12-02). Not started | The owner's answer on how answers map to the five scores (Open owner decisions, 21) |
 | BL-STAB-17 | The Partners tab, "buttons don't work" (owner, 2026-12-02): the circled items are panel headings. Nothing changed | The owner's answer: restyle the headings or leave them |
-| BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | Design written (`docs/design/BL-STAB-15_BACKGROUND_AI.md`, PR #560); design approved by the owner 2026-12-03 with decisions A to D (PR #560); part 1, Analyze and the capability matrix Build in the background with the ribbon, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, partner search and rating, the palette, A/B Compare, Suggest graphics, Brain Suggest, loss patterns and the auto-draft poll as plain requests (PR #564); parts 3 to 6 next |
+| BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | Design written (`docs/design/BL-STAB-15_BACKGROUND_AI.md`, PR #560); design approved by the owner 2026-12-03 with decisions A to D (PR #560); part 1, Analyze and the capability matrix Build in the background with the ribbon, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, partner search and rating, the palette, A/B Compare, Suggest graphics, Brain Suggest, loss patterns and the auto-draft poll as plain requests, shipped (PR #564, merged 2026-12-03); part 3a, Build outline, Scan now, Mine into Brain and the round debrief in the background (PR for `claude/background-ai-part3a`); parts 3b, 3c and 4 to 6 next |
 | BL-STAB-14 | A sweep for older functionality that conflicts with the new (owner, 2026-12-01): the inventory first, for the owner to mark keep, merge or remove | The inventory, then the owner's marks |
 | BL-SCOUT-SOURCES | ForgeAXI reads state, local, education and commercial procurement sites itself, with no aggregator in between (owner, 2026-12-01). Planned (PR #527): research R1 to R6, a design S1 to S10, then one PR per piece. Nothing built | The research (the owner runs it in Claude Chat from `docs/design/SCOUT_SOURCES_RESEARCH_PROMPT.md`), then the owner's approval of the design; four open questions in the entry |
 | BL-STAB-12 | "Sync from SAM.gov" leaves fields empty (owner, 2026-11-30). 12a, a sync never erases what the company has and says what SAM.gov did not send, shipped (PR #523). 12b: read NAICS codes, designations and contacts from where SAM.gov really puts them | SAM.gov's documentation or one real answer for a UEI (the session's network blocks both) |
@@ -2667,7 +2667,7 @@ mind. Bandage will come off but a true fix will stay."
     2026-12-03, multiple choice, asked again by session FORGE AXI 42):**
     "Free the page (Recommended)". Both buttons are built in part 2c
     (PR #564) as plain requests; their results stay unkept.
-  - **Part 2c (PR #564):** design §5's
+  - **Part 2c — shipped (PR #564, merged 2026-12-03):** design §5's
     group 2 on the partner, palette and Develop-panel buttons: the
     answer is shown in place and not stored, so no job and no ribbon;
     each button asks with a plain request (a route handler) instead of
@@ -2701,6 +2701,51 @@ mind. Bandage will come off but a true fix will stay."
     tested in a browser* (stub mode locally); tests:
     `tests/isolation/plain-answers.test.ts`. Group 2's import,
     extraction and search buttons follow in parts 4 and 5.
+  - **Part 3, split (session FORGE AXI 43, 2026-12-03).** Design §6's
+    part 3 (Develop, Compliance and Measure, group 1) is cut in three to
+    stay under 1,500 lines: **3a** a proposal's Build outline, Scan now
+    and Mine into Brain, and a review's Summarise this round; **3b**
+    Create a Draft / Create proposal (the Section L outline at creation)
+    and the PDF, Word and crosswalk exports; **3c** Run pre-flight, the
+    protest check, the competitor analysis, Draft lessons and the
+    lessons drafted quietly when an outcome or debrief is saved.
+    **Reclassified:** compliance "Auto-map N unmapped" keeps nothing
+    until the person picks rows and applies them (the suggestions are
+    shown in place and gone on reload), so by the design's own rule it
+    is group 2, a plain request with no job and no ribbon; it is built
+    that way in 3c. Every other part-3 button stores its result.
+  - **Part 3a (PR for `claude/background-ai-part3a`):** a proposal's
+    **Build outline** / **Rebuild outline**, the AI Health Check's
+    **Scan now** / **Re-scan**, **Mine into Brain** / **Re-mine**, and a
+    review round's **Summarise this round** / **Summarise again** run as
+    background jobs with the ribbon. *Screens:* the proposal Overview
+    (the Outline from Section L, AI Health Check and Brain mining
+    panels: the button reads "Reading Section L…", "Scanning…" or
+    "Mining…" with who started it underneath, and the panel shows the
+    result when the page refreshes) and a review round's Round debrief
+    panel. *Data:* migration 0192: `background_job_kind` gains
+    `proposal_outline`, `proposal_scan`, `proposal_mine` and
+    `review_summary`; jobs on a proposal are keyed by the proposal's id
+    (resource type `proposal`), the debrief by the review's id
+    (resource type `proposal_review`, its organization checked through
+    its proposal, the proposal's id kept on the job's payload for the
+    link). *Outside services and cost:* none new; the same AI calls,
+    metered as before (Mine into Brain still takes no AI request and is
+    not checked against the plan at the click), plus at most one more
+    request when a run fails; the proposal Overview's and a review
+    round's time limits rise to 5 minutes. *Replaced:*
+    `bootstrapProposalAction`, `runProposalScanAction`,
+    `harvestProposalToCorpusAction` and `summarizeReviewAction` by
+    `startProposalOutlineAction`, `startProposalScanAction`,
+    `startProposalMineAction` and `startReviewSummaryAction`; the scan's
+    work moved from the page's server actions into
+    `src/lib/proposal-scan-run.ts` (`runProposalScan`,
+    `getStoredProposalScan`, `triggerProposalScanIfStale`), with the
+    gated entries in `proposals/[id]/proposal-scan-actions.ts`. The round
+    debrief's stub-mode and monthly-limit notes now show on the job's
+    line under the panel instead of a banner. *Not tested in a browser*
+    (stub mode locally); tests:
+    `tests/isolation/ai-background-jobs-part3.test.ts`.
   - **Found (owner, 2026-12-01):** "when I am on the capability page or
     any other page running any of those analysis or questionnaire
     tools, I cannot navigate off the page. I can click on any other

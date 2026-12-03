@@ -17,6 +17,11 @@ export const AI_JOB_KINDS = [
   // BL-STAB-15 part 2b (drizzle/0191).
   "charter_draft",
   "pipeline_brief",
+  // BL-STAB-15 part 3a (drizzle/0192).
+  "proposal_outline",
+  "proposal_scan",
+  "proposal_mine",
+  "review_summary",
 ] as const;
 export type AiJobKind = (typeof AI_JOB_KINDS)[number];
 
@@ -72,11 +77,17 @@ const WHAT: Record<AiJobKind, string> = {
   solicitation_questions: "The questionnaire",
   charter_draft: "The charter draft",
   pipeline_brief: "The pipeline brief",
+  proposal_outline: "The outline from Section L",
+  proposal_scan: "The health check",
+  proposal_mine: "The Brain mining",
+  review_summary: "The round debrief",
 };
 
 /** The record a kind's job acts on: its `resourceId` is that record's id. */
-export function aiJobResource(kind: AiJobKind): "opportunity" | "solicitation" | "organization" {
+export function aiJobResource(kind: AiJobKind): "opportunity" | "solicitation" | "organization" | "proposal" | "proposal_review" {
   if (kind === "pipeline_brief") return "organization";
+  if (kind === "proposal_outline" || kind === "proposal_scan" || kind === "proposal_mine") return "proposal";
+  if (kind === "review_summary") return "proposal_review";
   return kind === "solicitation_review" || kind === "solicitation_questions" ? "solicitation" : "opportunity";
 }
 
@@ -84,8 +95,18 @@ export function aiJobWhat(kind: AiJobKind): string {
   return WHAT[kind];
 }
 
-export function aiJobHref(kind: AiJobKind, resourceId: string): string {
+/**
+ * Where a kind's result is shown. A review's page sits under its
+ * proposal: `parentId` is that proposal's id (kept on the job's payload).
+ */
+export function aiJobHref(kind: AiJobKind, resourceId: string, parentId?: string): string {
   switch (kind) {
+    case "proposal_outline":
+    case "proposal_scan":
+    case "proposal_mine":
+      return `/proposals/${resourceId}`;
+    case "review_summary":
+      return parentId ? `/proposals/${parentId}/reviews/${resourceId}` : "/proposals";
     case "opportunity_analysis":
       return `/opportunities/${resourceId}/analysis`;
     case "opportunity_brief":

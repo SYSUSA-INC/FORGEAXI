@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
 import { proposalSections, proposals } from "@/db/schema";
+import { loadResourceJob } from "@/lib/ai-jobs";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { Panel } from "@/components/ui/Panel";
 import { opportunityHasSectionL } from "@/lib/proposal-bootstrap";
@@ -17,7 +18,7 @@ import { ProposalScanPanel } from "./ProposalScanPanel";
 import {
   getStoredProposalScanAction,
   triggerProposalScanIfStaleAction,
-} from "./scan-actions";
+} from "./proposal-scan-actions";
 import { StageAdvancePanel } from "./StageAdvancePanel";
 import { WinThemesPanel } from "./WinThemesPanel";
 import { ExportPanel } from "./pdf/ExportPanel";
@@ -32,13 +33,16 @@ import { listProposalTeamCandidates } from "../actions";
 import { withAlpha } from "@/lib/theme-colors";
 
 export const dynamic = "force-dynamic";
+// BL-STAB-15 part 3a — Build outline, Scan now and Mine into Brain run in
+// the background after the click returns, and a failed run once more.
+export const maxDuration = 300;
 
 export default async function ProposalOverviewPage({
   params,
 }: {
   params: { id: string };
 }) {
-  await requireAuth();
+  const user = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
 
   const [p] = await db
@@ -68,6 +72,9 @@ export default async function ProposalOverviewPage({
   const totalWords = sections.reduce((a, s) => a + s.wordCount, 0);
   const approved = sections.filter((s) => s.status === "approved").length;
 
+  const jobOf = (kind: "proposal_outline" | "proposal_scan" | "proposal_mine") =>
+    safeQuery(() => loadResourceJob({ organizationId, userId: user.id, kind, resourceId: p.id }), null, { tag: `proposal.${kind}Job` });
+
   const [
     recentRenders,
     providerStatus,
@@ -78,6 +85,9 @@ export default async function ProposalOverviewPage({
     storedScan,
     scanTrigger,
     hasSectionL,
+    outlineJob,
+    scanJob,
+    mineJob,
   ] = await Promise.all([
     listRecentRendersAction(params.id, 5),
     getProviderStatusAction(),
@@ -97,6 +107,10 @@ export default async function ProposalOverviewPage({
       false,
       { tag: "proposal.hasSectionL" },
     ),
+    // BL-STAB-15 part 3a — each button's job, running or just settled.
+    jobOf("proposal_outline"),
+    jobOf("proposal_scan"),
+    jobOf("proposal_mine"),
   ]);
 
   return (
@@ -115,12 +129,12 @@ export default async function ProposalOverviewPage({
             team={team}
           />
         </Panel>
-        <BootstrapPanel proposalId={p.id} record={p.bootstrap ?? null} hasSectionL={hasSectionL} />
+        <BootstrapPanel proposalId={p.id} record={p.bootstrap ?? null} hasSectionL={hasSectionL} initialJob={outlineJob} />
         <WinThemesPanel
           proposalId={p.id}
           initial={(p.winThemes ?? []) as { title: string; statement: string }[]}
         />
-        <BrainMinePanel proposalId={p.id} initial={brainMineStatus} />
+        <BrainMinePanel proposalId={p.id} initial={brainMineStatus} initialJob={mineJob} />
         <DraftInsightsPanel proposalId={p.id} />
       </div>
 
@@ -143,6 +157,7 @@ export default async function ProposalOverviewPage({
           proposalId={p.id}
           initial={storedScan}
           backgroundScanRunning={scanTrigger.triggered}
+          initialJob={scanJob}
         />
 
         <Panel title="Sections" eyebrow={`${approved}/${sections.length} approved · ${totalWords} words`}>

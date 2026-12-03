@@ -19,7 +19,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { and, desc, eq, gte, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
-import { backgroundJobs, notifications, opportunities, organizations, solicitationReviews, solicitations, users, type BackgroundJob } from "@/db/schema";
+import { backgroundJobs, notifications, opportunities, organizations, proposalReviews, proposals, solicitationReviews, solicitations, users, type BackgroundJob } from "@/db/schema";
 import { getAIProviderStatus, refuseIfOverCap, runAsAiUser } from "@/lib/ai";
 import type { AiFeature } from "@/lib/ai-features";
 import {
@@ -56,7 +56,8 @@ import {
   QuotaExceededError,
 } from "@/lib/subscription-gates";
 
-const FEATURE: Record<AiJobKind, AiFeature> = {
+/** The AI feature a click is checked against; null where the button never checked the plan (Brain mining). */
+const FEATURE: Record<AiJobKind, AiFeature | null> = {
   opportunity_analysis: "analysis_report",
   capability_matrix_build: "capability_questions",
   opportunity_brief: "opportunity_brief",
@@ -65,10 +66,36 @@ const FEATURE: Record<AiJobKind, AiFeature> = {
   solicitation_questions: "question_generator",
   charter_draft: "plan_charter_draft",
   pipeline_brief: "pipeline_brief",
+  proposal_outline: "proposal_bootstrap",
+  proposal_scan: "proposal_scan",
+  proposal_mine: null,
+  review_summary: "review_summary",
 };
 
 /** The record the job acts on, in this organization: its title, or why it cannot start. */
-async function loadSubject(organizationId: string, kind: AiJobKind, resourceId: string): Promise<{ id: string; title: string } | { error: string }> {
+async function loadSubject(
+  organizationId: string,
+  kind: AiJobKind,
+  resourceId: string,
+): Promise<{ id: string; title: string; parentId?: string } | { error: string }> {
+  if (aiJobResource(kind) === "proposal") {
+    const [p] = await db
+      .select({ id: proposals.id, title: proposals.title })
+      .from(proposals)
+      .where(and(eq(proposals.id, resourceId), eq(proposals.organizationId, organizationId)))
+      .limit(1);
+    return p ?? { error: "Proposal not found." };
+  }
+  if (aiJobResource(kind) === "proposal_review") {
+    // A review belongs to the organization through its proposal.
+    const [r] = await db
+      .select({ id: proposalReviews.id, proposalId: proposals.id, title: proposals.title })
+      .from(proposalReviews)
+      .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
+      .where(and(eq(proposalReviews.id, resourceId), eq(proposals.organizationId, organizationId)))
+      .limit(1);
+    return r ? { id: r.id, title: r.title, parentId: r.proposalId } : { error: "Review not found." };
+  }
   if (aiJobResource(kind) === "organization") {
     // The organization's own work (the pipeline brief): only its own id.
     if (resourceId !== organizationId) return { error: "Not found." };
@@ -152,14 +179,15 @@ export async function startAiJob(input: {
   const open = await loadResourceJob({ organizationId, userId: actor.userId, kind, resourceId: opp.id });
   if (open?.open) return { ok: true, job: open, reused: true };
 
-  const refused = await aiPrecheck({ organizationId, userId: actor.userId, feature: FEATURE[kind] });
+  const feature = FEATURE[kind];
+  const refused = feature ? await aiPrecheck({ organizationId, userId: actor.userId, feature }) : null;
   if (refused) return { ok: false, error: refused };
 
   const { job, reused } = await enqueueJob({
     organizationId,
     kind,
     resourceId: opp.id,
-    payload: { ...input.options, subject: opp.title },
+    payload: { ...input.options, subject: opp.title, ...(opp.parentId ? { parentId: opp.parentId } : {}) },
     requestedByUserId: actor.userId,
     maxAttempts: AI_JOB_MAX_ATTEMPTS,
   });
@@ -188,7 +216,7 @@ export async function runAiJobNow(jobId: string, organizationId: string): Promis
 
 // ── handlers ──────────────────────────────────────────────────────────
 
-async function jobActor(job: BackgroundJob): Promise<{ userId: string; email: string | null }> {
+export async function jobActor(job: BackgroundJob): Promise<{ userId: string; email: string | null }> {
   if (!job.requestedByUserId) throw new JobPermanentError("The person who started this is no longer a user.");
   const [u] = await db.select({ email: users.email }).from(users).where(eq(users.id, job.requestedByUserId)).limit(1);
   if (!u) throw new JobPermanentError("The person who started this is no longer a user.");
@@ -196,7 +224,7 @@ async function jobActor(job: BackgroundJob): Promise<{ userId: string; email: st
 }
 
 /** Pages are rendered per request; this only drops any cached copy. Outside a request it is a no-op. */
-function revalidate(paths: string[]): void {
+export function revalidate(paths: string[]): void {
   for (const p of paths) {
     try {
       revalidatePath(p);
@@ -207,7 +235,7 @@ function revalidate(paths: string[]): void {
 }
 
 /** A refusal is final; anything thrown is retried once. */
-function asJobError(err: unknown): never {
+export function asJobError(err: unknown): never {
   if (err instanceof QuotaExceededError || err instanceof FeatureGateError) throw new JobPermanentError(err.message);
   throw err;
 }
@@ -324,6 +352,12 @@ const JOB_COLUMNS = {
   starterEmail: users.email,
 };
 
+/** The job's link: the one its run stored, else the kind's page (a review's under its proposal). */
+function rowHref(row: Pick<JobRow, "kind" | "resourceId" | "payload" | "result">): string {
+  const parentId = typeof row.payload?.parentId === "string" ? row.payload.parentId : undefined;
+  return row.result?.href || aiJobHref(row.kind as AiJobKind, row.resourceId, parentId);
+}
+
 function toView(row: JobRow & { starterName: string | null; starterEmail: string | null }, userId: string): AiJobView {
   const kind = row.kind as AiJobKind;
   const subject = typeof row.payload?.subject === "string" ? row.payload.subject : "";
@@ -340,7 +374,7 @@ function toView(row: JobRow & { starterName: string | null; starterEmail: string
     createdAt: row.createdAt.toISOString(),
     finishedAt: row.finishedAt ? row.finishedAt.toISOString() : null,
     message: text ? (row.status === "done" ? (row.result?.message ? `${text.subject} — ${row.result.message}` : `${text.subject}.`) : `${text.subject}: ${aiJobFailureReason(row.error)}`) : "",
-    href: row.result?.href || aiJobHref(kind, row.resourceId),
+    href: rowHref(row),
     seen: !!row.seenAt,
   };
 }
@@ -439,7 +473,7 @@ export async function notifyAiJobSettled(jobId: string, organizationId: string):
     kind: "ai_job_finished",
     subject: text.subject.slice(0, 200),
     body: text.body.slice(0, 2000),
-    linkPath: row.result?.href || aiJobHref(kind, row.resourceId),
+    linkPath: rowHref(row),
   });
   log.info("[ai-jobs]", "settled", { jobId, organizationId, kind, status: row.status });
 }

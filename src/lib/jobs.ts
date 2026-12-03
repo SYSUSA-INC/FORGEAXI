@@ -478,6 +478,10 @@ const HANDLERS: Record<BackgroundJobKind, Handler> = {
   solicitation_questions: async (job) => (await import("@/lib/ai-jobs")).handleSolicitationQuestions(job),
   charter_draft: async (job) => (await import("@/lib/ai-jobs")).handleCharterDraft(job),
   pipeline_brief: async (job) => (await import("@/lib/ai-jobs")).handlePipelineBrief(job),
+  proposal_outline: async (job) => (await import("@/lib/ai-jobs-develop")).handleProposalOutline(job),
+  proposal_scan: async (job) => (await import("@/lib/ai-jobs-develop")).handleProposalScan(job),
+  proposal_mine: async (job) => (await import("@/lib/ai-jobs-develop")).handleProposalMine(job),
+  review_summary: async (job) => (await import("@/lib/ai-jobs-develop")).handleReviewSummary(job),
 };
 
 /**
