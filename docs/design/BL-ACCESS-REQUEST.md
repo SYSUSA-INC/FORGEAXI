@@ -1,7 +1,10 @@
 # BL-ACCESS-REQUEST — asking for access, routed to the right admin
 
-**Status:** design written (PR #570, session FORGE AXI 45, 2026-12-03), for the
-owner's approval. Nothing is built. Decisions 1 to 4 were answered by the
+**Status:** design written (PR #570, session FORGE AXI 45, 2026-12-03);
+**approved by the owner on 2026-12-03 with two changes** (session FORGE AXI
+46, §11 decisions 9 and 10): switching environments asks for the password
+and the second step again, and a rejected person is always told the
+reason. Nothing is built yet; phase 1 is next after BL-STAB-15 part 4a. Decisions 1 to 4 were answered by the
 owner on 2026-12-03 (session 44) and decisions 5 to 8 on 2026-12-03
 (session 45); every one is in §11. Nothing in this design deletes data.
 
@@ -135,7 +138,7 @@ only the owner of the address can read it:
 
 | Case | Email after confirming |
 |---|---|
-| Routed to an environment | Nothing more until the decision; then "approved" (with the sign-in link) or "not approved" (with the admin's reason if the admin chose to share it) |
+| Routed to an environment | Nothing more until the decision; then "approved" (with the sign-in link) or "not approved" (with the admin's reason, always: decision 10) |
 | Already a member there | "You already have access. Sign in here." No request is created |
 | Public mailbox (gmail.com and the like), or no environment owns the domain | "We could not match your address to a company on ForgeAXI. Ask your company's ForgeAXI admin to invite you." The row is closed as `unrouted` |
 | Two environments claim the domain | Held for a platform admin (§4.3); the person hears nothing until it is decided |
@@ -212,10 +215,10 @@ still invite them.
   - otherwise an invitation (`allowlist` row) is created and the normal
     invitation email is sent, so they set a password and the second
     step exactly as an invited person does today.
-- **Reject** asks for a **reason** (required, up to 500 characters) and
-  a tick box "Tell the person why" (off by default). The person is
-  emailed "Your request was not approved", with the reason only if the
-  box is ticked.
+- **Reject** asks for a **reason** (required, up to 500 characters; the
+  screen says the person will read it). The person is emailed "Your
+  request was not approved" with the reason, always (decision 10,
+  owner, 2026-12-03).
 - Two admins acting at once: the first decision wins; the second sees
   "Already decided by *name*".
 
@@ -228,7 +231,7 @@ was routed to:
 |---|---|
 | `access_request.routed` | request id, how it came (form, partner link), the opportunity for a partner request |
 | `access_request.approved` | request id, the role given, the opportunity, the ITAR attestation, approving admin |
-| `access_request.rejected` | request id, **the admin's reason, whether it was shared** |
+| `access_request.rejected` | request id, **the admin's reason** (always sent to the person) |
 | `access_request.expired` | request id |
 
 A request held for the platform admins (two owners of one domain) is
@@ -299,9 +302,9 @@ than one. It:
 1. ends the current session (a new session id, so no page left open in
    another tab can act on the old environment: that tab's next request
    is refused and reloads to the picker);
-2. opens the picker with the same sign-in (no password or second step
-   again, because it is the same person; the second-step rules of
-   BL-STAB-8 still apply when its timers run out);
+2. signs the person out and asks for the password and the second step
+   again (decision 9, owner, 2026-12-03: "Sign in again"), then opens
+   the picker;
 3. loads the chosen environment with a full page load, so nothing held
    in the browser by the last one stays: no cached pages, search
    results, open drawers, AI chat or job ribbon.
@@ -465,8 +468,22 @@ option:
 
 Settled in this design without asking (say so if any is wrong):
 
-- Switching keeps the sign-in (no password or second step again).
-- Rejection reasons are kept and audited; shared with the person only
+Asked in session FORGE AXI 46 (2026-12-03), when the owner answered
+"Approve with changes":
+
+9. **Switching environments:** "Sign in again". The password and the
+   second step are asked each time (§6.4). *(It was going to keep the
+   sign-in.)*
+10. **A rejection's reason:** "Always shown" to the person (§5.2).
+    *(It was going to be shared only if the admin ticked a box.)*
+11. **Partner users and AI:** "No AI at first" (as designed).
+12. **Order of the phases:** "As designed" (§10).
+13. **Approval:** "Approved with these" — the design is approved with
+    decisions 9 and 10.
+
+Settled in this design without asking (say so if any is wrong):
+
+- (Replaced by decision 10.) Rejection reasons are kept and audited; shared with the person only
   if the admin ticks the box.
 - Two environments claiming one domain go to the platform admins, and
   saving a domain another environment owns is refused from phase 2.
