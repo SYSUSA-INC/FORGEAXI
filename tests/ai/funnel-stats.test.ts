@@ -41,3 +41,32 @@ describe("buildFunnelData reached counts (BL-PIPE-FUNNEL)", () => {
     expect(data.winRate).toBe(50);
   });
 });
+
+describe("buildFunnelData — the horizontal funnel's ends (BL-PIPELINE-FUNNEL-H)", () => {
+  const v = (stage: string, valueHigh: string, valueLow = "") =>
+    ({ stage, pWin: 50, valueLow, valueHigh }) as Parameters<typeof buildFunnelData>[0][number];
+  const data = buildFunnelData([
+    v("identified", "$2M"),
+    v("sources_sought", "$4M", "$2M"), // full value is the midpoint: $3M
+    v("qualification", "$1M"),
+    v("submitted", "$5M"),
+    v("won", "$6M"),
+    v("lost", "$1M"),
+    v("no_bid", "$9M"),
+  ]);
+
+  it("sums the full value entered, per stage now and submitted", () => {
+    expect(data.totalValue).toBe(27_000_000);
+    expect(data.active.find((s) => s.key === "sources_sought")!.value).toBe(3_000_000);
+    // Submitted: the submitted one, the won one and the lost one.
+    expect(data.submittedCount).toBe(3);
+    expect(data.submittedValue).toBe(12_000_000);
+    expect(data.wonCount).toBe(1);
+    expect(data.wonValue).toBe(6_000_000);
+  });
+
+  it("counts selected as reaching Qualified without a no-bid", () => {
+    // qualification, submitted, won, lost reached Qualified; the no-bid is read there too but was not selected.
+    expect(data.selectedCount).toBe(4);
+  });
+});

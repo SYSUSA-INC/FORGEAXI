@@ -62,12 +62,16 @@ export function windowStart(days: PipelineWindow, now: Date): Date | null {
   return days === "all" ? null : new Date(now.getTime() - Number(days) * 86_400_000);
 }
 
-/** PWin% × the midpoint of the value range (one end when only one is set). */
-export function weightedValueOf(r: { pWin: number; valueLow: string; valueHigh: string }): number {
+/** The midpoint of the value range (one end when only one is set): the opportunity's full value. */
+export function fullValueOf(r: { valueLow: string; valueHigh: string }): number {
   const low = parseDollars(r.valueLow);
   const high = parseDollars(r.valueHigh);
-  const mid = high > 0 && low > 0 ? (low + high) / 2 : Math.max(low, high);
-  return mid * (Math.max(0, Math.min(100, r.pWin)) / 100);
+  return high > 0 && low > 0 ? (low + high) / 2 : Math.max(low, high);
+}
+
+/** PWin% × the midpoint of the value range (one end when only one is set). */
+export function weightedValueOf(r: { pWin: number; valueLow: string; valueHigh: string }): number {
+  return fullValueOf(r) * (Math.max(0, Math.min(100, r.pWin)) / 100);
 }
 
 type Row = { stage: OpportunityStage; createdAt: Date; pWin: number; valueLow: string; valueHigh: string };

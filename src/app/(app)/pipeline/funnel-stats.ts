@@ -1,5 +1,5 @@
 import type { OpportunityStage } from "@/db/schema";
-import { weightedValueOf } from "@/lib/pipeline-drill";
+import { fullValueOf, weightedValueOf } from "@/lib/pipeline-drill";
 import { STAGES, canonicalStage } from "@/lib/opportunity-types";
 import { FUNNEL_STAGES, stageReached } from "@/lib/reports-logic";
 
@@ -16,6 +16,10 @@ export type FunnelStageStat = {
   color: string;
   count: number;
   weightedValue: number; // PWin% × midpoint(valueLow, valueHigh) summed
+  /** BL-PIPELINE-FUNNEL-H — the full value (midpoint of the range) of those here now. */
+  value: number;
+  /** The full value of those that got at least this far. */
+  reachedValue: number;
   /**
    * BL-PIPE-FUNNEL — how many got at least this far (a lost bid reached
    * Submitted, a no-bid left at Qualification: reports-logic.stageReached).
@@ -33,6 +37,19 @@ export type FunnelData = {
   closed: FunnelStageStat[];
   totalCount: number;
   totalWeightedValue: number;
+  /**
+   * BL-PIPELINE-FUNNEL-H (owner, 2026-12-03) — the horizontal funnel's
+   * ends: what entered (every opportunity in the window, full value),
+   * what was submitted (reached Submitted: submitted, won or lost) and
+   * the ratio "selected : submitted : won", where selected is every one
+   * that reached Qualified and was not decided no-bid.
+   */
+  totalValue: number;
+  submittedCount: number;
+  submittedValue: number;
+  selectedCount: number;
+  wonCount: number;
+  wonValue: number;
   /** Win rate = won / (won + lost). No-bid is excluded. Null if no
    *  decisive closures yet. */
   winRate: number | null;
@@ -57,6 +74,8 @@ export function buildFunnelData(rows: RowLike[]): FunnelData {
       color: s.color,
       count: 0,
       weightedValue: 0,
+      value: 0,
+      reachedValue: 0,
       reached: 0,
       conversion: null,
     };
@@ -73,10 +92,15 @@ export function buildFunnelData(rows: RowLike[]): FunnelData {
     stat.count += 1;
     // BL-PIPE-DRILL — the same rule the "Pipeline value" drill-down lists by.
     stat.weightedValue += weightedValueOf(r);
+    const full = fullValueOf(r);
+    stat.value += full;
     const at = stageReached(canonicalStage(r.stage));
     for (let i = 0; i <= at; i++) {
       const step = byKey[FUNNEL_STAGES[i]!];
-      if (step) step.reached += 1;
+      if (step) {
+        step.reached += 1;
+        step.reachedValue += full;
+      }
     }
   }
   FUNNEL_STAGES.forEach((key, i) => {
@@ -85,7 +109,10 @@ export function buildFunnelData(rows: RowLike[]): FunnelData {
     if (!step) return;
     step.conversion = prev && prev.reached > 0 ? step.reached / prev.reached : null;
   });
-  for (const s of closed) if (s.key !== "won") s.reached = s.count;
+  for (const s of closed) if (s.key !== "won") {
+    s.reached = s.count;
+    s.reachedValue = s.value;
+  }
 
   const totalCount = active.reduce((s, x) => s + x.count, 0)
     + closed.reduce((s, x) => s + x.count, 0);
@@ -96,7 +123,24 @@ export function buildFunnelData(rows: RowLike[]): FunnelData {
   const lost = byKey["lost"]?.count ?? 0;
   const winRate = won + lost > 0 ? Math.round((won / (won + lost)) * 100) : null;
 
-  return { active, closed, totalCount, totalWeightedValue, winRate };
+  const totalValue = [...active, ...closed].reduce((s, x) => s + x.value, 0);
+  const submitted = byKey["submitted"];
+  const qualified = byKey["qualification"];
+  const noBid = byKey["no_bid"]?.count ?? 0;
+
+  return {
+    active,
+    closed,
+    totalCount,
+    totalWeightedValue,
+    winRate,
+    totalValue,
+    submittedCount: submitted?.reached ?? 0,
+    submittedValue: submitted?.reachedValue ?? 0,
+    selectedCount: Math.max(0, (qualified?.reached ?? 0) - noBid),
+    wonCount: won,
+    wonValue: byKey["won"]?.value ?? 0,
+  };
 }
 
 // parseDollars + formatDollars moved to src/lib/money.ts (shared with
