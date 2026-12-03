@@ -22,6 +22,10 @@ export const AI_JOB_KINDS = [
   "proposal_scan",
   "proposal_mine",
   "review_summary",
+  // BL-STAB-15 part 3b (drizzle/0193): exports, not AI, but long and stored.
+  "proposal_pdf",
+  "proposal_docx",
+  "proposal_crosswalk",
 ] as const;
 export type AiJobKind = (typeof AI_JOB_KINDS)[number];
 
@@ -81,12 +85,15 @@ const WHAT: Record<AiJobKind, string> = {
   proposal_scan: "The health check",
   proposal_mine: "The Brain mining",
   review_summary: "The round debrief",
+  proposal_pdf: "Your PDF",
+  proposal_docx: "Your Word document",
+  proposal_crosswalk: "The compliance crosswalk",
 };
 
 /** The record a kind's job acts on: its `resourceId` is that record's id. */
 export function aiJobResource(kind: AiJobKind): "opportunity" | "solicitation" | "organization" | "proposal" | "proposal_review" {
   if (kind === "pipeline_brief") return "organization";
-  if (kind === "proposal_outline" || kind === "proposal_scan" || kind === "proposal_mine") return "proposal";
+  if (kind.startsWith("proposal_")) return "proposal";
   if (kind === "review_summary") return "proposal_review";
   return kind === "solicitation_review" || kind === "solicitation_questions" ? "solicitation" : "opportunity";
 }
@@ -104,6 +111,9 @@ export function aiJobHref(kind: AiJobKind, resourceId: string, parentId?: string
     case "proposal_outline":
     case "proposal_scan":
     case "proposal_mine":
+    case "proposal_pdf":
+    case "proposal_docx":
+    case "proposal_crosswalk":
       return `/proposals/${resourceId}`;
     case "review_summary":
       return parentId ? `/proposals/${parentId}/reviews/${resourceId}` : "/proposals";

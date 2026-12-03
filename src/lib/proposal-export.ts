@@ -1,7 +1,16 @@
-"use server";
+/**
+ * A proposal's exports: the PDF, the Word file, the Word file as a PDF and
+ * the compliance crosswalk, each stored with a `proposal_pdf_render` row
+ * and downloaded through `/api/proposals/[id]/pdf/[renderId]`.
+ * BL-STAB-15 part 3b — moved out of the page's server actions so the
+ * renders can run as background jobs (`src/lib/ai-jobs-export.ts`); the
+ * gated entries are in `src/app/(app)/proposals/[id]/pdf/export-actions.ts`.
+ * Every function takes the organization the caller has already checked;
+ * the compliance gate is checked at the click (`enforceExportGate`).
+ */
+import "server-only";
 
 import { and, asc, desc, eq } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import {
   complianceItemEvidence,
@@ -14,7 +23,7 @@ import {
   proposals,
   users,
 } from "@/db/schema";
-import { requireAuth, requireCurrentOrg, type SessionUser } from "@/lib/auth-helpers";
+import type { SessionUser } from "@/lib/auth-helpers";
 import { recordAudit, recordRead } from "@/lib/audit-log";
 import {
   complianceGateBlockMessage,
@@ -30,7 +39,7 @@ import {
  */
 export type ExportGateOptions = { override?: { reason: string } };
 
-async function enforceExportGate(
+export async function enforceExportGate(
   proposalId: string,
   organizationId: string,
   user: SessionUser,
@@ -102,18 +111,14 @@ export type PdfRenderResult =
     }
   | { ok: false; error: string };
 
-export async function renderProposalPdfAction(
-  proposalId: string,
-  options?: ExportGateOptions,
-): Promise<PdfRenderResult> {
-  const user = await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
+/** The person an export runs for: the render row and the read audit name them. */
+export type ExportActor = { id: string; email: string | null };
 
-  // BL-FB-CM-GATE / BL-AIP-5 — refuse the export while the matrix has
-  // open rows or a section still says [NEEDS CITATION]; an audited
-  // override from an admin or the proposal manager is the only bypass.
-  const gateError = await enforceExportGate(proposalId, organizationId, user, options, "pdf");
-  if (gateError) return { ok: false, error: gateError };
+export async function renderProposalPdf(
+  organizationId: string,
+  user: ExportActor,
+  proposalId: string,
+): Promise<PdfRenderResult> {
 
   // 1. Load proposal + its opportunity + template + sections + org.
   const [propRow] = await db
@@ -268,7 +273,6 @@ export async function renderProposalPdfAction(
     },
   });
 
-  revalidatePath(`/proposals/${proposalId}`);
   return {
     ok: true,
     id: renderId,
@@ -293,13 +297,11 @@ export type RecentRenderRow = {
   authorEmail: string | null;
 };
 
-export async function listRecentRendersAction(
+export async function listRecentRenders(
+  organizationId: string,
   proposalId: string,
   limit = 10,
 ): Promise<RecentRenderRow[]> {
-  await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
-
   const rows = await db
     .select({
       id: proposalPdfRenders.id,
@@ -336,8 +338,7 @@ export async function listRecentRendersAction(
   }));
 }
 
-export async function getProviderStatusAction() {
-  await requireAuth();
+export function getProviderStatus() {
   return {
     pdf: getPdfProviderStatus(),
     storage: getStorageProviderStatus(),
@@ -361,16 +362,11 @@ export type DocxRenderActionResult =
  * proposal_pdf_render row + /api/proposals/.../pdf/... route. The
  * route already content-type-switches by the row's `contentType`.
  */
-export async function renderProposalDocxAction(
+export async function renderProposalDocx(
+  organizationId: string,
+  user: ExportActor,
   proposalId: string,
-  options?: ExportGateOptions,
 ): Promise<DocxRenderActionResult> {
-  const user = await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
-
-  // BL-FB-CM-GATE / BL-AIP-5 — same gate as the PDF path.
-  const gateError = await enforceExportGate(proposalId, organizationId, user, options, "docx");
-  if (gateError) return { ok: false, error: gateError };
 
   // Pull proposal + opportunity inline; we need the opportunity for
   // agency / NAICS / set-aside variables.
@@ -508,7 +504,6 @@ export async function renderProposalDocxAction(
     },
   });
 
-  revalidatePath(`/proposals/${proposalId}`);
   return {
     ok: true,
     id: renderId,
@@ -542,16 +537,11 @@ export type DocxAsPdfResult =
  * .docx bytes so the user still gets a usable file and the UI can
  * tell them to set CLOUDCONVERT_API_KEY.
  */
-export async function renderProposalDocxAsPdfAction(
+export async function renderProposalDocxAsPdf(
+  organizationId: string,
+  user: ExportActor,
   proposalId: string,
-  options?: ExportGateOptions,
 ): Promise<DocxAsPdfResult> {
-  const user = await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
-
-  // BL-FB-CM-GATE / BL-AIP-5 — same gate as the PDF path.
-  const gateError = await enforceExportGate(proposalId, organizationId, user, options, "docx_pdf");
-  if (gateError) return { ok: false, error: gateError };
 
   // Reuse the same loaders as the docx render. Inline duplication
   // would be cleaner if extracted, but keeping symmetry with the
@@ -707,7 +697,6 @@ export async function renderProposalDocxAsPdfAction(
     },
   });
 
-  revalidatePath(`/proposals/${proposalId}`);
   return {
     ok: true,
     id: renderId,
@@ -721,10 +710,7 @@ export async function renderProposalDocxAsPdfAction(
 }
 
 /** DOCX→PDF provider status for the export panel banner. */
-export async function getDocxToPdfStatusAction() {
-  await requireAuth();
-  return getDocxToPdfProviderStatus();
-}
+export { getDocxToPdfProviderStatus };
 
 /**
  * Lightweight check for the export panel — tells the UI whether the
@@ -733,26 +719,17 @@ export async function getDocxToPdfStatusAction() {
  */
 // BL-FB-CM-GATE — surface the gate state so the ExportPanel can show
 // the user why a render might refuse and offer the override toggle.
-export async function getComplianceGateStatusAction(
-  proposalId: string,
-): Promise<
-  Awaited<ReturnType<typeof getComplianceGateStatus>>
-> {
-  await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
-  return getComplianceGateStatus(proposalId, organizationId);
-}
+export { getComplianceGateStatus };
 
 // BL-FB-CM-GATE — render the compliance crosswalk as a standalone PDF.
 // Designed to ship with the proposal submission package as evidence of
 // Section L/M traceability. The crosswalk is NEVER gated — operators
 // often need to print it precisely to discuss the unaddressed rows.
-export async function renderComplianceCrosswalkAction(
+export async function renderComplianceCrosswalk(
+  organizationId: string,
+  user: ExportActor,
   proposalId: string,
 ): Promise<PdfRenderResult> {
-  const user = await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
-
   // Verify ownership + load proposal + opportunity context.
   const [propRow] = await db
     .select({
@@ -923,7 +900,6 @@ export async function renderComplianceCrosswalkAction(
     },
   });
 
-  revalidatePath(`/proposals/${proposalId}`);
   return {
     ok: true,
     id: renderId,
@@ -936,16 +912,14 @@ export async function renderComplianceCrosswalkAction(
   };
 }
 
-export async function getProposalExportCapabilityAction(
+export async function getProposalExportCapability(
+  organizationId: string,
   proposalId: string,
 ): Promise<{
   hasDocxTemplate: boolean;
   hasHtmlTemplate: boolean;
   templateName: string;
 }> {
-  await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
-
   const [row] = await db
     .select({
       kind: proposalTemplates.kind,

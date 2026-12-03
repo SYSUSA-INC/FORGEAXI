@@ -5016,6 +5016,10 @@ export const backgroundJobKindEnum = pgEnum("background_job_kind", [
   "proposal_scan",
   "proposal_mine",
   "review_summary",
+  // BL-STAB-15 part 3b — a proposal's PDF, Word and crosswalk exports (drizzle/0193).
+  "proposal_pdf",
+  "proposal_docx",
+  "proposal_crosswalk",
 ]);
 
 export const backgroundJobStatusEnum = pgEnum("background_job_status", [

@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-03, `main` at `c5bd95e`, through PR #564 (BL-STAB-15 part 2c). BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests, shipped (PR #564); part 3a, a proposal's Build outline, Scan now and Mine into Brain and a round's debrief in the background (PR #565).** Checked
+**As of 2026-12-03, `main` at `a244b15`, through PR #565 (BL-STAB-15 part 3a). BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests, shipped (PR #564); part 3a, a proposal's Build outline, Scan now and Mine into Brain and a round's debrief in the background, shipped (PR #565); part 3b, the exports and a new proposal's outline in the background (PR #566).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -71,7 +71,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | BL-EVAL-EXPIRED | An **Expired** section (owner, 2026-12-02; recorded under BL-EVAL-ORDER). Built for Identified and Evaluated (PR #553): an Expired tile on the Command Center and the Opportunities list, an Expired panel on Pipeline → Evaluate and Decide, one shared rule. Nothing deleted by it. Left: the later stages before Submitted | Open owner decision 27: every stage before Submitted, or only these two |
 | BL-EVAL-AUTO | The qualification scorecard filled from the capability matrix's answers, still editable, a manual change asking why (owner, 2026-12-02). Not started | The owner's answer on how answers map to the five scores (Open owner decisions, 21) |
 | BL-STAB-17 | The Partners tab, "buttons don't work" (owner, 2026-12-02): the circled items are panel headings. Nothing changed | The owner's answer: restyle the headings or leave them |
-| BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | Design written (`docs/design/BL-STAB-15_BACKGROUND_AI.md`, PR #560); design approved by the owner 2026-12-03 with decisions A to D (PR #560); part 1, Analyze and the capability matrix Build in the background with the ribbon, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, partner search and rating, the palette, A/B Compare, Suggest graphics, Brain Suggest, loss patterns and the auto-draft poll as plain requests, shipped (PR #564, merged 2026-12-03); part 3a, Build outline, Scan now, Mine into Brain and the round debrief in the background (PR #565); parts 3b, 3c and 4 to 6 next |
+| BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | Design written (`docs/design/BL-STAB-15_BACKGROUND_AI.md`, PR #560); design approved by the owner 2026-12-03 with decisions A to D (PR #560); part 1, Analyze and the capability matrix Build in the background with the ribbon, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, partner search and rating, the palette, A/B Compare, Suggest graphics, Brain Suggest, loss patterns and the auto-draft poll as plain requests, shipped (PR #564, merged 2026-12-03); part 3a, Build outline, Scan now, Mine into Brain and the round debrief in the background, shipped (PR #565, merged 2026-12-03); part 3b, the PDF, Word and crosswalk exports and a new proposal's outline in the background (PR #566); parts 3c and 4 to 6 next |
 | BL-STAB-14 | A sweep for older functionality that conflicts with the new (owner, 2026-12-01): the inventory first, for the owner to mark keep, merge or remove | The inventory, then the owner's marks |
 | BL-SCOUT-SOURCES | ForgeAXI reads state, local, education and commercial procurement sites itself, with no aggregator in between (owner, 2026-12-01). Planned (PR #527): research R1 to R6, a design S1 to S10, then one PR per piece. Nothing built | The research (the owner runs it in Claude Chat from `docs/design/SCOUT_SOURCES_RESEARCH_PROMPT.md`), then the owner's approval of the design; four open questions in the entry |
 | BL-STAB-12 | "Sync from SAM.gov" leaves fields empty (owner, 2026-11-30). 12a, a sync never erases what the company has and says what SAM.gov did not send, shipped (PR #523). 12b: read NAICS codes, designations and contacts from where SAM.gov really puts them | SAM.gov's documentation or one real answer for a UEI (the session's network blocks both) |
@@ -2714,7 +2714,7 @@ mind. Bandage will come off but a true fix will stay."
     shown in place and gone on reload), so by the design's own rule it
     is group 2, a plain request with no job and no ribbon; it is built
     that way in 3c. Every other part-3 button stores its result.
-  - **Part 3a (PR #565):** a proposal's
+  - **Part 3a — shipped (PR #565, merged 2026-12-03):** a proposal's
     **Build outline** / **Rebuild outline**, the AI Health Check's
     **Scan now** / **Re-scan**, **Mine into Brain** / **Re-mine**, and a
     review round's **Summarise this round** / **Summarise again** run as
@@ -2746,6 +2746,42 @@ mind. Bandage will come off but a true fix will stay."
     line under the panel instead of a banner. *Not tested in a browser*
     (stub mode locally); tests:
     `tests/isolation/ai-background-jobs-part3.test.ts`.
+  - **Part 3b (PR #566):** the Export
+    panel's **Generate** / **Download as PDF** (through the Word template
+    when there is one), **Download as Word** and **Crosswalk PDF** run as
+    background jobs; the ribbon and the line under the buttons offer
+    **Download →** when the file is ready (design §5's "Your PDF is ready
+    — Download"). **Create proposal** and the Develop tab's **Create a
+    Draft** open the proposal at once with the template's outline; the
+    outline from Section L is the part 3a outline job in create mode,
+    and the compliance matrix's rows are mapped after it, built or not.
+    *Screens:* the proposal Overview's Export and Outline from Section L
+    panels, the new-proposal form (the button reads "Creating…"; the
+    Section L choice says it is built in the background), the Develop
+    tab's Create a Draft. *Data:* migration 0193: `background_job_kind`
+    gains `proposal_pdf`, `proposal_docx` and `proposal_crosswalk`; the
+    outline job's payload carries `mode` and `automap`. *Outside services
+    and cost:* none new; the same renders (Browserless, CloudConvert,
+    storage) and AI calls; a render that dies is run once more (decision
+    B), so at most one more Browserless or CloudConvert call per click.
+    The exports call no AI: nothing is checked against the plan at the
+    click, but the compliance gate is, and an override's reason is
+    audited at the click (`proposal.export.gate_override`). *Replaced:*
+    `renderProposalPdfAction`, `renderProposalDocxAction`,
+    `renderProposalDocxAsPdfAction` and `renderComplianceCrosswalkAction`
+    by `startProposalExportAction`; the export work moved from the
+    page's server actions into `src/lib/proposal-export.ts`, with the
+    gated entries in `proposals/[id]/pdf/export-actions.ts`; the new
+    proposal's inline Section L build and its separate auto-map by the
+    outline job (`autoMapNewProposal` in `src/lib/compliance-automap.ts`
+    when no outline is asked for). *Changed, found while building it:*
+    Create a Draft used to let the AI's proposed win themes in before
+    the signed charter's (the outline ran first and the charter's were
+    then skipped as "already set"); now the charter's go in first and
+    the AI's are used only when there are none. *Not tested in a
+    browser* (stub mode locally); tests:
+    `tests/isolation/ai-background-jobs-export.test.ts` and the create
+    mode case in `ai-background-jobs-part3.test.ts`.
   - **Found (owner, 2026-12-01):** "when I am on the capability page or
     any other page running any of those analysis or questionnaire
     tools, I cannot navigate off the page. I can click on any other

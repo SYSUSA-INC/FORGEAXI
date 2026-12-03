@@ -24,7 +24,7 @@ import {
 } from "@/lib/ai-prompts";
 import { recordAudit } from "@/lib/audit-log";
 import { log } from "@/lib/log";
-import { QuotaExceededError } from "@/lib/subscription-gates";
+import { enforceQuota, ensureFeature, FeatureGateError, QuotaExceededError, refundQuota } from "@/lib/subscription-gates";
 
 export type AutoMapConfidence = "high" | "medium" | "low";
 
@@ -263,6 +263,29 @@ export async function applyComplianceMappings(input: {
  * above `minConfidence` without a human in the loop. Audited as an
  * automatic apply so the trail shows which mappings nobody reviewed.
  */
+/**
+ * BL-AIP-5 — a new proposal's matrix rows, mapped to its sections
+ * (high-confidence only, feature- and quota-gated, audited as an
+ * automatic apply). Nothing here can fail the proposal. Run after the
+ * outline from Section L when one is built (BL-STAB-15 part 3b), so the
+ * rows map to the final sections.
+ */
+export async function autoMapNewProposal(input: { organizationId: string; proposalId: string; actor: { id: string | null; email?: string | null } }): Promise<void> {
+  const { organizationId } = input;
+  try {
+    await ensureFeature(organizationId, "complianceMatrix");
+    await enforceQuota(organizationId, "aiRequestsPerMonth");
+  } catch (err) {
+    if (err instanceof FeatureGateError || err instanceof QuotaExceededError) return;
+    throw err;
+  }
+  const mapped = await autoMapAndApply({ ...input, minConfidence: "high" });
+  if (!mapped.ok) {
+    await refundQuota(organizationId, "aiRequestsPerMonth");
+    log.warn("[autoMapNewProposal]", "auto-map skipped", { proposalId: input.proposalId, error: mapped.error });
+  }
+}
+
 export async function autoMapAndApply(input: {
   organizationId: string;
   proposalId: string;

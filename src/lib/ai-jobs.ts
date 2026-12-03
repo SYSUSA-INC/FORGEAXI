@@ -70,6 +70,10 @@ const FEATURE: Record<AiJobKind, AiFeature | null> = {
   proposal_scan: "proposal_scan",
   proposal_mine: null,
   review_summary: "review_summary",
+  // Exports call no AI: nothing to check against the plan at the click.
+  proposal_pdf: null,
+  proposal_docx: null,
+  proposal_crosswalk: null,
 };
 
 /** The record the job acts on, in this organization: its title, or why it cannot start. */
