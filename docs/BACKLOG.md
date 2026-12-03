@@ -100,6 +100,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 |---|---|---|
 | BL-PLATFORM-MAP | One document of what the platform does today and how it is put together: every function by lifecycle stage, its data, the AI and outside services it uses and what they cost, the background jobs, how companies are kept apart (owner, 2026-12-02). Approved; documentation only | Written, parts 1 to 3 (PR #550, #552, #554): the platform, its data, its jobs, AI, outside services, the gates, every function, and 110 overlaps and gaps in section 8. None of the 110 is acted on: they wait for the owner to rank |
 | BL-SCOUT-ALIGN | Scout asks the company what it pursues (a pursuit profile) and reads a notice's attachments, so a find is tied to the business and not to a code, a set-aside or one keyword (owner, 2026-12-02). Nothing built | The owner's choice of what the profile asks, and whether Scout reads attachments before a find is added (a cost) |
+| BL-SCOUT-PORTAL-LOGIN | ForgeAXI signs in to the procurement portals a company holds accounts on (state, OSDBU, local, university, any portal URL) with the username and password a company admin saves under Settings, and reads their opportunities into Scout (owner, 2026-12-03). Part of BL-SCOUT-SOURCES; four decisions answered 2026-12-03 | Its design (`docs/design/BL-SCOUT-PORTAL-LOGIN.md`), for the owner's approval before any code; written next, before BL-STAB-15 part 4b |
 | BL-SCOUT-GWAC (I-7) | Task orders from the contract vehicles a company holds | The owner: which vehicles first, API or email, how a company records its vehicles |
 | FORGE II C-8, C-9, C-10 | Agreements, templates and e-signature with partners | Phase 8 |
 | FORGE II S-5 | Submission to a portal by FORGE | The owner recorded it for later |
@@ -302,6 +303,7 @@ the log complete as it goes.
 | 2026-12-03 (44) | "merged" (PR #569, confirmed on GitHub) | BL-STAB-15 part 3d merged | Shipped (PR #569) |
 | 2026-12-03 (45) | Four multiple-choice answers on access requests: "Same reply always", "Link from a teammate", "Keep both", "Remind, then expire" | BL-ACCESS-REQUEST decisions 5 to 8 | Recorded in the entry; the design written in PR #570 |
 | 2026-12-03 (45) | merged (PR #570, confirmed on GitHub) | BL-ACCESS-REQUEST's design merged (not an approval) | Merged (PR #570) |
+| 2026-12-03 (44) | "EVA doesn't have an API, but we do have usernames and passwords for many of these sites. Can we add functionality to our ForgeAXI where, under the customer's settings page, the customer admin has the ability to add different state-level portals, OSDBU sites, Local Portals, University Portals, or any procurement portal URLs and their associated username and passwords for these portals, and ForgeAXI can log in to extract the data?" (relayed to session 46 by sessions 44 and 45) | Portal sign-ins: BL-SCOUT-PORTAL-LOGIN, under BL-SCOUT-SOURCES; four decisions answered (customer confirms; built readers + AI; ask a person for codes; after access requests) | Recorded in PR #571; design next |
 | 2026-12-03 (46) | "Approve with changes" (asked: approve the access-request design as written, with changes, or not yet) | BL-ACCESS-REQUEST design approval | Waiting for the owner to name the changes; no code before then |
 | 2026-12-02 (31) | "change the Description of the Acronym … to 'ForgeAXI — Framework for Optimized Response Generation & Execution'" | The line under the name | Shipped (PR #539) |
 
@@ -4835,6 +4837,7 @@ product and not through each customer's registrations. The owner
 chose ForgeAXI's own readers over aggregator feeds: BL-SCOUT-SOURCES.
 
 ### BL-SCOUT-SOURCES — ForgeAXI's own state, local, education and commercial sources
+*Portals the company holds accounts on, read by signing in with the company's credentials: BL-SCOUT-PORTAL-LOGIN (owner, 2026-12-03).*
 **Priority:** P1  ·  **Effort:** XL (a programme: research, a design, then one PR per piece)  ·  **Status:** 📋 planned (owner, 2026-12-01); research first, nothing built
 
 **Ask (owner, 2026-12-01).** "We need to find a more automated way that
@@ -4998,6 +5001,61 @@ and only what is public or offered through an official API.
 3. Which states and which enterprise portals first.
 4. Whether the customer-registered bid address (BL-SCOUT-INBOX) stays
    as it is beside this, or is retired once coverage is good.
+
+### BL-SCOUT-PORTAL-LOGIN — ForgeAXI signs in to the company's procurement portals
+**Priority:** P1  ·  **Effort:** XL (a design, then phases each under 1,500 lines)  ·  **Status:** 📋 planned (owner, 2026-12-03); recorded in PR #571; the design is written next, for the owner's approval before any code. Part of BL-SCOUT-SOURCES.
+
+**Ask (owner, 2026-12-03, session FORGE AXI 44; relayed to session 46
+by sessions 44 and 45).** "EVA doesn't have an API, but we do have
+usernames and passwords for many of these sites. Can we add
+functionality to our ForgeAXI where, under the customer's settings page,
+the customer admin has the ability to add different state-level portals,
+OSDBU sites, Local Portals, University Portals, or any procurement portal
+URLs and their associated username and passwords for these portals, and
+ForgeAXI can log in to extract the data?"
+
+**Told the owner in chat (session 44):** feasible. A portal's terms may
+forbid automated access even when signed in (eVA's public portal's
+robots.txt already says `Disallow: /`). The credentials would be the most
+sensitive data FORGE holds: encrypted like the SAM.gov per-company key
+(the key id kept outside the database), never shown again, admins only,
+every use audited, used only by the reader, never by a person or an AI
+chat. Two-step codes, "not a robot" checks and lockouts are never
+bypassed. Cost: a headless browser on Browserless (already paid for the
+exports) plus AI requests to extract the opportunities, counted against
+the customer's AI limits.
+
+**Decisions (owner, 2026-12-03, multiple choice, the recommended option each time):**
+1. **Permission — "Customer confirms".** The admin ticks an audited
+   confirmation (with their name) that their organization may use
+   automated access under that portal's terms. ForgeAXI also refuses a
+   portal whose public pages forbid automated reading, unless the admin
+   uploads written permission.
+2. **Reader — "Built readers + AI".** Hand-built readers for the most-used
+   portals (eVA, a few big states, the main OSDBU sites); for any other
+   URL an AI-guided browser finds the opportunity list. More AI per read;
+   it may need a person to point at the list the first time.
+3. **Codes — "Ask a person".** When a portal asks for a one-time code,
+   that portal pauses and the admin is alerted in the app; they type the
+   code and the read continues. While the portal keeps the sign-in, later
+   reads run alone. A "not a robot" check is never bypassed; such a
+   portal is marked manual.
+4. **Timing — "After access requests".** Designed for the owner's
+   approval before any code, after the BL-ACCESS-REQUEST design; BL-STAB-15
+   parts 4b to 6 come after it (part 4a, PR #571, was already up when the
+   request reached session 46).
+
+**The design covers:** the Settings → Portals screen (URL; kind: state /
+OSDBU / local / university / other; username and password; the
+confirmation; an optional permission upload through `uploadFile()`, never
+through a server action); credential storage, rotation and who sees what;
+the read schedule and per-portal rate limits; the code prompt and its
+expiry; how finds enter Scout (deduplicated with SAM.gov and the other
+sources); stopping after one failed sign-in (a password is never
+retried) and lockouts; the audit entries (convention 16 for the
+confirmation); isolation tests (one company's credentials and finds never
+reach another); the cost per read (Browserless minutes, AI requests) and
+caps; the manuals; and the phases.
 
 ### BL-SCOUT-ALIGN — Scout finds what the company really pursues
 
