@@ -89,7 +89,7 @@ export function ScoutClient({
       {decided.length > 0 ? (
         <details className="mb-3 rounded-md border border-layer/10 px-4 py-3">
           <summary className="cursor-pointer font-mono text-[11px] uppercase tracking-label text-muted">
-            Recently decided ({decided.length}) · {trackLine(track)}
+            Recently rejected ({decided.length}) · {trackLine(track)}
           </summary>
           <ul className="mt-2 flex flex-col divide-y divide-layer/10">
             {decided.map((c) => (
@@ -557,6 +557,12 @@ function FindRow({ candidate: c, decided, onDecided }: { candidate: ScoutCandida
       const res = await decideScoutCandidateAction(c.id, decision, why);
       if (!res.ok) return setError(res.error);
       setAsking(false);
+      // BL-PIPELINE-FLOW (owner, 2026-12-03) — an added find leaves Scout:
+      // the person lands on the Pipeline page, where it now lives.
+      if (decision === "imported" && res.opportunityId) {
+        router.push(`/pipeline?added=${res.opportunityId}`);
+        return;
+      }
       const d = { status: res.status, opportunityId: res.opportunityId, reason: why?.reasons.join(",") ?? null };
       setDone(d);
       onDecided?.(d);

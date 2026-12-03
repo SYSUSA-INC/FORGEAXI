@@ -77,7 +77,7 @@ export async function ScoutSection({ source }: { source: IdentifySource | null }
   return (
     <>
       <p className="mb-3 max-w-3xl font-body text-[13px] leading-[1.5] text-muted">
-        Every source on one page. <strong>All</strong> is what the scout finds every night on SAM.gov and your watchlist, scored and reviewed by the AI; the other tabs search SAM.gov for something specific, read a pasted GSA eBuy RFQ or GSA email, or ask for a source ForgeAXI doesn&apos;t read yet. <strong>Add to pipeline</strong> on any row makes it an opportunity on <strong>Pipeline → Evaluate</strong>, with a SAM.gov notice&apos;s attachments downloaded to it; <strong>Not for us</strong> asks why and then <strong>Reject</strong> takes the find off the list into the <strong>Rejected</strong> tab, where it can still be added or put back; both teach the scout your taste.
+        Every source on one page. <strong>All</strong> is what the scout finds every night on SAM.gov and your watchlist, scored and reviewed by the AI; the other tabs search SAM.gov for something specific, read a pasted GSA eBuy RFQ or GSA email, or ask for a source ForgeAXI doesn&apos;t read yet. <strong>Add to pipeline</strong> on any row makes it an opportunity, with a SAM.gov notice&apos;s attachments downloaded to it, takes it off Scout and opens the <strong>Pipeline</strong> page, where it waits at its stage with the button to the next; <strong>Not for us</strong> asks why and then <strong>Reject</strong> takes the find off the list into the <strong>Rejected</strong> tab, where it can still be added or put back; both teach the scout your taste.
       </p>
       <SourceBar source={source} />
       {/* BL-STAB-7d — why the SAM.gov searches would come back empty. */}

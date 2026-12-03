@@ -89,8 +89,9 @@ export function EbuyPasteClient() {
         setError(res.error);
         return;
       }
+      // BL-PIPELINE-FLOW (owner, 2026-12-03) — added: on to the Pipeline page, where it now lives.
       setAdded(res.opportunityId);
-      router.refresh();
+      router.push(`/pipeline?added=${res.opportunityId}`);
     });
   }
 

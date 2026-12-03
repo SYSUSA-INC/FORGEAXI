@@ -6,6 +6,8 @@ import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { drillHref, windowStart } from "@/lib/pipeline-drill";
+import { firstPerStage } from "@/lib/pipeline-next";
+import { STAGE_LABELS } from "@/lib/opportunity-types";
 import { buildFunnelData, formatDollars } from "./funnel-stats";
 import { PipelineFilters } from "./PipelineFilters";
 import { PipelineFunnel } from "./PipelineFunnel";
@@ -18,7 +20,7 @@ const VALID_MODES = new Set(["count", "value"]);
 export default async function PipelinePage({
   searchParams,
 }: {
-  searchParams: { days?: string; mode?: string };
+  searchParams: { days?: string; mode?: string; added?: string };
 }) {
   await requireAuth();
   const { organizationId } = await requireCurrentOrg();
@@ -39,6 +41,11 @@ export default async function PipelinePage({
   // checker reads it per statement); `and()` drops the undefined arm.
   const rows = await db
     .select({
+      id: opportunities.id,
+      title: opportunities.title,
+      agency: opportunities.agency,
+      responseDueDate: opportunities.responseDueDate,
+      createdAt: opportunities.createdAt,
       stage: opportunities.stage,
       pWin: opportunities.pWin,
       valueLow: opportunities.valueLow,
@@ -53,6 +60,17 @@ export default async function PipelinePage({
     );
 
   const data = buildFunnelData(rows);
+
+  // BL-PIPELINE-FLOW — an opportunity just added from Scout lands here
+  // (owner, 2026-12-03): it leads its stage's list and is named above.
+  const addedId = typeof searchParams.added === "string" && /^[0-9a-f-]{36}$/i.test(searchParams.added) ? searchParams.added : null;
+  const added = addedId ? rows.find((r) => r.id === addedId) ?? null : null;
+  const lists = Object.fromEntries(
+    firstPerStage(
+      rows.map((r) => ({ ...r, responseDueDate: r.responseDueDate ? r.responseDueDate.toISOString() : null })),
+      added?.id ?? null,
+    ),
+  );
 
   const headerActions = (
     <>
@@ -145,15 +163,21 @@ export default async function PipelinePage({
 
       <PipelineFilters currentWindow={windowKey} currentMode={mode} />
 
+      {added ? (
+        <p role="status" className="mb-3 rounded-md border border-cobalt/30 bg-cobalt/5 px-4 py-2 font-body text-[13px] text-text">
+          Added to the pipeline: <Link href={`/opportunities/${added.id}`} className="font-medium hover:underline">{added.title}</Link>, now at {STAGE_LABELS[added.stage]}.
+        </p>
+      ) : null}
+
       <Panel
         title="Stage funnel"
         eyebrow={
           mode === "value"
-            ? "Beside each stage: how many reached it · weighted value = PWin% × midpoint of value"
-            : "Beside each stage: how many reached it, and the share of the stage before"
+            ? "Beside each stage: how many reached it, its first five opportunities and the step to the next stage · weighted value = PWin% × midpoint of value"
+            : "Beside each stage: how many reached it, its first five opportunities and the step to the next stage"
         }
       >
-        <PipelineFunnel data={data} mode={mode} window={windowKey} />
+        <PipelineFunnel data={data} mode={mode} window={windowKey} lists={lists} addedId={added?.id ?? null} />
       </Panel>
     </>
   );
