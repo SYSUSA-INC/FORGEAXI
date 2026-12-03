@@ -2,10 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { StubModeBanner } from "@/components/ui/StubModeBanner";
-import {
-  brainSuggestForSectionAction,
-  type BrainHit,
-} from "./brain-actions";
+import { requestAnswer } from "@/lib/plain-request";
+import type { BrainHit, BrainSuggestResult } from "./brain-actions";
 import { withAlpha, THEME } from "@/lib/theme-colors";
 
 export function BrainSuggestPanel({
@@ -27,7 +25,8 @@ export function BrainSuggestPanel({
     setError(null);
     setHits(null);
     startPending(async () => {
-      const res = await brainSuggestForSectionAction(sectionId, query);
+      // BL-STAB-15 part 2c — a plain request, so the page is not held while it runs.
+      const res = await requestAnswer<BrainSuggestResult>(`/api/sections/${sectionId}/assist`, { tool: "brain", query });
       if (!res.ok) {
         setError(res.error);
         return;

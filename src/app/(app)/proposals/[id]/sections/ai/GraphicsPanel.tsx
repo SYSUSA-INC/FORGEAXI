@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 import { StubModeBanner } from "@/components/ui/StubModeBanner";
 import { GRAPHIC_KIND_LABELS } from "@/lib/graphics-logic";
-import { suggestSectionGraphicsAction, type GraphicSuggestion } from "./graphics-actions";
+import { requestAnswer } from "@/lib/plain-request";
+import type { GraphicSuggestion, SuggestGraphicsResult } from "./graphics-actions";
 
 /**
  * BL-FB-GEN-GRAPHICS — diagrams this section would benefit from, drawn
@@ -31,7 +32,8 @@ export function GraphicsPanel({
     setError(null);
     setOpen(true);
     startTransition(async () => {
-      const res = await suggestSectionGraphicsAction({ sectionId, currentBodyPlain: getCurrentText() });
+      // BL-STAB-15 part 2c — a plain request, so the page is not held while it runs.
+      const res = await requestAnswer<SuggestGraphicsResult>(`/api/sections/${sectionId}/assist`, { tool: "graphics", currentBodyPlain: getCurrentText() });
       if (!res.ok) {
         setError(res.error);
         return;

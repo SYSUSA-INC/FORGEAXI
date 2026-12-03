@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { askBrainAction, paletteSearchAction } from "@/app/(app)/palette/actions";
 import type { NavVisibility } from "@/lib/nav-visibility";
+import { requestAnswer } from "@/lib/plain-request";
 import {
   canSearch,
   PALETTE_KIND_LABELS,
@@ -12,6 +12,7 @@ import {
   paletteCommands,
   paletteRows,
   rankCommands,
+  type BrainAnswerResult,
   type BrainAnswerView,
   type PaletteRecord,
   type PaletteRow,
@@ -107,7 +108,8 @@ export function CommandPalette({ isOrgAdmin, isSuperadmin, hasWorkspace }: NavVi
     }
     setSearching(true);
     const t = window.setTimeout(() => {
-      paletteSearchAction(q)
+      // BL-STAB-15 part 2c — plain requests, so a link clicked meanwhile opens at once.
+      requestAnswer<{ ok: true; results: PaletteRecord[] }>(`/api/palette?q=${encodeURIComponent(q)}`)
         .then((res) => {
           if (latestQuery.current !== q) return;
           setRecords(res.ok ? res.results : []);
@@ -136,7 +138,7 @@ export function CommandPalette({ isOrgAdmin, isSuperadmin, hasWorkspace }: NavVi
     setAsking(true);
     setError(null);
     try {
-      const res = await askBrainAction(question);
+      const res = await requestAnswer<BrainAnswerResult>("/api/palette", { question });
       if (res.ok) setAnswer(res.view);
       else setError(res.error);
     } catch (err) {

@@ -15,6 +15,7 @@ import "server-only";
 
 import { NextResponse } from "next/server";
 import { requireCurrentOrg, type CurrentOrgContext } from "@/lib/auth-helpers";
+import { log } from "@/lib/log";
 
 export type ApiTenantResult =
   | { ok: true; ctx: CurrentOrgContext }
@@ -40,5 +41,24 @@ export async function requireApiTenant(): Promise<ApiTenantResult> {
       };
     }
     throw err;
+  }
+}
+
+/**
+ * BL-STAB-15 part 2c — the answer of a button that shows it in place,
+ * as JSON (`{ ok, … }`), never cached. The work runs the same gated
+ * function the server action ran, so sign-in, organization, limits and
+ * audits are unchanged; a crash becomes `{ ok: false, error }`.
+ */
+export async function plainAnswer(work: () => Promise<{ ok: boolean }>): Promise<NextResponse> {
+  const headers = { "Cache-Control": "no-store" };
+  try {
+    return NextResponse.json(await work(), { headers });
+  } catch (err) {
+    if (isNextRedirect(err)) {
+      return NextResponse.json({ ok: false, error: "Sign in to continue." }, { status: 401, headers });
+    }
+    log.error("[plain-answer]", "failed", { error: err instanceof Error ? err.message : String(err) });
+    return NextResponse.json({ ok: false, error: "That did not finish. Try again." }, { status: 500, headers });
   }
 }

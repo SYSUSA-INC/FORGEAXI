@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { Panel } from "@/components/ui/Panel";
 import type { PartnerRateResult } from "@/lib/partner-rate";
-import { ratePartnersAction } from "../actions";
+import { requestAnswer } from "@/lib/plain-request";
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
@@ -18,7 +18,8 @@ export function RatePanel({ opportunityId, partnerCount }: { opportunityId: stri
   const [result, setResult] = useState<PartnerRateResult | null>(null);
 
   function rate() {
-    start(async () => setResult(await ratePartnersAction({ opportunityId })));
+    // BL-STAB-15 part 2c — a plain request, so the page is not held while it runs.
+    start(async () => setResult(await requestAnswer<PartnerRateResult>(`/api/opportunities/${opportunityId}/partner-rate`, {})));
   }
 
   return (
