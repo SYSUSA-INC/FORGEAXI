@@ -1,13 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import { useAiJob } from "@/components/ai-jobs/useAiJob";
 import { Panel } from "@/components/ui/Panel";
-import {
-  runProposalScanAction,
-  type ProposalScanResult,
-  type StoredProposalScan,
-} from "./scan-actions";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
+import type { ProposalScanResult, StoredProposalScan } from "@/lib/proposal-scan-run";
+import { startProposalScanAction } from "./proposal-scan-actions";
 import { THEME, withAlpha } from "@/lib/theme-colors";
 
 type ScanData = Extract<ProposalScanResult, { ok: true }>;
@@ -42,47 +40,41 @@ const SEVERITY_COLOR: Record<string, string> = {
   low: THEME.muted,
 };
 
+function toScan(initial: StoredProposalScan | null): ScanData | null {
+  if (!initial) return null;
+  return {
+    ok: true,
+    overallScore: initial.overallScore,
+    summary: initial.summary,
+    sectionIssues: initial.sectionIssues,
+    topRecommendations: initial.topRecommendations,
+    sectionThemeCoverage: initial.sectionThemeCoverage,
+    contradictions: initial.contradictions,
+    stubbed: initial.stubbed,
+    generatedAt: initial.generatedAt,
+  };
+}
+
 export function ProposalScanPanel({
   proposalId,
   initial,
   backgroundScanRunning,
+  initialJob = null,
 }: {
   proposalId: string;
   initial: StoredProposalScan | null;
   backgroundScanRunning: boolean;
+  initialJob?: AiJobView | null;
 }) {
-  const router = useRouter();
-  // Hydrate from the persisted scan so the panel renders content
-  // immediately on page load instead of waiting for the user to click.
-  const [scan, setScan] = useState<ScanData | null>(
-    initial
-      ? {
-          ok: true,
-          overallScore: initial.overallScore,
-          summary: initial.summary,
-          sectionIssues: initial.sectionIssues,
-          topRecommendations: initial.topRecommendations,
-          sectionThemeCoverage: initial.sectionThemeCoverage,
-          contradictions: initial.contradictions,
-          stubbed: initial.stubbed,
-          generatedAt: initial.generatedAt,
-        }
-      : null,
-  );
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+  // The persisted scan, so the panel renders content immediately on page
+  // load. BL-STAB-15 part 3a — "Scan now" runs in the background; the page
+  // refreshes when it is done and brings the new stored scan.
+  const scan = toScan(initial);
+  const job = useAiJob({ kind: "proposal_scan", resourceId: proposalId, initial: initialJob });
+  const busy = job.starting || job.open;
 
   function runScan() {
-    setError(null);
-    startTransition(async () => {
-      const res = await runProposalScanAction(proposalId);
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      setScan(res);
-      router.refresh();
-    });
+    void job.start(() => startProposalScanAction(proposalId));
   }
 
   const scoreStyle = scan ? SCORE_STYLES[scan.overallScore] : null;
@@ -100,10 +92,10 @@ export function ProposalScanPanel({
         <button
           type="button"
           onClick={runScan}
-          disabled={pending}
+          disabled={busy}
           className="aur-btn aur-btn-ghost disabled:opacity-60"
         >
-          {pending ? "Scanning…" : scan ? "Re-scan" : "Scan now"}
+          {job.starting ? "Starting…" : job.open ? "Scanning…" : scan ? "Re-scan" : "Scan now"}
         </button>
       }
     >
@@ -119,24 +111,14 @@ export function ProposalScanPanel({
         </div>
       ) : null}
 
-      {!scan && !error ? (
+      {!scan && !job.error && !job.open ? (
         <p className="font-body text-[12px] leading-relaxed text-muted">
           Checks every section for empty content, thin drafts, and compliance
           gaps against the solicitation requirements. Uses one AI request.
         </p>
       ) : null}
 
-      {error ? (
-        <div className="rounded-md border border-rose/40 bg-rose/10 px-3 py-2 font-mono text-[11px] text-rose">
-          {error}
-        </div>
-      ) : null}
-
-      {pending ? (
-        <div className="mt-2 font-mono text-[10px] text-muted">
-          Reading sections and requirements…
-        </div>
-      ) : null}
+      <AiJobStatus job={job.job} error={job.error} align="left" />
 
       {scan ? (
         <div className="mt-3 space-y-4">

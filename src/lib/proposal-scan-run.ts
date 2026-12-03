@@ -1,4 +1,11 @@
-"use server";
+/**
+ * The proposal health scan (BL-FB-SCAN-CONTINUOUS): one AI read of every
+ * section, stored per proposal. BL-STAB-15 part 3a — moved out of the
+ * page's server actions so "Scan now" can run as a background job; the
+ * gated entries are in `src/app/(app)/proposals/[id]/proposal-scan-actions.ts`.
+ * Every function takes the organization the caller has already checked.
+ */
+import "server-only";
 
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -13,7 +20,6 @@ import {
 import { loadOpportunityRequirements } from "@/lib/solicitation-requirements";
 import { completeStructuredForTenant } from "@/lib/ai";
 import { proposalScanSchema } from "@/lib/ai-prompts";
-import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import {
   buildScanUserPrompt,
   SCAN_MAX_TOKENS,
@@ -56,12 +62,10 @@ export type ProposalScanResult =
 // (BL-AI-SCAN-FULLTEXT) so this action and the background cron cannot
 // drift apart.
 
-export async function runProposalScanAction(
+export async function runProposalScan(
+  organizationId: string,
   proposalId: string,
 ): Promise<ProposalScanResult> {
-  await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
-
   try {
     await ensureFeature(organizationId, "aiAutoDraft");
     await enforceQuota(organizationId, "aiRequestsPerMonth");
@@ -190,7 +194,7 @@ export async function runProposalScanAction(
     }
     if (!res.data) {
       await refundQuota(organizationId, "aiRequestsPerMonth");
-      log.warn("[runProposalScanAction]", "structured parse failed", {
+      log.warn("[runProposalScan]", "structured parse failed", {
         parseError: res.parseError,
         viaTool: res.viaTool,
         rawSnippet: res.text.slice(0, 240),
@@ -203,7 +207,7 @@ export async function runProposalScanAction(
     parsed = res.data;
   } catch (err) {
     await refundQuota(organizationId, "aiRequestsPerMonth");
-    log.error("[runProposalScanAction]", "AI call failed", { error: err });
+    log.error("[runProposalScan]", "AI call failed", { error: err });
     return {
       ok: false,
       error: err instanceof Error ? err.message : "AI scan failed.",
@@ -265,7 +269,7 @@ export async function runProposalScanAction(
       .set({ scanDirtySince: null })
       .where(and(eq(proposals.organizationId, organizationId), eq(proposals.id, proposalId)));
   } catch (err) {
-    log.warn("[runProposalScanAction]", "persist failed", { error: err });
+    log.warn("[runProposalScan]", "persist failed", { error: err });
   }
 
   return {
@@ -302,12 +306,10 @@ export type StoredProposalScan = {
  * pages that want to render scan-driven UI without forcing a fresh AI
  * call. Returns `null` when no scan has ever been recorded.
  */
-export async function getStoredProposalScanAction(
+export async function getStoredProposalScan(
+  organizationId: string,
   proposalId: string,
 ): Promise<StoredProposalScan | null> {
-  await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
-
   const [own] = await db
     .select({
       id: proposals.id,
@@ -359,12 +361,10 @@ export async function getStoredProposalScanAction(
  */
 const SCAN_DEBOUNCE_SECONDS = 60;
 
-export async function triggerProposalScanIfStaleAction(
+export async function triggerProposalScanIfStale(
+  organizationId: string,
   proposalId: string,
 ): Promise<{ triggered: boolean }> {
-  await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
-
   const [own] = await db
     .select({
       id: proposals.id,
@@ -387,11 +387,11 @@ export async function triggerProposalScanIfStaleAction(
   }
 
   // Fire-and-forget — the user will see results on the next page load.
-  // `runProposalScanAction` handles its own rate-limit + quota refund
+  // `runProposalScan` handles its own rate-limit + quota refund
   // path, so we don't need defensive logic here beyond catching to
   // keep the unhandled rejection clean.
-  runInBackground("[triggerProposalScanIfStaleAction] background scan", () =>
-    runProposalScanAction(proposalId),
+  runInBackground("[triggerProposalScanIfStale] background scan", () =>
+    runProposalScan(organizationId, proposalId),
   );
 
   return { triggered: true };

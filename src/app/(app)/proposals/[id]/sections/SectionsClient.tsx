@@ -43,7 +43,7 @@ import {
 } from "../../actions";
 import { recordChangeDecisionsAction } from "./change-decision-actions";
 import { SectionPresence } from "./SectionPresence";
-import { triggerProposalScanIfStaleAction } from "../scan-actions";
+import { triggerProposalScanIfStaleAction } from "../proposal-scan-actions";
 import { withAlpha, THEME } from "@/lib/theme-colors";
 import type { ChatReadBudgets } from "@/lib/chat-attachments-logic";
 

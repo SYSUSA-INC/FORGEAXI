@@ -16,6 +16,7 @@ import {
   type ReviewColor,
   type ReviewVerdict,
 } from "@/db/schema";
+import { startAiJob, type StartAiJobResult } from "@/lib/ai-jobs";
 import { recordAudit } from "@/lib/audit-log";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { runInBackground } from "@/lib/background";
@@ -25,7 +26,6 @@ import { isPlanColorTeam } from "@/lib/plan-logic";
 import { dispatchTriggerEvent } from "@/lib/notification-dispatcher";
 import { sendMeetingInvites, setReviewMeeting } from "@/lib/review-meeting";
 import { runReviewPreflight } from "@/lib/review-preflight";
-import { summarizeReview, type SummarizeReviewResult } from "@/lib/review-summary";
 import { carryOpenComments, setChecklistItem, setReviewerSections } from "@/lib/review-workflow";
 import { CHECKLIST_LIMITS, REVIEW_CHECKLIST_TEMPLATES, sanitizeChecklist, sanitizeReminderCadence } from "@/lib/review-workflow-logic";
 import { setReviewCommentResolved } from "@/lib/section-review-comments";
@@ -620,16 +620,21 @@ export async function setChecklistItemAction(input: {
   return { ok: true };
 }
 
-/** BL-FB-X-COLOR-TEAM Slice 2 — the AI debrief of this round, stored on it. */
-export async function summarizeReviewAction(input: { reviewId: string }): Promise<SummarizeReviewResult> {
+/**
+ * BL-FB-X-COLOR-TEAM Slice 2 — the AI debrief of this round, stored on it.
+ * BL-STAB-15 part 3a — written in the background (`handleReviewSummary`):
+ * this returns as soon as the job is queued (or joins the one running).
+ */
+export async function startReviewSummaryAction(input: { reviewId: string }): Promise<StartAiJobResult> {
   const actor = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
-  const res = await summarizeReview({ organizationId, reviewId: input.reviewId, actor: { userId: actor.id, email: actor.email } });
-  if (res.ok) {
-    const [review] = await db.select({ proposalId: proposalReviews.proposalId }).from(proposalReviews).where(eq(proposalReviews.id, input.reviewId)).limit(1);
-    if (review) revalidatePath(`/proposals/${review.proposalId}/reviews/${input.reviewId}`);
+  const reviewId = String(input?.reviewId ?? "");
+  try {
+    return await startAiJob({ organizationId, actor: { userId: actor.id, email: actor.email }, kind: "review_summary", resourceId: reviewId });
+  } catch (err) {
+    log.error("[startReviewSummaryAction]", "could not start the debrief", { reviewId, error: err });
+    return { ok: false, error: "The debrief could not be started just now. Try again." };
   }
-  return res;
 }
 
 export async function addReviewCommentAction(input: {

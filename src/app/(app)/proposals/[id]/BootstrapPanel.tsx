@@ -1,44 +1,34 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import { useAiJob } from "@/components/ai-jobs/useAiJob";
 import { Panel } from "@/components/ui/Panel";
 import type { ProposalBootstrapRecord } from "@/db/schema";
-import { bootstrapProposalAction } from "../actions";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
+import { startProposalOutlineAction } from "../actions";
 
 /**
  * BL-AIP-5b — what the AI read in Section L and applied to this
  * proposal, with a way to build or rebuild the outline. Written
- * sections are never removed by a rebuild.
+ * sections are never removed by a rebuild. BL-STAB-15 part 3a — the
+ * build runs in the background; the page refreshes with it when done.
  */
 export function BootstrapPanel({
   proposalId,
   record,
   hasSectionL,
+  initialJob = null,
 }: {
   proposalId: string;
   record: ProposalBootstrapRecord | null;
   hasSectionL: boolean;
+  initialJob?: AiJobView | null;
 }) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [note, setNote] = useState<string>("");
+  const job = useAiJob({ kind: "proposal_outline", resourceId: proposalId, initial: initialJob });
+  const busy = job.starting || job.open;
 
   function run() {
-    setNote("");
-    startTransition(async () => {
-      const res = await bootstrapProposalAction(proposalId);
-      if (!res.ok) {
-        setNote(res.error);
-        return;
-      }
-      setNote(
-        `${res.sections} sections from Section L · ${res.inserted} added, ${res.updated} refreshed, ${res.removed} empty removed, ${res.kept} written kept` +
-          (res.themesSeeded ? " · win themes proposed" : "") +
-          (res.dueDateSet ? " · due date set" : ""),
-      );
-      router.refresh();
-    });
+    void job.start(() => startProposalOutlineAction(proposalId));
   }
 
   const applied = record?.applied;
@@ -57,16 +47,18 @@ export function BootstrapPanel({
           <button
             type="button"
             className="aur-btn aur-btn-ghost"
-            disabled={pending}
+            disabled={busy}
             onClick={run}
             title="Read Section L again and refresh the outline. Sections with text are kept."
           >
-            {pending ? "Reading Section L…" : record ? "Rebuild outline" : "Build outline"}
+            {job.starting ? "Starting…" : job.open ? "Reading Section L…" : record ? "Rebuild outline" : "Build outline"}
           </button>
         ) : null
       }
     >
-      {note ? <p className="mb-2 font-mono text-[11px] text-muted">{note}</p> : null}
+      <div className="mb-2">
+        <AiJobStatus job={job.job} error={job.error} align="left" />
+      </div>
       {!record ? (
         <p className="font-mono text-[11px] text-muted">
           {hasSectionL

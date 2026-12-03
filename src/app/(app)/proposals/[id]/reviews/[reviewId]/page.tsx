@@ -12,6 +12,7 @@ import {
   users,
 } from "@/db/schema";
 import { Panel } from "@/components/ui/Panel";
+import { loadResourceJob } from "@/lib/ai-jobs";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import {
   REVIEW_COLOR_HEX,
@@ -39,6 +40,9 @@ import { withAlpha } from "@/lib/theme-colors";
 import { ColorTeamTag } from "@/components/ui/ColorTeamTag";
 
 export const dynamic = "force-dynamic";
+// BL-STAB-15 part 3a — "Summarise this round" runs in the background after
+// the click returns, and a failed run once more: the function stays alive.
+export const maxDuration = 300;
 
 export default async function ReviewDetailPage({
   params,
@@ -134,6 +138,8 @@ export default async function ReviewDetailPage({
 
   // BL-FB-X-COLOR-TEAM — section scopes, checklist ticks, consolidated comments.
   const workflow = await getReviewWorkflow({ organizationId, reviewId: r.id });
+  // BL-STAB-15 part 3a — the round debrief running in the background, or just settled.
+  const summaryJob = await loadResourceJob({ organizationId, userId: actor.id, kind: "review_summary", resourceId: r.id }).catch(() => null);
   const roundReviewers = assignmentRows.map((a) => ({ userId: a.userId, name: a.name ?? null, email: a.email ?? "" }));
   const groups = consolidateComments(
     sections,
@@ -228,7 +234,7 @@ export default async function ReviewDetailPage({
             currentUserId={actor.id}
             canEdit={r.status === "in_progress"}
           />
-          <ReviewSummaryPanel reviewId={r.id} summary={r.aiSummary ?? null} summaryAt={r.aiSummaryAt ? r.aiSummaryAt.toISOString() : null} />
+          <ReviewSummaryPanel reviewId={r.id} summary={r.aiSummary ?? null} summaryAt={r.aiSummaryAt ? r.aiSummaryAt.toISOString() : null} initialJob={summaryJob} />
           <CommentsPanel
             reviewId={r.id}
             proposalId={params.id}

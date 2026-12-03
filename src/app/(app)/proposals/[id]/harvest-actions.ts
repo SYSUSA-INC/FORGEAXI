@@ -1,38 +1,29 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { startAiJob, type StartAiJobResult } from "@/lib/ai-jobs";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
-import { harvestProposal, type HarvestResult } from "@/lib/proposal-harvest";
-
-export type { HarvestResult } from "@/lib/proposal-harvest";
+import { log } from "@/lib/log";
 
 /**
  * Phase 10f: harvest a submitted proposal back into the corpus.
  *
  * BL-AIP-4b — the harvest itself lives in `src/lib/proposal-harvest.ts`
  * so the brain-index cron can run it for submitted / won proposals that
- * were never harvested; this action keeps the gates and revalidation.
+ * were never harvested.
  *
  * Triggered automatically when a submission is recorded on the Deliver
  * tab (see recordSubmission in src/lib/deliver-store.ts) and when a won outcome is saved;
- * also exposed as a manual "Harvest now" button on the proposal page.
+ * also exposed as the "Mine into Brain" button on the proposal page.
+ * BL-STAB-15 part 3a — the button runs it in the background: this returns
+ * as soon as the job is queued (or joins the one already running).
  */
-export async function harvestProposalToCorpusAction(
-  proposalId: string,
-): Promise<HarvestResult> {
+export async function startProposalMineAction(proposalId: string): Promise<StartAiJobResult> {
   const user = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
-
-  const res = await harvestProposal({
-    organizationId,
-    proposalId,
-    actor: { userId: user.id, email: user.email, name: user.name },
-  });
-  if (!res.ok) return res;
-
-  revalidatePath("/knowledge-base");
-  revalidatePath("/knowledge-base/import");
-  revalidatePath(`/knowledge-base/import/${res.artifactId}`);
-  revalidatePath(`/proposals/${proposalId}`);
-  return res;
+  try {
+    return await startAiJob({ organizationId, actor: { userId: user.id, email: user.email }, kind: "proposal_mine", resourceId: String(proposalId ?? "") });
+  } catch (err) {
+    log.error("[startProposalMineAction]", "could not start the mining", { proposalId, error: err });
+    return { ok: false, error: "The mining could not be started just now. Try again." };
+  }
 }

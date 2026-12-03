@@ -18,6 +18,7 @@ import {
   type TemplateSectionSeed,
   type TipTapDoc,
 } from "@/db/schema";
+import { startAiJob, type StartAiJobResult } from "@/lib/ai-jobs";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { recordAudit } from "@/lib/audit-log";
 import { autoMapAndApply } from "@/lib/compliance-automap";
@@ -575,56 +576,18 @@ export async function advanceProposalStageAction(
  * existing proposal. Written sections are never removed; empty sections
  * the instructions do not ask for are dropped; matching sections take
  * the page cap and brief; themes and the due date are set only when
- * empty. Gated and metered like a draft.
+ * empty. Gated and metered like a draft. BL-STAB-15 part 3a — it runs in
+ * the background (`handleProposalOutline`): this returns as soon as the
+ * job is queued (or joins the one already running).
  */
-export async function bootstrapProposalAction(
-  proposalId: string,
-): Promise<
-  | { ok: true; sections: number; inserted: number; updated: number; removed: number; kept: number; themesSeeded: boolean; dueDateSet: boolean }
-  | { ok: false; error: string }
-> {
+export async function startProposalOutlineAction(proposalId: string): Promise<StartAiJobResult> {
   const actor = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
-  if (!(await ownsProposal(proposalId, organizationId))) {
-    return { ok: false, error: "Proposal not found." };
-  }
   try {
-    await ensureFeature(organizationId, "aiAutoDraft");
-    await enforceQuota(organizationId, "aiRequestsPerMonth");
+    return await startAiJob({ organizationId, actor: { userId: actor.id, email: actor.email }, kind: "proposal_outline", resourceId: String(proposalId ?? "") });
   } catch (err) {
-    if (err instanceof FeatureGateError || err instanceof QuotaExceededError) {
-      return { ok: false, error: err.message };
-    }
-    throw err;
-  }
-  try {
-    const built = await bootstrapProposal({
-      organizationId,
-      proposalId,
-      mode: "rebuild",
-      actor: { userId: actor.id, email: actor.email },
-    });
-    if (!built.ok) {
-      await refundQuota(organizationId, "aiRequestsPerMonth");
-      return built;
-    }
-    revalidatePath(`/proposals/${proposalId}`);
-    revalidatePath(`/proposals/${proposalId}/sections`);
-    const a = built.record.applied;
-    return {
-      ok: true,
-      sections: built.record.sections.length,
-      inserted: a.sectionsInserted,
-      updated: a.sectionsUpdated,
-      removed: a.sectionsRemoved,
-      kept: a.sectionsKept,
-      themesSeeded: a.themesSeeded,
-      dueDateSet: a.dueDateSet,
-    };
-  } catch (err) {
-    await refundQuota(organizationId, "aiRequestsPerMonth");
-    log.error("[bootstrapProposalAction]", "error", { error: err });
-    return { ok: false, error: err instanceof Error ? err.message : "Outline build failed." };
+    log.error("[startProposalOutlineAction]", "could not start the outline", { proposalId, error: err });
+    return { ok: false, error: "The outline could not be started just now. Try again." };
   }
 }
 

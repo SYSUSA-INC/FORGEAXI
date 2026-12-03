@@ -10,7 +10,7 @@ import {
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { Panel } from "@/components/ui/Panel";
 import { listProposalTeamCandidates } from "../../actions";
-import { triggerProposalScanIfStaleAction } from "../scan-actions";
+import { triggerProposalScanIfStaleAction } from "../proposal-scan-actions";
 import { runInBackground } from "@/lib/background";
 import { listOpenReviewCommentsBySection } from "@/lib/section-review-comments";
 import type { SectionReviewComment } from "@/lib/review-comments";
