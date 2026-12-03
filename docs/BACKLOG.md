@@ -4865,6 +4865,24 @@ session, "FORGE AXI 44 (eVA public listings)", is checking
 eva.virginia.gov and data.virginia.gov (3), which needs those two hosts
 added to the FORGEAXI environment. The lesson for S2 (the reading
 rules): check robots.txt before the first request, not after.
+**Findings (relayed by session 44, 2026-12-03; the owner approved
+adding eva.virginia.gov and data.virginia.gov to the FORGEAXI
+environment the same day):**
+- **No allowed machine-readable source of open eVA solicitations.**
+  Every listing link on eva.virginia.gov leads to mvendor.cgieva.com
+  (AllOpportunities.jsp, BusinessExchange.jsp, PublicSearch.jsp), whose
+  robots.txt disallows everything. eva.virginia.gov has no robots.txt
+  and no RSS, CSV or API; its footer names the Department of General
+  Services (DGS), and it does not say who runs cgieva.
+- **data.virginia.gov** disallows `/api/` to robots, asks for a
+  10-second delay between requests, and puts a bot check on its search
+  page. Its sitemap lists only "eVA Procurement Data" by year (2016 to
+  2027): past purchases, not open bids.
+- **logi.cgieva.com** has spend, supplier, NIGP and catalog reports
+  (not checked; not open bids).
+- **Way forward:** ask eVA/DGS customer care for a permitted feed or
+  written permission. Session 44 gave the owner a draft request. Until
+  then, eVA is not read by ForgeAXI.
 
 **Not known, and the first work.** None of the owner's example sites
 could be opened from a cloud session (its network blocks them), so for
