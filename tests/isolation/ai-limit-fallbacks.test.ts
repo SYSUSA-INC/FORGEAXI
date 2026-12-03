@@ -108,7 +108,6 @@ describe("BL-AI-COST part 2b — a monthly limit is said, not hidden behind a fa
   it("compliance auto-map returns the limit instead of 'no usable mappings'", async () => {
     await db.insert(proposalSections).values({ proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical Approach", content: TEXT });
     await db.insert(complianceItems).values({
-      organizationId: fx.orgA.organizationId,
       proposalId: fx.orgA.proposalId,
       number: "L.1",
       category: "section_l",
