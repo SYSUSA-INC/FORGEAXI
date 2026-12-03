@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-03, `main` at `d0d52fb`, through PR #566 (BL-STAB-15 part 3b). Scout's Reject button and Rejected tab (BL-SCOUT-REJECTED, owner 2026-12-03) in the PR for `claude/scout-rejected`; BL-STAB-15 part 3c follows it. BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests, shipped (PR #564); part 3a, a proposal's Build outline, Scan now and Mine into Brain and a round's debrief in the background, shipped (PR #565); part 3b, the exports and a new proposal's outline in the background, shipped (PR #566).** Checked
+**As of 2026-12-03, `main` at `d0d52fb`, through PR #566 (BL-STAB-15 part 3b). Scout's Reject button and Rejected tab (BL-SCOUT-REJECTED, owner 2026-12-03) in the PR #567; BL-STAB-15 part 3c follows it. BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests, shipped (PR #564); part 3a, a proposal's Build outline, Scan now and Mine into Brain and a round's debrief in the background, shipped (PR #565); part 3b, the exports and a new proposal's outline in the background, shipped (PR #566).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -57,7 +57,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | BL-NAV-LIFECYCLE phases 0 to 6 | The menu, Identify, Evaluate, Capture, Plan, Develop, Deliver (migrations 0150 to 0180) | #449, #452, #453, #463 to #510 |
 | Test fixes | `tests/isolation/milestones.test.ts` no longer depends on the hour or on midnight UTC | #511 to #513 |
 | BL-SCOUT-WHY | "Not for us" asks why (part 1, several reasons at once), and Scout suggests a settings change after the same reason repeats five times, with three leave-out settings (owner, 2026-12-02). The owner may still change the two choices in open decision 28 | #548, #549, #555 |
-| BL-SCOUT-REJECTED | Scout's "Set aside" button reads **Reject**, and a **Rejected** tab lists every rejected find with its reasons and who rejected it, with **Add to pipeline** and **Put back** (owner, 2026-12-03) | PR for `claude/scout-rejected` |
+| BL-SCOUT-REJECTED | Scout's "Set aside" button reads **Reject**, and a **Rejected** tab lists every rejected find with its reasons and who rejected it, with **Add to pipeline** and **Put back** (owner, 2026-12-03) | PR #567 |
 | BL-STAB-19 | Scout's finds as a table: headings over their columns, the notice link under the source, an Issued column, "Fit score" (owner, 2026-12-02) | #551 |
 | BL-AI-COST | AI use and cost with controls (owner, 2026-12-01): use per person and cost per model, monthly limits per person and per feature, warnings to company admins at 80% and 100%, and every screen saying when a limit refused it. Longer history and CSV export were not asked for again | #556, #557, #558; part 2b: PR #559 |
 | BL-STAB-18 | Scout: a find added or set aside stays in its row saying so, "Recently decided" above the finds; Getting started says a NAICS code is missing instead of "Done" (owner, 2026-12-02) | #549 |
@@ -5105,7 +5105,7 @@ and only what is public or offered through an official API.
 
 ### BL-SCOUT-REJECTED — "Reject", and a Rejected tab on Scout
 
-Built (PR for `claude/scout-rejected`). Asked by the owner 2026-12-03,
+Built (PR #567). Asked by the owner 2026-12-03,
 with an annotated screenshot of Scout's Skipped list, the "Not for us"
 reasons open, "Set aside" and the filter tabs highlighted:
 
