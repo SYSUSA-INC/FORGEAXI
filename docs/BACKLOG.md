@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-03, `main` at `c8234e1`, through PR #559 (BL-AI-COST part 2b, which completes BL-AI-COST). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background (PR for `claude/background-ai-part1`).** Checked
+**As of 2026-12-03, `main` at `b215d33`, through PR #560 (BL-STAB-15's design). BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background (PR for `claude/background-ai-part1`).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
