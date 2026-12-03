@@ -1,8 +1,7 @@
 # BL-STAB-15 — AI work runs in the background
 
-**Status:** design for the owner's approval (2026-12-03). Decisions A to
-D answered by the owner on 2026-12-03 (§8); no code until the design
-itself is approved.
+**Status:** approved by the owner on 2026-12-03, with decisions A to D
+(§8). Part 1 is next.
 
 ## 1. What the owner asked
 
