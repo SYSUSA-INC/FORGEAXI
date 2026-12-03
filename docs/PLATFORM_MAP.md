@@ -352,8 +352,12 @@ note, writes the audit entry `opportunity.advance_stage` or
 one exception (2.2, "Ask for a bid/no-bid view").
 
 **The Pipeline page** (`/pipeline`, `app/pipeline/page.tsx`,
-BL-PIPELINE-FLOW, owner 2026-12-03) draws the funnel on the left and,
-beside each band, the stage's first five opportunities in the page's
+BL-PIPELINE-FLOW, owner 2026-12-03) draws a horizontal funnel across
+the top (BL-PIPELINE-FUNNEL-H: entered, each active stage's count now
+and full value, won; under it the submitted-of-entered value ratio and
+selected : submitted : won, all from `buildFunnelData` in
+`app/pipeline/funnel-stats.ts`; full value is `fullValueOf` in
+`lib/pipeline-drill.ts`) and, below it, each stage's first five opportunities in the page's
 time window (soonest due first; `lib/pipeline-next.ts`
 `firstPerStage`), with **See all N** when there are more (the same
 filtered list the band opens). Each row has the step to the next stage:

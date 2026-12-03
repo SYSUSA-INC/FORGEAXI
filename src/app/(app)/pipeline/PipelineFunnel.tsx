@@ -10,27 +10,24 @@ import {
 } from "./funnel-stats";
 
 /**
- * The pipeline as a funnel (BL-PIPE-FUNNEL): one band per stage,
- * Identified at the top down to Won at the tip, with the stage's label
- * beside it. The bands narrow in even steps (the shape is the funnel,
- * not a chart); the numbers live in the labels: how many reached the
- * stage, the share of the previous stage that did, and how many sit
- * there now. A lost bid counts as having reached Submitted; a no-bid as
- * having left at Qualification (the same rule as Reports). Clicking a
- * band opens the dashboard filtered to that stage, in the page's window.
+ * The pipeline as a funnel.
  *
- * BL-PIPELINE-FLOW (owner, 2026-12-03) — beside each band, the stage's
- * first five opportunities, each with the button to the next stage
- * ("Move to Evaluate" on Identified, and so on), and "See all" when
- * there are more. The band grows with its list.
+ * BL-PIPELINE-FUNNEL-H (owner, 2026-12-03, with a reference "Horizontal
+ * Funnel" slide): a slim horizontal funnel across the top of the page.
+ * On the left, what entered: every opportunity in the window and its full
+ * value. Then one segment per active stage, Identified to Submitted,
+ * narrowing to the right, each with how many are there now and their full
+ * value. On the right, what was won. Under it, two ratios: the value
+ * submitted against the value that entered, and selected : submitted :
+ * won (selected = reached Qualified and not decided no-bid). Each segment
+ * opens its stage's list. Figures sit above and below the shapes, never
+ * on the colour, so they read in both themes.
  *
- * Server component: the count/value toggle lives in PipelineFilters and
- * only changes the figure shown beside each segment.
+ * BL-PIPELINE-FLOW — below the funnel, each stage's first five
+ * opportunities with the button to the next stage, and See all.
  */
-const SEG_H = 40;
-/** Top and tip widths of the funnel, as a share of the drawing. */
-const TOP_PCT = 100;
-const TIP_PCT = 22;
+const TOP = 100;
+const TIP = 34;
 
 export function PipelineFunnel({
   data,
@@ -54,170 +51,25 @@ export function PipelineFunnel({
   const won = data.closed.find((s) => s.key === "won");
   const lost = data.closed.find((s) => s.key === "lost");
   const noBid = data.closed.find((s) => s.key === "no_bid");
-  const steps: FunnelStageStat[] = won ? [...data.active, won] : data.active;
-  const stepW = (TOP_PCT - TIP_PCT) / Math.max(1, steps.length);
-  const widthAt = (i: number) => TOP_PCT - i * stepW;
+  const steps = data.active;
 
   return (
-    <div className="flex flex-col">
-      {steps.map((s, i) => {
-        const prev = steps[i - 1];
-        const next = steps[i + 1];
-        const top = widthAt(i);
-        // The last band comes to a point.
-        const bottom = next ? widthAt(i + 1) : 0;
-        const points = [
-          `${50 - top / 2},0`,
-          `${50 + top / 2},0`,
-          `${50 + bottom / 2},${SEG_H}`,
-          `${50 - bottom / 2},${SEG_H}`,
-        ].join(" ");
-        // Each band in its stage's own colour, the same one as its label's diamond.
-        const fill = s.color;
-        const figure =
-          mode === "value"
-            ? formatDollars(s.weightedValue)
-            : `${s.count} here now`;
-        const rows = lists[s.key] ?? [];
-        const seeAll = drillHref(window, null, s.key, mode);
-        return (
-          <div
-            key={s.key}
-            className="grid grid-cols-[88px_minmax(0,1fr)] items-stretch gap-3 px-1 py-[1px] md:grid-cols-[280px_minmax(0,1fr)] md:gap-4"
-          >
-            <Link
-              href={seeAll}
-              className="group flex min-h-10 transition-colors hover:bg-cobalt-400/[0.06]"
-              title={`${s.label}: ${s.reached} reached this stage. Open them.`}
-            >
-              <svg
-                viewBox={`0 0 100 ${SEG_H}`}
-                preserveAspectRatio="none"
-                className="h-full min-h-10 w-full"
-                aria-hidden
-              >
-                <polygon
-                  points={points}
-                  style={{ fill }}
-                  className="transition-opacity group-hover:opacity-80"
-                />
-                {/* A light rim along the top edge gives the band some depth. */}
-                <ellipse
-                  cx="50"
-                  cy="0"
-                  rx={top / 2}
-                  ry="3"
-                  fill="rgb(255 255 255 / 0.28)"
-                />
-              </svg>
-            </Link>
-            <div className="flex min-w-0 flex-col gap-1 py-1.5">
-              <Link
-                href={seeAll}
-                className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 hover:opacity-80"
-              >
-                <span className="aur-tag">
-                  <span
-                    aria-hidden
-                    className="inline-block h-1.5 w-1.5 flex-none rotate-45"
-                    style={{ backgroundColor: s.color }}
-                  />
-                  {s.label}
-                  <span className="ml-1 tabular-nums text-text">{s.reached}</span>
-                </span>
-                <span className="font-mono text-[10px] text-muted">
-                  {s.conversion !== null && prev
-                    ? `${Math.round(s.conversion * 100)}% of ${prev.label}`
-                    : "reached"}
-                  {" · "}
-                  {figure}
-                </span>
-              </Link>
-              {rows.length > 0 ? (
-                <ul className="flex flex-col divide-y divide-layer/10 border-l border-layer/10 pl-3">
-                  {rows.map((r) => {
-                    const step = pipelineNextStep(r.stage);
-                    const added = r.id === addedId;
-                    const moved = r.id === movedId ? movedLabel(r.stage) : null;
-                    return (
-                      <li
-                        key={r.id}
-                        className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 ${added || moved ? "bg-cobalt/10 px-2" : ""}`}
-                      >
-                        <Link
-                          href={`/opportunities/${r.id}`}
-                          className="min-w-0 flex-1 truncate font-body text-[13px] text-text hover:underline"
-                          title={r.title}
-                        >
-                          {r.title}
-                        </Link>
-                        {added ? (
-                          <span className="font-mono text-[10px] uppercase tracking-widest text-cobalt">
-                            Just added
-                          </span>
-                        ) : moved ? (
-                          <span role="status" className="font-mono text-[10px] uppercase tracking-widest text-cobalt">
-                            {moved}
-                          </span>
-                        ) : null}
-                        <span className="hidden max-w-[12rem] truncate font-mono text-[11px] text-muted md:inline">
-                          {r.agency || "—"}
-                        </span>
-                        <span className="font-mono text-[11px] text-muted">
-                          {r.responseDueDate ? `due ${r.responseDueDate.slice(0, 10)}` : "no due date"}
-                        </span>
-                        {step?.kind === "move" ? (
-                          <StageMoveButton opportunityId={r.id} from={r.stage} label={step.label} />
-                        ) : step?.kind === "open" ? (
-                          <Link
-                            href={`/opportunities/${r.id}`}
-                            className="aur-btn whitespace-nowrap px-2.5 py-1 text-[12px]"
-                          >
-                            {step.label}
-                          </Link>
-                        ) : null}
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : null}
-              {s.count > rows.length ? (
-                <Link href={seeAll} className="aur-link self-start font-mono text-[11px]">
-                  See all {s.count} →
-                </Link>
-              ) : null}
-            </div>
-          </div>
-        );
-      })}
+    <div className="flex flex-col gap-6">
+      <HorizontalFunnel data={data} steps={steps} won={won} mode={mode} window={window} />
 
-      {/* BL-PIPELINE-FLOW (owner, 2026-12-03): "If it is dropped at a later
-          stage, we may have to create another heading only on the pipeline
-          page 'Canceled Pursuit.'" — the pursuits decided no-bid. */}
-      {noBid && noBid.count > 0 ? (
-        <section aria-label="Canceled pursuit" className="mt-4 border-t border-layer/10 pt-3">
-          <h3 className="flex items-baseline gap-2 font-mono text-[11px] uppercase tracking-label text-muted">
-            Canceled pursuit <span className="tabular-nums text-text">{noBid.count}</span>
-          </h3>
-          <ul className="mt-1 flex flex-col divide-y divide-layer/10">
-            {(lists.no_bid ?? []).map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
-                <Link href={`/opportunities/${r.id}`} className="min-w-0 flex-1 truncate font-body text-[13px] text-text hover:underline" title={r.title}>
-                  {r.title}
-                </Link>
-                <span className="hidden max-w-[12rem] truncate font-mono text-[11px] text-muted md:inline">{r.agency || "—"}</span>
-              </li>
-            ))}
-          </ul>
-          {noBid.count > (lists.no_bid ?? []).length ? (
-            <Link href={drillHref(window, null, "no_bid", mode)} className="aur-link font-mono text-[11px]">
-              See all {noBid.count} →
-            </Link>
-          ) : null}
-        </section>
-      ) : null}
+      <div className="flex flex-col gap-4">
+        {[...steps, ...(won ? [won] : [])].map((s) => (
+          <StageList key={s.key} stat={s} rows={lists[s.key] ?? []} window={window} mode={mode} addedId={addedId} movedId={movedId} />
+        ))}
+        {/* BL-PIPELINE-FLOW (owner, 2026-12-03): "If it is dropped at a later
+            stage, we may have to create another heading only on the pipeline
+            page 'Canceled Pursuit.'" — the pursuits decided no-bid. */}
+        {noBid && noBid.count > 0 ? (
+          <StageList stat={noBid} title="Canceled pursuit" rows={lists.no_bid ?? []} window={window} mode={mode} addedId={null} movedId={null} />
+        ) : null}
+      </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-layer/10 pt-3 font-mono text-[11px] text-muted">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-layer/10 pt-3 font-mono text-[11px] text-muted">
         <span>
           Win rate{" "}
           <span className="tabular-nums text-text">
@@ -244,5 +96,165 @@ export function PipelineFunnel({
         </Link>
       </div>
     </div>
+  );
+}
+
+function pct(part: number, whole: number): string {
+  return whole > 0 ? `${Math.round((part / whole) * 100)}%` : "—";
+}
+
+function HorizontalFunnel({
+  data,
+  steps,
+  won,
+  mode,
+  window,
+}: {
+  data: FunnelData;
+  steps: FunnelStageStat[];
+  won: FunnelStageStat | undefined;
+  mode: "count" | "value";
+  window: PipelineWindow;
+}) {
+  const stepH = (TOP - TIP) / Math.max(1, steps.length);
+  const heightAt = (i: number) => TOP - i * stepH;
+
+  return (
+    <div className="mx-auto w-full max-w-5xl">
+      <div className="overflow-x-auto">
+        <div
+          className="grid min-w-[640px] items-center gap-x-[3px]"
+          style={{ gridTemplateColumns: `minmax(84px,auto) repeat(${steps.length}, minmax(0,1fr)) minmax(84px,auto)` }}
+        >
+          {/* Row 1: the stage names and how many are there now. */}
+          <div className="pb-1 pr-2 text-right font-mono text-[10px] uppercase tracking-label text-muted">Entered</div>
+          {steps.map((s) => (
+            <Link key={s.key} href={drillHref(window, null, s.key, mode)} className="truncate pb-1 text-center hover:opacity-80" title={`${s.label}: ${s.count} here now, ${s.reached} reached this stage. Open them.`}>
+              <span className="block truncate font-mono text-[10px] uppercase tracking-label text-muted">{s.label}</span>
+              <span className="font-display text-[18px] font-semibold tabular-nums text-text">{s.count}</span>
+            </Link>
+          ))}
+          <div className="pb-1 pl-2 font-mono text-[10px] uppercase tracking-label text-muted">Won</div>
+
+          {/* Row 2: the shapes. */}
+          <div className="flex h-14 items-center justify-end gap-2 pr-2">
+            <span className="font-display text-[22px] font-semibold tabular-nums text-text">{data.totalCount}</span>
+            <span aria-hidden className="h-14 w-2.5 rounded-full bg-cobalt-400" />
+          </div>
+          {steps.map((s, i) => {
+            const a = heightAt(i);
+            const b = heightAt(i + 1);
+            const points = [`0,${(100 - a) / 2}`, `100,${(100 - b) / 2}`, `100,${(100 + b) / 2}`, `0,${(100 + a) / 2}`].join(" ");
+            return (
+              <Link key={s.key} href={drillHref(window, null, s.key, mode)} className="group block h-14" aria-label={`${s.label}: ${s.count} here now. Open them.`}>
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full" aria-hidden>
+                  <polygon points={points} style={{ fill: s.color }} className="transition-opacity group-hover:opacity-80" />
+                </svg>
+              </Link>
+            );
+          })}
+          <Link href={won ? drillHref(window, null, "won", mode) : "#"} className="flex h-14 items-center gap-2 pl-2 hover:opacity-80" aria-label={`Won: ${data.wonCount}. Open them.`}>
+            <svg viewBox="0 0 24 12" className="h-3 w-6 shrink-0" aria-hidden>
+              <path d="M0 4h16V0l8 6-8 6V8H0z" style={{ fill: won?.color }} />
+            </svg>
+            <span className="font-display text-[22px] font-semibold tabular-nums text-text">{data.wonCount}</span>
+          </Link>
+
+          {/* Row 3: the full value there now. */}
+          <div className="pt-1 pr-2 text-right font-mono text-[11px] tabular-nums text-text">{formatDollars(data.totalValue)}</div>
+          {steps.map((s) => (
+            <div key={s.key} className="truncate pt-1 text-center font-mono text-[11px] tabular-nums text-muted">
+              {formatDollars(s.value)}
+            </div>
+          ))}
+          <div className="pt-1 pl-2 font-mono text-[11px] tabular-nums text-text">{formatDollars(data.wonValue)}</div>
+        </div>
+      </div>
+
+      <dl className="mt-3 flex flex-wrap justify-center gap-x-8 gap-y-2 border-t border-layer/10 pt-3 font-mono text-[11px] text-muted">
+        <div className="flex flex-col items-center gap-x-2 sm:flex-row sm:items-baseline">
+          <dt>Submitted of entered</dt>
+          <dd className="tabular-nums text-text">
+            {formatDollars(data.submittedValue)} of {formatDollars(data.totalValue)} · {pct(data.submittedValue, data.totalValue)}
+          </dd>
+        </div>
+        <div className="flex flex-col items-center gap-x-2 sm:flex-row sm:items-baseline">
+          <dt title="Selected: reached Qualified and not decided no-bid. Submitted: reached Submitted (submitted, won or lost).">Selected : submitted : won</dt>
+          <dd className="tabular-nums text-text">
+            {data.selectedCount} : {data.submittedCount} : {data.wonCount}
+            <span className="whitespace-nowrap text-muted"> · {pct(data.wonCount, data.submittedCount)} of submitted won</span>
+          </dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
+
+function StageList({
+  stat: s,
+  title,
+  rows,
+  window,
+  mode,
+  addedId,
+  movedId,
+}: {
+  stat: FunnelStageStat;
+  title?: string;
+  rows: PipelineListRow[];
+  window: PipelineWindow;
+  mode: "count" | "value";
+  addedId: string | null;
+  movedId: string | null;
+}) {
+  const seeAll = drillHref(window, null, s.key, mode);
+  return (
+    <section aria-label={title ?? s.label} className="flex flex-col gap-1">
+      <Link href={seeAll} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 hover:opacity-80">
+        <span className="aur-tag">
+          <span aria-hidden className="inline-block h-1.5 w-1.5 flex-none rotate-45" style={{ backgroundColor: s.color }} />
+          {title ?? s.label}
+          <span className="ml-1 tabular-nums text-text">{s.count}</span>
+        </span>
+        <span className="font-mono text-[10px] text-muted">{formatDollars(s.value)}</span>
+      </Link>
+      {rows.length > 0 ? (
+        <ul className="flex flex-col divide-y divide-layer/10 border-l border-layer/10 pl-3">
+          {rows.map((r) => {
+            const step = pipelineNextStep(r.stage);
+            const added = r.id === addedId;
+            const moved = r.id === movedId ? movedLabel(r.stage) : null;
+            return (
+              <li key={r.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 ${added || moved ? "bg-cobalt/10 px-2" : ""}`}>
+                <Link href={`/opportunities/${r.id}`} className="min-w-0 basis-full truncate font-body text-[13px] text-text hover:underline md:flex-1 md:basis-auto" title={r.title}>
+                  {r.title}
+                </Link>
+                {added ? (
+                  <span className="font-mono text-[10px] uppercase tracking-widest text-cobalt">Just added</span>
+                ) : moved ? (
+                  <span role="status" className="font-mono text-[10px] uppercase tracking-widest text-cobalt">
+                    {moved}
+                  </span>
+                ) : null}
+                <span className="hidden max-w-[12rem] truncate font-mono text-[11px] text-muted md:inline">{r.agency || "—"}</span>
+                <span className="font-mono text-[11px] text-muted">{r.responseDueDate ? `due ${r.responseDueDate.slice(0, 10)}` : "no due date"}</span>
+                {step?.kind === "move" ? (
+                  <StageMoveButton opportunityId={r.id} from={r.stage} label={step.label} />
+                ) : step?.kind === "open" ? (
+                  <Link href={`/opportunities/${r.id}`} className="aur-btn whitespace-nowrap px-2.5 py-1 text-[12px]">
+                    {step.label}
+                  </Link>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      {s.count > rows.length ? (
+        <Link href={seeAll} className="aur-link self-start font-mono text-[11px]">
+          See all {s.count} →
+        </Link>
+      ) : null}
+    </section>
   );
 }

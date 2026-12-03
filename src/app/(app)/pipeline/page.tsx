@@ -173,11 +173,7 @@ export default async function PipelinePage({
 
       <Panel
         title="Stage funnel"
-        eyebrow={
-          mode === "value"
-            ? "Beside each stage: how many reached it, its first five opportunities and the step to the next stage · weighted value = PWin% × midpoint of value"
-            : "Beside each stage: how many reached it, its first five opportunities and the step to the next stage"
-        }
+        eyebrow="Entered on the left; each stage's count now and full value; won on the right · below, each stage's first five and the next step"
       >
         <PipelineFunnel data={data} mode={mode} window={windowKey} lists={lists} addedId={added?.id ?? null} movedId={movedId} />
       </Panel>
