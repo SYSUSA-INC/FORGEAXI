@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { OpportunityStage } from "@/db/schema";
-import { firstPerStage, pipelineNextStep, PIPELINE_STAGE_LIST_SIZE, type PipelineListRow } from "@/lib/pipeline-next";
+import { firstPerStage, movedLabel, pipelineNextStep, PIPELINE_STAGE_LIST_SIZE, type PipelineListRow } from "@/lib/pipeline-next";
 
 describe("BL-PIPELINE-FLOW — the next step on every stage", () => {
   it("moves one stage down the funnel, with the owner's button names", () => {
@@ -23,6 +23,14 @@ describe("BL-PIPELINE-FLOW — the next step on every stage", () => {
   });
 });
 
+describe("BL-PIPELINE-FLOW — the label after a move", () => {
+  it("names the stage the row now sits in", () => {
+    expect(movedLabel("sources_sought")).toBe("Moved to Evaluate");
+    expect(movedLabel("qualification")).toBe("Moved to Qualify");
+    expect(movedLabel("identified")).toBeNull();
+  });
+});
+
 describe("BL-PIPELINE-FLOW — the first five per stage", () => {
   const at = (d: string) => new Date(d);
   const row = (id: string, stage: OpportunityStage, due: string | null, created = "2026-12-01"): PipelineListRow => ({ id, title: id, agency: "", stage, responseDueDate: due, createdAt: at(created) });
@@ -37,7 +45,7 @@ describe("BL-PIPELINE-FLOW — the first five per stage", () => {
       row("mid2", "identified", "2027-01-05T00:00:00.000Z"),
       row("other", "capture", null),
     ];
-    const lists = firstPerStage(rows, null);
+    const lists = firstPerStage(rows, []);
     expect(lists.get("identified")!.map((r) => r.id)).toEqual(["soon", "mid", "mid2", "late", "none-new"]);
     expect(lists.get("identified")).toHaveLength(PIPELINE_STAGE_LIST_SIZE);
     expect(lists.get("capture")!.map((r) => r.id)).toEqual(["other"]);
@@ -45,7 +53,7 @@ describe("BL-PIPELINE-FLOW — the first five per stage", () => {
 
   it("puts the one just added first in its stage, and folds Writing into Developed", () => {
     const rows = [row("a", "identified", "2026-12-10T00:00:00.000Z"), row("added", "identified", null), row("w", "writing", null)];
-    expect(firstPerStage(rows, "added").get("identified")!.map((r) => r.id)).toEqual(["added", "a"]);
-    expect(firstPerStage(rows, null).get("pre_proposal")!.map((r) => r.id)).toEqual(["w"]);
+    expect(firstPerStage(rows, ["added"]).get("identified")!.map((r) => r.id)).toEqual(["added", "a"]);
+    expect(firstPerStage(rows, [null]).get("pre_proposal")!.map((r) => r.id)).toEqual(["w"]);
   });
 });

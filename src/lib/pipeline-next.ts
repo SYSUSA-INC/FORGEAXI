@@ -28,6 +28,23 @@ export function pipelineNextStep(stage: OpportunityStage): PipelineNextStep {
   return n ? { kind: "move", ...n } : null;
 }
 
+/**
+ * The label a row carries in its new stage just after a move (owner,
+ * 2026-12-03: "the opportunity label shows 'Moved to Evaluate'"; it is
+ * listed "under the phase where the opportunity is").
+ */
+const MOVED: Partial<Record<OpportunityStage, string>> = {
+  sources_sought: "Moved to Evaluate",
+  qualification: "Moved to Qualify",
+  capture: "Moved to Capture",
+  pre_proposal: "Moved to Develop",
+  submitted: "Marked submitted",
+};
+
+export function movedLabel(stage: OpportunityStage): string | null {
+  return MOVED[canonicalStage(stage)] ?? null;
+}
+
 /** How many opportunities each stage lists beside the funnel (decision 3: "First 5, then 'See all'"). */
 export const PIPELINE_STAGE_LIST_SIZE = 5;
 
@@ -42,12 +59,13 @@ export type PipelineListRow = {
 
 /**
  * The first rows of each stage: soonest due first (no date last), then
- * newest. An opportunity just added from Scout (`pinId`) leads its stage
- * so the person sees where it landed.
+ * newest. An opportunity just added from Scout or just moved (`pins`)
+ * leads its stage so the person sees where it landed.
  */
-export function firstPerStage(rows: PipelineListRow[], pinId: string | null, size = PIPELINE_STAGE_LIST_SIZE): Map<OpportunityStage, PipelineListRow[]> {
+export function firstPerStage(rows: PipelineListRow[], pins: (string | null)[], size = PIPELINE_STAGE_LIST_SIZE): Map<OpportunityStage, PipelineListRow[]> {
+  const pinned = new Set(pins.filter((p): p is string => !!p));
   const sorted = [...rows].sort((a, b) => {
-    if (pinId && (a.id === pinId) !== (b.id === pinId)) return a.id === pinId ? -1 : 1;
+    if (pinned.has(a.id) !== pinned.has(b.id)) return pinned.has(a.id) ? -1 : 1;
     const ad = a.responseDueDate ? Date.parse(a.responseDueDate) : NaN;
     const bd = b.responseDueDate ? Date.parse(b.responseDueDate) : NaN;
     const aHas = !Number.isNaN(ad);

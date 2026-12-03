@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { OpportunityStage } from "@/db/schema";
 import { drillHref, type PipelineWindow } from "@/lib/pipeline-drill";
-import { pipelineNextStep, type PipelineListRow } from "@/lib/pipeline-next";
+import { movedLabel, pipelineNextStep, type PipelineListRow } from "@/lib/pipeline-next";
 import { StageMoveButton } from "./StageMoveButton";
 import {
   formatDollars,
@@ -38,6 +38,7 @@ export function PipelineFunnel({
   window = "all",
   lists = {},
   addedId = null,
+  movedId = null,
 }: {
   data: FunnelData;
   mode: "count" | "value";
@@ -47,6 +48,8 @@ export function PipelineFunnel({
   lists?: Partial<Record<OpportunityStage, PipelineListRow[]>>;
   /** The opportunity just added from Scout, marked in its stage's list. */
   addedId?: string | null;
+  /** The opportunity just moved a stage on: marked "Moved to …" where it now sits. */
+  movedId?: string | null;
 }) {
   const won = data.closed.find((s) => s.key === "won");
   const lost = data.closed.find((s) => s.key === "lost");
@@ -135,10 +138,11 @@ export function PipelineFunnel({
                   {rows.map((r) => {
                     const step = pipelineNextStep(r.stage);
                     const added = r.id === addedId;
+                    const moved = r.id === movedId ? movedLabel(r.stage) : null;
                     return (
                       <li
                         key={r.id}
-                        className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 ${added ? "bg-cobalt/10 px-2" : ""}`}
+                        className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 ${added || moved ? "bg-cobalt/10 px-2" : ""}`}
                       >
                         <Link
                           href={`/opportunities/${r.id}`}
@@ -150,6 +154,10 @@ export function PipelineFunnel({
                         {added ? (
                           <span className="font-mono text-[10px] uppercase tracking-widest text-cobalt">
                             Just added
+                          </span>
+                        ) : moved ? (
+                          <span role="status" className="font-mono text-[10px] uppercase tracking-widest text-cobalt">
+                            {moved}
                           </span>
                         ) : null}
                         <span className="hidden max-w-[12rem] truncate font-mono text-[11px] text-muted md:inline">
@@ -182,6 +190,32 @@ export function PipelineFunnel({
           </div>
         );
       })}
+
+      {/* BL-PIPELINE-FLOW (owner, 2026-12-03): "If it is dropped at a later
+          stage, we may have to create another heading only on the pipeline
+          page 'Canceled Pursuit.'" — the pursuits decided no-bid. */}
+      {noBid && noBid.count > 0 ? (
+        <section aria-label="Canceled pursuit" className="mt-4 border-t border-layer/10 pt-3">
+          <h3 className="flex items-baseline gap-2 font-mono text-[11px] uppercase tracking-label text-muted">
+            Canceled pursuit <span className="tabular-nums text-text">{noBid.count}</span>
+          </h3>
+          <ul className="mt-1 flex flex-col divide-y divide-layer/10">
+            {(lists.no_bid ?? []).map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
+                <Link href={`/opportunities/${r.id}`} className="min-w-0 flex-1 truncate font-body text-[13px] text-text hover:underline" title={r.title}>
+                  {r.title}
+                </Link>
+                <span className="hidden max-w-[12rem] truncate font-mono text-[11px] text-muted md:inline">{r.agency || "—"}</span>
+              </li>
+            ))}
+          </ul>
+          {noBid.count > (lists.no_bid ?? []).length ? (
+            <Link href={drillHref(window, null, "no_bid", mode)} className="aur-link font-mono text-[11px]">
+              See all {noBid.count} →
+            </Link>
+          ) : null}
+        </section>
+      ) : null}
 
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-layer/10 pt-3 font-mono text-[11px] text-muted">
         <span>
