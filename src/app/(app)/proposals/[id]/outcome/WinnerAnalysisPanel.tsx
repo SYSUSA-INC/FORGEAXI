@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import { useAiJob } from "@/components/ai-jobs/useAiJob";
 import { Panel } from "@/components/ui/Panel";
-import {
-  getWinnerAnalysisAction,
-  runWinnerAnalysisAction,
-  type WinnerAnalysisRow,
-} from "./winner-actions";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
+import type { WinnerAnalysisRow } from "@/lib/winner-analysis";
+import { getWinnerAnalysisAction, startWinnerAnalysisAction } from "./outcome-ai-actions";
 
 type DebriefSummary = {
   strengths: string;
@@ -26,24 +25,27 @@ type DebriefSummary = {
  *
  * Gaps and Strengths come from the agency's own debrief record.
  * AI generates the competitor profile and forward-looking recommendations.
+ * BL-STAB-15 part 3c — the run is a background job; the stored analysis
+ * is loaded again when it ends.
  */
 export function WinnerAnalysisPanel({
   proposalId,
   outcomeType,
   awardedToCompetitor,
   debrief,
+  initialJob = null,
 }: {
   proposalId: string;
   outcomeType: string | null;
   awardedToCompetitor: string;
   debrief: DebriefSummary | null;
+  initialJob?: AiJobView | null;
 }) {
-  const router = useRouter();
   const [analysis, setAnalysis] = useState<WinnerAnalysisRow | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const job = useAiJob({ kind: "proposal_winner", resourceId: proposalId, initial: initialJob });
+  const busy = job.starting || job.open;
+  const settledAt = job.job && !job.job.open ? job.job.finishedAt : null;
   const [showSources, setShowSources] = useState(false);
 
   const eligible = outcomeType === "lost";
@@ -66,23 +68,10 @@ export function WinnerAnalysisPanel({
     return () => {
       cancelled = true;
     };
-  }, [proposalId, eligible]);
+  }, [proposalId, eligible, settledAt]);
 
   function runAnalysis() {
-    setError(null);
-    setNotice(null);
-    startTransition(async () => {
-      const res = await runWinnerAnalysisAction(proposalId);
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      setAnalysis(res.analysis);
-      setNotice(
-        `Analysis complete. ${res.competitorAwardsFound} USAspending award${res.competitorAwardsFound === 1 ? "" : "s"} found for the competitor.${res.analysis.stubbed ? " (stub mode)" : ""}`,
-      );
-      router.refresh();
-    });
+    void job.start(() => startWinnerAnalysisAction(proposalId));
   }
 
   if (!eligible) return null;
@@ -99,7 +88,7 @@ export function WinnerAnalysisPanel({
         <button
           type="button"
           onClick={runAnalysis}
-          disabled={pending || !hasCompetitor}
+          disabled={busy || !hasCompetitor}
           className="aur-btn aur-btn-primary disabled:opacity-60"
           title={
             !hasCompetitor
@@ -109,7 +98,9 @@ export function WinnerAnalysisPanel({
                 : "Pull the competitor's USAspending profile and generate competitive recommendations."
           }
         >
-          {pending
+          {job.starting
+            ? "Starting…"
+            : job.open
             ? "Analyzing…"
             : analysis
               ? "Re-run AI analysis"
@@ -173,16 +164,7 @@ export function WinnerAnalysisPanel({
           next bid.
         </p>
 
-        {error ? (
-          <div className="mt-3 rounded-md border border-rose/40 bg-rose/10 px-3 py-2 font-mono text-[11px] text-rose">
-            {error}
-          </div>
-        ) : null}
-        {notice ? (
-          <div className="mt-3 rounded-md border border-emerald-400/40 bg-emerald-400/10 px-3 py-2 font-mono text-[11px] text-emerald">
-            {notice}
-          </div>
-        ) : null}
+        <AiJobStatus job={job.job} error={job.error} align="left" />
 
         {!loaded ? (
           <div className="mt-3 font-mono text-[11px] text-subtle">Loading…</div>

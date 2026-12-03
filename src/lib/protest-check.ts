@@ -1,7 +1,6 @@
-"use server";
+import "server-only";
 
 import { and, eq } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import {
   opportunities,
@@ -19,7 +18,6 @@ import {
   protestViabilitySchema,
 } from "@/lib/ai-prompts";
 import { recordAudit } from "@/lib/audit-log";
-import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   enforceQuota,
@@ -43,11 +41,10 @@ export type GetProtestCheckResult =
   | { ok: true; check: ProtestCheckRow | null }
   | { ok: false; error: string };
 
-export async function getProtestCheckAction(
+export async function getProtestCheck(
+  organizationId: string,
   proposalId: string,
 ): Promise<GetProtestCheckResult> {
-  await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
   const [row] = await db
     .select()
     .from(proposalProtestChecks)
@@ -86,11 +83,12 @@ export type RunProtestCheckResult =
  *
  * Idempotent — re-runs UPDATE the existing row.
  */
-export async function runProtestCheckAction(
-  proposalId: string,
-): Promise<RunProtestCheckResult> {
-  const user = await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
+export async function runProtestCheck(input: {
+  organizationId: string;
+  proposalId: string;
+  actor: { userId: string; email: string | null };
+}): Promise<RunProtestCheckResult> {
+  const { organizationId, proposalId, actor } = input;
 
   try {
     await ensureFeature(organizationId, "winnerAnalysis");
@@ -256,7 +254,7 @@ export async function runProtestCheckAction(
     grounds: parsed.grounds as ProtestGround[],
     model,
     stubbed,
-    createdByUserId: user.id,
+    createdByUserId: actor.userId,
     updatedAt: now,
   };
 
@@ -291,7 +289,7 @@ export async function runProtestCheckAction(
 
   await recordAudit({
     organizationId,
-    actor: { userId: user.id, email: user.email },
+    actor: { userId: actor.userId, email: actor.email },
     action: "proposal.protest_check.run",
     resourceType: "proposal_protest_check",
     resourceId: proposalId,
@@ -304,7 +302,6 @@ export async function runProtestCheckAction(
     },
   });
 
-  revalidatePath(`/proposals/${proposalId}/outcome`);
 
   return {
     ok: true,

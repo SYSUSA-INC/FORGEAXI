@@ -818,9 +818,9 @@ whether a protest has grounds, lessons, loss patterns and reports.
 | Record the outcome (won, lost, no-bid, withdrawn) with reasons | `/proposals/[id]/outcome` · `app/proposals/[id]/outcome/actions.ts` `saveOutcomeAction` | `proposal_outcome`; both stages; outcome labels on the knowledge base; a `pwin_snapshot`; lesson results | on the first won or lost save, `lessons_extract` **charged** | `proposal.outcome.save` |
 | Record the debrief | `saveDebriefAction` | `proposal_debrief` | when the debrief is held, `lessons_extract` **charged** | `proposal.debrief.save` |
 | Produce a debrief request letter | `generateDebriefRequestLetterAction` | nothing | none (a fixed letter with the FAR citation and deadline) | none |
-| AI comparison with the winner | `app/proposals/[id]/outcome/winner-actions.ts` (5 an hour) | `proposal_winner_analysis` | `winner_analysis` **charged**; plan feature `winnerAnalysis` | `proposal.winner_analysis.run` |
-| AI view on a protest | `app/proposals/[id]/outcome/protest-actions.ts` (5 an hour) | `proposal_protest_check` | `protest_viability` **charged**; the same plan feature | `proposal.protest_check.run` |
-| Draft lessons by hand (admin or Capture); add one (any member); confirm, edit, retire (admin or Capture) | `app/proposals/[id]/outcome/lessons-actions.ts`; `/intelligence/lessons` | `opportunity_lesson` (retired, never deleted) | `lessons_extract` **charged** | `opportunity.lesson.draft`, `.create`, `.confirm`, `.edit`, `.retire` |
+| AI comparison with the winner | `startWinnerAnalysisAction` in `app/proposals/[id]/outcome/outcome-ai-actions.ts`, a background job `proposal_winner` (BL-STAB-15 part 3c, `handleProposalWinner` in `lib/ai-jobs-measure.ts`) → `runWinnerAnalysis` in `lib/winner-analysis.ts` (5 an hour) | `proposal_winner_analysis` | `winner_analysis` **charged**; plan feature `winnerAnalysis` | `proposal.winner_analysis.run` |
+| AI view on a protest | `startProtestCheckAction`, a background job `proposal_protest` (BL-STAB-15 part 3c, `handleProposalProtest`) → `runProtestCheck` in `lib/protest-check.ts` (5 an hour) | `proposal_protest_check` | `protest_viability` **charged**; the same plan feature | `proposal.protest_check.run` |
+| Draft lessons by hand (admin or Capture; `startDraftLessonsAction`, a background job `proposal_lessons`, BL-STAB-15 part 3c; the drafts on saving an outcome or a held debrief run after the save returns); add one (any member); confirm, edit, retire (admin or Capture) | `app/proposals/[id]/outcome/lessons-actions.ts`; `/intelligence/lessons` | `opportunity_lesson` (retired, never deleted) | `lessons_extract` **charged** | `opportunity.lesson.draft`, `.create`, `.confirm`, `.edit`, `.retire` |
 | See loss patterns; ask for a written narrative | `/intelligence/losses` · `lib/loss-intelligence.ts` | nothing (the narrative is not kept) | `loss_intelligence` **charged**; 10 an hour | none |
 | Reports: win rate by agency, NAICS and set-aside, the funnel, a 12-month series; export CSV | `/reports` · `lib/reports.ts` (plan feature `advancedReporting`) | nothing; the CSV is built in the browser | none | `report.export` (a read) |
 | (Automatic) Finished proposals are filed into the knowledge base | job `proposal_harvest` · `lib/proposal-harvest.ts` | `knowledge_artifact`, extraction candidates | `knowledge_extract`, `embedding` **not charged** | `proposal.harvest` |
@@ -1898,7 +1898,9 @@ writing each row under its own company.
   part 3b the PDF, Word and crosswalk exports, migration 0193, handlers in
   `src/lib/ai-jobs-export.ts`, no AI so no plan check, the compliance gate
   checked at the click, the ribbon linking to the download; and a new
-  proposal's outline is the outline job in create mode; a list screen reads each row's newest job with
+  proposal's outline is the outline job in create mode; part 3c the
+  Outcome tab's protest check, winner analysis and Draft lessons,
+  migration 0194, handlers in `src/lib/ai-jobs-measure.ts`; a list screen reads each row's newest job with
   `loadResourceJobs`, one query): the click checks access and the AI limits, queues the
   row (the person in `requested_by_user_id`) and returns. Two runs at
   most (a failed first run is run again at once); presumed dead after

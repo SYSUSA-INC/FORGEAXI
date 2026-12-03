@@ -1,7 +1,6 @@
-"use server";
+import "server-only";
 
 import { and, asc, eq } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import {
   opportunities,
@@ -18,7 +17,6 @@ import {
   winnerAnalysisSchema,
 } from "@/lib/ai-prompts";
 import { recordAudit } from "@/lib/audit-log";
-import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   enforceQuota,
@@ -49,11 +47,10 @@ export type GetWinnerAnalysisResult =
   | { ok: true; analysis: WinnerAnalysisRow | null }
   | { ok: false; error: string };
 
-export async function getWinnerAnalysisAction(
+export async function getWinnerAnalysis(
+  organizationId: string,
   proposalId: string,
 ): Promise<GetWinnerAnalysisResult> {
-  await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
   const [row] = await db
     .select()
     .from(proposalWinnerAnalyses)
@@ -106,11 +103,12 @@ export type RunWinnerAnalysisResult =
  *
  * Idempotent — re-runs UPDATE the existing row.
  */
-export async function runWinnerAnalysisAction(
-  proposalId: string,
-): Promise<RunWinnerAnalysisResult> {
-  const user = await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
+export async function runWinnerAnalysis(input: {
+  organizationId: string;
+  proposalId: string;
+  actor: { userId: string; email: string | null };
+}): Promise<RunWinnerAnalysisResult> {
+  const { organizationId, proposalId, actor } = input;
 
   // BL-16 Phase B-1 — tier feature gate. Throws FeatureGateError when
   // the tenant's effective `winnerAnalysis` flag is false. Existing
@@ -337,7 +335,7 @@ export async function runWinnerAnalysisAction(
     sourceUsaspending: competitorAwards,
     model,
     stubbed,
-    createdByUserId: user.id,
+    createdByUserId: actor.userId,
     updatedAt: new Date(),
   };
 
@@ -361,7 +359,7 @@ export async function runWinnerAnalysisAction(
 
   await recordAudit({
     organizationId,
-    actor: { userId: user.id, email: user.email },
+    actor: { userId: actor.userId, email: actor.email },
     action: "proposal.winner_analysis.run",
     resourceType: "proposal_winner_analysis",
     resourceId: proposalId,
@@ -374,7 +372,6 @@ export async function runWinnerAnalysisAction(
     },
   });
 
-  revalidatePath(`/proposals/${proposalId}/outcome`);
 
   return {
     ok: true,
