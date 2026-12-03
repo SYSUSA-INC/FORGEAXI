@@ -62,7 +62,7 @@ export async function buildCapabilityQuestions(input: {
   organizationId: string;
   opportunityId: string;
   actor: Actor;
-}): Promise<{ ok: true; questions: number; carried: number; partnerCarried: number; partnerDropped: number; requirements: number; uncovered: number; aiRequests: number; failedBatches: number } | { ok: false; error: string }> {
+}): Promise<{ ok: true; questions: number; carried: number; partnerCarried: number; partnerDropped: number; requirements: number; uncovered: number; aiRequests: number; failedBatches: number; limit?: string } | { ok: false; error: string }> {
   const { organizationId, actor } = input;
   const opp = await loadOwned(input.opportunityId, organizationId);
   if (!opp) return { ok: false, error: "Opportunity not found." };
@@ -99,7 +99,7 @@ export async function buildCapabilityQuestions(input: {
     };
   }
 
-  type Batch = { rows: DraftedQuestions["questions"] } | { failed: "stubbed" | "truncated" | "unreadable" };
+  type Batch = { rows: DraftedQuestions["questions"] } | { failed: "stubbed" | "truncated" | "unreadable" } | { failed: "limit"; message: string };
   const runBatch = async (index: number): Promise<Batch> => {
     const prompt = buildCapabilityQuestionsPrompt({
       opportunity: opp,
@@ -150,6 +150,11 @@ export async function buildCapabilityQuestions(input: {
         try {
           results[i] = await runBatch(i);
         } catch (err) {
+          // BL-AI-COST part 2b — a monthly limit at the gateway is said as such, not as an unreadable answer.
+          if (err instanceof QuotaExceededError) {
+            results[i] = { failed: "limit", message: err.message };
+            continue;
+          }
           log.warn("[buildCapabilityQuestions]", "batch threw", { batch: i + 1, error: err instanceof Error ? err.message : String(err) });
           results[i] = { failed: "unreadable" };
         }
@@ -160,7 +165,9 @@ export async function buildCapabilityQuestions(input: {
   const failed = results.filter((r): r is Extract<Batch, { failed: string }> => "failed" in r);
   if (failed.length > 0) await refundQuota(organizationId, "aiRequestsPerMonth", failed.length);
   const drafted = results.flatMap((r) => ("rows" in r ? r.rows : []));
+  const limitHit = failed.find((f): f is Extract<Batch, { failed: "limit" }> => f.failed === "limit")?.message;
   if (drafted.length === 0) {
+    if (limitHit) return { ok: false, error: limitHit };
     if (failed.some((f) => f.failed === "stubbed")) return { ok: false, error: "AI provider is in stub mode — configure a provider to build the capability matrix." };
     // BL-STAB-13 — say which of the two it was; "try again" does not help when the answer ran out of room.
     return {
@@ -242,7 +249,7 @@ export async function buildCapabilityQuestions(input: {
       actorKind: actor.userId ? "user" : "forge",
     },
   });
-  return { ok: true, questions: questions.length, carried: Object.keys(answers).length, partnerCarried, partnerDropped, requirements: reqs.requirements.length, uncovered, aiRequests: cost - failed.length, failedBatches: failed.length };
+  return { ok: true, questions: questions.length, carried: Object.keys(answers).length, partnerCarried, partnerDropped, requirements: reqs.requirements.length, uncovered, aiRequests: cost - failed.length, failedBatches: failed.length, ...(limitHit ? { limit: limitHit } : {}) };
 }
 
 export async function suggestCapabilityAnswers(input: {

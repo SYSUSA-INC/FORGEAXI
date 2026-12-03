@@ -372,6 +372,8 @@ export type CompliancePreflightResult =
       unmapped: number;
       stubbed: boolean;
       provider: string;
+      /** BL-AI-COST part 2b — a monthly AI limit stopped the run part-way. */
+      limit?: string;
     }
   | { ok: false; error: string };
 
@@ -539,6 +541,7 @@ export async function runCompliancePreflightAction(
   let assessed = 0;
   let stubbed = false;
   let provider = "stub";
+  let limitHit: string | null = null;
   const now = new Date();
 
   for (const group of bySection.values()) {
@@ -575,6 +578,12 @@ export async function runCompliancePreflightAction(
       }
       verdicts = res.data.verdicts;
     } catch (err) {
+      // BL-AI-COST part 2b — a monthly limit refuses every later section
+      // too: stop and say so instead of reporting "0 assessed".
+      if (err instanceof QuotaExceededError) {
+        limitHit = err.message;
+        break;
+      }
       log.warn("[runCompliancePreflightAction]", "AI call failed", { error: err });
       continue;
     }
@@ -632,6 +641,7 @@ export async function runCompliancePreflightAction(
   // the charge.
   if (assessed === 0) {
     await refundQuota(organizationId, "aiRequestsPerMonth");
+    if (limitHit) return { ok: false, error: limitHit };
   }
 
   await recordAudit({
@@ -640,11 +650,11 @@ export async function runCompliancePreflightAction(
     action: "proposal.compliance.preflight.run",
     resourceType: "proposal",
     resourceId: proposalId,
-    metadata: { assessed, unmapped, stubbed, provider },
+    metadata: { assessed, unmapped, stubbed, provider, ...(limitHit ? { stoppedByLimit: true } : {}) },
   });
 
   revalidatePath(`/proposals/${proposalId}/compliance`);
-  return { ok: true, assessed, unmapped, stubbed, provider };
+  return { ok: true, assessed, unmapped, stubbed, provider, ...(limitHit ? { limit: limitHit } : {}) };
 }
 
 /**
@@ -760,6 +770,8 @@ export type RunComplianceAutoMapResult =
       unchanged: number;
       stubbed: boolean;
       model: string;
+      /** BL-AI-COST part 2b — a monthly AI limit stopped the mapping part-way. */
+      limit?: string;
     }
   | { ok: false; error: string };
 
@@ -835,6 +847,7 @@ export async function runComplianceAutoMapAction(
     unchanged: computed.unchanged,
     stubbed: computed.stubbed,
     model: computed.model,
+    ...(computed.limit ? { limit: computed.limit } : {}),
   };
 }
 

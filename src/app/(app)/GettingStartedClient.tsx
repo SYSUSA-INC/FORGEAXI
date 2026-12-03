@@ -33,7 +33,7 @@ export function GettingStartedClient({ state }: { state: OnboardingState }) {
   const [busy, setBusy] = useState<"sam" | "propose" | "apply" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [proposal, setProposal] = useState<OnboardingProposal | null>(null);
-  const [meta, setMeta] = useState<{ stubbed: boolean; fallback: boolean; model: string } | null>(null);
+  const [meta, setMeta] = useState<{ stubbed: boolean; fallback: boolean; model: string; limit?: string } | null>(null);
   const [keywordDraft, setKeywordDraft] = useState("");
   const [runScout, setRunScout] = useState(state.samConfigured);
   const [saved, setSaved] = useState<{
@@ -70,7 +70,7 @@ export function GettingStartedClient({ state }: { state: OnboardingState }) {
       if (!res.ok) setError(res.error);
       else {
         setProposal(res.proposal);
-        setMeta({ stubbed: res.stubbed, fallback: res.fallback, model: res.model });
+        setMeta({ stubbed: res.stubbed, fallback: res.fallback, model: res.model, limit: res.limit });
       }
     } finally {
       setBusy(null);
@@ -206,6 +206,7 @@ export function GettingStartedClient({ state }: { state: OnboardingState }) {
                       : `Proposed by ${meta.model || "the model"} · edit anything before saving`}
                   </p>
                 ) : null}
+                {meta?.limit ? <p className="font-body text-[12px] text-brass">{meta.limit}</p> : null}
 
                 <label className="block">
                   <span className="aur-label">Capability statement (draft)</span>

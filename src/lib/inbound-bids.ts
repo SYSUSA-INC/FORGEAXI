@@ -100,8 +100,14 @@ export async function readInboundEmail(input: { organizationId: string; emailId:
       cacheSystem: true,
     }).catch(async (err) => {
       await refundQuota(organizationId, "aiRequestsPerMonth").catch(() => undefined);
+      // BL-AI-COST part 2b — a monthly limit at the gateway is said like the company cap above.
+      if (err instanceof QuotaExceededError) return err;
       throw err;
     });
+    if (ai instanceof QuotaExceededError) {
+      await mark({ status: "failed", error: `Not read: ${ai.message}` });
+      return { ok: false, error: ai.message };
+    }
     if (!ai.data) {
       await refundQuota(organizationId, "aiRequestsPerMonth").catch(() => undefined);
       throw new Error(`The AI's reading could not be used: ${String(ai.parseError ?? "no data").slice(0, 300)}`);

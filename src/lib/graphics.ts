@@ -47,6 +47,8 @@ export type SuggestGraphicsResult =
       /** True when the heuristic proposals were used instead of the model's. */
       fallback: boolean;
       model: string;
+      /** BL-AI-COST part 2b — a monthly AI limit refused the call; why, in plain words. */
+      limit?: string;
     }
   | { ok: false; error: string };
 
@@ -93,6 +95,7 @@ export async function suggestSectionGraphics(input: {
   let stubbed = false;
   let fallback = false;
   let model = "";
+  let limit: string | undefined;
   try {
     const prompt = buildGraphicsSuggestPrompt({ title: row.title, kind: row.kind, agency: row.agency ?? "", text });
     const res = await completeStructuredForTenant({
@@ -126,7 +129,8 @@ export async function suggestSectionGraphics(input: {
     fallback = true;
     specs = proposeGraphics(section);
     await refund();
-    log.error("[graphics]", "suggestion call failed", { organizationId, sectionId: input.sectionId, error: err });
+    if (err instanceof QuotaExceededError) limit = err.message;
+    else log.error("[graphics]", "suggestion call failed", { organizationId, sectionId: input.sectionId, error: err });
   }
 
   const suggestions: GraphicSuggestion[] = specs.map((spec) => {
@@ -142,5 +146,5 @@ export async function suggestSectionGraphics(input: {
     resourceId: input.sectionId,
     metadata: { proposalId: row.proposalId, suggestions: suggestions.length, kinds: suggestions.map((s) => s.kind), stubbed, fallback, words },
   });
-  return { ok: true, suggestions, stubbed, fallback, model };
+  return { ok: true, suggestions, stubbed, fallback, model, ...(limit ? { limit } : {}) };
 }

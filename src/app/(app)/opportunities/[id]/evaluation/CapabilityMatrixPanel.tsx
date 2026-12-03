@@ -174,6 +174,7 @@ export function CapabilityMatrixPanel({
           res.partnerDropped > 0 ? `${res.partnerDropped} partner answer${res.partnerDropped === 1 ? "" : "s"} dropped (${res.partnerDropped === 1 ? "its row is" : "their rows are"} no longer in the matrix)` : "",
           `${res.aiRequests} AI request${res.aiRequests === 1 ? "" : "s"} used`,
           res.failedBatches > 0 ? `${res.failedBatches} part${res.failedBatches === 1 ? "" : "s"} of the solicitation could not be read and ${res.failedBatches === 1 ? "was" : "were"} not charged: press Rebuild matrix to try again` : "",
+          res.limit ? res.limit.replace(/\.$/, "") : "",
         ]
           .filter(Boolean)
           .join("; ") + ".",

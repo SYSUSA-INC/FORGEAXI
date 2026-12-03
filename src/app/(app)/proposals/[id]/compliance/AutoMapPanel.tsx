@@ -56,7 +56,12 @@ export function AutoMapPanel({
       }
       setSuggestions(res.suggestions);
       setUnchanged(res.unchanged);
-      if (res.suggestions.length === 0) {
+      // BL-AI-COST part 2b — a monthly AI limit stopped it part-way.
+      if (res.limit) {
+        setNotice(
+          `AI suggests ${res.suggestions.length} mapping${res.suggestions.length === 1 ? "" : "s"} before it stopped. ${res.limit}`,
+        );
+      } else if (res.suggestions.length === 0) {
         setNotice(
           res.unchanged > 0
             ? `AI confirmed all ${res.unchanged} existing mappings. No changes needed.`

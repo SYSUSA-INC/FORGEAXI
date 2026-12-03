@@ -139,6 +139,7 @@ export async function answerFromBrain(input: {
   let extractive = false;
   let stubbed = false;
   let model = "";
+  let limit: string | undefined;
   try {
     const res = await completeStructuredForTenant({
       organizationId,
@@ -171,7 +172,9 @@ export async function answerFromBrain(input: {
   } catch (err) {
     extractive = true;
     await refund();
-    log.error("[brain-answer]", "answer failed", { organizationId, error: err });
+    // BL-AI-COST part 2b — a monthly limit is said, not hidden behind the excerpt.
+    if (err instanceof QuotaExceededError) limit = err.message;
+    else log.error("[brain-answer]", "answer failed", { organizationId, error: err });
   }
   if (extractive) {
     answer = extractiveAnswer(found.hits);
@@ -199,6 +202,6 @@ export async function answerFromBrain(input: {
 
   return {
     ok: true,
-    view: { question, answer, confidence, sources, extractive, stubbed, model },
+    view: { question, answer, confidence, sources, extractive, stubbed, model, ...(limit ? { limit } : {}) },
   };
 }

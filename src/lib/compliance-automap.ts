@@ -24,6 +24,7 @@ import {
 } from "@/lib/ai-prompts";
 import { recordAudit } from "@/lib/audit-log";
 import { log } from "@/lib/log";
+import { QuotaExceededError } from "@/lib/subscription-gates";
 
 export type AutoMapConfidence = "high" | "medium" | "low";
 
@@ -46,6 +47,8 @@ export type AutoMapComputation =
       stubbed: boolean;
       model: string;
       totalItems: number;
+      /** BL-AI-COST part 2b — a monthly AI limit stopped the mapping part-way. */
+      limit?: string;
     }
   | { ok: false; error: string; noAiCall: boolean };
 
@@ -120,6 +123,7 @@ export async function computeComplianceAutoMap(input: {
   let stubbed = false;
   let model = "stub";
   const aggregated: ComplianceAutoMapVerdict[] = [];
+  let limitHit: string | null = null;
 
   for (let i = 0; i < items.length; i += ITEMS_PER_BATCH) {
     const batch = items.slice(i, i + ITEMS_PER_BATCH);
@@ -158,11 +162,19 @@ export async function computeComplianceAutoMap(input: {
       }
       aggregated.push(...res.data.mappings);
     } catch (err) {
+      // BL-AI-COST part 2b — a monthly limit refuses every later batch too.
+      if (err instanceof QuotaExceededError) {
+        limitHit = err.message;
+        break;
+      }
       log.warn("[computeComplianceAutoMap]", "AI call failed", { error: err });
       continue;
     }
   }
 
+  if (aggregated.length === 0 && limitHit) {
+    return { ok: false, error: limitHit, noAiCall: false };
+  }
   if (aggregated.length === 0) {
     return {
       ok: false,
@@ -196,7 +208,15 @@ export async function computeComplianceAutoMap(input: {
     });
   }
 
-  return { ok: true, suggestions, unchanged, stubbed, model, totalItems: items.length };
+  return {
+    ok: true,
+    suggestions,
+    unchanged,
+    stubbed,
+    model,
+    totalItems: items.length,
+    ...(limitHit ? { limit: limitHit } : {}),
+  };
 }
 
 /**

@@ -43,6 +43,9 @@ export function NewProposalForm({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  // BL-AI-COST part 2b — when the outline could not be built from the
+  // solicitation (a monthly AI limit, for one), say why before opening it.
+  const [created, setCreated] = useState<{ id: string; why: string } | null>(null);
 
   const [opportunityId, setOpportunityId] = useState(
     defaultOpportunityId ?? opportunities[0]?.id ?? "",
@@ -82,6 +85,9 @@ export function NewProposalForm({
         bootstrapFromSolicitation: canBootstrap && bootstrap,
       });
       if (!res.ok) return setError(res.error);
+      if (res.bootstrap && !res.bootstrap.applied) {
+        return setCreated({ id: res.id, why: res.bootstrap.error ?? "The outline could not be built from the solicitation." });
+      }
       router.push(`/proposals/${res.id}`);
     });
   }
@@ -203,10 +209,23 @@ export function NewProposalForm({
         </div>
       ) : null}
 
-      <div>
+      {created ? (
+        <div className="flex flex-col gap-2 rounded-md border border-brass/40 bg-brass/10 px-3 py-2">
+          <p className="font-body text-[12px] text-text">
+            The proposal was created with the template&apos;s outline, not one read from the solicitation. {created.why}
+          </p>
+          <div>
+            <button type="button" className="aur-btn aur-btn-primary text-sm" onClick={() => router.push(`/proposals/${created.id}`)}>
+              Open the proposal
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <div className={created ? "hidden" : undefined}>
         <button
           type="submit"
-          disabled={pending || !opportunityId}
+          disabled={pending || !opportunityId || !!created}
           className="aur-btn aur-btn-primary.5 text-sm disabled:opacity-60"
         >
           {pending

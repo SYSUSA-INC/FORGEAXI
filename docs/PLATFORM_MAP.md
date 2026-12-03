@@ -1991,6 +1991,19 @@ What the doorway does **not** do: it does not check who is signed in
 caller does, see 5.3), it has no off switch of its own, and it does not
 work out money.
 
+A refusal at step 3 is a `QuotaExceededError` carrying the plain
+message. Every screen that calls the doorway shows that message
+(BL-AI-COST part 2b, PR for `claude/ai-cost-2b`). Where a screen has a
+version that needs no AI, it keeps that version and shows the message
+beside it: Ask the Brain (a quoted source), Suggest graphics and the
+review summary (rule-based), the onboarding proposal (built from the
+registration). The rest stop and show it: compliance pre-flight and
+auto-map (keeping what was done before the refusal), Build capability
+matrix, the opportunity analysis, reading a bid email, Run the Scout
+now ("Triage stopped: …" in the run's note), and a new proposal whose
+outline the refusal kept from being read (the form says why before it
+opens the proposal).
+
 ### 5.3 What counts against a company
 
 | Meter | Counted by | When |

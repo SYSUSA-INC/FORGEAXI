@@ -18,6 +18,7 @@ export function ReviewSummaryPanel({ reviewId, summary, summaryAt }: { reviewId:
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [stubbed, setStubbed] = useState(false);
+  const [limit, setLimit] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   function run() {
@@ -26,6 +27,7 @@ export function ReviewSummaryPanel({ reviewId, summary, summaryAt }: { reviewId:
       const res = await summarizeReviewAction({ reviewId });
       if (!res.ok) return setError(res.error);
       setStubbed(res.stubbed);
+      setLimit(res.limit ?? null);
       router.refresh();
     });
   }
@@ -76,6 +78,9 @@ export function ReviewSummaryPanel({ reviewId, summary, summaryAt }: { reviewId:
     >
       {error ? <div className="mb-2 rounded-md border border-rose/40 bg-rose/10 px-3 py-2 font-mono text-[11px] text-rose">{error}</div> : null}
       {stubbed ? <StubModeBanner variant="inline" /> : null}
+      {limit ? (
+        <p className="mb-2 font-body text-[11px] text-brass">{limit} This summary is read from the comments themselves.</p>
+      ) : null}
       {!summary ? (
         <p className="font-body text-[12px] text-muted">
           One click reads every reviewer's comments, the verdicts and the checklist, and writes the debrief: themes, must-fix items, strengths to keep, next steps. Counts one AI request.
