@@ -318,6 +318,7 @@ the log complete as it goes.
 | 2026-12-03 (47) | "Yes, it's applied" (asked: has the database update that came with PR #571 been applied to production) | Migration 0196 applied on production | Recorded under "Owner and operator steps outstanding" |
 | 2026-12-03 (47) | merged (PR #575, confirmed on GitHub) | BL-PIPELINE-FLOW part 1 merged | Shipped (PR #575) |
 | 2026-12-03 (47) | With a screenshot of Pipeline → Evaluate: "When the opportunity is moved from Pipeline to Evaluate, it lands on the Evaluate page when one can click on the opportunity as we do today to go in depth in the opportunity." | BL-PIPELINE-FLOW decision 5: Move to Evaluate opens Pipeline → Evaluate | In PR #576 |
+| 2026-12-03 (47) | "So the process is Scout --> Pipeline --> Evaluate" | BL-PIPELINE-FLOW: the owner's statement of the flow (Scout's Add to pipeline → the Pipeline page → Move to Evaluate → Pipeline → Evaluate, where the opportunity opens) | Confirmed in chat: built that way by PRs #575 and #576 |
 | 2026-12-02 (31) | "change the Description of the Acronym … to 'ForgeAXI — Framework for Optimized Response Generation & Execution'" | The line under the name | Shipped (PR #539) |
 
 ### Owner and operator steps outstanding
@@ -5031,7 +5032,9 @@ whether the attachments go on a new Evaluate step of the opportunity or
 at the top of its Overview; whether a clicked attachment opens in the
 browser (PDFs and pictures) or always downloads (today no attachment can
 be opened at all: its name is plain text); and whether files kept only
-inside an emailed bid are listed now or later. Part 2 takes the reading
+inside an emailed bid are listed now or later. The owner then summed
+it up: "So the process is Scout --> Pipeline --> Evaluate" (2026-12-03).
+Part 2 takes the reading
 of decision 5 that the opportunity's own page is where one goes in
 depth, and says so in its PR.
 
