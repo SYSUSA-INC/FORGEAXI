@@ -1,6 +1,6 @@
 # BL-ACCESS-REQUEST — asking for access, routed to the right admin
 
-**Status:** design written (session FORGE AXI 45, 2026-12-03), for the
+**Status:** design written (PR #570, session FORGE AXI 45, 2026-12-03), for the
 owner's approval. Nothing is built. Decisions 1 to 4 were answered by the
 owner on 2026-12-03 (session 44) and decisions 5 to 8 on 2026-12-03
 (session 45); every one is in §11. Nothing in this design deletes data.
