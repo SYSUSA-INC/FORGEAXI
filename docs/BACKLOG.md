@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-03, `main` at `71cfb13`, through PR #571 (BL-STAB-15 part 4a, the Scout's searches, Getting started's first scout run and "Read the bids" in the background; migration 0196, to apply on production). BL-ACCESS-REQUEST's design (PR #570) approved by the owner on 2026-12-03 with two changes (switching environments asks for the password and the second step again; a rejected person always sees the reason), recorded with BL-SCOUT-PORTAL-LOGIN's design (a new owner request: ForgeAXI signs in to the company's procurement portals) in PR #572. Next: BL-ACCESS-REQUEST phase 1 (one environment per session), then BL-STAB-15 parts 4b to 6. Migrations 0192 to 0195 applied on production (owner, 2026-12-03). BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests, shipped (PR #564); part 3a, a proposal's Build outline, Scan now and Mine into Brain and a round's debrief in the background, shipped (PR #565); part 3b, the exports and a new proposal's outline in the background, shipped (PR #566); BL-SCOUT-REJECTED shipped (PR #567); part 3c, the Outcome tab's AI in the background, shipped (PR #568); part 3d shipped (PR #569).** Checked
+**As of 2026-12-03, `main` at `e831be8`, through PR #572 (BL-ACCESS-REQUEST's design approved by the owner with two changes: switching environments asks for the password and the second step again; a rejected person always sees the reason; and BL-SCOUT-PORTAL-LOGIN's design, approved by the owner 2026-12-03, its answers recorded in PR #573). PR #571 (BL-STAB-15 part 4a) merged; migration 0196 to apply on production. Next: BL-ACCESS-REQUEST phase 1 (one environment per session), then BL-STAB-15 parts 4b to 6. Migrations 0192 to 0195 applied on production (owner, 2026-12-03). BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests, shipped (PR #564); part 3a, a proposal's Build outline, Scan now and Mine into Brain and a round's debrief in the background, shipped (PR #565); part 3b, the exports and a new proposal's outline in the background, shipped (PR #566); BL-SCOUT-REJECTED shipped (PR #567); part 3c, the Outcome tab's AI in the background, shipped (PR #568); part 3d shipped (PR #569).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -100,7 +100,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 |---|---|---|
 | BL-PLATFORM-MAP | One document of what the platform does today and how it is put together: every function by lifecycle stage, its data, the AI and outside services it uses and what they cost, the background jobs, how companies are kept apart (owner, 2026-12-02). Approved; documentation only | Written, parts 1 to 3 (PR #550, #552, #554): the platform, its data, its jobs, AI, outside services, the gates, every function, and 110 overlaps and gaps in section 8. None of the 110 is acted on: they wait for the owner to rank |
 | BL-SCOUT-ALIGN | Scout asks the company what it pursues (a pursuit profile) and reads a notice's attachments, so a find is tied to the business and not to a code, a set-aside or one keyword (owner, 2026-12-02). Nothing built | The owner's choice of what the profile asks, and whether Scout reads attachments before a find is added (a cost) |
-| BL-SCOUT-PORTAL-LOGIN | ForgeAXI signs in to the procurement portals a company holds accounts on (state, OSDBU, local, university, any portal URL) with the username and password a company admin saves under Settings, and reads their opportunities into Scout (owner, 2026-12-03). Part of BL-SCOUT-SOURCES; four decisions answered 2026-12-03 | The owner's approval of its design (`docs/design/BL-SCOUT-PORTAL-LOGIN.md`, written in PR #572) and three open questions; no code before then |
+| BL-SCOUT-PORTAL-LOGIN | ForgeAXI signs in to the procurement portals a company holds accounts on (state, OSDBU, local, university, any portal URL) with the username and password a company admin saves under Settings, and reads their opportunities into Scout (owner, 2026-12-03). Part of BL-SCOUT-SOURCES; four decisions answered 2026-12-03 | Design approved 2026-12-03 (`docs/design/BL-SCOUT-PORTAL-LOGIN.md`, PR #572): any portal an admin adds; portals per plan, extra as a priced add-on. Built after BL-ACCESS-REQUEST and BL-STAB-15 parts 4b to 6; the owner sets each plan's allowance and the add-on price |
 | BL-SCOUT-GWAC (I-7) | Task orders from the contract vehicles a company holds | The owner: which vehicles first, API or email, how a company records its vehicles |
 | FORGE II C-8, C-9, C-10 | Agreements, templates and e-signature with partners | Phase 8 |
 | FORGE II S-5 | Submission to a portal by FORGE | The owner recorded it for later |
@@ -306,6 +306,8 @@ the log complete as it goes.
 | 2026-12-03 (44) | "EVA doesn't have an API, but we do have usernames and passwords for many of these sites. Can we add functionality to our ForgeAXI where, under the customer's settings page, the customer admin has the ability to add different state-level portals, OSDBU sites, Local Portals, University Portals, or any procurement portal URLs and their associated username and passwords for these portals, and ForgeAXI can log in to extract the data?" (relayed to session 46 by sessions 44 and 45) | Portal sign-ins: BL-SCOUT-PORTAL-LOGIN, under BL-SCOUT-SOURCES; four decisions answered (customer confirms; built readers + AI; ask a person for codes; after access requests) | Recorded in PR #571; design next |
 | 2026-12-03 (46) | "Approve with changes" (asked: approve the access-request design as written, with changes, or not yet) | BL-ACCESS-REQUEST design approval | Asked the changes as choices (next rows) |
 | 2026-12-03 (46) | "Still waiting on you: which changes you want to the access-request design - what do you need, i thought we had a process to ask questions" | The session asked an open question instead of multiple choice (convention 15) | Asked as four choices at once; recorded |
+| 2026-12-03 (46) | merged (PR #572, confirmed on GitHub) | The access-request approval and the portal sign-in design merged | Merged (PR #572) |
+| 2026-12-03 (46) | Portal sign-ins: "I thought we were making this part of the admin settings where an admin can input credentials and URL for portals…"; "This should be based on their plan; each plan should have some allowance. The super admin should also be able to edit each plan and add additional portals if the customer wants more (for a price that we can determine)."; "Any company admin"; "Approve" | BL-SCOUT-PORTAL-LOGIN decisions 5 to 8: any portal an admin adds; portals per plan plus a priced add-on; any admin types a code; design approved | Design updated in PR #573; the per-plan allowances and the add-on price are the owner's to set |
 | 2026-12-03 (46) | "571 merged" (PR #571, confirmed on GitHub) | BL-STAB-15 part 4a merged; migration 0196 to apply | Shipped (PR #571) |
 | 2026-12-03 (46) | "Sign in again"; "Always shown"; "No AI at first"; "As designed"; then "Approved with these" | BL-ACCESS-REQUEST decisions 9 to 13: switching asks for the password and second step again; a rejected person always sees the reason; partners get no AI at first; phases as designed; approved | Design updated in PR #572; phase 1 next |
 | 2026-12-02 (31) | "change the Description of the Acronym … to 'ForgeAXI — Framework for Optimized Response Generation & Execution'" | The line under the name | Shipped (PR #539) |
@@ -5006,7 +5008,7 @@ and only what is public or offered through an official API.
    as it is beside this, or is retired once coverage is good.
 
 ### BL-SCOUT-PORTAL-LOGIN — ForgeAXI signs in to the company's procurement portals
-**Priority:** P1  ·  **Effort:** XL (a design, then phases each under 1,500 lines)  ·  **Status:** 📋 planned (owner, 2026-12-03); recorded in PR #571; design written in PR #572 (`docs/design/BL-SCOUT-PORTAL-LOGIN.md`), for the owner's approval before any code. Part of BL-SCOUT-SOURCES.
+**Priority:** P1  ·  **Effort:** XL (a design, then phases each under 1,500 lines)  ·  **Status:** 📋 planned (owner, 2026-12-03); recorded in PR #571; design written in PR #572 (`docs/design/BL-SCOUT-PORTAL-LOGIN.md`) and **approved by the owner 2026-12-03** (decisions 5 to 8 below); was for the owner's approval before any code. Part of BL-SCOUT-SOURCES.
 
 **Ask (owner, 2026-12-03, session FORGE AXI 44; relayed to session 46
 by sessions 44 and 45).** "EVA doesn't have an API, but we do have
@@ -5047,6 +5049,19 @@ the customer's AI limits.
    approval before any code, after the BL-ACCESS-REQUEST design; BL-STAB-15
    parts 4b to 6 come after it (part 4a, PR #571, was already up when the
    request reached session 46).
+
+**Answered with the approval (owner, 2026-12-03, session FORGE AXI 46):**
+5. Which portals: "I thought we were making this part of the admin
+   settings where an admin can input credentials and URL for portals that
+   can be accessed for pulling opportunity data." Any portal an admin adds
+   is read; built readers are a later optimisation only.
+6. How many: "This should be based on their plan; each plan should have
+   some allowance. The super admin should also be able to edit each plan
+   and add additional portals if the customer wants more (for a price
+   that we can determine)." A plan quota plus a priced add-on; the
+   allowances and price are the owner's to set.
+7. Codes: "Any company admin".
+8. "Approve".
 
 **The design covers:** the Settings → Portals screen (URL; kind: state /
 OSDBU / local / university / other; username and password; the
