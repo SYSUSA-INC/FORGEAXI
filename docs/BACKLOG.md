@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-03, `main` at `bb0c480`, through PR #558; BL-AI-COST part 2b, every screen says when a monthly AI limit refused it (PR for `claude/ai-cost-2b`), which completes BL-AI-COST.** Checked
+**As of 2026-12-03, `main` at `bb0c480`, through PR #558; BL-AI-COST part 2b, every screen says when a monthly AI limit refused it (PR #559), which completes BL-AI-COST.** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -58,7 +58,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | Test fixes | `tests/isolation/milestones.test.ts` no longer depends on the hour or on midnight UTC | #511 to #513 |
 | BL-SCOUT-WHY | "Not for us" asks why (part 1, several reasons at once), and Scout suggests a settings change after the same reason repeats five times, with three leave-out settings (owner, 2026-12-02). The owner may still change the two choices in open decision 28 | #548, #549, #555 |
 | BL-STAB-19 | Scout's finds as a table: headings over their columns, the notice link under the source, an Issued column, "Fit score" (owner, 2026-12-02) | #551 |
-| BL-AI-COST | AI use and cost with controls (owner, 2026-12-01): use per person and cost per model, monthly limits per person and per feature, warnings to company admins at 80% and 100%, and every screen saying when a limit refused it. Longer history and CSV export were not asked for again | #556, #557, #558; part 2b: PR for `claude/ai-cost-2b` |
+| BL-AI-COST | AI use and cost with controls (owner, 2026-12-01): use per person and cost per model, monthly limits per person and per feature, warnings to company admins at 80% and 100%, and every screen saying when a limit refused it. Longer history and CSV export were not asked for again | #556, #557, #558; part 2b: PR #559 |
 | BL-STAB-18 | Scout: a find added or set aside stays in its row saying so, "Recently decided" above the finds; Getting started says a NAICS code is missing instead of "Done" (owner, 2026-12-02) | #549 |
 
 ### Left: in progress or partly shipped
@@ -2307,7 +2307,7 @@ mind. Bandage will come off but a true fix will stay."
     and "Needs matrix" already read the one matrix (PR #530, #542).
 
 - **BL-AI-COST — An admin dashboard for AI usage and cost, with controls.**
-  ✅ designed and answered (session 37, 2026-12-02); part 1 built (PR #556); part 2, limits, built (PR #557); part 3, warnings, built (PR #558); part 2b, the quiet fallbacks, built (PR for `claude/ai-cost-2b`). Longer history and CSV export were not asked for again and are not built.
+  ✅ designed and answered (session 37, 2026-12-02); part 1 built (PR #556); part 2, limits, built (PR #557); part 3, warnings, built (PR #558); part 2b, the quiet fallbacks, built (PR #559). Longer history and CSV export were not asked for again and are not built.
   - **Asked (owner, 2026-12-01):** "an admin dashboard component to
     monitor AI token usage and costs. The admin should be able to
     control the amount of token usage/cost for running their company's
@@ -2504,7 +2504,7 @@ mind. Bandage will come off but a true fix will stay."
       with an 80% token warning and a reached request limit;
       screenshot sent. **Not tested:** a real email (no email key
       locally); production data.
-  - **Part 2b, built (session 39, 2026-12-03; PR for `claude/ai-cost-2b`):
+  - **Part 2b, built (session 39, 2026-12-03; PR #559):
     every screen says when a monthly limit refused it.** The eleven
     screens listed under part 2 as falling back quietly now show the
     limit's own message. No owner decision was needed: it carries out

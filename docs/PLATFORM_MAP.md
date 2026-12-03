@@ -1993,7 +1993,7 @@ work out money.
 
 A refusal at step 3 is a `QuotaExceededError` carrying the plain
 message. Every screen that calls the doorway shows that message
-(BL-AI-COST part 2b, PR for `claude/ai-cost-2b`). Where a screen has a
+(BL-AI-COST part 2b, PR #559). Where a screen has a
 version that needs no AI, it keeps that version and shows the message
 beside it: Ask the Brain (a quoted source), Suggest graphics and the
 review summary (rule-based), the onboarding proposal (built from the
