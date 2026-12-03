@@ -298,6 +298,7 @@ the log complete as it goes.
 | 2026-12-03 (44) | "currently, users are added by invitation only. What if additional company users want access and submit a request online, or a partner has additional users who request access?…" | Access requests: company people by email domain, partner people by the environment they choose, one person in several environments kept apart | BL-ACCESS-REQUEST; the four choices answered the same day; the design is next |
 | 2026-12-03 (44) | "please make sure everything is documented in the backlog as we have a rule in place for that" | Restated the standing rule (convention 13) | This row, and BL-ACCESS-REQUEST, recorded in PR #569 |
 | 2026-12-03 (44) | "can you accewss this portal and download opportunities https://mvendor.cgieva.com/Vendor/public/AllOpportunities.jsp" | A one-time read of Virginia's eVA vendor portal | Run by a helper session from session 44, which gives the owner the result; a recurring Scout source for eVA is BL-SCOUT-SOURCES' own work. Recorded in PR #570 |
+| 2026-12-03 (44) | "2 or 3" (relayed by session 44) | The eVA portal forbids automated reading (robots.txt); the owner chose asking the portal's owner for permission (2) or an official public listing (3) | Session 44 drafts the permission request; a helper checks eva.virginia.gov and data.virginia.gov. BL-SCOUT-SOURCES. Recorded in PR #570 |
 | 2026-12-03 (44) | "merged" (PR #569, confirmed on GitHub) | BL-STAB-15 part 3d merged | Shipped (PR #569) |
 | 2026-12-03 (45) | Four multiple-choice answers on access requests: "Same reply always", "Link from a teammate", "Keep both", "Remind, then expire" | BL-ACCESS-REQUEST decisions 5 to 8 | Recorded in the entry; the design written in PR #570 |
 | 2026-12-02 (31) | "change the Description of the Acronym … to 'ForgeAXI — Framework for Optimized Response Generation & Execution'" | The line under the name | Shipped (PR #539) |
@@ -4852,6 +4853,18 @@ from session 44 (whose environment allows `mvendor.cgieva.com`); the
 result goes to the owner from session 44, not into the product. Reading
 eVA on a schedule as a Scout source is this entry's own work, after the
 research and the design below.
+**Outcome (relayed by session 44, 2026-12-03):** the portal's
+`robots.txt` disallows every path (`User-agent: *`, `Disallow: /`), so
+the helper stopped and produced no list. It had made one request to the
+page before checking (public, no sign-in; nothing kept). Session 44
+offered three ways: (1) the owner exports the page himself, (2) ask the
+portal's owner for permission or a feed, (3) an official public listing
+that robots allows. The owner, 2026-12-03: "2 or 3". Session 44 is
+drafting the permission request (2) for the owner to send; a helper
+session, "FORGE AXI 44 (eVA public listings)", is checking
+eva.virginia.gov and data.virginia.gov (3), which needs those two hosts
+added to the FORGEAXI environment. The lesson for S2 (the reading
+rules): check robots.txt before the first request, not after.
 
 **Not known, and the first work.** None of the owner's example sites
 could be opened from a cloud session (its network blocks them), so for
