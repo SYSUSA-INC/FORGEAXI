@@ -4,7 +4,7 @@
 **approved by the owner on 2026-12-03 with two changes** (session FORGE AXI
 46, §11 decisions 9 and 10): switching environments asks for the password
 and the second step again, and a rejected person is always told the
-reason. Nothing is built yet; phase 1 is next after BL-STAB-15 part 4a. Decisions 1 to 4 were answered by the
+reason. Nothing is built yet; phase 1 is next. Decisions 1 to 4 were answered by the
 owner on 2026-12-03 (session 44) and decisions 5 to 8 on 2026-12-03
 (session 45); every one is in §11. Nothing in this design deletes data.
 
