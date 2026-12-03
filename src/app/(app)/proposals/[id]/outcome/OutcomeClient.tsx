@@ -25,6 +25,7 @@ import {
 } from "./actions";
 import { WinnerAnalysisPanel } from "./WinnerAnalysisPanel";
 import { ProtestViabilityPanel } from "./ProtestViabilityPanel";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
 import { THEME, withAlpha } from "@/lib/theme-colors";
 
 type OutcomeForm = {
@@ -92,12 +93,17 @@ export function OutcomeClient({
   submittedAt,
   outcome,
   debrief,
+  winnerJob = null,
+  protestJob = null,
 }: {
   proposalId: string;
   currentStage: ProposalStage;
   submittedAt: string | null;
   outcome: OutcomeForm | null;
   debrief: DebriefForm | null;
+  /** BL-STAB-15 part 3c — each AI panel's job, running or just settled. */
+  winnerJob?: AiJobView | null;
+  protestJob?: AiJobView | null;
 }) {
   return (
     <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
@@ -127,12 +133,14 @@ export function OutcomeClient({
                   }
                 : null
             }
+            initialJob={winnerJob}
           />
         ) : null}
         {outcome?.outcomeType === "lost" ? (
           <ProtestViabilityPanel
             proposalId={proposalId}
             outcomeType={outcome.outcomeType}
+            initialJob={protestJob}
           />
         ) : null}
       </div>

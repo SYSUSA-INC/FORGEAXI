@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import { useAiJob } from "@/components/ai-jobs/useAiJob";
 import { Panel } from "@/components/ui/Panel";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
 import {
   LESSON_KIND_LABELS,
   LESSON_KINDS,
@@ -17,7 +20,7 @@ import {
   type LessonSource,
   type LessonStatus,
 } from "@/lib/lessons";
-import { confirmLessonAction, createLessonAction, draftLessonsAction, retireLessonAction, updateLessonAction } from "./lessons-actions";
+import { confirmLessonAction, createLessonAction, retireLessonAction, startDraftLessonsAction, updateLessonAction } from "./lessons-actions";
 
 /**
  * BL-LESSONS-LOOP phase 4a — the lessons of a bid (Outcome tab) or of
@@ -52,6 +55,7 @@ export function LessonsList({
   proposalId,
   showBid,
   title,
+  initialJob = null,
 }: {
   lessons: LessonView[];
   canConfirm: boolean;
@@ -60,6 +64,8 @@ export function LessonsList({
   /** Show the bid each lesson came from (the organization-wide page). */
   showBid?: boolean;
   title: string;
+  /** BL-STAB-15 part 3c — this bid's "Draft lessons" job, running or just settled. */
+  initialJob?: AiJobView | null;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -84,18 +90,16 @@ export function LessonsList({
     });
   }
 
+  // BL-STAB-15 part 3c — "Draft lessons" runs in the background; the
+  // page refreshes with the proposed lessons when it is done.
+  const draftJob = useAiJob({ kind: "proposal_lessons", resourceId: proposalId ?? "", initial: initialJob });
+  const drafting = draftJob.starting || draftJob.open;
+
   function draft() {
     if (!proposalId) return;
     setError(null);
     setNotice(null);
-    startTransition(async () => {
-      const res = await draftLessonsAction({ proposalId });
-      if (!res.ok) setError(res.error);
-      else {
-        setNotice(res.drafted === 0 ? "Nothing new to add: every lesson ForgeAXI found is already recorded." : `${res.drafted} lesson${res.drafted === 1 ? "" : "s"} proposed. Confirm, edit or retire each; nothing reads a proposed lesson.`);
-        router.refresh();
-      }
-    });
+    void draftJob.start(() => startDraftLessonsAction({ proposalId }));
   }
 
   return (
@@ -104,8 +108,8 @@ export function LessonsList({
       eyebrow={`${counts.proposed} proposed · ${counts.confirmed} confirmed${counts.retired ? ` · ${counts.retired} retired` : ""}${loop.applied ? ` · ${loop.applied} applied · ${loop.closed} closed the loop` : ""}`}
       actions={
         proposalId && canConfirm ? (
-          <button type="button" className="aur-btn aur-btn-primary" disabled={pending} onClick={draft} title="ForgeAXI reads the outcome, the debrief, the winner analysis, open review comments and the loss patterns.">
-            {pending ? "Working…" : "Draft lessons"}
+          <button type="button" className="aur-btn aur-btn-primary" disabled={pending || drafting} onClick={draft} title="ForgeAXI reads the outcome, the debrief, the winner analysis, open review comments and the loss patterns.">
+            {draftJob.starting ? "Starting…" : draftJob.open ? "Drafting…" : "Draft lessons"}
           </button>
         ) : null
       }
@@ -115,6 +119,7 @@ export function LessonsList({
       </p>
       {error ? <p className="mb-3 font-body text-[13px] text-rose">{error}</p> : null}
       {notice ? <p className="mb-3 font-body text-[13px] text-green">{notice}</p> : null}
+      {proposalId ? <AiJobStatus job={draftJob.job} error={draftJob.error} align="left" /> : null}
 
       {proposalId ? (
         <form

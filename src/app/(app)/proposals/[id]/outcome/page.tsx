@@ -8,6 +8,7 @@ import {
   users,
   type ProposalOutcomeReason,
 } from "@/db/schema";
+import { loadResourceJob } from "@/lib/ai-jobs";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { OutcomeClient } from "./OutcomeClient";
 import { listLessons } from "@/lib/lessons-draft";
@@ -15,6 +16,9 @@ import { safeQuery } from "@/lib/schema-resilience";
 import { LessonsList, type LessonView } from "./LessonsList";
 
 export const dynamic = "force-dynamic";
+// BL-STAB-15 part 3c — the protest check, the competitor analysis and
+// Draft lessons run in the background after the click returns.
+export const maxDuration = 300;
 
 export default async function ProposalOutcomePage({
   params,
@@ -86,6 +90,9 @@ export default async function ProposalOutcomePage({
     createdAt: r.createdAt.toISOString(),
     applications: r.applications.map((a) => ({ ...a, appliedAt: a.appliedAt.toISOString() })),
   }));
+  const jobOf = (kind: "proposal_protest" | "proposal_winner" | "proposal_lessons") =>
+    safeQuery(() => loadResourceJob({ organizationId, userId: user.id, kind, resourceId: p.id }), null, { tag: `outcome.${kind}Job` });
+  const [protestJob, winnerJob, lessonsJob] = await Promise.all([jobOf("proposal_protest"), jobOf("proposal_winner"), jobOf("proposal_lessons")]);
 
   return (
     <>
@@ -139,9 +146,11 @@ export default async function ProposalOutcomePage({
             }
           : null
       }
+      winnerJob={winnerJob}
+      protestJob={protestJob}
     />
     <div className="mt-4">
-      <LessonsList lessons={lessons} canConfirm={canConfirm} proposalId={params.id} title="Lessons from this bid" />
+      <LessonsList lessons={lessons} canConfirm={canConfirm} proposalId={params.id} title="Lessons from this bid" initialJob={lessonsJob} />
     </div>
     </>
   );

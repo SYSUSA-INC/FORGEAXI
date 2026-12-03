@@ -74,6 +74,9 @@ const FEATURE: Record<AiJobKind, AiFeature | null> = {
   proposal_pdf: null,
   proposal_docx: null,
   proposal_crosswalk: null,
+  proposal_protest: "protest_viability",
+  proposal_winner: "winner_analysis",
+  proposal_lessons: "lessons_extract",
 };
 
 /** The record the job acts on, in this organization: its title, or why it cannot start. */

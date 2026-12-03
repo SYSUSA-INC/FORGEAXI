@@ -4,10 +4,11 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { opportunities, opportunityLessons, proposals, type Role } from "@/db/schema";
+import { startAiJob, type StartAiJobResult } from "@/lib/ai-jobs";
 import { recordAudit } from "@/lib/audit-log";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { sanitizeLessonInput } from "@/lib/lessons";
-import { draftLessonsForProposal } from "@/lib/lessons-draft";
+import { log } from "@/lib/log";
 
 /**
  * BL-LESSONS-LOOP phase 4a — draft, write, confirm, edit and retire
@@ -28,13 +29,21 @@ function paths(proposalId: string | null) {
   return out;
 }
 
-export async function draftLessonsAction(input: { proposalId: string }): Promise<{ ok: true; drafted: number; skipped: number } | { ok: false; error: string }> {
+/**
+ * BL-STAB-15 part 3c — "Draft lessons" runs in the background: the click
+ * checks the role and returns once the job is queued (or joins the one
+ * already running); the list refreshes when the lessons are drafted.
+ */
+export async function startDraftLessonsAction(input: { proposalId: string }): Promise<StartAiJobResult> {
   const user = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   if (!mayConfirm(user)) return { ok: false, error: "Capture or Admin role needed to draft lessons." };
-  const res = await draftLessonsForProposal({ organizationId, proposalId: input.proposalId, actor: { userId: user.id, email: user.email } });
-  if (res.ok) for (const p of paths(input.proposalId)) revalidatePath(p);
-  return res;
+  try {
+    return await startAiJob({ organizationId, actor: { userId: user.id, email: user.email }, kind: "proposal_lessons", resourceId: String(input.proposalId ?? "") });
+  } catch (err) {
+    log.error("[startDraftLessonsAction]", "could not start the lessons draft", { proposalId: input.proposalId, error: err });
+    return { ok: false, error: "The lessons draft could not be started just now. Try again." };
+  }
 }
 
 export async function createLessonAction(input: { proposalId: string; text: string; kind: string; appliesTo?: unknown }): Promise<Result> {

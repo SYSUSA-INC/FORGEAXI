@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import { useAiJob } from "@/components/ai-jobs/useAiJob";
 import { Panel } from "@/components/ui/Panel";
-import {
-  getProtestCheckAction,
-  runProtestCheckAction,
-  type ProtestCheckRow,
-} from "./protest-actions";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
+import type { ProtestCheckRow } from "@/lib/protest-check";
+import { getProtestCheckAction, startProtestCheckAction } from "./outcome-ai-actions";
 import type { ProtestGround, ProtestRiskTier } from "@/db/schema";
 import { withAlpha, THEME } from "@/lib/theme-colors";
 
@@ -35,21 +34,23 @@ const STRENGTH_COLOR: Record<ProtestGround["strength"], string> = {
  * BL-FB-WIN-PROTEST — Protest viability check panel.
  *
  * Renders only on lost proposals. Loads cached result via useEffect,
- * lets users re-run the analysis on demand.
+ * lets users re-run the analysis on demand. BL-STAB-15 part 3c — the
+ * run is a background job; the stored check is loaded again when it ends.
  */
 export function ProtestViabilityPanel({
   proposalId,
   outcomeType,
+  initialJob = null,
 }: {
   proposalId: string;
   outcomeType: string | null;
+  initialJob?: AiJobView | null;
 }) {
-  const router = useRouter();
   const [check, setCheck] = useState<ProtestCheckRow | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const job = useAiJob({ kind: "proposal_protest", resourceId: proposalId, initial: initialJob });
+  const busy = job.starting || job.open;
+  const settledAt = job.job && !job.job.open ? job.job.finishedAt : null;
   const [expandedGround, setExpandedGround] = useState<number | null>(null);
 
   const eligible = outcomeType === "lost";
@@ -69,23 +70,10 @@ export function ProtestViabilityPanel({
     return () => {
       cancelled = true;
     };
-  }, [proposalId, eligible]);
+  }, [proposalId, eligible, settledAt]);
 
   function runCheck() {
-    setError(null);
-    setNotice(null);
-    startTransition(async () => {
-      const res = await runProtestCheckAction(proposalId);
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      setCheck(res.check);
-      setNotice(
-        `Analysis complete. Risk tier: ${TIER_LABEL[res.check.riskTier]}.${res.check.riskTier === "none" ? " No viable grounds identified from available debrief." : ""}${res.check.stubbed ? " (stub mode)" : ""}`,
-      );
-      router.refresh();
-    });
+    void job.start(() => startProtestCheckAction(proposalId));
   }
 
   if (!eligible) return null;
@@ -105,11 +93,13 @@ export function ProtestViabilityPanel({
         <button
           type="button"
           onClick={runCheck}
-          disabled={pending}
+          disabled={busy}
           className="aur-btn aur-btn-primary disabled:opacity-60"
           title="Analyze debrief weaknesses against GAO protest grounds and controlling cases."
         >
-          {pending
+          {job.starting
+            ? "Starting…"
+            : job.open
             ? "Analyzing…"
             : check
               ? "Re-run analysis"
@@ -124,16 +114,7 @@ export function ProtestViabilityPanel({
         filing.
       </p>
 
-      {error ? (
-        <div className="mt-3 rounded-md border border-rose/40 bg-rose/10 px-3 py-2 font-mono text-[11px] text-rose">
-          {error}
-        </div>
-      ) : null}
-      {notice ? (
-        <div className="mt-3 rounded-md border border-emerald-400/40 bg-emerald-400/10 px-3 py-2 font-mono text-[11px] text-emerald">
-          {notice}
-        </div>
-      ) : null}
+      <AiJobStatus job={job.job} error={job.error} align="left" />
 
       {!loaded ? (
         <div className="mt-3 font-mono text-[11px] text-subtle">Loading…</div>
