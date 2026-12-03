@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-03, `main` at `bb0c480`, through PR #558; BL-AI-COST part 2b, every screen says when a monthly AI limit refused it (PR #559), which completes BL-AI-COST.** Checked
+**As of 2026-12-03, `main` at `c8234e1`, through PR #559 (BL-AI-COST part 2b, which completes BL-AI-COST). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, is open for the owner's approval (PR for `claude/background-ai-design`).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -71,7 +71,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | BL-EVAL-EXPIRED | An **Expired** section (owner, 2026-12-02; recorded under BL-EVAL-ORDER). Built for Identified and Evaluated (PR #553): an Expired tile on the Command Center and the Opportunities list, an Expired panel on Pipeline → Evaluate and Decide, one shared rule. Nothing deleted by it. Left: the later stages before Submitted | Open owner decision 27: every stage before Submitted, or only these two |
 | BL-EVAL-AUTO | The qualification scorecard filled from the capability matrix's answers, still editable, a manual change asking why (owner, 2026-12-02). Not started | The owner's answer on how answers map to the five scores (Open owner decisions, 21) |
 | BL-STAB-17 | The Partners tab, "buttons don't work" (owner, 2026-12-02): the circled items are panel headings. Nothing changed | The owner's answer: restyle the headings or leave them |
-| BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | A design for the owner's approval |
+| BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | Design written (`docs/design/BL-STAB-15_BACKGROUND_AI.md`, PR for `claude/background-ai-design`); waits on the owner's approval and decisions A to D |
 | BL-STAB-14 | A sweep for older functionality that conflicts with the new (owner, 2026-12-01): the inventory first, for the owner to mark keep, merge or remove | The inventory, then the owner's marks |
 | BL-SCOUT-SOURCES | ForgeAXI reads state, local, education and commercial procurement sites itself, with no aggregator in between (owner, 2026-12-01). Planned (PR #527): research R1 to R6, a design S1 to S10, then one PR per piece. Nothing built | The research (the owner runs it in Claude Chat from `docs/design/SCOUT_SOURCES_RESEARCH_PROMPT.md`), then the owner's approval of the design; four open questions in the entry |
 | BL-STAB-12 | "Sync from SAM.gov" leaves fields empty (owner, 2026-11-30). 12a, a sync never erases what the company has and says what SAM.gov did not send, shipped (PR #523). 12b: read NAICS codes, designations and contacts from where SAM.gov really puts them | SAM.gov's documentation or one real answer for a UEI (the session's network blocks both) |
@@ -2570,7 +2570,15 @@ mind. Bandage will come off but a true fix will stay."
     judgement.
 
 - **BL-STAB-15 — AI work runs in the background; the page is never held.**
-  📋 planned (owner, 2026-12-01); not started.
+  📋 planned (owner, 2026-12-01). **Design written (2026-12-03):**
+  `docs/design/BL-STAB-15_BACKGROUND_AI.md` (PR for
+  `claude/background-ai-design`), for the owner's approval. It reuses the
+  `background_job` rows and `runInBackground`; each long button starts a
+  job and returns at once, a plain read (not a server action) reports
+  status, a ribbon in the app shell and an inbox notification say when it
+  is done. Owner decisions open: A (ribbon, inbox, email), B (retry a job
+  that died, or ask), C (who sees a running job), D (order of the parts).
+  No code before approval.
   - **Found (owner, 2026-12-01):** "when I am on the capability page or
     any other page running any of those analysis or questionnaire
     tools, I cannot navigate off the page. I can click on any other
