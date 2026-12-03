@@ -402,7 +402,7 @@ describe("BL-SCOUT-ONEPAGE — the finds list's filters", () => {
 
   it("Best first mixes Pursue, Watch and unreviewed by fit score, leaving the skips out", () => {
     expect(ids("best")).toEqual(["w", "u2", "p", "u1"]);
-    expect(SCOUT_LIST_FILTERS.map((f) => f.key)).toEqual(["best", "recommended", "unreviewed", "all", "skipped", "weak"]);
+    expect(SCOUT_LIST_FILTERS.map((f) => f.key)).toEqual(["best", "recommended", "unreviewed", "all", "skipped", "weak", "rejected"]);
   });
 });
 
