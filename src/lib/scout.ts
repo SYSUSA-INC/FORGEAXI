@@ -959,8 +959,16 @@ export async function runScoutForOrganization(input: {
           .where(and(eq(scoutCandidates.id, row.id), eq(scoutCandidates.organizationId, organizationId)));
         summary.triaged += 1;
       } catch (err) {
-        summary.errors += 1;
         await refundQuota(organizationId, "aiRequestsPerMonth").catch(() => undefined);
+        // BL-AI-COST part 2b — a monthly limit at the gateway stops the
+        // triage and says why, as the company cap above does, instead of
+        // counting an error per remaining find.
+        if (err instanceof QuotaExceededError) {
+          summary.skippedGated += queue.length - summary.triaged;
+          notes.push(`Triage stopped: ${err.message}`);
+          break;
+        }
+        summary.errors += 1;
         log.error("[scout]", "triage failed", { organizationId, candidateId: row.id, error: err });
       }
     }

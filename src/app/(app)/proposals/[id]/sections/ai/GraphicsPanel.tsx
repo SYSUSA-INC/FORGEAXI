@@ -23,7 +23,7 @@ export function GraphicsPanel({
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const [suggestions, setSuggestions] = useState<GraphicSuggestion[] | null>(null);
-  const [meta, setMeta] = useState<{ stubbed: boolean; fallback: boolean } | null>(null);
+  const [meta, setMeta] = useState<{ stubbed: boolean; fallback: boolean; limit?: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
@@ -37,7 +37,7 @@ export function GraphicsPanel({
         return;
       }
       setSuggestions(res.suggestions);
-      setMeta({ stubbed: res.stubbed, fallback: res.fallback });
+      setMeta({ stubbed: res.stubbed, fallback: res.fallback, limit: res.limit });
     });
   }
 
@@ -85,7 +85,9 @@ export function GraphicsPanel({
             <div className="rounded-md border border-rose/40 bg-rose/10 px-3 py-2 font-mono text-[11px] text-rose">{error}</div>
           ) : null}
           {meta?.stubbed ? <StubModeBanner variant="inline" /> : null}
-          {meta?.fallback && !meta.stubbed ? (
+          {meta?.limit ? (
+            <p className="font-body text-[11px] text-brass">{meta.limit} These are read from the section's own words.</p>
+          ) : meta?.fallback && !meta.stubbed ? (
             <p className="font-body text-[11px] text-muted">The model proposed nothing usable, so these are read from the section's own words.</p>
           ) : null}
           {suggestions && suggestions.length === 0 ? (

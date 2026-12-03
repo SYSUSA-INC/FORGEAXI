@@ -339,7 +339,7 @@ function AnswerPanel({ view, onBack, onClose }: { view: BrainAnswerView; onBack:
         <span className="rounded-md border border-violet/40 bg-violet/10 px-2 py-0.5 text-text">Brain answer</span>
         {view.extractive ? (
           <span className="rounded-md border border-amber-400/40 bg-amber-400/10 px-2 py-0.5 text-amber-200">
-            {view.stubbed ? "AI in stub mode · quoted source" : "Quoted source"}
+            {view.stubbed ? "AI in stub mode · quoted source" : view.limit ? "AI limit reached · quoted source" : "Quoted source"}
           </span>
         ) : (
           <span>Confidence {confidencePct}%</span>
@@ -348,6 +348,7 @@ function AnswerPanel({ view, onBack, onClose }: { view: BrainAnswerView; onBack:
       </div>
       <p className="mb-1 font-mono text-[11px] text-muted">“{view.question}”</p>
       <p className="whitespace-pre-wrap font-body text-sm leading-relaxed text-text">{view.answer}</p>
+      {view.limit ? <p className="mt-2 text-xs text-brass">{view.limit}</p> : null}
 
       {cited.length > 0 ? (
         <SourceList title="Sources cited" sources={cited} onClose={onClose} />

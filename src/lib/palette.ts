@@ -185,6 +185,8 @@ export type BrainAnswerView = {
   extractive: boolean;
   stubbed: boolean;
   model: string;
+  /** BL-AI-COST part 2b — a monthly AI limit refused the call; the reason, in plain words. */
+  limit?: string;
 };
 
 export type BrainAnswerResult = { ok: true; view: BrainAnswerView } | { ok: false; error: string };

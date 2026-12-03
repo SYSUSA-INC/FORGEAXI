@@ -1240,7 +1240,7 @@ function PreflightBar({
           ? ` ${res.unmapped} item${res.unmapped === 1 ? "" : "s"} skipped (no section mapped).`
           : "";
       setNotice(
-        `Pre-flight complete. Assessed ${res.assessed} item${res.assessed === 1 ? "" : "s"}.${unmappedNote}${stubNote}`,
+        `${res.limit ? "Pre-flight stopped part-way." : "Pre-flight complete."} Assessed ${res.assessed} item${res.assessed === 1 ? "" : "s"}.${unmappedNote}${stubNote}${res.limit ? ` ${res.limit}` : ""}`,
       );
       router.refresh();
     });

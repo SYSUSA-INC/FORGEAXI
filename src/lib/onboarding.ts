@@ -161,7 +161,15 @@ export async function applySamGovProfile(input: {
 }
 
 export type ProposeResult =
-  | { ok: true; proposal: OnboardingProposal; stubbed: boolean; fallback: boolean; model: string }
+  | {
+      ok: true;
+      proposal: OnboardingProposal;
+      stubbed: boolean;
+      fallback: boolean;
+      model: string;
+      /** BL-AI-COST part 2b — a monthly AI limit refused the call; why, in plain words. */
+      limit?: string;
+    }
   | { ok: false; error: string };
 
 /** A starting setup proposed from the registration; the admin edits it before saving. */
@@ -197,6 +205,7 @@ export async function proposeOnboarding(input: {
   let fallback = false;
   let stubbed = false;
   let model = "";
+  let limit: string | undefined;
   try {
     const prompt = buildOnboardingAssistPrompt({
       name: profile.name,
@@ -237,7 +246,8 @@ export async function proposeOnboarding(input: {
     fallback = true;
     proposal = fallbackProposal(profile);
     await refund();
-    log.error("[onboarding]", "assist failed", { organizationId, error: err });
+    if (err instanceof QuotaExceededError) limit = err.message;
+    else log.error("[onboarding]", "assist failed", { organizationId, error: err });
   }
 
   await recordAudit({
@@ -257,7 +267,7 @@ export async function proposeOnboarding(input: {
       promptVersion: ONBOARDING_ASSIST_PROMPT_VERSION,
     },
   });
-  return { ok: true, proposal, stubbed, fallback, model };
+  return { ok: true, proposal, stubbed, fallback, model, ...(limit ? { limit } : {}) };
 }
 
 export type ApplyOnboardingResult =

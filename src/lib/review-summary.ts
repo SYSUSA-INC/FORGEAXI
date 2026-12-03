@@ -39,7 +39,14 @@ import { enforceQuota, ensureFeature, FeatureGateError, QuotaExceededError, refu
 type Actor = { userId: string | null; email?: string | null };
 
 export type SummarizeReviewResult =
-  | { ok: true; summary: ReviewAiSummary; stubbed: boolean; fallback: boolean }
+  | {
+      ok: true;
+      summary: ReviewAiSummary;
+      stubbed: boolean;
+      fallback: boolean;
+      /** BL-AI-COST part 2b — a monthly AI limit refused the call; why, in plain words. */
+      limit?: string;
+    }
   | { ok: false; error: string };
 
 export async function summarizeReview(input: { organizationId: string; reviewId: string; actor: Actor }): Promise<SummarizeReviewResult> {
@@ -142,6 +149,7 @@ export async function summarizeReview(input: { organizationId: string; reviewId:
   const fallbackSummary = () => heuristicSummary({ colorLabel, groups, verdicts, checklist: progress, uncheckedLabels, sectionNumbers });
   let summary: ReviewAiSummary;
   let stubbed = false;
+  let limit: string | undefined;
   try {
     const prompt = buildReviewSummaryPrompt({ report: report.slice(0, 24_000), uncheckedLabels });
     const res = await completeStructuredForTenant({
@@ -170,7 +178,8 @@ export async function summarizeReview(input: { organizationId: string; reviewId:
   } catch (err) {
     summary = fallbackSummary();
     await refund();
-    log.error("[review-summary]", "summary call failed", { organizationId, reviewId: review.id, error: err });
+    if (err instanceof QuotaExceededError) limit = err.message;
+    else log.error("[review-summary]", "summary call failed", { organizationId, reviewId: review.id, error: err });
   }
 
   await db
@@ -185,5 +194,5 @@ export async function summarizeReview(input: { organizationId: string; reviewId:
     resourceId: review.id,
     metadata: { proposalId: review.proposalId, color: review.color, comments: comments.length, stubbed, fallback: summary.fallback, model: summary.model },
   });
-  return { ok: true, summary, stubbed, fallback: summary.fallback };
+  return { ok: true, summary, stubbed, fallback: summary.fallback, ...(limit ? { limit } : {}) };
 }
