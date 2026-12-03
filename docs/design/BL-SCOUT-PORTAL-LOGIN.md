@@ -1,6 +1,6 @@
 # BL-SCOUT-PORTAL-LOGIN — ForgeAXI signs in to the company's procurement portals
 
-**Status:** design written (session FORGE AXI 46, 2026-12-03, PR #572), for the
+**Status:** design written (session FORGE AXI 46, 2026-12-03, PR #572); **approved by the owner on 2026-12-03** with decisions 5 to 8 (§12): any portal an admin adds is read; the number of portals comes from the company's plan. Was for the
 owner's approval. Nothing is built. Decisions 1 to 4 were answered by the
 owner on 2026-12-03 (session 44); every one is in §12, with the questions
 still open. Part of BL-SCOUT-SOURCES. Nothing in this design deletes data
@@ -147,16 +147,19 @@ Browserless with a fresh browser each time:
    portal's cookies for the next read (encrypted like the password, so a
    portal that remembers the device does not ask for a code each time).
 2. **Find the open opportunities.**
-   - **Built readers** for the most-used portals: eVA (once permitted),
-     a few big states and the main OSDBU sites (which ones first is
-     question 5). Each is a small module that knows that portal's pages:
-     fast, cheap and checked by a test against saved pages.
-   - **Any other portal**: an AI-guided browser. The AI is shown the page
+   - **Any portal the admin adds** (decision 5: the feature is the admin's
+     own list of portals, address and credentials, not a list ForgeAXI
+     picks): an AI-guided browser. The AI is shown the page
      after the sign-in (its text and links, not the password) and picks
      the link to the open-opportunities list; the path it found is kept,
      so the next read follows it without the AI. When it cannot find
      the list, the portal is marked **Needs attention: show us the
      list**, and the admin pastes the list's address once.
+   - **Built readers** come later and only where they pay: a portal that
+     many companies add, or one the AI-guided browser reads poorly, may
+     get a small module that knows its pages (faster, cheaper, checked by
+     a test against saved pages). They are chosen from the portals
+     companies actually save, never needed before a portal can be added.
 3. **Read the list** into opportunities: title, agency, solicitation
    number, due date, link, summary and, when the page shows them, the
    NAICS code and set-aside. A built reader parses the page; any other
@@ -186,8 +189,12 @@ inbox or an authenticator for it.
 ## 8. Schedule, limits and failures
 
 - **Schedule.** Each portal is read once a night, after the Scout, and on
-  **Read now** (at most 4 a day a portal). A company has at most 20
-  portals (question 6).
+  **Read now** (at most 4 a day a portal). How many portals a company
+  may add comes from its **plan** (decision 6): each plan has an
+  allowance (a new plan quota, `portals`), a super-admin edits it per
+  plan on the plans screen, and grants a company extra portals as an
+  add-on (BL-PACKAGES: manual or Stripe), for a price the owner sets.
+  At the allowance, **Add portal** says so and how to get more.
 - **One failed sign-in stops the portal** (the owner's rule: never retry a
   password). A wrong password, a locked or expired account, or a page
   that says the password must be changed marks the portal **Needs
@@ -249,7 +256,7 @@ as for every other find; the source bar gains the portal's name.
   monthly cap like every AI feature.
 - The AI review of the new finds is the Scout's (`opportunity_triage`),
   as today.
-- Caps: 20 portals a company, 4 manual reads a day a portal, 20 pages a
+- Caps: the plan's portal allowance plus add-ons, 4 manual reads a day a portal, 20 pages a
   read, 3 minutes a read.
 
 **Manuals.** The User Manual: the Scout's sources (finds from a portal).
@@ -260,7 +267,9 @@ costs. The platform map: the screen, the tables, the jobs and Browserless.
 ## 11. Phases, each one PR under 1,500 lines
 
 1. **Settings → Portals without reading.** The tables (`organization_portal`
-   with its encrypted username, password and cookies), the screen, the
+   with its encrypted username, password and cookies), the plan quota
+   `portals` with the super-admin's edit and the extra-portals add-on,
+   the screen, the
    robots/terms check, the confirmation and written permission, the
    audit entries and isolation tests 1, 2 and 5.
 2. **Sign in and read, any portal.** The `portal_read` job on Browserless,
@@ -268,8 +277,8 @@ costs. The platform map: the screen, the tables, the jobs and Browserless.
    Scout with `portal_login`, the nightly schedule, cost metering and
    tests 3 and 4.
 3. **One-time codes.** The paused session, the alert and the code box.
-4. **Built readers**, one portal or a few a PR, in the order of question 5,
-   starting with eVA once its permission is on file.
+4. **Built readers**, only where they pay (§6), chosen from the portals
+   companies save; eVA is a candidate once its permission is on file.
 5. **Later, if asked:** a solicitation's attachments behind the sign-in.
 
 ## 12. Decisions
@@ -285,13 +294,20 @@ costs. The platform map: the screen, the tables, the jobs and Browserless.
 4. **Timing — "After access requests".** Designed for approval before any
    code, before BL-STAB-15 parts 4b to 6.
 
-**Open, for the owner (asked with the approval):**
+**Answered (owner, 2026-12-03, session 46):**
 
-5. **Which built readers first?** Recommended: eVA first (once its
-   permission is on file), then the portals the company actually holds
-   accounts on, read from the first portals saved in phase 1.
-6. **How many portals a company may add?** Recommended: 20, raised on
-   request.
-7. **Who may type a one-time code?** Recommended: any company admin
-   (the alert goes to all of them); the alternative is only the admin who
-   saved the portal.
+5. **Which portals are read:** "I thought we were making this part of the
+   admin settings where an admin can input credentials and URL for
+   portals that can be accessed for pulling opportunity data." So it is:
+   any portal an admin adds is read by the AI-guided browser; built
+   readers are an optimisation later, never a precondition (§6).
+6. **How many portals:** "This should be based on their plan; each plan
+   should have some allowance. The super admin should also be able to
+   edit each plan and add additional portals if the customer wants more
+   (for a price that we can determine)." A plan quota, edited by the
+   super-admin, plus an extra-portals add-on (§8). **Open:** the
+   allowance per plan and the add-on's price, which the owner sets on
+   the plans screen when phase 1 ships.
+7. **Who may type a one-time code:** "Any company admin". (§7)
+8. **Approval:** "Approve". Built in the phases of §11, after
+   BL-ACCESS-REQUEST and BL-STAB-15 parts 4b to 6.
