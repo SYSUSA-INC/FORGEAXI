@@ -8,7 +8,9 @@
  * it; the outline is metered like a draft and refunded when it fails;
  * another tenant cannot start a job on A's proposal or review, nor read
  * A's jobs; a review's job links to the review under its proposal, even
- * when it failed.
+ * when it failed. BL-STAB-15 part 3b — a new proposal's outline from
+ * Section L runs as the same job in "create" mode, and the new matrix
+ * rows are mapped after it, built or not.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
@@ -36,6 +38,8 @@ const scan = vi.fn();
 vi.mock("@/lib/proposal-scan-run", () => ({ runProposalScan: (...a: unknown[]) => scan(...a) }));
 const harvest = vi.fn();
 vi.mock("@/lib/proposal-harvest", () => ({ harvestProposal: (...a: unknown[]) => harvest(...a) }));
+const automap = vi.fn();
+vi.mock("@/lib/compliance-automap", () => ({ autoMapNewProposal: (...a: unknown[]) => automap(...a) }));
 const summarize = vi.fn();
 vi.mock("@/lib/review-summary", () => ({ summarizeReview: (...a: unknown[]) => summarize(...a) }));
 
@@ -66,6 +70,7 @@ describe("BL-STAB-15 part 3a — Develop's AI buttons in the background", () => 
     bootstrap.mockReset().mockImplementation(async () => record({}));
     scan.mockReset().mockImplementation(async () => ({ ok: true, overallScore: "needs_work", sectionIssues: [{}, {}], topRecommendations: [{}] }));
     harvest.mockReset().mockImplementation(async () => ({ ok: true, artifactId: "11111111-1111-4111-8111-111111111111", reused: false, candidateCount: 1, embeddedChunks: 7 }));
+    automap.mockReset().mockResolvedValue(undefined);
     summarize.mockReset().mockImplementation(async () => ({ ok: true, stubbed: false, fallback: false, summary: { mustFix: ["a", "b"], nextSteps: ["c"] } }));
     const [r] = await db.insert(proposalReviews).values({ proposalId: fx.orgA.proposalId, color: "pink" }).returning({ id: proposalReviews.id });
     reviewId = r!.id;
@@ -97,6 +102,24 @@ describe("BL-STAB-15 part 3a — Develop's AI buttons in the background", () => 
     expect(bootstrap).toHaveBeenCalledTimes(1);
     expect(gates.refundQuota).toHaveBeenCalledWith(fx.orgA.organizationId, "aiRequestsPerMonth");
     expect(await jobRow(started.job.id)).toMatchObject({ status: "failed", error: "No parsed solicitation with Section L." });
+  });
+
+  it("builds a new proposal's outline in create mode, then maps its rows, built or not", async () => {
+    const opts = { mode: "create", automap: true };
+    const started = await startAiJob({ organizationId: fx.orgA.organizationId, actor: actorA(), kind: "proposal_outline", resourceId: fx.orgA.proposalId, options: opts });
+    if (!started.ok) throw new Error(started.error);
+    expect(automap).not.toHaveBeenCalled();
+    await drain();
+    expect(bootstrap).toHaveBeenCalledWith(expect.objectContaining({ mode: "create" }));
+    expect(automap).toHaveBeenCalledWith({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, actor: { id: fx.orgA.userId, email: expect.any(String) } });
+    expect(bootstrap.mock.invocationCallOrder[0]!).toBeLessThan(automap.mock.invocationCallOrder[0]!);
+
+    bootstrap.mockImplementation(async () => ({ ok: false, error: "Section L could not be read." }));
+    const again = await startAiJob({ organizationId: fx.orgA.organizationId, actor: actorA(), kind: "proposal_outline", resourceId: fx.orgA.proposalId, options: opts });
+    if (!again.ok) throw new Error(again.error);
+    await drain();
+    expect(automap).toHaveBeenCalledTimes(2);
+    expect(await jobRow(again.job.id)).toMatchObject({ status: "failed", error: "Section L could not be read. The proposal keeps its template's outline." });
   });
 
   it("runs the health scan and the Brain mining as jobs and says what they found", async () => {

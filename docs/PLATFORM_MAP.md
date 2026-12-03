@@ -516,7 +516,7 @@ pages; the working screens are `/solicitations/[id]`, its `/verify` and
 | Map requirements to sections | `runComplianceAutoMapAction`, `applyComplianceAutoMapAction` (5 an hour) | `compliance_item` | `compliance_automap` **charged**, one request a run | `proposal.compliance.automap.run`, `.apply`, `.auto_apply` |
 | AI pre-flight: does each section meet its requirements? | `runCompliancePreflightAction` (10 an hour); accept or dismiss each finding | `compliance_item` | `compliance_preflight` **charged**, one request a run, one AI call per section | `proposal.compliance.preflight.run`, `.ai_accept`, `.ai_dismiss` |
 | Link evidence to a requirement | `attachComplianceEvidenceAction`, `detachComplianceEvidenceAction` | `compliance_item_evidence` | none | `proposal.compliance.evidence.attach`, `.detach` |
-| Export the compliance crosswalk | `renderComplianceCrosswalkAction` (2.7) | `proposal_pdf_render` | none | `proposal.compliance.crosswalk.render` |
+| Export the compliance crosswalk | `startProposalExportAction` format `crosswalk`, a background job (BL-STAB-15 part 3b, `handleProposalCrosswalk` in `lib/ai-jobs-export.ts`) → `renderComplianceCrosswalk` in `lib/proposal-export.ts` (2.7) | `proposal_pdf_render` | none | `proposal.compliance.crosswalk.render` |
 
 **The reading, for an engineer** (`lib/solicitation-parse.ts`,
 `lib/solicitation-extract.ts`; job `solicitation_parse`):
@@ -659,7 +659,7 @@ the colour-team reviews (pink, red, green, gold, white gloves).
 | What a person can do | Where | Stores | AI | Audit |
 |---|---|---|---|---|
 | Create the draft from the opportunity, in one click | `/opportunities/[id]/develop` · `createDraftAction` | `proposal`, `proposal_section`, `compliance_item` | as the next row | `opportunity.develop.draft_create`, `proposal.create` |
-| Create a proposal from an opportunity and a template | `/proposals/new` · `app/proposals/actions.ts` `createProposalAction` | the same. Counts against the plan's proposals-a-month limit | optional: `proposal_bootstrap` **charged**; background `compliance_automap` **charged** | `proposal.create` |
+| Create a proposal from an opportunity and a template | `/proposals/new` · `app/proposals/actions.ts` `createProposalAction`; the outline from Section L is the `proposal_outline` job in create mode, which maps the matrix rows after it (BL-STAB-15 part 3b) | the same. Counts against the plan's proposals-a-month limit | optional: `proposal_bootstrap` **charged**; background `compliance_automap` **charged** | `proposal.create` |
 | Build or rebuild the outline from Section L | Overview · `startProposalOutlineAction`, a background job (BL-STAB-15 part 3a, `handleProposalOutline` in `lib/ai-jobs-develop.ts`) → `lib/proposal-bootstrap.ts` | `proposal_section` (adds, updates, and **deletes empty sections the outline no longer asks for**) | `proposal_bootstrap` **charged** | `proposal.bootstrap` |
 | Edit the overview and the win themes | `updateProposalAction`, `updateWinThemesAction` | `proposal` | none | `proposal.update`, `proposal.win_themes.update` |
 | Move the proposal's stage | `advanceProposalStageAction` | `proposal.stage` | none | `proposal.advance_stage` |
@@ -759,9 +759,9 @@ opportunity.
 
 | What a person can do | Where | Stores | AI | Audit |
 |---|---|---|---|---|
-| Render the PDF from an HTML template | Overview → Export · `app/proposals/[id]/pdf/actions.ts` `renderProposalPdfAction` | `proposal_pdf_render`; the file in storage | none | `proposal.export.render`; `proposal.export.gate_override` when the gate is overridden |
-| Render Word from a Word template | `renderProposalDocxAction` | the same | none | `proposal.export.render` |
-| Render PDF from the Word template | `renderProposalDocxAsPdfAction` | the same | none | `proposal.export.render` |
+| Render the PDF from an HTML template | Overview → Export · `app/proposals/[id]/pdf/export-actions.ts` `startProposalExportAction` (the gate is checked at the click), a background job `proposal_pdf` (BL-STAB-15 part 3b) → `renderProposalPdf` in `lib/proposal-export.ts` | `proposal_pdf_render`; the file in storage | none | `proposal.export.render`; `proposal.export.gate_override` when the gate is overridden |
+| Render Word from a Word template | job `proposal_docx` → `renderProposalDocx` | the same | none | `proposal.export.render` |
+| Render PDF from the Word template | job `proposal_pdf` through the Word template → `renderProposalDocxAsPdf` | the same | none | `proposal.export.render` |
 | Download a render | `GET /api/proposals/[id]/pdf/[renderId]` | nothing | none | `proposal.export.download` (a read) |
 | Record a submission made elsewhere (own email, government portal). Admin, or the proposal's named proposal or capture manager | `/opportunities/[id]/deliver` · `recordSubmissionAction` → `lib/deliver-store.ts` | `proposal_submission`; a kept copy of the file with its SHA-256; both stages → `submitted` | none | `proposal.submission.recorded`; `proposal.submission.gate_override` with the reason |
 | Send the submission by email from the platform. Same people | `sendSubmissionAction` → job `submission_send` | the same, status sending → sent or failed | none | `proposal.submission.sent`, `.send_failed` |
@@ -1893,7 +1893,11 @@ writing each row under its own company.
   (part 2a added four, migration 0190; part 2b two, migration 0191, the
   pipeline brief keyed by the organization's own id; part 3a four,
   migration 0192, handlers in `src/lib/ai-jobs-develop.ts`, the debrief
-  keyed by the review with its proposal's id kept on the payload for the link; a list screen reads each row's newest job with
+  keyed by the review with its proposal's id kept on the payload for the link;
+  part 3b the PDF, Word and crosswalk exports, migration 0193, handlers in
+  `src/lib/ai-jobs-export.ts`, no AI so no plan check, the compliance gate
+  checked at the click, the ribbon linking to the download; and a new
+  proposal's outline is the outline job in create mode; a list screen reads each row's newest job with
   `loadResourceJobs`, one query): the click checks access and the AI limits, queues the
   row (the person in `requested_by_user_id`) and returns. Two runs at
   most (a failed first run is run again at once); presumed dead after

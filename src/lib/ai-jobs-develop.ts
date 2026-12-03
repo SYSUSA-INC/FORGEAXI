@@ -13,6 +13,8 @@ import { runAsAiUser } from "@/lib/ai";
 import { aiJobHref } from "@/lib/ai-jobs-policy";
 import { asJobError, jobActor, revalidate } from "@/lib/ai-jobs";
 import { JobPermanentError } from "@/lib/jobs";
+import { autoMapNewProposal } from "@/lib/compliance-automap";
+import { log } from "@/lib/log";
 import { bootstrapProposal } from "@/lib/proposal-bootstrap";
 import { harvestProposal } from "@/lib/proposal-harvest";
 import { runProposalScan } from "@/lib/proposal-scan-run";
@@ -23,29 +25,45 @@ type Settled = { message: string; href: string };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** "Build outline" / "Rebuild outline": metered like a draft, refunded when it fails. */
+/**
+ * "Build outline" / "Rebuild outline", and the outline a new proposal asks
+ * for (BL-STAB-15 part 3b: `mode` "create", then the matrix rows are
+ * mapped to the final sections when `automap`). Metered like a draft,
+ * refunded when it fails.
+ */
 export async function handleProposalOutline(job: BackgroundJob): Promise<Settled> {
   const actor = await jobActor(job);
   const { organizationId } = job;
   const proposalId = job.resourceId;
+  const mode = job.payload?.mode === "create" ? "create" : "rebuild";
+  // A new proposal's rows are mapped once the outline is settled for good,
+  // built or not: a refusal or a failed build keeps the template's sections.
+  const mapRows = async () => {
+    if (job.payload?.automap !== true) return;
+    await autoMapNewProposal({ organizationId, proposalId, actor: { id: actor.userId, email: actor.email } }).catch((err) =>
+      log.warn("[handleProposalOutline]", "auto-map failed", { proposalId, error: err }),
+    );
+  };
   try {
     await ensureFeature(organizationId, "aiAutoDraft");
     await enforceQuota(organizationId, "aiRequestsPerMonth");
   } catch (err) {
+    await mapRows();
     asJobError(err);
   }
   let built: Awaited<ReturnType<typeof bootstrapProposal>>;
   try {
-    built = await runAsAiUser(actor.userId, () => bootstrapProposal({ organizationId, proposalId, mode: "rebuild", actor }));
+    built = await runAsAiUser(actor.userId, () => bootstrapProposal({ organizationId, proposalId, mode, actor }));
   } catch (err) {
     await refundQuota(organizationId, "aiRequestsPerMonth");
     throw err;
   }
+  await mapRows();
   if (!built.ok) {
     await refundQuota(organizationId, "aiRequestsPerMonth");
-    throw new JobPermanentError(built.error);
+    throw new JobPermanentError(`${built.error}${mode === "create" ? " The proposal keeps its template's outline." : ""}`);
   }
-  revalidate([`/proposals/${proposalId}`, `/proposals/${proposalId}/sections`]);
+  revalidate([`/proposals/${proposalId}`, `/proposals/${proposalId}/sections`, `/proposals/${proposalId}/compliance`]);
   const a = built.record.applied;
   return {
     message:

@@ -28,7 +28,7 @@ import {
   getProposalExportCapabilityAction,
   getProviderStatusAction,
   listRecentRendersAction,
-} from "./pdf/actions";
+} from "./pdf/export-actions";
 import { listProposalTeamCandidates } from "../actions";
 import { withAlpha } from "@/lib/theme-colors";
 
@@ -72,7 +72,7 @@ export default async function ProposalOverviewPage({
   const totalWords = sections.reduce((a, s) => a + s.wordCount, 0);
   const approved = sections.filter((s) => s.status === "approved").length;
 
-  const jobOf = (kind: "proposal_outline" | "proposal_scan" | "proposal_mine") =>
+  const jobOf = (kind: "proposal_outline" | "proposal_scan" | "proposal_mine" | "proposal_pdf" | "proposal_docx" | "proposal_crosswalk") =>
     safeQuery(() => loadResourceJob({ organizationId, userId: user.id, kind, resourceId: p.id }), null, { tag: `proposal.${kind}Job` });
 
   const [
@@ -88,6 +88,9 @@ export default async function ProposalOverviewPage({
     outlineJob,
     scanJob,
     mineJob,
+    pdfJob,
+    docxJob,
+    crosswalkJob,
   ] = await Promise.all([
     listRecentRendersAction(params.id, 5),
     getProviderStatusAction(),
@@ -111,6 +114,10 @@ export default async function ProposalOverviewPage({
     jobOf("proposal_outline"),
     jobOf("proposal_scan"),
     jobOf("proposal_mine"),
+    // BL-STAB-15 part 3b — the exports' jobs.
+    jobOf("proposal_pdf"),
+    jobOf("proposal_docx"),
+    jobOf("proposal_crosswalk"),
   ]);
 
   return (
@@ -151,6 +158,7 @@ export default async function ProposalOverviewPage({
           exportCapability={exportCapability}
           complianceGate={complianceGate}
           docxToPdfProvider={docxToPdfStatus.active.name}
+          initialJobs={{ pdf: pdfJob, docx: docxJob, crosswalk: crosswalkJob }}
         />
 
         <ProposalScanPanel

@@ -21,18 +21,15 @@ import {
 import { startAiJob, type StartAiJobResult } from "@/lib/ai-jobs";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { recordAudit } from "@/lib/audit-log";
-import { autoMapAndApply } from "@/lib/compliance-automap";
+import { autoMapNewProposal } from "@/lib/compliance-automap";
 import { seedComplianceItemsFromRequirements } from "@/lib/compliance-seed";
 import { dispatchTriggerEvent } from "@/lib/notification-dispatcher";
 import { sectionAssignedMessage } from "@/lib/section-plan-logic";
 import {
   enforceQuota,
-  ensureFeature,
-  FeatureGateError,
   QuotaExceededError,
   refundQuota,
 } from "@/lib/subscription-gates";
-import { bootstrapProposal } from "@/lib/proposal-bootstrap";
 import { DEFAULT_SECTIONS, countWords } from "@/lib/proposal-types";
 import {
   EMPTY_DOC,
@@ -126,8 +123,8 @@ export type CreateProposalResult =
   | {
       ok: true;
       id: string;
-      /** BL-AIP-5b — outcome of the Section L bootstrap when requested. */
-      bootstrap?: { applied: boolean; sections?: number; error?: string };
+      /** BL-AIP-5b — the Section L outline, when asked for: queued as a background job, or why not (BL-STAB-15 part 3b). */
+      bootstrap?: { queued: boolean; error?: string };
     }
   | { ok: false; error: string };
 
@@ -249,49 +246,9 @@ export async function createProposalAction(input: {
       })),
     );
 
-    // BL-AIP-5b — replace the template's outline with the one Section L
-    // asks for (sections, page caps, briefs, due date, proposed themes).
-    // Runs before the compliance auto-map so rows map to the final
-    // sections. Gated and quota-metered like any draft; a failure keeps
-    // the template and reports why.
-    let bootstrap: { applied: boolean; sections?: number; error?: string } | undefined;
-    if (input.bootstrapFromSolicitation) {
-      // BL-AI-COST part 2 — a refusal by a monthly limit at the gateway
-      // comes after the request was counted, so it is given back.
-      let reserved = false;
-      try {
-        await ensureFeature(organizationId, "aiAutoDraft");
-        await enforceQuota(organizationId, "aiRequestsPerMonth");
-        reserved = true;
-        const built = await bootstrapProposal({
-          organizationId,
-          proposalId: row.id,
-          mode: "create",
-          actor: { userId: actor.id, email: actor.email },
-        });
-        if (built.ok) {
-          bootstrap = { applied: true, sections: built.record.sections.length };
-        } else {
-          await refundQuota(organizationId, "aiRequestsPerMonth");
-          bootstrap = { applied: false, error: built.error };
-        }
-      } catch (err) {
-        if (err instanceof FeatureGateError || err instanceof QuotaExceededError) {
-          if (reserved) await refundQuota(organizationId, "aiRequestsPerMonth");
-          bootstrap = { applied: false, error: err.message };
-        } else {
-          await refundQuota(organizationId, "aiRequestsPerMonth");
-          log.warn("[createProposalAction]", "bootstrap failed", { error: err });
-          bootstrap = { applied: false, error: "The outline could not be built; the template was used." };
-        }
-      }
-    }
-
     // BL-AIP-5 — requirements-first: the matrix starts as the
-    // solicitation's extracted requirements, and the rows are mapped to
-    // the seeded sections in the background (high-confidence only,
-    // feature- and quota-gated, audited as an automatic apply). Nothing
-    // here can fail the proposal.
+    // solicitation's extracted requirements; the rows are then mapped to
+    // the sections in the background. Nothing here can fail the proposal.
     let seededItems = 0;
     try {
       const seeded = await seedComplianceItemsFromRequirements({
@@ -300,30 +257,39 @@ export async function createProposalAction(input: {
         actor: { id: actor.id, email: actor.email },
       });
       if (seeded.ok) seededItems = seeded.inserted;
-      if (seeded.ok && seeded.inserted > 0) {
-        const proposalId = row.id;
-        runInBackground("[createProposalAction] compliance auto-map", async () => {
-          try {
-            await ensureFeature(organizationId, "complianceMatrix");
-            await enforceQuota(organizationId, "aiRequestsPerMonth");
-          } catch (err) {
-            if (err instanceof FeatureGateError || err instanceof QuotaExceededError) return;
-            throw err;
-          }
-          const mapped = await autoMapAndApply({
-            organizationId,
-            proposalId,
-            actor: { id: actor.id, email: actor.email },
-            minConfidence: "high",
-          });
-          if (!mapped.ok) {
-            await refundQuota(organizationId, "aiRequestsPerMonth");
-            log.warn("[createProposalAction]", "auto-map skipped", { error: mapped.error });
-          }
-        });
-      }
     } catch (err) {
       log.warn("[createProposalAction]", "compliance seed failed", { error: err });
+    }
+
+    // BL-AIP-5b — replace the template's outline with the one Section L
+    // asks for (sections, page caps, briefs, due date, proposed themes).
+    // BL-STAB-15 part 3b — it is built in the background: the proposal
+    // opens at once with the template's outline, the Overview shows the
+    // build running, and the ribbon says when it is done. The job maps
+    // the matrix rows after it, so they map to the final sections. Gated
+    // and metered like any draft; a refusal at the click keeps the
+    // template and says why.
+    let bootstrap: { queued: boolean; error?: string } | undefined;
+    if (input.bootstrapFromSolicitation) {
+      try {
+        const started = await startAiJob({
+          organizationId,
+          actor: { userId: actor.id, email: actor.email },
+          kind: "proposal_outline",
+          resourceId: row.id,
+          options: { mode: "create", automap: seededItems > 0 },
+        });
+        bootstrap = started.ok ? { queued: true } : { queued: false, error: started.error };
+      } catch (err) {
+        log.warn("[createProposalAction]", "outline could not be started", { error: err });
+        bootstrap = { queued: false, error: "The outline could not be started; the template was used." };
+      }
+    }
+    if (seededItems > 0 && !bootstrap?.queued) {
+      const proposalId = row.id;
+      runInBackground("[createProposalAction] compliance auto-map", () =>
+        autoMapNewProposal({ organizationId, proposalId, actor: { id: actor.id, email: actor.email } }),
+      );
     }
 
     await recordAudit({
@@ -335,7 +301,7 @@ export async function createProposalAction(input: {
       metadata: {
         title: input.title,
         opportunityId: input.opportunityId,
-        sectionCount: bootstrap?.applied ? bootstrap.sections : seedSections.length,
+        sectionCount: seedSections.length,
         seededComplianceItems: seededItems,
         ...(bootstrap ? { bootstrap } : {}),
       },

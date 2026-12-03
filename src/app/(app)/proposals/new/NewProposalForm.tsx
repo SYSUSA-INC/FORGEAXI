@@ -85,7 +85,9 @@ export function NewProposalForm({
         bootstrapFromSolicitation: canBootstrap && bootstrap,
       });
       if (!res.ok) return setError(res.error);
-      if (res.bootstrap && !res.bootstrap.applied) {
+      // BL-STAB-15 part 3b — the outline from Section L is built in the
+      // background; the proposal's Overview shows it running.
+      if (res.bootstrap && !res.bootstrap.queued) {
         return setCreated({ id: res.id, why: res.bootstrap.error ?? "The outline could not be built from the solicitation." });
       }
       router.push(`/proposals/${res.id}`);
@@ -162,7 +164,9 @@ export function NewProposalForm({
             <span className="block text-muted">
               Sections in the instructed order with their page caps and a brief
               each, the due date, and 1–3 proposed win themes from Section M.
-              Replaces the template&apos;s section list; one AI request.
+              Replaces the template&apos;s section list; one AI request. It is
+              built in the background after the proposal opens; a ribbon says
+              when it is done.
             </span>
           </span>
         </label>
@@ -228,11 +232,7 @@ export function NewProposalForm({
           disabled={pending || !opportunityId || !!created}
           className="aur-btn aur-btn-primary.5 text-sm disabled:opacity-60"
         >
-          {pending
-            ? canBootstrap && bootstrap
-              ? "Creating… reading Section L"
-              : "Creating…"
-            : "Create proposal"}
+          {pending ? "Creating…" : "Create proposal"}
         </button>
       </div>
     </form>

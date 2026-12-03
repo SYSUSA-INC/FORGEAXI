@@ -49,12 +49,12 @@ export async function createDraftAction(input: { opportunityId: string }): Promi
     actor: { userId: actor.id, email: actor.email, name: actor.name },
     opportunityId,
     proposalId: created.id,
-    metadata: { ...plan.leads, wroteThemes, outlineFromSectionL: created.bootstrap?.applied ?? false, planFrozen: plan.frozen, charterSigned: plan.signed },
+    metadata: { ...plan.leads, wroteThemes, outlineFromSectionL: created.bootstrap?.queued ?? false, planFrozen: plan.frozen, charterSigned: plan.signed },
   });
   revalidatePath("/");
   revalidatePath(`/opportunities/${opportunityId}`);
   revalidatePath(`/opportunities/${opportunityId}/develop`);
   revalidatePath("/pipeline/develop");
   revalidatePath("/proposals");
-  return { ok: true, proposalId: created.id, existed: false, ...(created.bootstrap && !created.bootstrap.applied && created.bootstrap.error ? { note: created.bootstrap.error } : {}) };
+  return { ok: true, proposalId: created.id, existed: false, ...(created.bootstrap && !created.bootstrap.queued && created.bootstrap.error ? { note: created.bootstrap.error } : {}) };
 }

@@ -1,20 +1,14 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import { useAiJob } from "@/components/ai-jobs/useAiJob";
 import { Panel } from "@/components/ui/Panel";
 import { StubModeBanner } from "@/components/ui/StubModeBanner";
-import {
-  renderComplianceCrosswalkAction,
-  renderProposalDocxAction,
-  renderProposalDocxAsPdfAction,
-  renderProposalPdfAction,
-  type DocxAsPdfResult,
-  type DocxRenderActionResult,
-  type PdfRenderResult,
-  type RecentRenderRow,
-} from "./actions";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
+import type { RecentRenderRow } from "@/lib/proposal-export";
+import { startProposalExportAction, type ExportFormat } from "./export-actions";
 import type { PdfProviderStatus, StorageProviderStatus } from "./status-types";
 
 type ComplianceGate = {
@@ -30,10 +24,6 @@ type ComplianceGate = {
   summary: string;
 };
 
-type SuccessResult = Extract<PdfRenderResult, { ok: true }>;
-type DocxSuccess = Extract<DocxRenderActionResult, { ok: true }>;
-type DocxPdfSuccess = Extract<DocxAsPdfResult, { ok: true }>;
-
 type Props = {
   proposalId: string;
   initialRenders: RecentRenderRow[];
@@ -46,6 +36,8 @@ type Props = {
   };
   complianceGate: ComplianceGate;
   docxToPdfProvider?: "cloudconvert" | "stub";
+  /** BL-STAB-15 part 3b — each export's job, running or just settled. */
+  initialJobs?: { pdf: AiJobView | null; docx: AiJobView | null; crosswalk: AiJobView | null };
 };
 
 export function ExportPanel({
@@ -56,83 +48,28 @@ export function ExportPanel({
   exportCapability,
   complianceGate,
   docxToPdfProvider,
+  initialJobs,
 }: Props) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [recent, setRecent] = useState<SuccessResult | null>(null);
-  const [recentDocx, setRecentDocx] = useState<DocxSuccess | null>(null);
-  const [recentDocxPdf, setRecentDocxPdf] = useState<DocxPdfSuccess | null>(null);
-  const [recentCrosswalk, setRecentCrosswalk] = useState<SuccessResult | null>(null);
+  // BL-STAB-15 part 3b — each render runs in the background: the click
+  // returns at once, the page stays free, and the ribbon and the line
+  // under the buttons link to the download when it is ready.
+  const pdfJob = useAiJob({ kind: "proposal_pdf", resourceId: proposalId, initial: initialJobs?.pdf ?? null });
+  const docxJob = useAiJob({ kind: "proposal_docx", resourceId: proposalId, initial: initialJobs?.docx ?? null });
+  const crosswalkJob = useAiJob({ kind: "proposal_crosswalk", resourceId: proposalId, initial: initialJobs?.crosswalk ?? null });
+  const busy = (j: typeof pdfJob) => j.starting || j.open;
   // BL-AIP-5 — the gate is hard. An override needs a written reason and
   // is only honoured server-side for an org admin or the proposal
-  // manager; it is written to the audit log.
+  // manager; it is written to the audit log when the export is started.
   const [overrideReason, setOverrideReason] = useState("");
   const override = overrideReason.trim().length >= 10 ? { reason: overrideReason.trim() } : undefined;
 
-  function clearAll() {
-    setError(null);
-    setRecent(null);
-    setRecentDocx(null);
-    setRecentDocxPdf(null);
-    setRecentCrosswalk(null);
-  }
-
-  function generate() {
-    clearAll();
-    startTransition(async () => {
-      // When the template is a Word file, the "Download as PDF"
-      // button hits the docx-to-pdf path so the user gets the same
-      // header/footer/cover/TOC fidelity in their PDF.
-      if (exportCapability.hasDocxTemplate) {
-        const res = await renderProposalDocxAsPdfAction(proposalId, { override });
-        if (!res.ok) {
-          setError(res.error);
-          return;
-        }
-        setRecentDocxPdf(res);
-        router.refresh();
-        return;
-      }
-      const res = await renderProposalPdfAction(proposalId, { override });
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      setRecent(res);
-      router.refresh();
-    });
-  }
-
-  function generateDocx() {
-    clearAll();
-    startTransition(async () => {
-      const res = await renderProposalDocxAction(proposalId, { override });
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      setRecentDocx(res);
-      router.refresh();
-    });
-  }
-
-  function generateCrosswalk() {
-    clearAll();
-    startTransition(async () => {
-      const res = await renderComplianceCrosswalkAction(proposalId);
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      setRecentCrosswalk(res);
-      router.refresh();
-    });
+  function start(job: typeof pdfJob, format: ExportFormat) {
+    void job.start(() => startProposalExportAction(proposalId, { format, override: format === "crosswalk" ? undefined : override }));
   }
 
   // Disable the proposal export buttons when the gate blocks and no
   // override reason has been written.
-  const exportDisabled = pending || (complianceGate.blocked && !override);
+  const gateHolds = complianceGate.blocked && !override;
 
   const stubMode = pdfStatus.name === "stub" || storageStatus.name === "memory";
 
@@ -165,12 +102,6 @@ export function ExportPanel({
             {storageStatus.name === "r2" ? "Cloudflare R2" : storageStatus.name}.
           </p>
         )}
-
-        {error ? (
-          <div className="rounded-md border border-rose/40 bg-rose/10 px-3 py-2 font-mono text-[11px] text-rose">
-            {error}
-          </div>
-        ) : null}
 
         {/* BL-FB-CM-GATE — compliance status before the user clicks generate */}
         {complianceGate.hasMatrix || complianceGate.needsCitationCount > 0 ? (
@@ -225,21 +156,21 @@ export function ExportPanel({
           {exportCapability.hasDocxTemplate ? (
             <button
               type="button"
-              onClick={generateDocx}
-              disabled={exportDisabled}
+              onClick={() => start(docxJob, "docx")}
+              disabled={gateHolds || busy(docxJob)}
               className="aur-btn aur-btn-primary disabled:opacity-50"
               title={`Render via Word template "${exportCapability.templateName}"`}
             >
-              {pending ? "Generating…" : "Download as Word"}
+              {busy(docxJob) ? "Generating…" : "Download as Word"}
             </button>
           ) : null}
           <button
             type="button"
-            onClick={generate}
-            disabled={exportDisabled}
+            onClick={() => start(pdfJob, "pdf")}
+            disabled={gateHolds || busy(pdfJob)}
             className={`aur-btn ${exportCapability.hasDocxTemplate ? "aur-btn-ghost" : "aur-btn-primary"} disabled:opacity-50`}
           >
-            {pending && !exportCapability.hasDocxTemplate
+            {busy(pdfJob)
               ? "Generating…"
               : exportCapability.hasDocxTemplate
                 ? "Download as PDF"
@@ -248,12 +179,12 @@ export function ExportPanel({
           {complianceGate.hasMatrix ? (
             <button
               type="button"
-              onClick={generateCrosswalk}
-              disabled={pending}
+              onClick={() => start(crosswalkJob, "crosswalk")}
+              disabled={busy(crosswalkJob)}
               className="aur-btn aur-btn-ghost disabled:opacity-50"
               title="Generate the Section L/M crosswalk PDF — ship this with your proposal submission"
             >
-              {pending ? "Generating…" : "Crosswalk PDF"}
+              {busy(crosswalkJob) ? "Generating…" : "Crosswalk PDF"}
             </button>
           ) : null}
         </div>
@@ -269,84 +200,12 @@ export function ExportPanel({
           </div>
         ) : null}
 
-        {recent ? (
-          <div className="rounded-md border border-emerald/40 bg-emerald/10 px-3 py-2 font-mono text-[11px] text-emerald">
-            <div>
-              {recent.contentType === "application/pdf" ? "PDF" : "HTML"} ready —{" "}
-              {Math.max(1, Math.round(recent.byteSize / 1024))} KB.
-            </div>
-            <a
-              href={recent.downloadUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-1 inline-block text-emerald underline hover:no-underline"
-            >
-              Download →
-            </a>
-          </div>
-        ) : null}
-
-        {recentDocx ? (
-          <div className="rounded-md border border-emerald/40 bg-emerald/10 px-3 py-2 font-mono text-[11px] text-emerald">
-            <div>
-              Word document ready —{" "}
-              {Math.max(1, Math.round(recentDocx.byteSize / 1024))} KB.
-            </div>
-            <a
-              href={recentDocx.downloadUrl}
-              className="mt-1 inline-block text-emerald underline hover:no-underline"
-            >
-              Download .docx →
-            </a>
-          </div>
-        ) : null}
-
-        {recentCrosswalk ? (
-          <div className="rounded-md border border-violet-400/40 bg-violet-400/10 px-3 py-2 font-mono text-[11px] text-violet-200">
-            <div>
-              Crosswalk{" "}
-              {recentCrosswalk.contentType === "application/pdf" ? "PDF" : "HTML"}{" "}
-              ready — {Math.max(1, Math.round(recentCrosswalk.byteSize / 1024))}{" "}
-              KB.
-            </div>
-            <a
-              href={recentCrosswalk.downloadUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-1 inline-block text-violet-200 underline hover:no-underline"
-            >
-              Download crosswalk →
-            </a>
-          </div>
-        ) : null}
-
-        {recentDocxPdf ? (
-          <div
-            className={`rounded-md border px-3 py-2 font-mono text-[11px] ${
-              recentDocxPdf.stubbed
-                ? "border-amber-400/40 bg-amber-400/10 text-amber-200"
-                : "border-emerald/40 bg-emerald/10 text-emerald"
-            }`}
-          >
-            <div>
-              {recentDocxPdf.stubbed
-                ? "DOCX→PDF in stub mode — set CLOUDCONVERT_API_KEY for real PDF. Downloading .docx for now."
-                : `PDF ready (${recentDocxPdf.provider}) — ${Math.max(1, Math.round(recentDocxPdf.byteSize / 1024))} KB.`}
-            </div>
-            <a
-              href={recentDocxPdf.downloadUrl}
-              className={`mt-1 inline-block underline hover:no-underline ${
-                recentDocxPdf.stubbed ? "text-amber-200" : "text-emerald"
-              }`}
-            >
-              Download {recentDocxPdf.contentType === "pdf" ? ".pdf" : ".docx"} →
-            </a>
-          </div>
-        ) : null}
+        <ExportJobLine job={docxJob} />
+        <ExportJobLine job={pdfJob} />
+        <ExportJobLine job={crosswalkJob} />
 
         {exportCapability.hasDocxTemplate &&
-        docxToPdfProvider === "stub" &&
-        !recentDocxPdf ? (
+        docxToPdfProvider === "stub" ? (
           <div className="rounded-md border border-layer/10 bg-layer/[0.02] px-3 py-2 font-mono text-[10px] text-muted">
             DOCX→PDF conversion is in stub mode. Set{" "}
             <code className="text-text">CLOUDCONVERT_API_KEY</code> on Vercel to
@@ -402,5 +261,22 @@ export function ExportPanel({
         </div>
       </div>
     </Panel>
+  );
+}
+
+/** An export's line: running and who started it, or its download once it is ready. */
+function ExportJobLine({ job }: { job: ReturnType<typeof useAiJob> }) {
+  // A render's download lasts a day, as the line above it does.
+  const v = job.job;
+  const done = v?.status === "done" && v.finishedAt != null && Date.now() - new Date(v.finishedAt).getTime() < 24 * 60 * 60_000 && v.href.startsWith("/api/");
+  return (
+    <div className="flex flex-col gap-1">
+      <AiJobStatus job={job.job} error={job.error} align="left" />
+      {done ? (
+        <a href={v!.href} target="_blank" rel="noreferrer" className="font-mono text-[11px] text-green underline hover:no-underline">
+          Download →
+        </a>
+      ) : null}
+    </div>
   );
 }
