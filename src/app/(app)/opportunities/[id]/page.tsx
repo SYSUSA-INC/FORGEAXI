@@ -13,6 +13,7 @@ import { OpportunityForm } from "../OpportunityForm";
 import { listOpportunityOwners } from "../actions";
 import { OpportunityBriefPanel } from "./ai/OpportunityBriefPanel";
 import { CustomerContactsPanel } from "./CustomerContactsPanel";
+import { OpportunityAttachmentsPanel } from "./OpportunityAttachmentsPanel";
 import { OpportunityDocsAndAIPanel } from "./OpportunityDocsAndAIPanel";
 import { PwinPanel } from "./PwinPanel";
 import { ReportsStrip } from "./ReportsStrip";
@@ -78,6 +79,8 @@ export default async function OpportunityOverviewPage({
         <strong className="font-semibold">Expired.</strong> The response date ({opp.responseDueDate?.toISOString().slice(0, 10)}) has passed, so this opportunity is listed under Expired and not under {STAGE_LABELS[opp.stage]}. Nothing is deleted. If the customer moved the date, change the response due date below and save: it returns to its stage.
       </p>
     ) : null}
+    {/* BL-PIPELINE-FLOW part 2 (decision 4) — every attachment first, to open and review. */}
+    <OpportunityAttachmentsPanel opportunityId={opp.id} />
     <ReportsStrip opportunityId={opp.id} />
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[2fr_1fr]">
       <Panel title="Opportunity details">
