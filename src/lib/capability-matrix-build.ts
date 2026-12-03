@@ -355,6 +355,8 @@ export async function suggestCapabilityAnswers(input: {
         knowledgeEntries: knowledge.entries,
         companyCapabilities,
       });
+      // BL-AI-COST part 2 — a monthly limit refuses at the gateway: give the
+      // request back and say why, keeping the suggestions that need no AI.
       const res = await completeStructuredForTenant({
         organizationId,
         feature: "capability_suggestions",
@@ -366,8 +368,15 @@ export async function suggestCapabilityAnswers(input: {
         maxTokens: 3000,
         temperature: 0.2,
         cacheSystem: true,
+      }).catch(async (err: unknown) => {
+        if (!(err instanceof QuotaExceededError)) throw err;
+        await refundQuota(organizationId, "aiRequestsPerMonth");
+        aiSkipped = err.message;
+        return null;
       });
-      if (res.stubbed) {
+      if (!res) {
+        // Refused by a monthly limit; aiSkipped says which.
+      } else if (res.stubbed) {
         await refundQuota(organizationId, "aiRequestsPerMonth");
         aiSkipped = "AI provider is in stub mode";
       } else if (!res.data) {

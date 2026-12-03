@@ -158,3 +158,89 @@ export function featureRoutingRows(
     };
   });
 }
+
+/**
+ * BL-AI-COST part 2 — a company admin's monthly REQUEST caps below the
+ * company limit: one for everyone, one per person (overrides everyone,
+ * higher or lower), one per AI feature. Stored in
+ * `customOverrides.aiCaps`; absent or blank means no cap.
+ */
+export type AiCaps = {
+  everyone?: number;
+  people?: Record<string, number>;
+  features?: Record<string, number>;
+};
+
+export type AiCapsInput = {
+  everyone?: unknown;
+  people?: Record<string, unknown>;
+  features?: Record<string, unknown>;
+};
+
+function capMap(input: Record<string, unknown> | undefined, keep: (key: string) => boolean): Record<string, number> | undefined {
+  const out: Record<string, number> = {};
+  for (const [key, value] of Object.entries(input ?? {})) {
+    const n = positiveInt(value);
+    if (n !== null && keep(key)) out[key] = n;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** Keep only whole positive caps, for current members and known features. */
+export function sanitizeCaps(input: AiCapsInput, allowed: { people: ReadonlySet<string> }): AiCaps {
+  const out: AiCaps = {};
+  const everyone = positiveInt(input.everyone);
+  if (everyone !== null) out.everyone = everyone;
+  const people = capMap(input.people, (id) => allowed.people.has(id));
+  if (people) out.people = people;
+  const features = capMap(input.features, (f) => f in AI_FEATURES);
+  if (features) out.features = features;
+  return out;
+}
+
+/** The person's own cap, else the cap for everyone, else null (no cap). */
+export function personCapFor(caps: AiCaps | null | undefined, userId: string | null): number | null {
+  if (!caps || !userId) return null;
+  return caps.people?.[userId] ?? caps.everyone ?? null;
+}
+
+export function featureCapFor(caps: AiCaps | null | undefined, feature: string): number | null {
+  return caps?.features?.[feature] ?? null;
+}
+
+export type CapChange = { key: string; from: number | null; to: number | null };
+
+/** What changed between two cap sets; `everyone` is reported as the person key "everyone". */
+export function diffCaps(before: AiCaps | null | undefined, after: AiCaps): { people: CapChange[]; features: CapChange[] } {
+  const changes = (a: Record<string, number> = {}, b: Record<string, number> = {}): CapChange[] =>
+    [...new Set([...Object.keys(a), ...Object.keys(b)])]
+      .sort()
+      .filter((k) => (a[k] ?? null) !== (b[k] ?? null))
+      .map((k) => ({ key: k, from: a[k] ?? null, to: b[k] ?? null }));
+  const people = changes(before?.people, after.people);
+  const was = before?.everyone ?? null;
+  const now = after.everyone ?? null;
+  if (was !== now) people.unshift({ key: "everyone", from: was, to: now });
+  return { people, features: changes(before?.features, after.features) };
+}
+
+function monthNames(now: Date): { month: string; next: string } {
+  const month = now.toLocaleString("en-US", { month: "long", timeZone: "UTC" });
+  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toLocaleString("en-US", {
+    month: "long",
+    timeZone: "UTC",
+  });
+  return { month, next };
+}
+
+/** The plain message a person sees when a cap refuses their request. */
+export function capRefusalMessage(
+  input: { kind: "person"; cap: number; now: Date } | { kind: "feature"; cap: number; featureLabel: string; now: Date },
+): string {
+  const { month, next } = monthNames(input.now);
+  const count = `${input.cap.toLocaleString("en-US")} AI request${input.cap === 1 ? "" : "s"}`;
+  const tail = `It resets on 1 ${next}; a company admin can change it on Settings → AI Engine.`;
+  return input.kind === "person"
+    ? `You have used your ${count} for ${month}, the monthly limit your company admin set for you. ${tail}`
+    : `${input.featureLabel} has used its ${count} for ${month}, the monthly limit your company admin set for it. ${tail}`;
+}

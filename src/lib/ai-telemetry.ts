@@ -15,7 +15,7 @@
  */
 import "server-only";
 
-import { and, eq, gte, lt, sql } from "drizzle-orm";
+import { and, eq, gte, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { aiCallLogs, type AiCallStatus } from "@/db/schema";
 import { log } from "@/lib/log";
@@ -239,4 +239,43 @@ export async function getAiCostBreakdown(
     out.set(String(r.key), cur);
   }
   return out;
+}
+
+/**
+ * BL-AI-COST part 2 — this calendar month's (UTC) AI requests, not
+ * refused, by one person and/or one feature of a tenant: what the
+ * person and feature caps count. Pass null for a side not wanted (its
+ * count is then 0). One query, served by the org/user and org indexes.
+ */
+export async function countMonthRequests(input: {
+  organizationId: string;
+  userId: string | null;
+  feature: string | null;
+  now?: Date;
+}): Promise<{ person: number; feature: number }> {
+  const sides: SQL[] = [];
+  if (input.userId) sides.push(eq(aiCallLogs.userId, input.userId));
+  if (input.feature) sides.push(eq(aiCallLogs.feature, input.feature));
+  if (sides.length === 0) return { person: 0, feature: 0 };
+  const now = input.now ?? new Date();
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const [row] = await db
+    .select({
+      person: input.userId
+        ? sql<string>`count(*) filter (where ${aiCallLogs.userId} = ${input.userId})`
+        : sql<string>`0`,
+      feature: input.feature
+        ? sql<string>`count(*) filter (where ${aiCallLogs.feature} = ${input.feature})`
+        : sql<string>`0`,
+    })
+    .from(aiCallLogs)
+    .where(
+      and(
+        eq(aiCallLogs.organizationId, input.organizationId),
+        gte(aiCallLogs.createdAt, monthStart),
+        ne(aiCallLogs.status, "quota_refused"),
+        sides.length === 1 ? sides[0] : or(...sides),
+      ),
+    );
+  return { person: Number(row?.person ?? 0), feature: Number(row?.feature ?? 0) };
 }

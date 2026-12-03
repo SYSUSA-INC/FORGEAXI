@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { applyAiBudget, burnDown, featureRoutingRows, sanitizeBudget } from "@/lib/ai-control";
+import { applyAiBudget, burnDown, capRefusalMessage, diffCaps, featureCapFor, featureRoutingRows, personCapFor, sanitizeBudget, sanitizeCaps } from "@/lib/ai-control";
 import { AI_FEATURES } from "@/lib/ai-features";
 import { resolveModelForFeature } from "@/lib/ai-routing";
 
@@ -90,5 +90,54 @@ describe("featureRoutingRows + class-valued overrides", () => {
       source: "none",
     });
     expect(featureRoutingRows(null, "stub").every((r) => r.effectiveModel === null && r.override === null)).toBe(true);
+  });
+});
+
+describe("BL-AI-COST part 2 — request caps per person and per feature", () => {
+  const allowed = { people: new Set(["u1", "u2"]) };
+
+  it("keeps whole positive caps for members and known features only", () => {
+    expect(
+      sanitizeCaps(
+        { everyone: "50", people: { u1: 10.7, u2: 0, stranger: 5 }, features: { section_chat: 20, nope: 3, section_draft: "x" } },
+        allowed,
+      ),
+    ).toEqual({ everyone: 50, people: { u1: 10 }, features: { section_chat: 20 } });
+    expect(sanitizeCaps({ everyone: null, people: { u1: null }, features: {} }, allowed)).toEqual({});
+  });
+
+  it("a person's own cap replaces the cap for everyone; no person, no cap", () => {
+    const caps = { everyone: 5, people: { u1: 50 }, features: { section_chat: 9 } };
+    expect(personCapFor(caps, "u1")).toBe(50);
+    expect(personCapFor(caps, "u2")).toBe(5);
+    expect(personCapFor(caps, null)).toBeNull();
+    expect(personCapFor({}, "u1")).toBeNull();
+    expect(featureCapFor(caps, "section_chat")).toBe(9);
+    expect(featureCapFor(caps, "section_draft")).toBeNull();
+    expect(featureCapFor(undefined, "section_chat")).toBeNull();
+  });
+
+  it("reports each changed cap with before and after", () => {
+    expect(
+      diffCaps({ everyone: 5, people: { u1: 10 }, features: { a: 1 } }, { people: { u1: 12, u2: 3 }, features: { a: 1 } }),
+    ).toEqual({
+      people: [
+        { key: "everyone", from: 5, to: null },
+        { key: "u1", from: 10, to: 12 },
+        { key: "u2", from: null, to: 3 },
+      ],
+      features: [],
+    });
+    expect(diffCaps(undefined, {})).toEqual({ people: [], features: [] });
+  });
+
+  it("tells the person which limit it was and when it resets", () => {
+    const now = new Date(Date.UTC(2026, 11, 2));
+    expect(capRefusalMessage({ kind: "person", cap: 1200, now })).toBe(
+      "You have used your 1,200 AI requests for December, the monthly limit your company admin set for you. It resets on 1 January; a company admin can change it on Settings → AI Engine.",
+    );
+    expect(capRefusalMessage({ kind: "feature", cap: 3, featureLabel: "Section chat", now })).toContain(
+      "Section chat has used its 3 AI requests for December",
+    );
   });
 });

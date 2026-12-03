@@ -8,11 +8,14 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { aiCallLogs } from "@/db/schema";
+import { aiCallLogs, auditLogs } from "@/db/schema";
+import { and, eq, like } from "drizzle-orm";
 import {
   getAiControlState,
   getTenantAiUsage,
+  listAiCapMembers,
   setAiBudget,
+  setAiCaps,
   setAiFeatureRouting,
 } from "@/lib/ai-engine-control";
 import { getCurrentTier } from "@/lib/subscription-gates";
@@ -164,5 +167,43 @@ describe("BL-AIP-7c — AI Engine control", () => {
     expect(byOrg.get(fx.orgA.organizationId)?.unpricedTokens).toBe(0);
     const byFeature = await getAiCostBreakdown(since, "feature");
     expect(byFeature.get("opportunity_triage")?.usd).toBeCloseTo(3, 6);
+  });
+  it("BL-AI-COST part 2 — caps are stored per company, drop non-members, and audit each change", async () => {
+    const org = fx.orgA.organizationId;
+    const actor = { userId: fx.orgA.userId, email: "a@test" };
+    expect((await listAiCapMembers({ organizationId: org })).map((m) => m.userId)).toEqual([fx.orgA.userId]);
+
+    const res = await setAiCaps({
+      organizationId: org,
+      caps: { everyone: 40, people: { [fx.orgA.userId]: 100, [fx.orgB.userId]: 7 }, features: { section_chat: 25, nope: 1 } },
+      actor,
+    });
+    expect(res).toEqual({ ok: true, caps: { everyone: 40, people: { [fx.orgA.userId]: 100 }, features: { section_chat: 25 } } });
+    expect((await getCurrentTier(org))?.overrides.aiCaps).toEqual(res.caps);
+    expect((await getCurrentTier(fx.orgB.organizationId))?.overrides.aiCaps).toBeUndefined();
+    expect((await getAiControlState({ organizationId: org })).caps).toEqual(res.caps);
+    // The other settings in the same field are kept.
+    expect((await getCurrentTier(org))?.overrides.aiModels).toEqual({ proposal_scan: "claude-opus-5" });
+
+    // Saving the same caps again writes no audit entry; clearing one writes one.
+    await setAiCaps({ organizationId: org, caps: { everyone: 40, people: { [fx.orgA.userId]: 100 }, features: { section_chat: 25 } }, actor });
+    await setAiCaps({ organizationId: org, caps: { everyone: 40, people: { [fx.orgA.userId]: 100 } }, actor });
+
+    const audits = await db
+      .select({ action: auditLogs.action, metadata: auditLogs.metadata })
+      .from(auditLogs)
+      .where(and(eq(auditLogs.organizationId, org), like(auditLogs.action, "ai_engine.%_cap.update")));
+    const people = audits.filter((a) => a.action === "ai_engine.person_cap.update").map((a) => a.metadata);
+    const features = audits.filter((a) => a.action === "ai_engine.feature_cap.update").map((a) => a.metadata);
+    expect(people).toHaveLength(2);
+    expect(people).toContainEqual({ person: "everyone", from: null, to: 40 });
+    expect(people).toContainEqual({ person: fx.orgA.userId, from: null, to: 100 });
+    expect(features).toHaveLength(2);
+    expect(features).toContainEqual({ feature: "section_chat", from: null, to: 25 });
+    expect(features).toContainEqual({ feature: "section_chat", from: 25, to: null });
+
+    // Clearing every cap removes the key.
+    await setAiCaps({ organizationId: org, caps: {}, actor });
+    expect((await getCurrentTier(org))?.overrides.aiCaps).toBeUndefined();
   });
 });

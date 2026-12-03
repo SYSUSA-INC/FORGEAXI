@@ -121,6 +121,9 @@ export async function draftLessonsForProposal(input: {
     sectionKinds: Array.from(new Set(sections.map((s) => s.kind))),
     existing: existing.map((e) => e.text),
   });
+  // BL-AI-COST part 2 — a monthly limit refuses at the gateway: give the
+  // request back and say why.
+  let refused: string | null = null;
   const res = await completeStructuredForTenant({
     organizationId,
     feature: "lessons_extract",
@@ -132,7 +135,15 @@ export async function draftLessonsForProposal(input: {
     maxTokens: 2500,
     temperature: 0.2,
     cacheSystem: true,
+  }).catch((err: unknown) => {
+    if (!(err instanceof QuotaExceededError)) throw err;
+    refused = err.message;
+    return null;
   });
+  if (!res) {
+    await refundQuota(organizationId, "aiRequestsPerMonth");
+    return { ok: false, error: refused ?? "A monthly AI limit was reached." };
+  }
   if (res.stubbed) {
     await refundQuota(organizationId, "aiRequestsPerMonth");
     return { ok: false, error: "AI provider is in stub mode — configure a provider to draft lessons." };

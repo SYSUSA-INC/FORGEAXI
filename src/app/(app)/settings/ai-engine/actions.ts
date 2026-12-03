@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAuth, requireCurrentOrg, requireOrgAdmin } from "@/lib/auth-helpers";
-import { setAiBudget, setAiFeatureRouting, setPrepareAhead, type AiControlResult } from "@/lib/ai-engine-control";
+import { setAiBudget, setAiCaps, setAiFeatureRouting, setPrepareAhead, type AiControlResult } from "@/lib/ai-engine-control";
 import type { AiModelClass } from "@/lib/ai-routing";
 import { setResearchSettings } from "@/lib/research-store";
 import { runGoldenEval } from "@/lib/golden-eval";
@@ -57,6 +57,27 @@ export async function setAiBudgetAction(input: {
       tokensPerMonth: input.tokensPerMonth ?? undefined,
       requestsPerMonth: input.requestsPerMonth ?? undefined,
     },
+    actor: { userId: actor.id, email: actor.email },
+  });
+  if (res.ok) revalidatePath("/settings/ai-engine");
+  return res.ok ? { ok: true } : res;
+}
+
+/**
+ * BL-AI-COST part 2 — the organization's monthly request caps: one for
+ * everyone, per person and per AI feature. Blank (null) means no cap.
+ * Org admins only; each changed cap is audited by the lib.
+ */
+export async function setAiCapsAction(input: {
+  everyone: number | null;
+  people: Record<string, number | null>;
+  features: Record<string, number | null>;
+}): Promise<AiControlResult> {
+  const { organizationId } = await requireCurrentOrg();
+  const actor = await requireOrgAdmin(organizationId);
+  const res = await setAiCaps({
+    organizationId,
+    caps: { everyone: input.everyone, people: input.people, features: input.features },
     actor: { userId: actor.id, email: actor.email },
   });
   if (res.ok) revalidatePath("/settings/ai-engine");

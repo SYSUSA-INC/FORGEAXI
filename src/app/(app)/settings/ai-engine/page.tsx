@@ -2,7 +2,8 @@ import Link from "next/link";
 import { requireCurrentOrg } from "@/lib/auth-helpers";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { burnDown, featureRoutingRows } from "@/lib/ai-control";
-import { getAiControlState, getTenantAiUsage, type AiControlState, type TenantAiUsage } from "@/lib/ai-engine-control";
+import { getAiControlState, getTenantAiUsage, listAiCapMembers, type AiControlState, type TenantAiUsage } from "@/lib/ai-engine-control";
+import { AI_FEATURES, aiFeatureLabel } from "@/lib/ai-features";
 import { SECTION_DRAFT_PROMPT_VERSION } from "@/lib/ai-prompts";
 import { listEvalRuns, listGoldenCases } from "@/lib/golden-eval";
 import { loadRatingsAndCalibration, type JudgeCalibration } from "@/lib/eval-ratings";
@@ -15,6 +16,7 @@ import { getAIEngineStatus } from "@/lib/settings-status";
 import { AIEngineTab } from "../AIEngineTab";
 import { AiControlPanel } from "./AiControlPanel";
 import { PeopleUsagePanel } from "./PeopleUsagePanel";
+import { AiLimitsPanel } from "./AiLimitsPanel";
 import { GoldenEvalPanel, type MyRatings } from "./GoldenEvalPanel";
 import { RetrievalEvalPanel } from "./RetrievalEvalPanel";
 import { ResearchPanel } from "./ResearchPanel";
@@ -34,6 +36,7 @@ const EMPTY_STATE: AiControlState = {
   effectiveTokenCap: 0,
   effectiveRequestCap: 0,
   budget: {},
+  caps: {},
   prepareAhead: true,
   aiModels: {},
   tokensUsed: 0,
@@ -65,7 +68,7 @@ export default async function AiEnginePage() {
 
   // BL-AIP-7c — the control panel's state and this month's usage;
   // BL-AIP-5b — golden eval history and the size of the golden set.
-  const [state, usage, runs, cases, retrievalRuns, research] = await Promise.all([
+  const [state, usage, runs, cases, retrievalRuns, research, members] = await Promise.all([
     safeQuery<AiControlState>(() => getAiControlState({ organizationId }), EMPTY_STATE, { tag: "ai-engine.state" }),
     safeQuery<TenantAiUsage>(
       () => getTenantAiUsage({ organizationId, since: monthStart }),
@@ -76,6 +79,8 @@ export default async function AiEnginePage() {
     safeQuery(() => listGoldenCases({ organizationId, limit: 50 }), [], { tag: "ai-engine.goldenCases" }),
     safeQuery(() => listRetrievalEvalRuns({ organizationId, limit: 8 }), [], { tag: "ai-engine.retrievalRuns" }),
     safeQuery<ResearchState>(() => getResearchState({ organizationId }), EMPTY_RESEARCH, { tag: "ai-engine.research" }),
+    // BL-AI-COST part 2 — the members a company admin can give a limit.
+    isAdmin ? safeQuery(() => listAiCapMembers({ organizationId }), [], { tag: "ai-engine.capMembers" }) : Promise.resolve([]),
   ]);
 
   // BL-AIX Phase 1h-2 — expert ratings of the listed runs and the judge's calibration.
@@ -136,6 +141,19 @@ export default async function AiEnginePage() {
       />
       {/* BL-AI-COST — who uses the AI this month; for company admins (owner, 2026-12-02). */}
       {isAdmin ? <PeopleUsagePanel monthLabel={monthLabel} people={usage.byPerson ?? []} /> : null}
+      {/* BL-AI-COST part 2 — monthly request limits per person and per feature; company admins only. */}
+      {isAdmin ? (
+        <AiLimitsPanel
+          monthLabel={monthLabel}
+          hasSubscription={state.hasSubscription}
+          caps={state.caps}
+          people={members.map((m) => ({ ...m, used: usage.byPerson?.find((u) => u.userId === m.userId)?.calls ?? 0 }))}
+          features={Object.keys(AI_FEATURES).map((feature) => {
+            const f = usage.byFeature.find((u) => u.feature === feature);
+            return { feature, label: aiFeatureLabel(feature), used: f ? f.calls - f.quotaRefused : 0 };
+          })}
+        />
+      ) : null}
       <div className="mt-4">
         <ResearchPanel
           isAdmin={isAdmin}
