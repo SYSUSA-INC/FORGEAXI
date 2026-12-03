@@ -472,6 +472,10 @@ const HANDLERS: Record<BackgroundJobKind, Handler> = {
   // BL-STAB-15 — loaded when run: ai-jobs starts its jobs through this module.
   opportunity_analysis: async (job) => (await import("@/lib/ai-jobs")).handleOpportunityAnalysis(job),
   capability_matrix_build: async (job) => (await import("@/lib/ai-jobs")).handleCapabilityMatrixBuild(job),
+  opportunity_brief: async (job) => (await import("@/lib/ai-jobs")).handleOpportunityBrief(job),
+  capability_suggest: async (job) => (await import("@/lib/ai-jobs")).handleCapabilitySuggest(job),
+  solicitation_review: async (job) => (await import("@/lib/ai-jobs")).handleSolicitationReview(job),
+  solicitation_questions: async (job) => (await import("@/lib/ai-jobs")).handleSolicitationQuestions(job),
 };
 
 /**

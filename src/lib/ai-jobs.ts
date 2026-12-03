@@ -19,7 +19,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { and, desc, eq, gte, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
-import { backgroundJobs, notifications, opportunities, users, type BackgroundJob } from "@/db/schema";
+import { backgroundJobs, notifications, opportunities, solicitationReviews, solicitations, users, type BackgroundJob } from "@/db/schema";
 import { getAIProviderStatus, refuseIfOverCap, runAsAiUser } from "@/lib/ai";
 import type { AiFeature } from "@/lib/ai-features";
 import {
@@ -28,8 +28,10 @@ import {
   AI_JOB_RIBBON_WINDOW_MS,
   aiJobFailureReason,
   aiJobHref,
+  aiJobResource,
   aiJobSettledText,
   capabilityBuildSummary,
+  capabilitySuggestSummary,
   type AiJobKind,
   type AiJobView,
   type StartAiJobResult,
@@ -38,10 +40,13 @@ import {
 export type { StartAiJobResult };
 import { recordAudit } from "@/lib/audit-log";
 import { runInBackground } from "@/lib/background";
-import { buildCapabilityQuestions } from "@/lib/capability-matrix-build";
+import { RECOMMENDATION_LABELS } from "@/lib/brief-logic";
+import { generatePursuitBrief } from "@/lib/briefs";
+import { buildCapabilityQuestions, suggestCapabilityAnswers } from "@/lib/capability-matrix-build";
 import { enqueueJob, executeJob, JobPermanentError } from "@/lib/jobs";
 import { log } from "@/lib/log";
 import { runAnalysis } from "@/lib/opportunity-analysis";
+import { runQuestionGenerator, runSolicitationReview } from "@/lib/solicitation-review-run";
 import {
   ensureFeature,
   FeatureGateError,
@@ -53,7 +58,47 @@ import {
 const FEATURE: Record<AiJobKind, AiFeature> = {
   opportunity_analysis: "analysis_report",
   capability_matrix_build: "capability_questions",
+  opportunity_brief: "opportunity_brief",
+  capability_suggest: "capability_suggestions",
+  solicitation_review: "solicitation_review",
+  solicitation_questions: "question_generator",
 };
+
+/** The record the job acts on, in this organization: its title, or why it cannot start. */
+async function loadSubject(organizationId: string, kind: AiJobKind, resourceId: string): Promise<{ id: string; title: string } | { error: string }> {
+  if (aiJobResource(kind) === "opportunity") {
+    const [opp] = await db
+      .select({ id: opportunities.id, title: opportunities.title })
+      .from(opportunities)
+      .where(and(eq(opportunities.id, resourceId), eq(opportunities.organizationId, organizationId)))
+      .limit(1);
+    return opp ?? { error: "Opportunity not found." };
+  }
+  const [doc] = await db
+    .select({ id: solicitations.id, title: solicitations.title, parseStatus: solicitations.parseStatus, rawText: solicitations.rawText })
+    .from(solicitations)
+    .where(and(eq(solicitations.id, resourceId), eq(solicitations.organizationId, organizationId)))
+    .limit(1);
+  if (!doc) return { error: "Solicitation not found." };
+  // What the run would refuse, said at the click rather than in the ribbon.
+  if (kind === "solicitation_review" && (doc.parseStatus !== "parsed" || !doc.rawText.trim())) {
+    return {
+      error:
+        doc.parseStatus === "failed"
+          ? "The document's parse failed, and the review builds on it. Fix the parse (Re-parse) first."
+          : "The document is still being parsed. The review builds on the parsed requirements; try again when the parse finishes.",
+    };
+  }
+  if (kind === "solicitation_questions") {
+    const [review] = await db
+      .select({ status: solicitationReviews.status })
+      .from(solicitationReviews)
+      .where(and(eq(solicitationReviews.solicitationId, doc.id), eq(solicitationReviews.organizationId, organizationId)))
+      .limit(1);
+    if (review?.status !== "complete") return { error: "Run the document review first — the question generator builds on top of it." };
+  }
+  return { id: doc.id, title: doc.title };
+}
 
 /**
  * The checks a click makes before it queues anything, so a refusal
@@ -81,20 +126,19 @@ export async function aiPrecheck(input: { organizationId: string; userId: string
   }
 }
 
-/** Start (or join) the AI job for this opportunity. Returns at once. */
+/** Start (or join) the AI job for this record. Returns at once. */
 export async function startAiJob(input: {
   organizationId: string;
   actor: { userId: string; email?: string | null };
   kind: AiJobKind;
-  opportunityId: string;
+  resourceId: string;
+  /** Anything else the run needs (a brief's "regenerate"); never AI text. */
+  options?: Record<string, string | number | boolean>;
 }): Promise<StartAiJobResult> {
   const { organizationId, actor, kind } = input;
-  const [opp] = await db
-    .select({ id: opportunities.id, title: opportunities.title })
-    .from(opportunities)
-    .where(and(eq(opportunities.id, input.opportunityId), eq(opportunities.organizationId, organizationId)))
-    .limit(1);
-  if (!opp) return { ok: false, error: "Opportunity not found." };
+  const found = await loadSubject(organizationId, kind, input.resourceId);
+  if ("error" in found) return { ok: false, error: found.error };
+  const opp = found;
 
   const open = await loadResourceJob({ organizationId, userId: actor.userId, kind, resourceId: opp.id });
   if (open?.open) return { ok: true, job: open, reused: true };
@@ -106,7 +150,7 @@ export async function startAiJob(input: {
     organizationId,
     kind,
     resourceId: opp.id,
-    payload: { subject: opp.title },
+    payload: { ...input.options, subject: opp.title },
     requestedByUserId: actor.userId,
     maxAttempts: AI_JOB_MAX_ATTEMPTS,
   });
@@ -115,7 +159,7 @@ export async function startAiJob(input: {
       organizationId,
       actor,
       action: "ai_job.started",
-      resourceType: "opportunity",
+      resourceType: aiJobResource(kind),
       resourceId: opp.id,
       metadata: { jobId: job.id, kind },
     });
@@ -177,6 +221,53 @@ export async function handleCapabilityMatrixBuild(job: BackgroundJob): Promise<{
   return { message: capabilityBuildSummary(res), href: aiJobHref("capability_matrix_build", opportunityId) };
 }
 
+export async function handleOpportunityBrief(job: BackgroundJob): Promise<{ message: string; href: string }> {
+  const actor = await jobActor(job);
+  const opportunityId = job.resourceId;
+  const force = job.payload?.force === true;
+  const res = await runAsAiUser(actor.userId, () => generatePursuitBrief({ organizationId: job.organizationId, opportunityId, actor, force })).catch(asJobError);
+  if (!res.ok) throw new JobPermanentError(res.error);
+  revalidate([`/opportunities/${opportunityId}`]);
+  return {
+    message: res.reused ? "Nothing that matters has changed since the last brief; it is the one shown." : res.brief.recommendation ? `The call: ${RECOMMENDATION_LABELS[res.brief.recommendation]}.` : "Ready to read.",
+    href: aiJobHref("opportunity_brief", opportunityId),
+  };
+}
+
+export async function handleCapabilitySuggest(job: BackgroundJob): Promise<{ message: string; href: string }> {
+  const actor = await jobActor(job);
+  const opportunityId = job.resourceId;
+  const res = await runAsAiUser(actor.userId, () => suggestCapabilityAnswers({ organizationId: job.organizationId, opportunityId, actor })).catch(asJobError);
+  if (!res.ok) throw new JobPermanentError(res.error);
+  revalidate([`/opportunities/${opportunityId}/capability`, `/opportunities/${opportunityId}/evaluation`]);
+  return { message: capabilitySuggestSummary(res), href: aiJobHref("capability_suggest", opportunityId) };
+}
+
+async function reviewContext(job: BackgroundJob) {
+  const actor = await jobActor(job);
+  return { userId: actor.userId, ctx: { organizationId: job.organizationId, actor: { id: actor.userId, email: actor.email } } };
+}
+
+export async function handleSolicitationReview(job: BackgroundJob): Promise<{ message: string; href: string }> {
+  const { userId, ctx } = await reviewContext(job);
+  const res = await runAsAiUser(userId, () => runSolicitationReview(ctx, job.resourceId)).catch(asJobError);
+  if (!res.ok) throw new JobPermanentError(res.error);
+  return {
+    message: `${res.requirementCount} requirement${res.requirementCount === 1 ? "" : "s"} reviewed${res.stubbed ? " (stub mode: no AI provider is set up)" : ""}.`,
+    href: aiJobHref("solicitation_review", job.resourceId),
+  };
+}
+
+export async function handleSolicitationQuestions(job: BackgroundJob): Promise<{ message: string; href: string }> {
+  const { userId, ctx } = await reviewContext(job);
+  const res = await runAsAiUser(userId, () => runQuestionGenerator(ctx, job.resourceId)).catch(asJobError);
+  if (!res.ok) throw new JobPermanentError(res.error);
+  return {
+    message: `${res.questionCount} question${res.questionCount === 1 ? "" : "s"} for the agency${res.stubbed ? " (stub mode: no AI provider is set up)" : ""}.`,
+    href: aiJobHref("solicitation_questions", job.resourceId),
+  };
+}
+
 // ── what the person sees ──────────────────────────────────────────────
 
 type JobRow = Pick<BackgroundJob, "id" | "kind" | "resourceId" | "status" | "payload" | "result" | "error" | "requestedByUserId" | "createdAt" | "finishedAt" | "seenAt">;
@@ -228,6 +319,29 @@ export async function loadResourceJob(input: { organizationId: string; userId: s
     .orderBy(desc(backgroundJobs.createdAt))
     .limit(1);
   return row ? toView(row, input.userId) : null;
+}
+
+/** A list of records' newest jobs of one kind (open, or settled in the last day), by record id. */
+export async function loadResourceJobs(input: { organizationId: string; userId: string; kind: AiJobKind; resourceIds: string[]; now?: Date }): Promise<Record<string, AiJobView>> {
+  const ids = Array.from(new Set(input.resourceIds)).slice(0, 200);
+  if (ids.length === 0) return {};
+  const since = new Date((input.now ?? new Date()).getTime() - AI_JOB_RIBBON_WINDOW_MS);
+  const rows = await db
+    .select(JOB_COLUMNS)
+    .from(backgroundJobs)
+    .leftJoin(users, eq(users.id, backgroundJobs.requestedByUserId))
+    .where(
+      and(
+        eq(backgroundJobs.organizationId, input.organizationId),
+        eq(backgroundJobs.kind, input.kind),
+        inArray(backgroundJobs.resourceId, ids),
+        or(inArray(backgroundJobs.status, ["queued", "running"]), gte(backgroundJobs.createdAt, since)),
+      ),
+    )
+    .orderBy(desc(backgroundJobs.createdAt));
+  const out: Record<string, AiJobView> = {};
+  for (const r of rows) if (!out[r.resourceId]) out[r.resourceId] = toView(r, input.userId);
+  return out;
 }
 
 /** The ribbon: this person's open AI jobs, and those settled in the last day they have not seen. */

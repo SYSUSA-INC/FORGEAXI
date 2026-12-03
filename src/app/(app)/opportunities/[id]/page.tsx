@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/db";
 import { opportunities } from "@/db/schema";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
+import { loadResourceJob } from "@/lib/ai-jobs";
 import { getBriefTrack, latestBrief, toStoredBrief } from "@/lib/briefs";
 import { safeQuery } from "@/lib/schema-resilience";
 import { Panel } from "@/components/ui/Panel";
@@ -32,7 +33,7 @@ export default async function OpportunityOverviewPage({
 }: {
   params: { id: string };
 }) {
-  await requireAuth();
+  const user = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
 
   const [opp] = await db
@@ -51,7 +52,7 @@ export default async function OpportunityOverviewPage({
   const owners = await listOpportunityOwners();
 
   // BL-AIP-7a — the last stored pursuit brief and how past calls held up.
-  const [briefRow, briefTrack] = await Promise.all([
+  const [briefRow, briefTrack, briefJob] = await Promise.all([
     safeQuery(
       () => latestBrief({ organizationId, kind: "pursuit", opportunityId: opp.id }),
       null,
@@ -64,6 +65,8 @@ export default async function OpportunityOverviewPage({
       inconclusive: 0,
       accuracy: null,
     }, { tag: "opportunity.briefTrack" }),
+    // BL-STAB-15 part 2a — a brief running in the background, or just settled.
+    safeQuery(() => loadResourceJob({ organizationId, userId: user.id, kind: "opportunity_brief", resourceId: opp.id }), null, { tag: "opportunity.briefJob" }),
   ]);
 
   return (
@@ -125,6 +128,7 @@ export default async function OpportunityOverviewPage({
           opportunityId={opp.id}
           initial={briefRow ? toStoredBrief(briefRow) : null}
           track={briefTrack}
+          initialJob={briefJob}
         />
         <OpportunityDocsAndAIPanel opportunityId={opp.id} />
       </div>

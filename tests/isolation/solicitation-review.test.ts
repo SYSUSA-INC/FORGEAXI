@@ -39,7 +39,12 @@ vi.mock("@/lib/matrix-knowledge", () => ({
   }),
 }));
 
-import { runCapabilityMatrixAction, runSolicitationReviewAction } from "@/app/(app)/solicitations/[id]/review-actions";
+import { runCapabilityMatrixAction } from "@/app/(app)/solicitations/[id]/review-job-actions";
+import { runSolicitationReview } from "@/lib/solicitation-review-run";
+
+// BL-STAB-15 part 2a — the review runs as a job now; the run itself is what this tests.
+const runSolicitationReviewAction = (id: string) =>
+  runSolicitationReview({ organizationId: sessionUserStub.organizationId, actor: { id: sessionUserStub.id, email: sessionUserStub.email } }, id);
 
 const ENV_KEYS = ["AI_PROVIDER", "AI_FALLBACK_PROVIDER", "AI_MODEL_ROUTING", "ANTHROPIC_API_KEY", "ANTHROPIC_MODEL"] as const;
 

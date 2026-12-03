@@ -6,6 +6,7 @@ import {
   solicitationReviews,
 } from "@/db/schema";
 import { Panel } from "@/components/ui/Panel";
+import { loadResourceJobs } from "@/lib/ai-jobs";
 import { requireCurrentOrg } from "@/lib/auth-helpers";
 import { watchStatus } from "@/lib/amendment-watch";
 import { OpportunityDocsAndAIClient } from "./OpportunityDocsAndAIClient";
@@ -39,7 +40,7 @@ export async function OpportunityDocsAndAIPanel({
   // from the gate itself rather than trusting a prop (BL-TENANT-AUDIT
   // 2026-09). The parent page has already verified the opportunity
   // belongs to this org; the predicate below repeats it per statement.
-  const { organizationId } = await requireCurrentOrg();
+  const { organizationId, user } = await requireCurrentOrg();
 
   // Solicitations linked to this opportunity.
   const linkedSolicitations = await db
@@ -158,6 +159,8 @@ export async function OpportunityDocsAndAIPanel({
     };
   });
 
+  // BL-STAB-15 part 2a — reviews running in the background, or just settled.
+  const reviewJobs = await loadResourceJobs({ organizationId, userId: user.id, kind: "solicitation_review", resourceIds: rows.map((r) => r.id) });
   const reviewsComplete = rows.filter((r) => r.reviewComplete).length;
   const questionsGenerated = rows.filter((r) => r.questionCount > 0).length;
 
@@ -175,7 +178,7 @@ export async function OpportunityDocsAndAIPanel({
         ) : null
       }
     >
-      <OpportunityDocsAndAIClient opportunityId={opportunityId} solicitations={rows} />
+      <OpportunityDocsAndAIClient opportunityId={opportunityId} solicitations={rows} reviewJobs={reviewJobs} />
       {samWatch}
       {addDocument}
     </Panel>

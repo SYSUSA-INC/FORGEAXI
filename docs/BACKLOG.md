@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-03, `main` at `b215d33`, through PR #560 (BL-STAB-15's design). BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background (PR #561).** Checked
+**As of 2026-12-03, `main` at `d522052`, through PR #561 (BL-STAB-15 part 1). BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire (PR #562).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -71,7 +71,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | BL-EVAL-EXPIRED | An **Expired** section (owner, 2026-12-02; recorded under BL-EVAL-ORDER). Built for Identified and Evaluated (PR #553): an Expired tile on the Command Center and the Opportunities list, an Expired panel on Pipeline → Evaluate and Decide, one shared rule. Nothing deleted by it. Left: the later stages before Submitted | Open owner decision 27: every stage before Submitted, or only these two |
 | BL-EVAL-AUTO | The qualification scorecard filled from the capability matrix's answers, still editable, a manual change asking why (owner, 2026-12-02). Not started | The owner's answer on how answers map to the five scores (Open owner decisions, 21) |
 | BL-STAB-17 | The Partners tab, "buttons don't work" (owner, 2026-12-02): the circled items are panel headings. Nothing changed | The owner's answer: restyle the headings or leave them |
-| BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | Design written (`docs/design/BL-STAB-15_BACKGROUND_AI.md`, PR #560); design approved by the owner 2026-12-03 with decisions A to D (PR #560); part 1, Analyze and the capability matrix Build in the background with the ribbon (PR #561); parts 2 to 6 next |
+| BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | Design written (`docs/design/BL-STAB-15_BACKGROUND_AI.md`, PR #560); design approved by the owner 2026-12-03 with decisions A to D (PR #560); part 1, Analyze and the capability matrix Build in the background with the ribbon, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire (PR #562); parts 2b, 2c and 3 to 6 next |
 | BL-STAB-14 | A sweep for older functionality that conflicts with the new (owner, 2026-12-01): the inventory first, for the owner to mark keep, merge or remove | The inventory, then the owner's marks |
 | BL-SCOUT-SOURCES | ForgeAXI reads state, local, education and commercial procurement sites itself, with no aggregator in between (owner, 2026-12-01). Planned (PR #527): research R1 to R6, a design S1 to S10, then one PR per piece. Nothing built | The research (the owner runs it in Claude Chat from `docs/design/SCOUT_SOURCES_RESEARCH_PROMPT.md`), then the owner's approval of the design; four open questions in the entry |
 | BL-STAB-12 | "Sync from SAM.gov" leaves fields empty (owner, 2026-11-30). 12a, a sync never erases what the company has and says what SAM.gov did not send, shipped (PR #523). 12b: read NAICS codes, designations and contacts from where SAM.gov really puts them | SAM.gov's documentation or one real answer for a UEI (the session's network blocks both) |
@@ -2584,7 +2584,7 @@ mind. Bandage will come off but a true fix will stay."
   questions where I can select options, makes it quicker and we keep
   moving" — owner questions now go as multiple choice. **Design approved (owner, 2026-12-03):** "Approved, start part 1";
   the owner also asked that PRs be watched for checks and comments.
-  - **Part 1 (PR #561):** Analyze and the
+  - **Part 1 — shipped (PR #561, merged 2026-12-03):** Analyze and the
     capability matrix Build run as background jobs; the ribbon and the
     inbox notification for every AI job. *Screens:* the opportunity's
     Analysis tab (the button reads "Analyzing…" with who started it and
@@ -2605,6 +2605,40 @@ mind. Bandage will come off but a true fix will stay."
     from 2 to 5 minutes so a retry fits. *Not yet:* the other buttons
     (parts 2 to 6); "Draft N sections" still polls with a server action
     (its polls are short; part 2 moves it to the same read).
+  - **Part 2 is split in three** (session FORGE AXI 41, 2026-12-03, to keep
+    each PR under 1,500 lines): **2a** Evaluate's buttons; **2b** the
+    charter's "Draft with ForgeAXI", partners "Rate the N partners", the
+    pipeline brief and loss patterns; **2c** group 2's partner, palette
+    and Develop-panel buttons, and the auto-draft dialog's polling.
+  - **Part 2a (PR #562):** the pursuit
+    brief's "Generate brief" / "Regenerate", the capability matrix's
+    "Suggest answers", the document review's "Initiate review" (on the
+    solicitation and under the opportunity's Documents & AI review) and
+    "Generate questionnaire" (on the solicitation and on the
+    Questionnaire tab) run as background jobs with the ribbon. *Screens:*
+    the opportunity's Overview (brief panel), Capability tab, Documents
+    & AI review, Questionnaire tab, and the solicitation page's AI
+    document review; each button reads "Starting…" then its running
+    words, with who started it and when underneath. *Data:* migration
+    0190: `background_job_kind` gains `opportunity_brief`,
+    `capability_suggest`, `solicitation_review` and
+    `solicitation_questions`; the review and the questionnaire are keyed
+    by the solicitation, so both screens show one run; audit
+    `ai_job.started` (resource type `solicitation` for those two).
+    *Outside services and cost:* none new; the same AI calls, plus at
+    most one more request when a run fails (decision B); the Questionnaire
+    tab's time limit rises to 5 minutes. *Replaced:* the server actions
+    `generateOpportunityBriefAction`, `suggestCapabilityAnswersAction`,
+    `runSolicitationReviewAction` and `runQuestionGeneratorAction`, which
+    held the page, by `startOpportunityBriefAction`,
+    `startCapabilitySuggestAction`, `startSolicitationReviewAction` and
+    `startQuestionGeneratorAction`; the review's work moved from the
+    page's action file (`review-actions.ts`, renamed) to
+    `src/lib/solicitation-review-run.ts`, and the remaining actions to
+    `review-job-actions.ts`. What a run would refuse (a document not
+    parsed, a questionnaire before its review) is said at the click.
+    *Not tested in a browser* (stub mode locally); tests:
+    `tests/isolation/ai-background-jobs-evaluate.test.ts`.
   - **Found (owner, 2026-12-01):** "when I am on the capability page or
     any other page running any of those analysis or questionnaire
     tools, I cannot navigate off the page. I can click on any other

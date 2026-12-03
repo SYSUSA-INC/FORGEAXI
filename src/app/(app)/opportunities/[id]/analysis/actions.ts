@@ -15,7 +15,7 @@ export async function startAnalysisAction(input: { opportunityId: string }): Pro
   const { organizationId } = await requireCurrentOrg();
   const opportunityId = String(input?.opportunityId ?? "");
   try {
-    return await startAiJob({ organizationId, actor: { userId: actor.id, email: actor.email }, kind: "opportunity_analysis", opportunityId });
+    return await startAiJob({ organizationId, actor: { userId: actor.id, email: actor.email }, kind: "opportunity_analysis", resourceId: opportunityId });
   } catch (err) {
     log.error("[startAnalysisAction]", "could not start the analysis", { opportunityId, error: err });
     return { ok: false, error: "The analysis could not be started just now. Try again." };

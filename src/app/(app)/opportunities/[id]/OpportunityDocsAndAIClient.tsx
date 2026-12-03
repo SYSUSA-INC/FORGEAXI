@@ -1,11 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import {
-  runSolicitationReviewAction,
-} from "../../solicitations/[id]/review-actions";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import { useAiJob } from "@/components/ai-jobs/useAiJob";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
+import { startSolicitationReviewAction } from "../../solicitations/[id]/review-job-actions";
 
 type ReviewStatus = "none" | "pending" | "running" | "complete" | "failed";
 
@@ -47,57 +46,18 @@ const STATUS_LABEL: Record<ReviewStatus, string> = {
 export function OpportunityDocsAndAIClient({
   opportunityId,
   solicitations,
+  reviewJobs = {},
 }: {
   /** BL-STAB-13f — the Capability page of this opportunity holds the one matrix. */
   opportunityId: string;
   solicitations: SolicitationRow[];
+  /** BL-STAB-15 part 2a — each document's newest review job, running or recently settled. */
+  reviewJobs?: Record<string, AiJobView>;
 }) {
-  const router = useRouter();
-  const [pendingById, setPendingById] = useState<Record<string, string | null>>(
-    {},
-  );
-  const [error, setError] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
-
-  function markPending(id: string, action: string | null) {
-    setPendingById((prev) => ({ ...prev, [id]: action }));
-  }
-
-  function run(
-    solicitationId: string,
-    actionName: "review",
-    fn: () => Promise<{ ok: true } | { ok: false; error: string }>,
-  ) {
-    setError(null);
-    markPending(solicitationId, actionName);
-    startTransition(async () => {
-      try {
-        const res = await fn();
-        if (!res.ok) {
-          setError(res.error);
-          return;
-        }
-        router.refresh();
-      } finally {
-        markPending(solicitationId, null);
-      }
-    });
-  }
-
   return (
     <div className="flex flex-col gap-3">
-      {error ? (
-        <div className="rounded-md border border-rose/40 bg-rose/10 px-3 py-2 font-mono text-[11px] text-rose">
-          {error}
-        </div>
-      ) : null}
-
       <ul className="flex flex-col">
         {solicitations.map((s) => {
-          const pendingAction = pendingById[s.id] ?? null;
-          const reviewing = pendingAction === "review";
-          const anyPending = pendingAction !== null;
-
           return (
             <li
               key={s.id}
@@ -134,29 +94,7 @@ export function OpportunityDocsAndAIClient({
               </div>
 
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    run(s.id, "review", () =>
-                      runSolicitationReviewAction(s.id),
-                    )
-                  }
-                  disabled={!s.hasRawText || anyPending}
-                  className="aur-btn aur-btn-ghost disabled:opacity-50"
-                  title={
-                    !s.hasRawText
-                      ? "Solicitation hasn't been parsed yet"
-                      : s.reviewComplete
-                        ? "Re-run the review with the latest doc text"
-                        : "Run the document review"
-                  }
-                >
-                  {reviewing
-                    ? "Reviewing…"
-                    : s.reviewComplete
-                      ? "Re-review"
-                      : "Initiate review"}
-                </button>
+                <ReviewButton solicitationId={s.id} hasRawText={s.hasRawText} reviewComplete={s.reviewComplete} initialJob={reviewJobs[s.id] ?? null} />
                 <Link
                   href={`/opportunities/${opportunityId}/capability`}
                   className="aur-btn aur-btn-ghost"
@@ -190,5 +128,38 @@ export function OpportunityDocsAndAIClient({
         })}
       </ul>
     </div>
+  );
+}
+
+/**
+ * BL-STAB-15 part 2a — "Initiate review" runs in the background: the click
+ * returns at once, the page stays free, and the row refreshes when the
+ * review is done (the ribbon says so on any other page).
+ */
+function ReviewButton({
+  solicitationId,
+  hasRawText,
+  reviewComplete,
+  initialJob,
+}: {
+  solicitationId: string;
+  hasRawText: boolean;
+  reviewComplete: boolean;
+  initialJob: AiJobView | null;
+}) {
+  const job = useAiJob({ kind: "solicitation_review", resourceId: solicitationId, initial: initialJob });
+  return (
+    <span className="flex flex-col gap-1">
+      <button
+        type="button"
+        onClick={() => void job.start(() => startSolicitationReviewAction(solicitationId))}
+        disabled={!hasRawText || job.starting || job.open}
+        className="aur-btn aur-btn-ghost disabled:opacity-50"
+        title={!hasRawText ? "Solicitation hasn't been parsed yet" : reviewComplete ? "Re-run the review with the latest doc text" : "Run the document review"}
+      >
+        {job.starting ? "Starting…" : job.open ? "Reviewing…" : reviewComplete ? "Re-review" : "Initiate review"}
+      </button>
+      <AiJobStatus job={job.job} error={job.error} align="left" />
+    </span>
   );
 }

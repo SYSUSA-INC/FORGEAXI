@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import { useAiJob } from "@/components/ai-jobs/useAiJob";
 import { Panel } from "@/components/ui/Panel";
 import { StubModeBanner } from "@/components/ui/StubModeBanner";
 import {
@@ -9,40 +11,40 @@ import {
   type BriefTrack,
   type StoredBrief,
 } from "@/lib/brief-logic";
-import { generateOpportunityBriefAction, setBriefFeedbackAction } from "./actions";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
+import { setBriefFeedbackAction, startOpportunityBriefAction } from "./actions";
 
 /**
  * BL-AIP-7a — the pursuit brief: stored (the last one shows on load),
  * grounded (model PWin, recompete, customer record, loss patterns,
  * Brain), with the model's call, the reader's feedback and, once the
- * pursuit closes, the grade.
+ * pursuit closes, the grade. BL-STAB-15 part 2a — it is written in the
+ * background: the click returns at once, the page stays free, and the
+ * panel shows the new brief when it is done.
  */
 export function OpportunityBriefPanel({
   opportunityId,
   initial,
   track,
+  initialJob = null,
 }: {
   opportunityId: string;
   initial: StoredBrief | null;
   track: BriefTrack;
+  /** BL-STAB-15 — the newest brief job on this opportunity, running or recently settled. */
+  initialJob?: AiJobView | null;
 }) {
   const [pending, startTransition] = useTransition();
   const [brief, setBrief] = useState<StoredBrief | null>(initial);
+  // The page refreshes when the job is done: show the brief it brings.
+  useEffect(() => setBrief(initial), [initial]);
   const [error, setError] = useState<string | null>(null);
-  const [note, setNote] = useState<string>("");
+  const job = useAiJob({ kind: "opportunity_brief", resourceId: opportunityId, initial: initialJob });
+  const writing = job.starting || job.open;
 
   function generate(force: boolean) {
     setError(null);
-    setNote("");
-    startTransition(async () => {
-      const res = await generateOpportunityBriefAction(opportunityId, { force });
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      setBrief(res.brief);
-      if (res.reused) setNote("Nothing that matters has changed since the last brief; showing it.");
-    });
+    void job.start(() => startOpportunityBriefAction(opportunityId, { force }));
   }
 
   function feedback(value: BriefFeedback) {
@@ -70,10 +72,10 @@ export function OpportunityBriefPanel({
         <button
           type="button"
           className={`aur-btn ${brief ? "aur-btn-ghost" : "aur-btn-primary"}`}
-          disabled={pending}
+          disabled={pending || writing}
           onClick={() => generate(!!brief)}
         >
-          {pending ? "Reading the record…" : brief ? "Regenerate" : "Generate brief"}
+          {job.starting ? "Starting…" : job.open ? "Reading the record…" : brief ? "Regenerate" : "Generate brief"}
         </button>
       }
     >
@@ -82,7 +84,9 @@ export function OpportunityBriefPanel({
           {error}
         </div>
       ) : null}
-      {note ? <p className="mb-3 font-mono text-[11px] text-muted">{note}</p> : null}
+      <div className="mb-3">
+        <AiJobStatus job={job.job} error={job.error} align="left" />
+      </div>
 
       {!brief ? (
         <p className="font-body text-[13px] leading-relaxed text-muted">

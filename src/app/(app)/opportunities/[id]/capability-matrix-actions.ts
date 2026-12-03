@@ -7,7 +7,6 @@ import { companies, opportunityCapabilityMatrices } from "@/db/schema";
 import { startAiJob, type StartAiJobResult } from "@/lib/ai-jobs";
 import { recordAudit } from "@/lib/audit-log";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
-import { suggestCapabilityAnswers } from "@/lib/capability-matrix-build";
 import { log } from "@/lib/log";
 import { saveMatrixReport } from "@/lib/opportunity-report-store";
 import { enterPartnerAnswer } from "@/lib/partner-invite-store";
@@ -201,7 +200,7 @@ export async function startCapabilityBuildAction(input: { opportunityId: string 
   const { organizationId } = await requireCurrentOrg();
   const opportunityId = String(input?.opportunityId ?? "");
   try {
-    return await startAiJob({ organizationId, actor: { userId: actor.id, email: actor.email }, kind: "capability_matrix_build", opportunityId });
+    return await startAiJob({ organizationId, actor: { userId: actor.id, email: actor.email }, kind: "capability_matrix_build", resourceId: opportunityId });
   } catch (err) {
     log.error("[startCapabilityBuildAction]", "could not start the build", { opportunityId, error: err });
     return { ok: false, error: "The build could not be started just now. Try again." };
@@ -356,19 +355,19 @@ export async function removeCapabilityQuestionAction(input: {
  * solicitation's scored matrix and the carry-over standing answers come
  * first (no AI); one AI call reads past performance and the knowledge
  * base for what those left open. Suggestions replace the earlier set and
- * never touch `answers`.
+ * never touch `answers`. BL-STAB-15 part 2a — it runs in the background:
+ * this returns as soon as the job is queued (or joins the running one).
  */
-export async function suggestCapabilityAnswersAction(input: {
-  opportunityId: string;
-}): Promise<
-  | { ok: true; suggested: number; fromMatrix: number; fromPrior: number; fromAi: number; aiSkipped: string | null }
-  | { ok: false; error: string }
-> {
+export async function startCapabilitySuggestAction(input: { opportunityId: string }): Promise<StartAiJobResult> {
   const actor = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
-  const res = await suggestCapabilityAnswers({ organizationId, opportunityId: input.opportunityId, actor: { userId: actor.id, email: actor.email } });
-  if (res.ok) revalidateMatrix(input.opportunityId);
-  return res;
+  const opportunityId = String(input?.opportunityId ?? "");
+  try {
+    return await startAiJob({ organizationId, actor: { userId: actor.id, email: actor.email }, kind: "capability_suggest", resourceId: opportunityId });
+  } catch (err) {
+    log.error("[startCapabilitySuggestAction]", "could not start the suggestions", { opportunityId, error: err });
+    return { ok: false, error: "The suggestions could not be started just now. Try again." };
+  }
 }
 
 export async function dismissCapabilitySuggestionAction(input: {
