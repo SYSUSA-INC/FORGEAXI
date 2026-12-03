@@ -20,7 +20,7 @@ const VALID_MODES = new Set(["count", "value"]);
 export default async function PipelinePage({
   searchParams,
 }: {
-  searchParams: { days?: string; mode?: string; added?: string };
+  searchParams: { days?: string; mode?: string; added?: string; moved?: string };
 }) {
   await requireAuth();
   const { organizationId } = await requireCurrentOrg();
@@ -65,10 +65,12 @@ export default async function PipelinePage({
   // (owner, 2026-12-03): it leads its stage's list and is named above.
   const addedId = typeof searchParams.added === "string" && /^[0-9a-f-]{36}$/i.test(searchParams.added) ? searchParams.added : null;
   const added = addedId ? rows.find((r) => r.id === addedId) ?? null : null;
+  // …and one just moved a stage on stays in view, first in its new stage.
+  const movedId = typeof searchParams.moved === "string" && /^[0-9a-f-]{36}$/i.test(searchParams.moved) ? searchParams.moved : null;
   const lists = Object.fromEntries(
     firstPerStage(
       rows.map((r) => ({ ...r, responseDueDate: r.responseDueDate ? r.responseDueDate.toISOString() : null })),
-      added?.id ?? null,
+      [added?.id ?? null, movedId],
     ),
   );
 
@@ -177,7 +179,7 @@ export default async function PipelinePage({
             : "Beside each stage: how many reached it, its first five opportunities and the step to the next stage"
         }
       >
-        <PipelineFunnel data={data} mode={mode} window={windowKey} lists={lists} addedId={added?.id ?? null} />
+        <PipelineFunnel data={data} mode={mode} window={windowKey} lists={lists} addedId={added?.id ?? null} movedId={movedId} />
       </Panel>
     </>
   );
