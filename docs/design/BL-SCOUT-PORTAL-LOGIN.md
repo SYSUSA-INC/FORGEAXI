@@ -1,6 +1,6 @@
 # BL-SCOUT-PORTAL-LOGIN — ForgeAXI signs in to the company's procurement portals
 
-**Status:** design written (session FORGE AXI 46, 2026-12-03, the PR for `claude/access-approved-portal-design`), for the
+**Status:** design written (session FORGE AXI 46, 2026-12-03, PR #572), for the
 owner's approval. Nothing is built. Decisions 1 to 4 were answered by the
 owner on 2026-12-03 (session 44); every one is in §12, with the questions
 still open. Part of BL-SCOUT-SOURCES. Nothing in this design deletes data
