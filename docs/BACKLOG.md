@@ -2571,8 +2571,7 @@ mind. Bandage will come off but a true fix will stay."
 
 - **BL-STAB-15 — AI work runs in the background; the page is never held.**
   📋 planned (owner, 2026-12-01). **Design written (2026-12-03):**
-  `docs/design/BL-STAB-15_BACKGROUND_AI.md` (PR for
-  `claude/background-ai-design`), for the owner's approval. It reuses the
+  `docs/design/BL-STAB-15_BACKGROUND_AI.md` (PR #560), for the owner's approval. It reuses the
   `background_job` rows and `runInBackground`; each long button starts a
   job and returns at once, a plain read (not a server action) reports
   status, a ribbon in the app shell and an inbox notification say when it
