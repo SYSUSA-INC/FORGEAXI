@@ -611,7 +611,7 @@ opportunity moves to Develop.
 | Add or remove a team member, including colour-team reviewers | `app/opportunities/[id]/plan/actions.ts` | `opportunity_plan_role`; mirrored into `solicitation_assignment` | none | `opportunity.plan.role.add`, `.remove` |
 | Set the RACI letters | `setPlanRaciAction` | `opportunity_plan_role` | none | `opportunity.plan.raci.set` |
 | Write the charter | `app/opportunities/[id]/plan/charter-actions.ts` → `lib/plan-charter-store.ts` | `opportunity_plan` | none | `opportunity.plan.charter.save` |
-| Have AI draft the charter | `draftCharterAction` → `lib/plan-charter-draft.ts` (10 an hour) | overwrites the charter text (refused once signed) | `plan_charter_draft` **charged** | `opportunity.plan.charter.draft_ai`, `.draft` |
+| Have AI draft the charter | `startCharterDraftAction`, a background job (BL-STAB-15 part 2b) → `lib/plan-charter-draft.ts` (10 an hour) | overwrites the charter text (refused once signed) | `plan_charter_draft` **charged** | `opportunity.plan.charter.draft_ai`, `.draft` |
 | Sign the charter; reopen it | `signCharterAction`, `reopenCharterAction` | sign-off stamp; copies up to three win themes into the proposal if it has none | none | `opportunity.plan.charter.sign`, `.reopen` |
 | Record the teaming agreement's status; attach and download the file | `setAgreementAction`, `attachAgreementFileAction`; `GET /api/opportunities/[id]/plan-agreement` | `opportunity_plan`; the file in storage (a replaced file is deleted) | none | `opportunity.plan.agreement`, `.agreement.file`, `.agreement.download` |
 | Budget, cut-off dates, risks | `saveBudgetAction`, `saveRisksAction` | `opportunity_plan` | none | `opportunity.plan.budget`, `.risks` |
@@ -1888,8 +1888,9 @@ writing each row under its own company.
 - **AI work a person starts (BL-STAB-15, `src/lib/ai-jobs.ts`,
   `src/lib/ai-jobs-policy.ts`).** Analyze, the capability matrix
   Build and Suggest answers, the pursuit brief, the document review and
-  its questionnaire are jobs (part 2a added the last four, migration
-  0190; a list screen reads each row's newest job with
+  its questionnaire, the charter draft and the pipeline brief are jobs
+  (part 2a added four, migration 0190; part 2b two, migration 0191, the
+  pipeline brief keyed by the organization's own id; a list screen reads each row's newest job with
   `loadResourceJobs`, one query): the click checks access and the AI limits, queues the
   row (the person in `requested_by_user_id`) and returns. Two runs at
   most (a failed first run is run again at once); presumed dead after
@@ -1917,6 +1918,8 @@ writing each row under its own company.
 | `opportunity_brief` | "Generate brief" / "Regenerate" on an opportunity's Overview | The pursuit brief (reused when nothing that matters changed) | `opportunity_brief` |
 | `solicitation_review` | "Initiate review" / "Re-run review" on a solicitation; "Initiate review" / "Re-review" under an opportunity's Documents & AI review | The AI document review, built on the parse (keyed by the solicitation) | `solicitation_review` |
 | `solicitation_questions` | "Generate questionnaire" on a solicitation and on an opportunity's Questionnaire tab | The clarification questions for the agency (keyed by the solicitation) | `question_generator` |
+| `charter_draft` | "Draft with ForgeAXI" on the Plan tab's charter | Drafts the charter from cited records; never over a signed one | `plan_charter_draft` |
+| `pipeline_brief` | "Generate brief" / "Regenerate" on Intelligence | The pipeline brief (keyed by the organization) | `pipeline_brief` |
 | `submission_send` | "Send" on Deliver | Copies the files and sends the submission email once (the job's id guards against a second send) | none |
 
 Other work that runs after the response without a queue row (so it is

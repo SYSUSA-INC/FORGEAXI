@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { loadResourceJob } from "@/lib/ai-jobs";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { loadSchedule } from "@/lib/milestone-store";
 import { loadDevelopView } from "@/lib/plan-freeze-store";
@@ -8,6 +9,9 @@ import { loadParts } from "@/lib/section-plan-store";
 import { PlanClient } from "./PlanClient";
 
 export const dynamic = "force-dynamic";
+// BL-STAB-15 part 2b — "Draft with ForgeAXI" runs in the background after
+// the click returns, and a failed run once more: the function stays alive.
+export const maxDuration = 300;
 
 /**
  * BL-NAV-LIFECYCLE phase 4a (FORGE II footnote 7, P-1 to P-3) — the
@@ -34,5 +38,6 @@ export default async function OpportunityPlanPage({ params }: { params: { id: st
     ? await Promise.all([loadCharterPanel({ organizationId, opportunityId: params.id }), loadDevelopView({ organizationId, opportunityId: params.id, actor: { userId: user.id, email: user.email, name: user.name } })])
     : [null, null];
   if (!plan || !schedule || !parts || !charter || !develop) notFound();
-  return <PlanClient opportunityId={params.id} plan={plan} members={members} schedule={schedule} parts={parts} charter={charter} develop={develop} />;
+  const charterJob = await loadResourceJob({ organizationId, userId: user.id, kind: "charter_draft", resourceId: params.id });
+  return <PlanClient opportunityId={params.id} plan={plan} members={members} schedule={schedule} parts={parts} charter={charter} develop={develop} charterJob={charterJob} />;
 }

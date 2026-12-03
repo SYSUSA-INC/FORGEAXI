@@ -19,7 +19,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { and, desc, eq, gte, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
-import { backgroundJobs, notifications, opportunities, solicitationReviews, solicitations, users, type BackgroundJob } from "@/db/schema";
+import { backgroundJobs, notifications, opportunities, organizations, solicitationReviews, solicitations, users, type BackgroundJob } from "@/db/schema";
 import { getAIProviderStatus, refuseIfOverCap, runAsAiUser } from "@/lib/ai";
 import type { AiFeature } from "@/lib/ai-features";
 import {
@@ -41,11 +41,12 @@ export type { StartAiJobResult };
 import { recordAudit } from "@/lib/audit-log";
 import { runInBackground } from "@/lib/background";
 import { RECOMMENDATION_LABELS } from "@/lib/brief-logic";
-import { generatePursuitBrief } from "@/lib/briefs";
+import { generatePipelineBrief, generatePursuitBrief } from "@/lib/briefs";
 import { buildCapabilityQuestions, suggestCapabilityAnswers } from "@/lib/capability-matrix-build";
 import { enqueueJob, executeJob, JobPermanentError } from "@/lib/jobs";
 import { log } from "@/lib/log";
 import { runAnalysis } from "@/lib/opportunity-analysis";
+import { draftCharter } from "@/lib/plan-charter-draft";
 import { runQuestionGenerator, runSolicitationReview } from "@/lib/solicitation-review-run";
 import {
   ensureFeature,
@@ -62,10 +63,18 @@ const FEATURE: Record<AiJobKind, AiFeature> = {
   capability_suggest: "capability_suggestions",
   solicitation_review: "solicitation_review",
   solicitation_questions: "question_generator",
+  charter_draft: "plan_charter_draft",
+  pipeline_brief: "pipeline_brief",
 };
 
 /** The record the job acts on, in this organization: its title, or why it cannot start. */
 async function loadSubject(organizationId: string, kind: AiJobKind, resourceId: string): Promise<{ id: string; title: string } | { error: string }> {
+  if (aiJobResource(kind) === "organization") {
+    // The organization's own work (the pipeline brief): only its own id.
+    if (resourceId !== organizationId) return { error: "Not found." };
+    const [org] = await db.select({ id: organizations.id, name: organizations.name }).from(organizations).where(eq(organizations.id, organizationId)).limit(1);
+    return org ? { id: org.id, title: "" } : { error: "Not found." };
+  }
   if (aiJobResource(kind) === "opportunity") {
     const [opp] = await db
       .select({ id: opportunities.id, title: opportunities.title })
@@ -265,6 +274,33 @@ export async function handleSolicitationQuestions(job: BackgroundJob): Promise<{
   return {
     message: `${res.questionCount} question${res.questionCount === 1 ? "" : "s"} for the agency${res.stubbed ? " (stub mode: no AI provider is set up)" : ""}.`,
     href: aiJobHref("solicitation_questions", job.resourceId),
+  };
+}
+
+export async function handleCharterDraft(job: BackgroundJob): Promise<{ message: string; href: string }> {
+  const actor = await jobActor(job);
+  const opportunityId = job.resourceId;
+  const res = await runAsAiUser(actor.userId, () => draftCharter({ organizationId: job.organizationId, opportunityId, actor })).catch(asJobError);
+  if (!res.ok) throw new JobPermanentError(res.error);
+  revalidate([`/opportunities/${opportunityId}/plan`]);
+  return {
+    message:
+      res.dropped > 0
+        ? `${res.dropped} claim${res.dropped === 1 ? "" : "s"} did not rest on the records and ${res.dropped === 1 ? "was" : "were"} left out. Read it, edit it and sign it.`
+        : "Read it, edit it and sign it.",
+    href: aiJobHref("charter_draft", opportunityId),
+  };
+}
+
+export async function handlePipelineBrief(job: BackgroundJob): Promise<{ message: string; href: string }> {
+  const actor = await jobActor(job);
+  const force = job.payload?.force === true;
+  const res = await runAsAiUser(actor.userId, () => generatePipelineBrief({ organizationId: job.organizationId, actor, force })).catch(asJobError);
+  if (!res.ok) throw new JobPermanentError(res.error);
+  revalidate(["/intelligence"]);
+  return {
+    message: res.reused ? "Nothing has changed since today's brief; it is the one shown." : "Its priorities and risks are on Intelligence.",
+    href: aiJobHref("pipeline_brief", job.organizationId),
   };
 }
 

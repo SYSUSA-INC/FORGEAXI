@@ -1,9 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { startAiJob, type StartAiJobResult } from "@/lib/ai-jobs";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { log } from "@/lib/log";
-import { draftCharter } from "@/lib/plan-charter-draft";
 import { isAgreementStatus } from "@/lib/plan-charter-logic";
 import { reopenCharter, saveBudgetAndCutoffs, saveCharter, saveRisks, setAgreement, setAgreementFile, signCharter } from "@/lib/plan-charter-store";
 import { listPlanMembers } from "@/lib/plan-store";
@@ -32,12 +32,20 @@ export async function saveCharterAction(input: { opportunityId: string; charter:
   return { ok: true, note: res.unsigned ? "Saved. The sign-off was withdrawn because the charter changed." : undefined };
 }
 
-export async function draftCharterAction(input: { opportunityId: string }): Promise<Result> {
+/**
+ * BL-NAV-LIFECYCLE 4c-1 — "Draft with ForgeAXI". BL-STAB-15 part 2b — it
+ * runs in the background: this returns as soon as the job is queued (or
+ * joins the one already running); the panel shows the draft when it is done.
+ */
+export async function startCharterDraftAction(input: { opportunityId: string }): Promise<StartAiJobResult> {
   const { organizationId, actor } = await who();
-  const res = await draftCharter({ organizationId, opportunityId: String(input?.opportunityId ?? ""), actor: { userId: actor.userId, email: actor.email } });
-  if (!res.ok) return res;
-  refresh(input.opportunityId);
-  return { ok: true, note: res.dropped > 0 ? `${res.dropped} claim${res.dropped === 1 ? "" : "s"} did not rest on the records and ${res.dropped === 1 ? "was" : "were"} left out.` : undefined };
+  const opportunityId = String(input?.opportunityId ?? "");
+  try {
+    return await startAiJob({ organizationId, actor: { userId: actor.userId, email: actor.email }, kind: "charter_draft", resourceId: opportunityId });
+  } catch (err) {
+    log.error("[startCharterDraftAction]", "could not start the draft", { opportunityId, error: err });
+    return { ok: false, error: "The draft could not be started just now. Try again." };
+  }
 }
 
 export async function signCharterAction(input: { opportunityId: string }): Promise<Result> {

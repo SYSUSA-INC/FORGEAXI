@@ -14,6 +14,9 @@ export const AI_JOB_KINDS = [
   "capability_suggest",
   "solicitation_review",
   "solicitation_questions",
+  // BL-STAB-15 part 2b (drizzle/0191).
+  "charter_draft",
+  "pipeline_brief",
 ] as const;
 export type AiJobKind = (typeof AI_JOB_KINDS)[number];
 
@@ -67,10 +70,13 @@ const WHAT: Record<AiJobKind, string> = {
   capability_suggest: "The suggested answers",
   solicitation_review: "The document review",
   solicitation_questions: "The questionnaire",
+  charter_draft: "The charter draft",
+  pipeline_brief: "The pipeline brief",
 };
 
 /** The record a kind's job acts on: its `resourceId` is that record's id. */
-export function aiJobResource(kind: AiJobKind): "opportunity" | "solicitation" {
+export function aiJobResource(kind: AiJobKind): "opportunity" | "solicitation" | "organization" {
+  if (kind === "pipeline_brief") return "organization";
   return kind === "solicitation_review" || kind === "solicitation_questions" ? "solicitation" : "opportunity";
 }
 
@@ -87,6 +93,10 @@ export function aiJobHref(kind: AiJobKind, resourceId: string): string {
     case "solicitation_review":
     case "solicitation_questions":
       return `/solicitations/${resourceId}`;
+    case "charter_draft":
+      return `/opportunities/${resourceId}/plan`;
+    case "pipeline_brief":
+      return "/intelligence";
     default:
       return `/opportunities/${resourceId}/capability`;
   }

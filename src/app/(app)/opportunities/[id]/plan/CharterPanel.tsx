@@ -5,14 +5,20 @@ import { useState, useTransition } from "react";
 import { Panel } from "@/components/ui/Panel";
 import { MAX_WIN_THEMES } from "@/lib/plan-charter-logic";
 import type { CharterPanelView } from "@/lib/plan-charter-store";
-import { draftCharterAction, reopenCharterAction, saveCharterAction, signCharterAction } from "./charter-actions";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import { useAiJob } from "@/components/ai-jobs/useAiJob";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
+import { reopenCharterAction, saveCharterAction, signCharterAction, startCharterDraftAction } from "./charter-actions";
 
 type Result = { ok: true; note?: string } | { ok: false; error: string };
 
 /** BL-NAV-LIFECYCLE 4c-1 (P-2) — the charter: written or drafted by FORGE AI from cited records, edited, then signed. The page remounts it (key) when a draft or signature arrives. */
-export function CharterPanel({ opportunityId, view }: { opportunityId: string; view: CharterPanelView }) {
+export function CharterPanel({ opportunityId, view, initialJob = null }: { opportunityId: string; view: CharterPanelView; initialJob?: AiJobView | null }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  // BL-STAB-15 part 2b — the draft is written in the background; the page remounts this panel with it.
+  const draftJob = useAiJob({ kind: "charter_draft", resourceId: opportunityId, initial: initialJob });
+  const drafting = draftJob.starting || draftJob.open;
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const c = view.charter;
@@ -121,11 +127,14 @@ export function CharterPanel({ opportunityId, view }: { opportunityId: string; v
             <button type="button" className="aur-link font-mono text-[10px] uppercase tracking-widest" disabled={pending} onClick={() => run(() => saveCharterAction({ opportunityId, charter: collect() }))}>
               Save
             </button>
-            <button type="button" className="aur-link font-mono text-[10px] uppercase tracking-widest" disabled={pending} onClick={() => run(() => draftCharterAction({ opportunityId }))}>
-              {pending ? "Working…" : "Draft with ForgeAXI"}
+            <button type="button" className="aur-link font-mono text-[10px] uppercase tracking-widest" disabled={pending || drafting} onClick={() => { setError(null); setNote(null); void draftJob.start(() => startCharterDraftAction({ opportunityId })); }}>
+              {draftJob.starting ? "Starting…" : draftJob.open ? "Drafting…" : pending ? "Working…" : "Draft with ForgeAXI"}
             </button>
           </>
         )}
+      </div>
+      <div className="mt-2">
+        <AiJobStatus job={draftJob.job} error={draftJob.error} align="left" />
       </div>
     </Panel>
   );

@@ -476,6 +476,8 @@ const HANDLERS: Record<BackgroundJobKind, Handler> = {
   capability_suggest: async (job) => (await import("@/lib/ai-jobs")).handleCapabilitySuggest(job),
   solicitation_review: async (job) => (await import("@/lib/ai-jobs")).handleSolicitationReview(job),
   solicitation_questions: async (job) => (await import("@/lib/ai-jobs")).handleSolicitationQuestions(job),
+  charter_draft: async (job) => (await import("@/lib/ai-jobs")).handleCharterDraft(job),
+  pipeline_brief: async (job) => (await import("@/lib/ai-jobs")).handlePipelineBrief(job),
 };
 
 /**
