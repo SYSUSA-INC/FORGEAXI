@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-03, `main` at `9fa49f9`, through PR #568 (BL-STAB-15 part 3c, the Outcome tab's protest check, competitor analysis and Draft lessons in the background). BL-STAB-15 part 3d, the compliance pre-flight in the background and auto-map as a plain request, in PR #569; parts 4 to 6 follow it. Migrations 0192 and 0193 applied on production (owner, 2026-12-03: "migration 0192 and 0193 applied"); 0194 (part 3c) and 0195 (part 3d) to apply. BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests, shipped (PR #564); part 3a, a proposal's Build outline, Scan now and Mine into Brain and a round's debrief in the background, shipped (PR #565); part 3b, the exports and a new proposal's outline in the background, shipped (PR #566); BL-SCOUT-REJECTED shipped (PR #567); part 3c, the Outcome tab's AI in the background, shipped (PR #568).** Checked
+**As of 2026-12-03, `main` at `9fa49f9`, through PR #568 (BL-STAB-15 part 3c, the Outcome tab's protest check, competitor analysis and Draft lessons in the background). BL-STAB-15 part 3d, the compliance pre-flight in the background and auto-map as a plain request, in PR #569; parts 4 to 6 follow it. Migrations 0192 to 0195 applied on production (owner, 2026-12-03). BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests, shipped (PR #564); part 3a, a proposal's Build outline, Scan now and Mine into Brain and a round's debrief in the background, shipped (PR #565); part 3b, the exports and a new proposal's outline in the background, shipped (PR #566); BL-SCOUT-REJECTED shipped (PR #567); part 3c, the Outcome tab's AI in the background, shipped (PR #568).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -292,7 +292,8 @@ the log complete as it goes.
 | 2026-12-02 (30) | "For all pop-ups we have mentioned, now or in the future, the data should be captured in the audit log…" | A standing rule | BL-AUDIT-POPUPS; `docs/ENGINEERING_STANDARDS.md` §2 |
 | 2026-12-02 (31) | "Everything I have been asking across sessions must also be added to the backlog…" | A standing rule | Rule 6 of "How to keep this current"; `AGENTS.md` convention 13 |
 | 2026-12-02 (31) | "You added Decide, but there is nothing under it…" | The empty Decide page | BL-NAV-DECIDE, follow-up; Open owner decisions, 22 |
-| 2026-12-03 (44) | "migration 0192 and 0193 applied" | The owner synced the part 3a and 3b migrations on production | Done. 0194 (part 3c, PR #568) and 0195 (part 3d, PR #569) are under "Owner and operator steps outstanding" |
+| 2026-12-03 (44) | "migration 0192 and 0193 applied" | The owner synced the part 3a and 3b migrations on production | Done |
+| 2026-12-03 (44) | "0194 and 0195 applied" | The owner synced the part 3c and 3d migrations on production | Done |
 | 2026-12-03 (44) | "merged" (PR #568, confirmed on GitHub) | BL-STAB-15 part 3c merged | Shipped (PR #568) |
 | 2026-12-03 (44) | "currently, users are added by invitation only. What if additional company users want access and submit a request online, or a partner has additional users who request access?…" | Access requests: company people by email domain, partner people by the environment they choose, one person in several environments kept apart | BL-ACCESS-REQUEST; the four choices answered the same day; the design is next |
 | 2026-12-03 (44) | "please make sure everything is documented in the backlog as we have a rule in place for that" | Restated the standing rule (convention 13) | This row, and BL-ACCESS-REQUEST, recorded in PR #569 |
@@ -307,10 +308,8 @@ until someone says it is done.
   (`INBOUND_EMAIL_DOMAIN`, for example bids.forgeaxi.com) in Resend as a
   sending domain. Until then every real send is refused.
 - **Migrations:** sync 0151 to 0181 on `/admin/migrations`, in order.
-  0192 and 0193 were applied (owner, 2026-12-03). **To apply:** 0194
-  (BL-STAB-15 part 3c, PR #568) and 0195 (part 3d, PR #569); without
-  them the Outcome tab's three AI buttons and Run pre-flight do not
-  start.
+  0192 to 0195 were applied (owner, 2026-12-03: "migration 0192 and
+  0193 applied"; "0194 and 0195 applied").
 - **Neon's free plan (owner, 2026-11-26):** the owner deleted the
   snapshot branches and moved the project to the free plan, which
   suspends the database when its monthly compute runs out. PR #520
