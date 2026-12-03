@@ -142,7 +142,7 @@ export function ResultRow({
 }
 
 /** The column heads above a list of rows (wide screens only: narrower ones stack each row and label its figures). */
-export function ResultHead({ select = false }: { select?: boolean }) {
+export function ResultHead({ select = false, actionsLabel = "Add or set aside" }: { select?: boolean; actionsLabel?: string }) {
   return (
     <div className={`hidden gap-x-3 border-b border-layer/10 pb-1.5 font-mono text-[10px] uppercase tracking-label text-muted xl:grid ${select ? COLS_SELECT : COLS}`}>
       <span className={select ? "pl-6" : ""}>AI call</span>
@@ -151,7 +151,7 @@ export function ResultHead({ select = false }: { select?: boolean }) {
       <span>Issued</span>
       <span>Due</span>
       <span>Fit score</span>
-      <span className="text-right">Add or set aside</span>
+      <span className="text-right">{actionsLabel}</span>
     </div>
   );
 }

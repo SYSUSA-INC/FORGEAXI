@@ -50,6 +50,8 @@ export type ScoutCandidateView = {
   dismissReason: string | null;
   dismissNote: string;
   decidedAt: string | null;
+  /** BL-SCOUT-REJECTED — who rejected it; on the Rejected tab only. */
+  decidedByName?: string | null;
   opportunityId: string | null;
   createdAt: string;
 };
@@ -692,7 +694,7 @@ export function scoutSearchFunnel(c: KeywordSearchCounts, keyworded: boolean, pe
 
 // ── BL-SCOUT-ONEPAGE ──────────────────────────────────────────────────
 
-export type ScoutListFilter = "best" | "recommended" | "unreviewed" | "all" | "skipped" | "weak";
+export type ScoutListFilter = "best" | "recommended" | "unreviewed" | "all" | "skipped" | "weak" | "rejected";
 
 export const SCOUT_LIST_FILTERS: { key: ScoutListFilter; label: string }[] = [
   { key: "best", label: "Best first" },
@@ -701,6 +703,8 @@ export const SCOUT_LIST_FILTERS: { key: ScoutListFilter; label: string }[] = [
   { key: "all", label: "All" },
   { key: "skipped", label: "Skipped" },
   { key: "weak", label: "Weak fit" },
+  // BL-SCOUT-REJECTED (owner, 2026-12-03) — the finds a person rejected; listed apart, not filtered from the waiting finds.
+  { key: "rejected", label: "Rejected" },
 ];
 
 /**

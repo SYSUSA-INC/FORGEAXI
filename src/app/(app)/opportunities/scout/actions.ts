@@ -7,6 +7,7 @@ import {
   answerScoutSuggestion,
   decideScoutCandidate,
   resetScoutLearning,
+  restoreScoutCandidate,
   runScoutForOrganization,
   saveScoutProfile,
   setScoutLearning,
@@ -158,6 +159,18 @@ export async function decideScoutCandidateAction(
     revalidatePath("/opportunities");
     revalidatePath("/");
   }
+  return res;
+}
+
+/**
+ * BL-SCOUT-REJECTED — "Put back" on the Rejected tab: the find returns to
+ * Not yet reviewed and its reasons are withdrawn. Any member, as rejecting is.
+ */
+export async function restoreScoutCandidateAction(candidateId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const actor = await requireAuth();
+  const { organizationId } = await requireCurrentOrg();
+  const res = await restoreScoutCandidate({ organizationId, candidateId: String(candidateId ?? ""), actor: { userId: actor.id, email: actor.email } });
+  if (res.ok) revalidatePath("/pipeline/identify");
   return res;
 }
 
