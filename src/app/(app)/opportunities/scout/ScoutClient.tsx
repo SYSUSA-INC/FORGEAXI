@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import { useAiJob } from "@/components/ai-jobs/useAiJob";
 import { Panel } from "@/components/ui/Panel";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
 import { ResultHead, ResultRow, type ResultCall, issuedLabel } from "@/components/scout/ResultRow";
 import {
   defaultFindsFilter,
@@ -26,7 +29,7 @@ import {
 } from "@/lib/scout-logic";
 import { SCOUT_DISMISS_REASONS, SCOUT_NOTE_MAX, SCOUT_REASON_GROUPS, scoutReasonVerdict } from "@/lib/scout-reasons";
 import type { ScoutSuggestionView } from "@/lib/scout-suggest";
-import { answerScoutSuggestionAction, decideScoutCandidateAction, resetScoutLearningAction, restoreScoutCandidateAction, runScoutNowAction, saveScoutProfileAction, setScoutLearningAction } from "./actions";
+import { answerScoutSuggestionAction, decideScoutCandidateAction, resetScoutLearningAction, restoreScoutCandidateAction, saveScoutProfileAction, startScoutRunAction, setScoutLearningAction } from "./actions";
 
 /**
  * BL-SCOUT-ONEPAGE — the All tab of the Scout: the search bar (what the
@@ -50,7 +53,12 @@ export function ScoutClient({
   suggestions,
   rejected = [],
   rejectedTotal = 0,
+  organizationId,
+  scoutJob = null,
 }: {
+  /** BL-STAB-15 part 4a — the search runs in the background, as a job on the organization. */
+  organizationId: string;
+  scoutJob?: AiJobView | null;
   profile: ScoutProfileView;
   /** The organization's own NAICS codes, searched after the bar's. */
   orgCodes: string[];
@@ -75,7 +83,7 @@ export function ScoutClient({
   return (
     <>
       {/* Rebuilt when the saved settings change (an accepted suggestion), so Save never writes back stale values. */}
-      <SearchBar key={JSON.stringify([profile.extraNaics, profile.focusAgencies, profile.agencyMode, profile.excludedNaics, profile.excludedAgencies, profile.skipIneligibleSetAsides])} profile={profile} orgCodes={orgCodes} lastRun={lastRun} track={track} learning={learning ?? null} isAdmin={isAdmin} />
+      <SearchBar key={JSON.stringify([profile.extraNaics, profile.focusAgencies, profile.agencyMode, profile.excludedNaics, profile.excludedAgencies, profile.skipIneligibleSetAsides])} profile={profile} orgCodes={orgCodes} lastRun={lastRun} track={track} learning={learning ?? null} isAdmin={isAdmin} organizationId={organizationId} scoutJob={scoutJob} />
       {isAdmin && suggestions && suggestions.length > 0 ? <Suggestions suggestions={suggestions} /> : null}
       {/* BL-STAB-18 — above the finds, not under them: at the foot of a long list nobody found it. */}
       {decided.length > 0 ? (
@@ -180,7 +188,7 @@ function Suggestions({ suggestions }: { suggestions: ScoutSuggestionView[] }) {
  * what is in the bar (finds join the list; nothing saved changes); Save
  * makes it the nightly search. Org admins change it; members read it.
  */
-function SearchBar({ profile, orgCodes, lastRun, track, learning, isAdmin }: { profile: ScoutProfileView; orgCodes: string[]; lastRun: ScoutRunView | null; track: ScoutTrack; learning: ScoutLearningView | null; isAdmin: boolean }) {
+function SearchBar({ profile, orgCodes, lastRun, track, learning, isAdmin, organizationId, scoutJob }: { profile: ScoutProfileView; orgCodes: string[]; lastRun: ScoutRunView | null; track: ScoutTrack; learning: ScoutLearningView | null; isAdmin: boolean; organizationId: string; scoutJob: AiJobView | null }) {
   const router = useRouter();
   const [enabled, setEnabled] = useState(profile.enabled);
   const [keywords, setKeywords] = useState(profile.keywords.join(", "));
@@ -194,8 +202,12 @@ function SearchBar({ profile, orgCodes, lastRun, track, learning, isAdmin }: { p
   const [leaveAgencies, setLeaveAgencies] = useState(profile.excludedAgencies.join("; "));
   const [skipIneligible, setSkipIneligible] = useState(profile.skipIneligibleSetAsides);
   const [busy, start] = useTransition();
-  const [doing, setDoing] = useState<"search" | "save" | "backfill" | null>(null);
+  const [doing, setDoing] = useState<"save" | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  // BL-STAB-15 part 4a — Search and "Search every open notice" run in the background.
+  const job = useAiJob({ kind: "scout_run", resourceId: organizationId, initial: scoutJob });
+  const [running, setRunning] = useState<"search" | "backfill" | null>(null);
+  const searching = job.starting || job.open;
   // BL-STAB-10d — what the scout makes of the keywords ("“IT” is in almost every notice").
   const keywordNotes = useMemo(() => scoutKeywordQuery(keywords.split(/[,;\n]+/).map((k) => k.trim()).filter(Boolean))?.notes ?? [], [keywords]);
   const changed =
@@ -204,27 +216,13 @@ function SearchBar({ profile, orgCodes, lastRun, track, learning, isAdmin }: { p
 
   function search() {
     setNote(null);
-    setDoing("search");
-    start(async () => {
-      const res = await runScoutNowAction(changed ? { keywords, extraNaics, postedDaysBack: days } : undefined);
-      setDoing(null);
-      if (!res.ok) return setNote(res.error);
-      const s = res.summary;
-      setNote(`Found ${s.found}, ${s.created} new, ${s.triaged} reviewed by the AI${s.errors ? `, ${s.errors} error${s.errors === 1 ? "" : "s"}` : ""}.${s.note ? ` ${s.note}` : ""}`);
-      router.refresh();
-    });
+    setRunning("search");
+    void job.start(() => startScoutRunAction(changed ? { keywords, extraNaics, postedDaysBack: days } : undefined));
   }
   function backfill() {
     setNote(null);
-    setDoing("backfill");
-    start(async () => {
-      const res = await runScoutNowAction(undefined, { backfill: true });
-      setDoing(null);
-      if (!res.ok) return setNote(res.error);
-      const s = res.summary;
-      setNote(`Read everything still open in your codes: ${s.found} found, ${s.created} new.${s.note ? ` ${s.note}` : ""}`);
-      router.refresh();
-    });
+    setRunning("backfill");
+    void job.start(() => startScoutRunAction(undefined, { backfill: true }));
   }
   function save() {
     setNote(null);
@@ -260,14 +258,14 @@ function SearchBar({ profile, orgCodes, lastRun, track, learning, isAdmin }: { p
         </label>
         {isAdmin ? (
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="aur-btn aur-btn-primary" disabled={busy} onClick={search} title="Search SAM.gov and your watchlist now with what is in the bar; the nightly search stays as saved">
-              {doing === "search" ? "Searching…" : "Search"}
+            <button type="button" className="aur-btn aur-btn-primary" disabled={busy || searching} onClick={search} title="Search SAM.gov and your watchlist now with what is in the bar; the nightly search stays as saved">
+              {searching && running !== "backfill" ? "Searching…" : "Search"}
             </button>
             <button type="button" className="aur-btn" disabled={busy || !(changed || leaveChanged)} onClick={save} title="Make this the nightly search">
               {doing === "save" ? "Saving…" : "Save as nightly scout"}
             </button>
-            <button type="button" className="aur-btn" disabled={busy} onClick={backfill} title="Read every notice SAM.gov still holds as open in your codes (up to a year back), not just the last few days. A new company's first scout does this on its own.">
-              {doing === "backfill" ? "Reading…" : "Search every open notice"}
+            <button type="button" className="aur-btn" disabled={busy || searching} onClick={backfill} title="Read every notice SAM.gov still holds as open in your codes (up to a year back), not just the last few days. A new company's first scout does this on its own.">
+              {searching && running === "backfill" ? "Reading…" : "Search every open notice"}
             </button>
           </div>
         ) : null}
@@ -353,6 +351,9 @@ function SearchBar({ profile, orgCodes, lastRun, track, learning, isAdmin }: { p
         )}
       </div>
       {note ? <p className="mt-2 font-body text-[12px] leading-[1.5] text-text">{note}</p> : null}
+      <div className="mt-2">
+        <AiJobStatus job={job.job} error={job.error} align="left" />
+      </div>
     </section>
   );
 }

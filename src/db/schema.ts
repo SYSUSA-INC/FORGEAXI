@@ -5026,6 +5026,9 @@ export const backgroundJobKindEnum = pgEnum("background_job_kind", [
   "proposal_lessons",
   // BL-STAB-15 part 3d — the compliance pre-flight (drizzle/0195).
   "proposal_preflight",
+  // BL-STAB-15 part 4a — the Scout's searches and "Read the bids" (drizzle/0196).
+  "scout_run",
+  "inbound_email_read",
 ]);
 
 export const backgroundJobStatusEnum = pgEnum("background_job_status", [

@@ -1,7 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { startAiJob } from "@/lib/ai-jobs";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
 import { requireCurrentOrg, requireOrgAdmin } from "@/lib/auth-helpers";
+import { log } from "@/lib/log";
 import {
   applyOnboardingProposal,
   applySamGovProfile,
@@ -56,10 +59,15 @@ export async function proposeOnboardingAction(input?: { sbaDescriptions?: string
   }
 }
 
+/**
+ * Save the setup; with "Run the scout now" ticked, start the first scout
+ * search as a background job (BL-STAB-15 part 4a): the save returns at
+ * once and the ribbon says what the search found.
+ */
 export async function applyOnboardingProposalAction(
   proposal: unknown,
   runScout: boolean,
-): Promise<ApplyOnboardingResult> {
+): Promise<ApplyOnboardingResult | (Extract<ApplyOnboardingResult, { ok: true }> & { scoutJob: AiJobView | null; scoutError: string | null })> {
   const { organizationId } = await requireCurrentOrg();
   const actor = await requireOrgAdmin(organizationId);
   try {
@@ -69,13 +77,28 @@ export async function applyOnboardingProposalAction(
       runScout: runScout === true,
       actor: { userId: actor.id, email: actor.email },
     });
-    if (res.ok) {
-      revalidatePath("/");
-      revalidatePath("/opportunities/scout");
-      revalidatePath("/opportunities");
-      revalidatePath("/knowledge-base");
+    if (!res.ok) return res;
+    revalidatePath("/");
+    revalidatePath("/opportunities/scout");
+    revalidatePath("/opportunities");
+    revalidatePath("/knowledge-base");
+    let scoutJob: AiJobView | null = null;
+    let scoutError: string | null = null;
+    if (runScout === true) {
+      const started = await startAiJob({
+        organizationId,
+        actor: { userId: actor.id, email: actor.email },
+        kind: "scout_run",
+        resourceId: organizationId,
+        options: { mode: "onboarding" },
+      }).catch((err: unknown) => {
+        log.error("[applyOnboardingProposalAction]", "could not start the first scout", { organizationId, error: err });
+        return { ok: false as const, error: "The scout could not be started just now: run it from the Scout tab." };
+      });
+      if (started.ok) scoutJob = started.job;
+      else scoutError = started.error;
     }
-    return res;
+    return { ...res, scoutJob, scoutError };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "Could not save the setup." };
   }

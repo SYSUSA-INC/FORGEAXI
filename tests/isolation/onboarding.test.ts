@@ -105,7 +105,6 @@ describe("BL-AIP-7d part ii — onboarding from a UEI", () => {
     expect(first.entryId).toBeTruthy();
     expect(first.keywords).toEqual(["zero trust", "cloud migration"]);
     expect(first.extraNaics).toEqual(["518210"]);
-    expect(first.scout).toBeNull();
 
     const [entry] = await db
       .select({ title: knowledgeEntries.title, kind: knowledgeEntries.kind, tags: knowledgeEntries.tags, metadata: knowledgeEntries.metadata, orgId: knowledgeEntries.organizationId })

@@ -1,23 +1,23 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { startAiJob, type StartAiJobResult } from "@/lib/ai-jobs";
 import { requireCurrentOrg, requireOrgAdmin } from "@/lib/auth-helpers";
-import { readInboundEmail } from "@/lib/inbound-bids";
+import { log } from "@/lib/log";
 
 /**
  * BL-SCOUT-INBOX — an org admin reads an email's bids from the Bid inbox:
  * one held because its sender wasn't verified, an account email, or one
  * that failed. Audited `inbound_email.read` (forced).
+ * BL-STAB-15 part 4a — the read runs in the background: this returns as
+ * soon as the job is queued, so the page stays free.
  */
-export async function readInboundEmailAction(emailId: string): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+export async function startReadBidsAction(emailId: string): Promise<StartAiJobResult> {
   const { organizationId } = await requireCurrentOrg();
   const actor = await requireOrgAdmin(organizationId);
   try {
-    const res = await readInboundEmail({ organizationId, emailId: String(emailId ?? ""), actor: { userId: actor.id, email: actor.email }, force: true });
-    if (!res.ok) return { ok: false, error: res.error };
-    revalidatePath("/pipeline/identify");
-    return { ok: true, message: res.bids === 0 ? "No bids in this email." : `${res.bids} bid${res.bids === 1 ? "" : "s"} read; ${res.created} new on the All tab.` };
-  } catch {
-    return { ok: false, error: "The AI couldn't read this email just now. Try again in a minute." };
+    return await startAiJob({ organizationId, actor: { userId: actor.id, email: actor.email }, kind: "inbound_email_read", resourceId: String(emailId ?? "") });
+  } catch (err) {
+    log.error("[startReadBidsAction]", "could not start the read", { error: err });
+    return { ok: false, error: "The email could not be read just now. Try again in a minute." };
   }
 }

@@ -37,8 +37,7 @@ import {
 } from "@/lib/onboarding-logic";
 import { fetchSamGovByUei } from "@/lib/samgov";
 import { getSamKeyStatus, resolveSamCredential } from "@/lib/samgov-key";
-import { getScoutProfile, runScoutForOrganization, saveScoutProfile } from "@/lib/scout";
-import type { ScoutRunSummary } from "@/lib/scout-logic";
+import { getScoutProfile, saveScoutProfile } from "@/lib/scout";
 import {
   enforceQuota,
   ensureFeature,
@@ -276,11 +275,14 @@ export type ApplyOnboardingResult =
       entryId: string | null;
       keywords: string[];
       extraNaics: string[];
-      scout: ScoutRunSummary | null;
     }
   | { ok: false; error: string };
 
-/** Save what the admin kept of the proposal; optionally run the scout once. */
+/**
+ * Save what the admin kept of the proposal. Running the scout once after
+ * it (the "Run the scout now" tick) is a background job the caller starts
+ * (BL-STAB-15 part 4a); `runScout` is kept on the audit entry.
+ */
 export async function applyOnboardingProposal(input: {
   organizationId: string;
   proposal: unknown;
@@ -366,27 +368,5 @@ export async function applyOnboardingProposal(input: {
     },
   });
 
-  let scout: ScoutRunSummary | null = null;
-  if (input.runScout) {
-    try {
-      scout = await runScoutForOrganization({
-        organizationId,
-        trigger: "manual",
-        requestedByUserId: input.actor.userId,
-      });
-      await recordAudit({
-        organizationId,
-        actor: input.actor,
-        action: "scout.run",
-        resourceType: "scout_run",
-        resourceId: scout.runId ?? undefined,
-        metadata: { ...scout, via: "onboarding" },
-      });
-    } catch (err) {
-      log.error("[onboarding]", "first scout run failed", { organizationId, error: err });
-      scout = null;
-    }
-  }
-
-  return { ok: true, entryId, keywords, extraNaics, scout };
+  return { ok: true, entryId, keywords, extraNaics };
 }

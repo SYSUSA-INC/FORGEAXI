@@ -371,7 +371,7 @@ uploaded document). The older addresses `/opportunities/scout`,
 |---|---|---|---|---|
 | See Scout's finds, with fit and reasons | Scout tab · `lib/scout.ts` | nothing | none | none |
 | Set Scout's criteria (keywords, extra NAICS codes, agencies, look-back, and what to leave out: codes, agencies, set-asides we do not qualify for). Admin | `app/opportunities/scout/actions.ts` `saveScoutProfileAction` | `scout_profile` | none | `scout.profile.update` |
-| Run Scout now, search once from the bar, or "search every open notice". Admin | same file, `runScoutNowAction` → `runScoutForOrganization` | `scout_run`, `scout_candidate` | `opportunity_triage` **charged**, up to 25 finds a run; Scout keeps a fifth of the month's requests for the rest of the product. Embeddings for fit | `scout.run` |
+| Run Scout now, search once from the bar, or "search every open notice". Admin | same file, `startScoutRunAction`, a background job `scout_run` on the organization (BL-STAB-15 part 4a, `handleScoutRun` in `lib/ai-jobs-scout.ts`, payload rules in `lib/scout-job-logic.ts`) → `runScoutForOrganization` | `scout_run`, `scout_candidate` | `opportunity_triage` **charged**, up to 25 finds a run; Scout keeps a fifth of the month's requests for the rest of the product. Embeddings for fit | `scout.run` |
 | (Nightly) Scout runs by itself | schedule 11 (4.1) | the same | the same, as a half-price batch | **none** for a scheduled run |
 | Add a find to the pipeline | `decideScoutCandidateAction` | `opportunity` (owner = the person), `scout_candidate`; queues the notice's files | none | `scout.candidate.import` |
 | Reject a find, "Not for us", with a reason (the button read "Set aside" until BL-SCOUT-REJECTED) | the same action | `scout_candidate` (reason, note) | none | `scout.candidate.dismiss`, with the reason in the entry |
@@ -388,7 +388,7 @@ uploaded document). The older addresses `/opportunities/scout`,
 | Create one from an uploaded document | Create tab, after the upload is read (2.3) | `opportunity`, links the `solicitation` | none here | `opportunity.create` |
 | Create the company's bid-alert email address. Admin | Portals source and Settings → Integrations · `app/settings/integrations/inbound-actions.ts` | `inbound_address` | none | `inbound_address.create` |
 | (Automatic) An emailed bid alert becomes Scout finds | schedule 12 → job `inbound_email_parse` · `lib/inbound-bids.ts` | `inbound_email`, `scout_candidate` | `inbound_bids` **charged** | `inbound_email.receive`, `inbound_email.read` |
-| Read a held or failed bid email. Admin | `app/opportunities/scout/inbox-actions.ts` | the same | `inbound_bids` **charged** | `inbound_email.read` |
+| Read a held or failed bid email. Admin | `app/opportunities/scout/inbox-actions.ts`, `startReadBidsAction`, a background job `inbound_email_read` (BL-STAB-15 part 4a, `handleInboundEmailRead` in `lib/ai-jobs-scout.ts`) | the same | `inbound_bids` **charged** | `inbound_email.read` |
 | Ask for a new opportunity source | `app/opportunities/import/source-requests/actions.ts` (10 a day per company) | `opportunity_source_request` | none | `source_request.create` |
 | Save or remove the company's own SAM.gov key. Admin | Settings → Integrations · `lib/samgov-key.ts` | `organization_samgov_key` (encrypted; removal deletes it) | none | `settings.samgov_key.set`, `.test_failed`, `.remove` |
 | Edit an opportunity | `updateOpportunityAction` | `opportunity` | none | `opportunity.update` |
@@ -1119,7 +1119,7 @@ company's record of who did what.
 | What a person can do | Where | Stores | AI | Audit |
 |---|---|---|---|---|
 | See the Command Center (any member), with an Expired tile since PR #553 (2.0) | `/` · `app/page.tsx` · `lib/org-snapshot.ts` | nothing | none | none |
-| Getting started: pull the SAM.gov registration, have a setup proposed, save it and run Scout once (company admin) | `/` · `app/getting-started-actions.ts` · `lib/onboarding.ts`; calls SAM.gov | `organization`; the Scout profile; one `knowledge_entry` | `onboarding_assist` **charged**; the Scout run charges `opportunity_triage`, one a find | `settings.samgov_sync`, `onboarding.assist.generate`, `onboarding.apply`, `scout.run` |
+| Getting started: pull the SAM.gov registration, have a setup proposed, save it and run Scout once (company admin) | `/` · `app/getting-started-actions.ts` · `lib/onboarding.ts`; calls SAM.gov; the Scout run is the `scout_run` background job, started after the save (BL-STAB-15 part 4a) | `organization`; the Scout profile; one `knowledge_entry` | `onboarding_assist` **charged**; the Scout run charges `opportunity_triage`, one a find | `settings.samgov_sync`, `onboarding.assist.generate`, `onboarding.apply`, `scout.run` |
 | Find a page or a record with Ctrl or ⌘ K (any member) | the palette · `GET /api/palette?q=` (part 2c) → `app/palette/actions.ts` `paletteSearchAction` · `lib/palette-search.ts` | nothing | none (asking the Brain is in 2.10) | none |
 | Read the user guide and the FAQ (anyone signed in); the admin guide (company admin) | `/help/user`, `/help/faq`, `/help/admin` | nothing | none | none |
 | Browse and filter the audit log (company admin) | `/audit-log` · `app/audit-log/actions.ts` | nothing | none | none |
@@ -1902,7 +1902,10 @@ writing each row under its own company.
   Outcome tab's protest check, winner analysis and Draft lessons,
   migration 0194, handlers in `src/lib/ai-jobs-measure.ts`; part 3d the
   compliance pre-flight, migration 0195, `src/lib/ai-jobs-compliance.ts`
-  (the compliance auto-map is a plain request); a list screen reads each row's newest job with
+  (the compliance auto-map is a plain request); part 4a the Scout's
+  searches (`scout_run`, one job on the organization) and the Bid inbox's
+  "Read the bids" (`inbound_email_read`), migration 0196,
+  `src/lib/ai-jobs-scout.ts`; a list screen reads each row's newest job with
   `loadResourceJobs`, one query): the click checks access and the AI limits, queues the
   row (the person in `requested_by_user_id`) and returns. Two runs at
   most (a failed first run is run again at once); presumed dead after

@@ -11,7 +11,8 @@ import {
   type OnboardingProfile,
   type OnboardingProposal,
 } from "@/lib/onboarding-logic";
-import type { ScoutRunSummary } from "@/lib/scout-logic";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
 import {
   applyOnboardingProposalAction,
   applySamGovOnboardingAction,
@@ -40,7 +41,8 @@ export function GettingStartedClient({ state }: { state: OnboardingState }) {
     entryId: string | null;
     keywords: string[];
     extraNaics: string[];
-    scout: ScoutRunSummary | null;
+    scoutJob: AiJobView | null;
+    scoutError: string | null;
   } | null>(null);
 
   const hasNaics = Boolean(profile.primaryNaics.trim()) || profile.naicsList.some((n) => n.trim());
@@ -84,7 +86,7 @@ export function GettingStartedClient({ state }: { state: OnboardingState }) {
     try {
       const res = await applyOnboardingProposalAction(proposal, runScout);
       if (!res.ok) setError(res.error);
-      else setSaved({ entryId: res.entryId, keywords: res.keywords, extraNaics: res.extraNaics, scout: res.scout });
+      else setSaved({ entryId: res.entryId, keywords: res.keywords, extraNaics: res.extraNaics, scoutJob: "scoutJob" in res ? res.scoutJob : null, scoutError: "scoutError" in res ? res.scoutError : null });
     } finally {
       setBusy(null);
     }
@@ -281,7 +283,7 @@ export function GettingStartedClient({ state }: { state: OnboardingState }) {
 
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   <button type="button" onClick={apply} disabled={busy !== null} className="aur-btn aur-btn-primary disabled:opacity-50">
-                    {busy === "apply" ? (runScout ? "Saving and running the scout…" : "Saving…") : "Save to ForgeAXI"}
+                    {busy === "apply" ? (runScout ? "Saving and starting the scout…" : "Saving…") : "Save to ForgeAXI"}
                   </button>
                   <label className="flex items-center gap-2 font-mono text-[11px] text-muted">
                     <input
@@ -378,7 +380,7 @@ function SavedSummary({
   saved,
   onDone,
 }: {
-  saved: { entryId: string | null; keywords: string[]; extraNaics: string[]; scout: ScoutRunSummary | null };
+  saved: { entryId: string | null; keywords: string[]; extraNaics: string[]; scoutJob: AiJobView | null; scoutError: string | null };
   onDone: () => void;
 }) {
   return (
@@ -403,10 +405,10 @@ function SavedSummary({
             .
           </li>
         ) : null}
-        {saved.scout ? (
-          <li className="font-mono text-[11px] text-muted">
-            First scout run: {saved.scout.found} found · {saved.scout.created} new · {saved.scout.triaged} triaged
-            {saved.scout.note ? ` · ${saved.scout.note}` : ""}
+        {saved.scoutJob || saved.scoutError ? (
+          <li>
+            {/* BL-STAB-15 part 4a — the first scout search runs in the background. */}
+            <AiJobStatus job={saved.scoutJob} error={saved.scoutError} align="left" />
           </li>
         ) : null}
       </ul>

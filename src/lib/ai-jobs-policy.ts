@@ -32,6 +32,9 @@ export const AI_JOB_KINDS = [
   "proposal_lessons",
   // BL-STAB-15 part 3d (drizzle/0195): the compliance pre-flight.
   "proposal_preflight",
+  // BL-STAB-15 part 4a (drizzle/0196): the Scout's searches and "Read the bids".
+  "scout_run",
+  "inbound_email_read",
 ] as const;
 export type AiJobKind = (typeof AI_JOB_KINDS)[number];
 
@@ -98,11 +101,14 @@ const WHAT: Record<AiJobKind, string> = {
   proposal_winner: "The competitor analysis",
   proposal_lessons: "The lessons draft",
   proposal_preflight: "The compliance pre-flight",
+  scout_run: "The scout search",
+  inbound_email_read: "The bid email read",
 };
 
 /** The record a kind's job acts on: its `resourceId` is that record's id. */
-export function aiJobResource(kind: AiJobKind): "opportunity" | "solicitation" | "organization" | "proposal" | "proposal_review" {
-  if (kind === "pipeline_brief") return "organization";
+export function aiJobResource(kind: AiJobKind): "opportunity" | "solicitation" | "organization" | "proposal" | "proposal_review" | "inbound_email" {
+  if (kind === "pipeline_brief" || kind === "scout_run") return "organization";
+  if (kind === "inbound_email_read") return "inbound_email";
   if (kind.startsWith("proposal_")) return "proposal";
   if (kind === "review_summary") return "proposal_review";
   return kind === "solicitation_review" || kind === "solicitation_questions" ? "solicitation" : "opportunity";
@@ -131,6 +137,10 @@ export function aiJobHref(kind: AiJobKind, resourceId: string, parentId?: string
       return `/proposals/${resourceId}/outcome`;
     case "proposal_preflight":
       return `/proposals/${resourceId}/compliance`;
+    case "scout_run":
+      return "/pipeline/identify?tab=scout";
+    case "inbound_email_read":
+      return "/pipeline/identify?tab=scout&source=portals";
     case "review_summary":
       return parentId ? `/proposals/${parentId}/reviews/${resourceId}` : "/proposals";
     case "opportunity_analysis":
