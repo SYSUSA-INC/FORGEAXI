@@ -16,7 +16,11 @@ export function StageMoveButton({ opportunityId, from, label }: { opportunityId:
     start(async () => {
       const res = await movePipelineStageAction(opportunityId, from);
       if (!res.ok) setError(res.error);
-      router.refresh();
+      // BL-PIPELINE-FLOW (owner, 2026-12-03): "When the opportunity is moved
+      // from Pipeline to Evaluate, it lands on the Evaluate page", the list
+      // from which the opportunity opens as before.
+      if (res.ok && res.to === "sources_sought") router.push("/pipeline/evaluate");
+      else router.refresh();
     });
   }
 

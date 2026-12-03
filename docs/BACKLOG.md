@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-03, `main` at `0729dbc`, through PR #574. BL-PIPELINE-FLOW part 1 (Add to pipeline lands on the Pipeline page and the find leaves Scout; beside the funnel each stage lists its first five opportunities with the button to the next stage and See all) in PR #575; part 2, the Evaluate tab with every attachment at the top, next. Migration 0196 applied on production (owner, 2026-12-03, session 47). The owner's request BL-PIPELINE-FLOW was recorded in PR #574. Earlier, through PR #572 (BL-ACCESS-REQUEST's design approved by the owner with two changes: switching environments asks for the password and the second step again; a rejected person always sees the reason; and BL-SCOUT-PORTAL-LOGIN's design, approved by the owner 2026-12-03, its answers recorded in PR #573). PR #571 (BL-STAB-15 part 4a) merged; migration 0196 applied. Next: BL-PIPELINE-FLOW part 2, then BL-ACCESS-REQUEST phase 1 (one environment per session), then BL-STAB-15 parts 4b to 6. Migrations 0192 to 0195 applied on production (owner, 2026-12-03). BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests, shipped (PR #564); part 3a, a proposal's Build outline, Scan now and Mine into Brain and a round's debrief in the background, shipped (PR #565); part 3b, the exports and a new proposal's outline in the background, shipped (PR #566); BL-SCOUT-REJECTED shipped (PR #567); part 3c, the Outcome tab's AI in the background, shipped (PR #568); part 3d shipped (PR #569).** Checked
+**As of 2026-12-03, `main` at `feb3a52`, through PR #575. BL-PIPELINE-FLOW part 1 (Add to pipeline lands on the Pipeline page and the find leaves Scout; beside the funnel each stage lists its first five opportunities with the button to the next stage and See all) shipped (PR #575); Move to Evaluate now lands on Pipeline → Evaluate (owner, 2026-12-03) in the PR for `claude/pipeline-move-lands-evaluate`; part 2, every attachment at the top of the opportunity, next. Migration 0196 applied on production (owner, 2026-12-03, session 47). The owner's request BL-PIPELINE-FLOW was recorded in PR #574. Earlier, through PR #572 (BL-ACCESS-REQUEST's design approved by the owner with two changes: switching environments asks for the password and the second step again; a rejected person always sees the reason; and BL-SCOUT-PORTAL-LOGIN's design, approved by the owner 2026-12-03, its answers recorded in PR #573). PR #571 (BL-STAB-15 part 4a) merged; migration 0196 applied. Next: BL-PIPELINE-FLOW part 2, then BL-ACCESS-REQUEST phase 1 (one environment per session), then BL-STAB-15 parts 4b to 6. Migrations 0192 to 0195 applied on production (owner, 2026-12-03). BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests, shipped (PR #564); part 3a, a proposal's Build outline, Scan now and Mine into Brain and a round's debrief in the background, shipped (PR #565); part 3b, the exports and a new proposal's outline in the background, shipped (PR #566); BL-SCOUT-REJECTED shipped (PR #567); part 3c, the Outcome tab's AI in the background, shipped (PR #568); part 3d shipped (PR #569).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -100,7 +100,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 |---|---|---|
 | BL-PLATFORM-MAP | One document of what the platform does today and how it is put together: every function by lifecycle stage, its data, the AI and outside services it uses and what they cost, the background jobs, how companies are kept apart (owner, 2026-12-02). Approved; documentation only | Written, parts 1 to 3 (PR #550, #552, #554): the platform, its data, its jobs, AI, outside services, the gates, every function, and 110 overlaps and gaps in section 8. None of the 110 is acted on: they wait for the owner to rank |
 | BL-SCOUT-ALIGN | Scout asks the company what it pursues (a pursuit profile) and reads a notice's attachments, so a find is tied to the business and not to a code, a set-aside or one keyword (owner, 2026-12-02). Nothing built | The owner's choice of what the profile asks, and whether Scout reads attachments before a find is added (a cost) |
-| BL-PIPELINE-FLOW | A find added from Scout leaves Scout and lands on the Pipeline page; beside the funnel each stage lists its first 5 opportunities with a button to the next stage (Identified: Move to Evaluate) and See all; the Evaluate tab shows every attachment at the top, then Analyze, the capability matrix, the pursuit brief, the document review and the questionnaire (owner, 2026-12-03) | Part 1 (Scout → Pipeline page; each stage's first five with the next-step button and See all) in PR #575; part 2 (the Evaluate tab, attachments first) next |
+| BL-PIPELINE-FLOW | A find added from Scout leaves Scout and lands on the Pipeline page; beside the funnel each stage lists its first 5 opportunities with a button to the next stage (Identified: Move to Evaluate) and See all; the Evaluate tab shows every attachment at the top, then Analyze, the capability matrix, the pursuit brief, the document review and the questionnaire (owner, 2026-12-03) | Part 1 shipped (PR #575); Move to Evaluate lands on Pipeline → Evaluate in the PR for `claude/pipeline-move-lands-evaluate`; part 2 (the attachments) next |
 | BL-SCOUT-PORTAL-LOGIN | ForgeAXI signs in to the procurement portals a company holds accounts on (state, OSDBU, local, university, any portal URL) with the username and password a company admin saves under Settings, and reads their opportunities into Scout (owner, 2026-12-03). Part of BL-SCOUT-SOURCES; four decisions answered 2026-12-03 | Design approved 2026-12-03 (`docs/design/BL-SCOUT-PORTAL-LOGIN.md`, PR #572): any portal an admin adds; portals per plan, extra as a priced add-on. Built after BL-ACCESS-REQUEST and BL-STAB-15 parts 4b to 6; the owner sets each plan's allowance and the add-on price |
 | BL-SCOUT-GWAC (I-7) | Task orders from the contract vehicles a company holds | The owner: which vehicles first, API or email, how a company records its vehicles |
 | FORGE II C-8, C-9, C-10 | Agreements, templates and e-signature with partners | Phase 8 |
@@ -316,6 +316,8 @@ the log complete as it goes.
 | 2026-12-03 (46) | "Sign in again"; "Always shown"; "No AI at first"; "As designed"; then "Approved with these" | BL-ACCESS-REQUEST decisions 9 to 13: switching asks for the password and second step again; a rejected person always sees the reason; partners get no AI at first; phases as designed; approved | Design updated in PR #572; phase 1 next |
 | 2026-12-03 (46) | merged (PR #574, confirmed on GitHub) | BL-PIPELINE-FLOW recorded | Merged (PR #574) |
 | 2026-12-03 (47) | "Yes, it's applied" (asked: has the database update that came with PR #571 been applied to production) | Migration 0196 applied on production | Recorded under "Owner and operator steps outstanding" |
+| 2026-12-03 (47) | merged (PR #575, confirmed on GitHub) | BL-PIPELINE-FLOW part 1 merged | Shipped (PR #575) |
+| 2026-12-03 (47) | With a screenshot of Pipeline → Evaluate: "When the opportunity is moved from Pipeline to Evaluate, it lands on the Evaluate page when one can click on the opportunity as we do today to go in depth in the opportunity." | BL-PIPELINE-FLOW decision 5: Move to Evaluate opens Pipeline → Evaluate | In the PR for `claude/pipeline-move-lands-evaluate` |
 | 2026-12-02 (31) | "change the Description of the Acronym … to 'ForgeAXI — Framework for Optimized Response Generation & Execution'" | The line under the name | Shipped (PR #539) |
 
 ### Owner and operator steps outstanding
@@ -5015,7 +5017,23 @@ and only what is public or offered through an official API.
    as it is beside this, or is retired once coverage is good.
 
 ### BL-PIPELINE-FLOW — from Scout to the Pipeline page, and stage by stage from there
-**Priority:** P1  ·  **Effort:** M (two or three PRs)  ·  **Status:** 🚧 part 1 in PR #575 (session FORGE AXI 47); part 2, the Evaluate tab, next. Recorded in PR #574.
+**Priority:** P1  ·  **Effort:** M (two or three PRs)  ·  **Status:** 🚧 part 1 shipped (PR #575, merged 2026-12-03); Move to Evaluate lands on Pipeline → Evaluate in the PR for `claude/pipeline-move-lands-evaluate`; part 2, the attachments, next. Recorded in PR #574.
+
+**Decision 5 (owner, 2026-12-03, session 47, in chat with a screenshot of
+Pipeline → Evaluate's list):** "When the opportunity is moved from
+Pipeline to Evaluate, it lands on the Evaluate page when one can click on
+the opportunity as we do today to go in depth in the opportunity."
+**Move to Evaluate** on the Pipeline page now opens `/pipeline/evaluate`
+after the move; the other moves stay on the Pipeline page. The title on
+the Evaluate list opens the opportunity as before. Asked at the same
+time and left unanswered (the owner replied with decision 5 instead):
+whether the attachments go on a new Evaluate step of the opportunity or
+at the top of its Overview; whether a clicked attachment opens in the
+browser (PDFs and pictures) or always downloads (today no attachment can
+be opened at all: its name is plain text); and whether files kept only
+inside an emailed bid are listed now or later. Part 2 takes the reading
+of decision 5 that the opportunity's own page is where one goes in
+depth, and says so in its PR.
 
 **Part 1, built (session 47, PR #575).**
 Screens changed: Scout's **Add to pipeline** (and a pasted eBuy RFQ, a

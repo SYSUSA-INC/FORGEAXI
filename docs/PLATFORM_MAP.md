@@ -364,7 +364,8 @@ Submitted row's **Record outcome** opens the opportunity. The move is
 stage the page saw is still the stored one (a second click never skips
 a stage), then calls `applyOpportunityStage()` with source
 `pipeline_move` (audit `opportunity.advance_stage`, timeline note,
-rules). It stores nothing else, calls no outside service and takes no
+rules). After **Move to Evaluate** the browser opens `/pipeline/evaluate`
+(owner, 2026-12-03); the other moves stay on the page. It stores nothing else, calls no outside service and takes no
 AI request. `?added=<id>` names an opportunity just added from Scout
 above the funnel and puts it first in its stage's list.
 
