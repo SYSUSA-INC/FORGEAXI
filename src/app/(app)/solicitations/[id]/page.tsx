@@ -25,6 +25,7 @@ import { listAmendmentsAction } from "../actions";
 import { AmendmentsPanel } from "./AmendmentsPanel";
 import { SolicitationActions } from "./SolicitationActions";
 import { SolicitationReviewPanel } from "./SolicitationReviewPanel";
+import { loadResourceJob } from "@/lib/ai-jobs";
 import { TeamPanel } from "./TeamPanel";
 import { listSolicitationAssignmentsAction } from "./team-actions";
 import { listSolicitationDocumentsAction } from "./document-actions";
@@ -69,7 +70,7 @@ export default async function SolicitationDetail({
 }: {
   params: { id: string };
 }) {
-  await requireAuth();
+  const user = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
 
   const [row] = await db
@@ -366,6 +367,8 @@ export default async function SolicitationDetail({
           hasRawText={!!s.rawText && s.rawText.trim().length > 0}
           parsed={s.parseStatus === "parsed"}
           freshness={freshness}
+          reviewJob={await loadResourceJob({ organizationId, userId: user.id, kind: "solicitation_review", resourceId: s.id })}
+          questionsJob={await loadResourceJob({ organizationId, userId: user.id, kind: "solicitation_questions", resourceId: s.id })}
         />
       </div>
 

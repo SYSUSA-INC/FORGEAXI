@@ -507,8 +507,8 @@ pages; the working screens are `/solicitations/[id]`, its `/verify` and
 | Check and correct the extracted requirements | `/solicitations/[id]/verify` · `app/solicitations/[id]/verify-actions.ts` | `requirement_correction`; corrections survive a re-read | none | `solicitation.requirement.review`, `.add`, `.review_undo` |
 | Assign roles on the solicitation | `app/solicitations/[id]/team-actions.ts` | `solicitation_assignment` | none | `solicitation.role.assign`, `.unassign` |
 | Add government Q&A (paste, upload, or check SAM.gov) | `app/solicitations/[id]/qa-actions.ts` | `solicitation_qa`; flags the `compliance_item` rows an answer changes | none (read by rules) | `solicitation.qa.add`, `.poll` |
-| Run the AI review | `runSolicitationReviewAction` (5 an hour) | `solicitation_review` | `solicitation_review` **not charged** | `solicitation.review.run` |
-| Draft clarification questions | `runQuestionGeneratorAction` (10 an hour) | `solicitation_question_set` | `question_generator` **not charged** | `solicitation.questions.run` |
+| Run the AI review | `startSolicitationReviewAction`, a background job (BL-STAB-15 part 2a); the run is `runSolicitationReview` in `lib/solicitation-review-run.ts` (5 an hour) | `solicitation_review` | `solicitation_review` **not charged** | `solicitation.review.run` |
+| Draft clarification questions | `startQuestionGeneratorAction`, a background job (BL-STAB-15 part 2a); the run is `runQuestionGenerator` (10 an hour) | `solicitation_question_set` | `question_generator` **not charged** | `solicitation.questions.run` |
 | Turn a solicitation into an opportunity | `convertToOpportunityAction` | `opportunity`, links | none | **none** |
 | Delete a solicitation or a companion document | `deleteSolicitationAction`, `deleteSolicitationDocumentAction` | deletes the row and, with it, its amendments, documents, Q&A, roles, review and corrections; the files are released for deletion. Compliance rows already made from it stay | none | `solicitation.delete`, `solicitation.document.delete` |
 | Compliance matrix: add, edit, delete, paste in rows | `/proposals/[id]/compliance` · `app/proposals/[id]/compliance/actions.ts` | `compliance_item`, `compliance_seed_dismissal` | none | `proposal.compliance.create`, `.update`, `.delete`, `.bulk_import` |
@@ -1886,8 +1886,11 @@ writing each row under its own company.
 - Platform staff can see the queue and press "Run now" on
   `/admin/jobs`.
 - **AI work a person starts (BL-STAB-15, `src/lib/ai-jobs.ts`,
-  `src/lib/ai-jobs-policy.ts`).** Analyze and the capability matrix
-  Build are jobs: the click checks access and the AI limits, queues the
+  `src/lib/ai-jobs-policy.ts`).** Analyze, the capability matrix
+  Build and Suggest answers, the pursuit brief, the document review and
+  its questionnaire are jobs (part 2a added the last four, migration
+  0190; a list screen reads each row's newest job with
+  `loadResourceJobs`, one query): the click checks access and the AI limits, queues the
   row (the person in `requested_by_user_id`) and returns. Two runs at
   most (a failed first run is run again at once); presumed dead after
   6 minutes, not 15. When one settles for good the starter gets an
@@ -1910,6 +1913,10 @@ writing each row under its own company.
 | `sam_notice_files` | Importing from SAM.gov; adding a Scout find | Fetches the notice's attached files | none itself (queues `solicitation_parse`) |
 | `opportunity_analysis` | "Run the analysis" on an opportunity's Analysis tab | PWin, the pursuit brief and the Analysis Report | `opportunity_brief`, `analysis_report` |
 | `capability_matrix_build` | "Build capability matrix" / "Rebuild matrix"; arriving from a Capability Matrix button | Lists the required capabilities, one AI request per 40 requirements | `capability_questions` |
+| `capability_suggest` | "Suggest answers" on the Capability tab | Pre-fills unanswered capabilities from the solicitation's matrix, earlier matrices and one AI pass | `capability_suggestions` |
+| `opportunity_brief` | "Generate brief" / "Regenerate" on an opportunity's Overview | The pursuit brief (reused when nothing that matters changed) | `opportunity_brief` |
+| `solicitation_review` | "Initiate review" / "Re-run review" on a solicitation; "Initiate review" / "Re-review" under an opportunity's Documents & AI review | The AI document review, built on the parse (keyed by the solicitation) | `solicitation_review` |
+| `solicitation_questions` | "Generate questionnaire" on a solicitation and on an opportunity's Questionnaire tab | The clarification questions for the agency (keyed by the solicitation) | `question_generator` |
 | `submission_send` | "Send" on Deliver | Copies the files and sends the submission email once (the job's id guards against a second send) | none |
 
 Other work that runs after the response without a queue row (so it is
@@ -2582,7 +2589,8 @@ to the section that has the detail.
     `opportunity_capability_matrix` (the one the Evaluate stage uses)
     and the older `solicitation_capability_matrix`. The older one's
     only writer, `runCapabilityMatrixAction`
-    (`src/app/(app)/solicitations/[id]/review-actions.ts:406`), is
+    (`src/app/(app)/solicitations/[id]/review-job-actions.ts`, its run
+    in `src/lib/solicitation-review-run.ts` since BL-STAB-15 part 2a), is
     called by no screen, only by tests; because it is exported from a
     server-action file it can still be called directly. This is the
     action noted under BL-STAB-14. The older table is still read by

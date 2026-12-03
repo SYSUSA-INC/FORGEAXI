@@ -1,9 +1,9 @@
 "use server";
 
+import { startAiJob, type StartAiJobResult } from "@/lib/ai-jobs";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import type { BriefFeedback, BriefTrack, StoredBrief } from "@/lib/brief-logic";
 import {
-  generatePursuitBrief,
   getBriefTrack,
   latestBrief,
   setBriefFeedback,
@@ -15,25 +15,30 @@ import { log } from "@/lib/log";
  * BL-AIP-7a — the pursuit brief is generated, stored, grounded and
  * graded in `src/lib/briefs.ts`; these actions keep the gates.
  */
-export type OpportunityBriefResult = { ok: true; brief: StoredBrief; reused: boolean };
-export type OpportunityBriefError = { ok: false; error: string };
 
-export async function generateOpportunityBriefAction(
+/**
+ * BL-STAB-15 part 2a — the brief runs in the background: this returns as
+ * soon as the job is queued (or joins the one already running), so the
+ * page stays free; the ribbon says when the brief is ready.
+ */
+export async function startOpportunityBriefAction(
   opportunityId: string,
   options: { force?: boolean } = {},
-): Promise<OpportunityBriefResult | OpportunityBriefError> {
+): Promise<StartAiJobResult> {
   const user = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
+  const id = String(opportunityId ?? "");
   try {
-    return await generatePursuitBrief({
+    return await startAiJob({
       organizationId,
-      opportunityId,
       actor: { userId: user.id, email: user.email },
-      force: options.force,
+      kind: "opportunity_brief",
+      resourceId: id,
+      options: { force: options?.force === true },
     });
   } catch (err) {
-    log.error("[generateOpportunityBriefAction]", "error", { error: err });
-    return { ok: false, error: err instanceof Error ? err.message : "AI request failed." };
+    log.error("[startOpportunityBriefAction]", "could not start the brief", { opportunityId: id, error: err });
+    return { ok: false, error: "The brief could not be started just now. Try again." };
   }
 }
 

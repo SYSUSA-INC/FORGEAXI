@@ -62,7 +62,7 @@ async function drain() {
 describe("BL-STAB-15 — AI work in the background", () => {
   let fx: TwoTenantFixture;
   const actorA = () => ({ userId: fx.orgA.userId, email: "a@example.test" });
-  const startA = () => startAiJob({ organizationId: fx.orgA.organizationId, actor: actorA(), kind: "opportunity_analysis", opportunityId: fx.orgA.opportunityId });
+  const startA = () => startAiJob({ organizationId: fx.orgA.organizationId, actor: actorA(), kind: "opportunity_analysis", resourceId: fx.orgA.opportunityId });
   const jobRow = async (id: string) => (await db.select().from(backgroundJobs).where(eq(backgroundJobs.id, id)))[0]!;
   const inbox = async () =>
     db.select().from(notifications).where(and(eq(notifications.organizationId, fx.orgA.organizationId), eq(notifications.kind, "ai_job_finished")));
@@ -124,7 +124,7 @@ describe("BL-STAB-15 — AI work in the background", () => {
   });
 
   it("refuses another tenant's opportunity", async () => {
-    const res = await startAiJob({ organizationId: fx.orgB.organizationId, actor: { userId: fx.orgB.userId }, kind: "opportunity_analysis", opportunityId: fx.orgA.opportunityId });
+    const res = await startAiJob({ organizationId: fx.orgB.organizationId, actor: { userId: fx.orgB.userId }, kind: "opportunity_analysis", resourceId: fx.orgA.opportunityId });
     expect(res).toEqual({ ok: false, error: "Opportunity not found." });
     expect(background).toHaveLength(0);
   });
@@ -212,7 +212,7 @@ describe("BL-STAB-15 — AI work in the background", () => {
       parseStatus: "parsed",
       extractedRequirements: [1, 2].map((i) => ({ kind: "shall" as const, ref: `C.${i}`, text: `The contractor shall deliver item ${i}.` })),
     });
-    const started = await startAiJob({ organizationId: fx.orgA.organizationId, actor: actorA(), kind: "capability_matrix_build", opportunityId: fx.orgA.opportunityId });
+    const started = await startAiJob({ organizationId: fx.orgA.organizationId, actor: actorA(), kind: "capability_matrix_build", resourceId: fx.orgA.opportunityId });
     if (!started.ok) throw new Error(started.error);
     await drain();
     const row = await jobRow(started.job.id);

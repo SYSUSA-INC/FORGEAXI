@@ -5003,6 +5003,11 @@ export const backgroundJobKindEnum = pgEnum("background_job_kind", [
   // BL-STAB-15 part 1 — AI work a person started, run after the click returns (drizzle/0189).
   "opportunity_analysis",
   "capability_matrix_build",
+  // BL-STAB-15 part 2a — the pursuit brief, Suggest answers, the document review and its questionnaire (drizzle/0190).
+  "opportunity_brief",
+  "capability_suggest",
+  "solicitation_review",
+  "solicitation_questions",
 ]);
 
 export const backgroundJobStatusEnum = pgEnum("background_job_status", [

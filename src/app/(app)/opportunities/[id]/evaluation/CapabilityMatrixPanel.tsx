@@ -43,7 +43,7 @@ import {
   removeCapabilityQuestionAction,
   saveCapabilityRowCommentAction,
   saveMatrixReportAction,
-  suggestCapabilityAnswersAction,
+  startCapabilitySuggestAction,
   updateCapabilityQuestionAction,
 } from "../capability-matrix-actions";
 
@@ -103,6 +103,7 @@ export function CapabilityMatrixPanel({
   gapsOnly = false,
   sectionTexts = {},
   initialJob = null,
+  initialSuggestJob = null,
 }: {
   opportunityId: string;
   matrix: CapabilityMatrixView | null;
@@ -126,6 +127,8 @@ export function CapabilityMatrixPanel({
   sectionTexts?: Record<string, CapabilitySource[]>;
   /** BL-STAB-15 — the newest Build job on this opportunity, running or recently settled. */
   initialJob?: AiJobView | null;
+  /** BL-STAB-15 part 2a — the newest Suggest answers job, running or recently settled. */
+  initialSuggestJob?: AiJobView | null;
 }) {
   const router = useRouter();
   const [source, setSource] = useState<{ title: string; items: CapabilitySource[]; whole: boolean } | null>(null);
@@ -185,27 +188,13 @@ export function CapabilityMatrixPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // BL-STAB-15 part 2a — Suggest answers runs in the background too.
+  const suggestJob = useAiJob({ kind: "capability_suggest", resourceId: opportunityId, initial: initialSuggestJob });
+  const suggesting = suggestJob.starting || suggestJob.open;
   function suggest() {
     setError(null);
     setNotice(null);
-    startTransition(async () => {
-      const res = await suggestCapabilityAnswersAction({ opportunityId });
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      const parts = [
-        res.fromMatrix > 0 ? `${res.fromMatrix} from the solicitation's matrix` : "",
-        res.fromPrior > 0 ? `${res.fromPrior} from earlier capability matrices` : "",
-        res.fromAi > 0 ? `${res.fromAi} from past performance and the knowledge base` : "",
-      ].filter(Boolean);
-      setNotice(
-        res.suggested === 0
-          ? `Nothing to suggest${res.aiSkipped ? ` (${res.aiSkipped})` : ""}; answer each capability yourself.`
-          : `${res.suggested} answer${res.suggested === 1 ? "" : "s"} suggested (${parts.join("; ")}). Confirm or change each one; none counts until you do.`,
-      );
-      router.refresh();
-    });
+    void suggestJob.start(() => startCapabilitySuggestAction({ opportunityId }));
   }
 
   // BL-STAB-13h (owner, 2026-12-02) — before the matrix is saved as a report, say which rows were missed.
@@ -269,11 +258,11 @@ export function CapabilityMatrixPanel({
             <button
               type="button"
               className="aur-btn"
-              disabled={pending}
+              disabled={pending || suggesting || building}
               onClick={suggest}
               title="ForgeAXI pre-fills the unanswered capabilities from the solicitation's scored requirements, earlier capability matrices, past performance and the knowledge base. You confirm each one."
             >
-              {pending ? "Working…" : "Suggest answers"}
+              {suggesting ? "Suggesting…" : pending ? "Working…" : "Suggest answers"}
             </button>
           ) : null}
           <button
@@ -296,6 +285,7 @@ export function CapabilityMatrixPanel({
     >
       <div className="mb-3">
         <AiJobStatus job={buildJob.job} error={buildJob.error} align="left" />
+        <AiJobStatus job={suggestJob.job} error={suggestJob.error} align="left" />
       </div>
       <p className="mb-3 font-body text-[13px] leading-[1.5] text-muted">
         The capability matrix lists what the solicitation requires of a bidder: ForgeAXI extracts the required capabilities from

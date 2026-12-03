@@ -1,15 +1,14 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Panel } from "@/components/ui/Panel";
 import { StubModeBanner } from "@/components/ui/StubModeBanner";
 import { QuestionnaireList } from "@/components/solicitation/QuestionnaireList";
-import {
-  runQuestionGeneratorAction,
-  runSolicitationReviewAction,
-} from "./review-actions";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import { useAiJob } from "@/components/ai-jobs/useAiJob";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
+import { startQuestionGeneratorAction, startSolicitationReviewAction } from "./review-job-actions";
 import type {
   SolicitationQuestion,
   SolicitationReviewResult,
@@ -63,6 +62,8 @@ export function SolicitationReviewPanel({
   hasRawText,
   parsed,
   freshness,
+  reviewJob = null,
+  questionsJob = null,
 }: {
   solicitationId: string;
   initialReview: ReviewState;
@@ -75,8 +76,10 @@ export function SolicitationReviewPanel({
   parsed: boolean;
   /** BL-STAB-9 — whether the stored review still matches the parse (null: no review). */
   freshness: "current" | "stale" | "legacy" | null;
+  /** BL-STAB-15 part 2a — the newest review and questionnaire jobs, running or recently settled. */
+  reviewJob?: AiJobView | null;
+  questionsJob?: AiJobView | null;
 }) {
-  const router = useRouter();
   const [review, setReview] = useState<ReviewState>(initialReview);
   const [questions, setQuestions] = useState<QuestionState>(initialQuestions);
   // BL-AIP-2 — adopt fresh server state after each action's
@@ -87,8 +90,12 @@ export function SolicitationReviewPanel({
   useEffect(() => setQuestions(initialQuestions), [initialQuestions]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [reviewing, startReview] = useTransition();
-  const [questioning, startQuestion] = useTransition();
+  // BL-STAB-15 part 2a — both run in the background: the click returns at
+  // once, the page stays free, and it refreshes when each is done.
+  const reviewRun = useAiJob({ kind: "solicitation_review", resourceId: solicitationId, initial: reviewJob });
+  const questionRun = useAiJob({ kind: "solicitation_questions", resourceId: solicitationId, initial: questionsJob });
+  const reviewing = reviewRun.starting || reviewRun.open;
+  const questioning = questionRun.starting || questionRun.open;
   const [openSection, setOpenSection] = useState<
     "review" | "questions" | null
   >(initialReview.status === "complete" ? "review" : null);
@@ -98,32 +105,13 @@ export function SolicitationReviewPanel({
   function runReview() {
     setError(null);
     setNotice(null);
-    startReview(async () => {
-      const res = await runSolicitationReviewAction(solicitationId);
-      if (!res.ok) {
-        setError(res.error);
-        // Refresh status anyway so failed state is reflected.
-        router.refresh();
-        return;
-      }
-      // The server action already revalidated the page; ask Next to
-      // re-fetch so we get the persisted review state cleanly.
-      router.refresh();
-    });
+    void reviewRun.start(() => startSolicitationReviewAction(solicitationId));
   }
 
   function runQuestions() {
     setError(null);
     setNotice(null);
-    startQuestion(async () => {
-      const res = await runQuestionGeneratorAction(solicitationId);
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      router.refresh();
-      setOpenSection("questions");
-    });
+    void questionRun.start(() => startQuestionGeneratorAction(solicitationId));
   }
 
   const canReview = hasRawText && parsed && !reviewing;
@@ -203,6 +191,8 @@ export function SolicitationReviewPanel({
                 : "Generate questionnaire"}
           </button>
         </div>
+        <AiJobStatus job={reviewRun.job} error={reviewRun.error} align="left" />
+        <AiJobStatus job={questionRun.job} error={questionRun.error} align="left" />
 
         {!hasRawText || !parsed ? (
           <div className="rounded-md border border-amber-400/40 bg-amber-400/[0.06] px-3 py-2 font-mono text-[11px] text-amber-200">

@@ -6,7 +6,15 @@
  * read. No database here, so the client can import the types.
  */
 
-export const AI_JOB_KINDS = ["opportunity_analysis", "capability_matrix_build"] as const;
+export const AI_JOB_KINDS = [
+  "opportunity_analysis",
+  "capability_matrix_build",
+  // BL-STAB-15 part 2a (drizzle/0190).
+  "opportunity_brief",
+  "capability_suggest",
+  "solicitation_review",
+  "solicitation_questions",
+] as const;
 export type AiJobKind = (typeof AI_JOB_KINDS)[number];
 
 export function isAiJobKind(kind: string): kind is AiJobKind {
@@ -55,14 +63,33 @@ export const AI_JOB_STARTED_EVENT = "forge:ai-job-started";
 const WHAT: Record<AiJobKind, string> = {
   opportunity_analysis: "The analysis",
   capability_matrix_build: "The capability matrix",
+  opportunity_brief: "The pursuit brief",
+  capability_suggest: "The suggested answers",
+  solicitation_review: "The document review",
+  solicitation_questions: "The questionnaire",
 };
+
+/** The record a kind's job acts on: its `resourceId` is that record's id. */
+export function aiJobResource(kind: AiJobKind): "opportunity" | "solicitation" {
+  return kind === "solicitation_review" || kind === "solicitation_questions" ? "solicitation" : "opportunity";
+}
 
 export function aiJobWhat(kind: AiJobKind): string {
   return WHAT[kind];
 }
 
 export function aiJobHref(kind: AiJobKind, resourceId: string): string {
-  return kind === "opportunity_analysis" ? `/opportunities/${resourceId}/analysis` : `/opportunities/${resourceId}/capability`;
+  switch (kind) {
+    case "opportunity_analysis":
+      return `/opportunities/${resourceId}/analysis`;
+    case "opportunity_brief":
+      return `/opportunities/${resourceId}`;
+    case "solicitation_review":
+    case "solicitation_questions":
+      return `/solicitations/${resourceId}`;
+    default:
+      return `/opportunities/${resourceId}/capability`;
+  }
 }
 
 /** The ribbon's and the inbox's words for a settled job. */
@@ -96,6 +123,18 @@ export function aiJobRunningLabel(view: Pick<AiJobView, "mine" | "startedByName"
   const mins = Math.max(0, Math.round((now.getTime() - at.getTime()) / 60_000));
   const when = mins < 1 ? "just now" : `${mins} min ago`;
   return view.mine ? `Running in the background — started ${when}` : `Running — started by ${view.startedByName} ${when}`;
+}
+
+/** Suggest answers' outcome in one line (was the panel's notice). */
+export function capabilitySuggestSummary(res: { suggested: number; fromMatrix: number; fromPrior: number; fromAi: number; aiSkipped: string | null }): string {
+  const parts = [
+    res.fromMatrix > 0 ? `${res.fromMatrix} from the solicitation's matrix` : "",
+    res.fromPrior > 0 ? `${res.fromPrior} from earlier capability matrices` : "",
+    res.fromAi > 0 ? `${res.fromAi} from past performance and the knowledge base` : "",
+  ].filter(Boolean);
+  return res.suggested === 0
+    ? `Nothing to suggest${res.aiSkipped ? ` (${res.aiSkipped})` : ""}; answer each capability yourself.`
+    : `${res.suggested} answer${res.suggested === 1 ? "" : "s"} suggested (${parts.join("; ")}). Confirm or change each one; none counts until you do.`;
 }
 
 /** The capability matrix Build's outcome in one line (was the panel's notice). */

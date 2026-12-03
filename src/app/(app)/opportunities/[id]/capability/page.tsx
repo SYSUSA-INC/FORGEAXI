@@ -93,6 +93,7 @@ export default async function OpportunityCapabilityPage({ params, searchParams }
       rowGaps={rowGaps}
       gapsOnly={searchParams?.show === "gaps"}
       initialJob={await loadResourceJob({ organizationId, userId: user.id, kind: "capability_matrix_build", resourceId: params.id })}
+      initialSuggestJob={await loadResourceJob({ organizationId, userId: user.id, kind: "capability_suggest", resourceId: params.id })}
       latestReport={matrixReport ? { id: matrixReport.id, version: matrixReport.version, createdAt: matrixReport.createdAt } : null}
     />
   );

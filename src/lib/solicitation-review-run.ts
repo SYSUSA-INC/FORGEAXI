@@ -1,7 +1,15 @@
-"use server";
+/**
+ * BL-23 — the AI document review, its capability matrix and its question
+ * generator for one solicitation. Moved out of the page's server actions
+ * by BL-STAB-15 part 2a so the review and the questions can run as
+ * background jobs (`src/lib/ai-jobs.ts`); the actions in
+ * `src/app/(app)/solicitations/[id]/review-job-actions.ts` gate the
+ * person and pass their organization in.
+ */
+import "server-only";
 
 import { and, asc, eq } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
+import { revalidatePath as nextRevalidatePath } from "next/cache";
 import { db } from "@/db";
 import {
   solicitationCapabilityMatrices,
@@ -14,7 +22,6 @@ import {
   type SolicitationReviewResult,
   type SolicitationReviewStatus,
 } from "@/db/schema";
-import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { recordAudit } from "@/lib/audit-log";
 import { selectKnowledgeForMatrix } from "@/lib/matrix-knowledge";
 import { enforceRateLimit } from "@/lib/rate-limit";
@@ -27,6 +34,18 @@ import {
   aiRunSolicitationReview,
 } from "@/lib/solicitation-ai-review";
 import { log } from "@/lib/log";
+
+/** Who runs it: the signed-in person's organization, or a job's starter. */
+export type ReviewRunContext = { organizationId: string; actor: { id: string; email: string | null } };
+
+/** Outside a request (a job retried by the cron) there is no cache to drop. */
+function revalidatePath(path: string): void {
+  try {
+    nextRevalidatePath(path);
+  } catch {
+    // Not in a request.
+  }
+}
 
 // ────────────────────────────────────────────────────────────────────
 // Status — drives the UI button gating.
@@ -46,11 +65,10 @@ export type ReviewStatusSnapshot = {
   questionsCreatedAt: string | null;
 };
 
-export async function getReviewStatusAction(
+export async function getReviewStatus(
+  organizationId: string,
   solicitationId: string,
 ): Promise<ReviewStatusSnapshot> {
-  await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
 
   // Confirm this solicitation belongs to the caller's org. Without
   // this check a hand-typed UUID could read another tenant's review.
@@ -163,11 +181,11 @@ export type RunReviewResult =
  * UPSERT the review row + cascade-invalidate the matrix and
  * question_set so they reflect the new requirements list.
  */
-export async function runSolicitationReviewAction(
+export async function runSolicitationReview(
+  ctx: ReviewRunContext,
   solicitationId: string,
 ): Promise<RunReviewResult> {
-  const actor = await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
+  const { organizationId, actor } = ctx;
 
   // Tenant boundary check + load the parse the review builds on.
   const [doc] = await db
@@ -362,7 +380,7 @@ export async function runSolicitationReviewAction(
   });
 
   revalidatePath(`/solicitations/${solicitationId}`);
-  log.info("[runSolicitationReviewAction]", "complete", {
+  log.info("[runSolicitationReview]", "complete", {
     solicitationId,
     requirementCount: basis.requirements.length,
     stubbed: result.stubbed,
@@ -403,13 +421,13 @@ const MATRIX_TIME_BUDGET_MS = 170_000;
  * Requirements that already have a cell keep it unless `rebuild` is set,
  * so a run that stopped part-way is finished by the next.
  */
-export async function runCapabilityMatrixAction(
+export async function runCapabilityMatrix(
+  ctx: ReviewRunContext,
   solicitationId: string,
   options?: { rebuild?: boolean },
 ): Promise<RunCapabilityMatrixResult> {
   const startedAt = Date.now();
-  const actor = await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
+  const { organizationId, actor } = ctx;
   const rebuild = options?.rebuild === true;
 
   const [doc] = await db
@@ -591,11 +609,11 @@ export type RunQuestionGeneratorResult =
     }
   | { ok: false; error: string };
 
-export async function runQuestionGeneratorAction(
+export async function runQuestionGenerator(
+  ctx: ReviewRunContext,
   solicitationId: string,
 ): Promise<RunQuestionGeneratorResult> {
-  const actor = await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
+  const { organizationId, actor } = ctx;
 
   const [doc] = await db
     .select({

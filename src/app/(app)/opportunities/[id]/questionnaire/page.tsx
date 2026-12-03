@@ -3,12 +3,16 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
 import { opportunities, solicitationQuestionSets, solicitationReviews, solicitations } from "@/db/schema";
+import { loadResourceJobs } from "@/lib/ai-jobs";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { Panel } from "@/components/ui/Panel";
 import { listSolicitationQa } from "@/lib/solicitation-qa";
 import { QuestionnaireClient, type QuestionnaireDocument } from "./QuestionnaireClient";
 
 export const dynamic = "force-dynamic";
+// BL-STAB-15 part 2a — "Generate questionnaire" runs in the background after
+// the click returns, and a failed run once more: the function stays alive.
+export const maxDuration = 300;
 
 /**
  * BL-STAB-13b part 2 (owner, 2026-12-01) — the Questionnaire: the
@@ -20,7 +24,7 @@ export const dynamic = "force-dynamic";
  * Capability page.
  */
 export default async function OpportunityQuestionnairePage({ params }: { params: { id: string } }) {
-  await requireAuth();
+  const user = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   const [opp] = await db
     .select({ id: opportunities.id })
@@ -77,7 +81,10 @@ export default async function OpportunityQuestionnairePage({ params }: { params:
           <Link href={`/opportunities/${opp.id}`} className="aur-link">Overview</Link>; the questionnaire is drafted from its review.
         </p>
       ) : (
-        <QuestionnaireClient documents={documents} />
+        <QuestionnaireClient
+          documents={documents}
+          jobs={await loadResourceJobs({ organizationId, userId: user.id, kind: "solicitation_questions", resourceIds: documents.map((d) => d.id) })}
+        />
       )}
     </Panel>
   );
