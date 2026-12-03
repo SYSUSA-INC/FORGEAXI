@@ -14,6 +14,8 @@ import { PwinMoversPanel } from "./PwinMoversPanel";
 import { RecompeteAttentionPanel } from "./RecompeteAttentionPanel";
 
 export const dynamic = "force-dynamic";
+// BL-STAB-15 part 4a — Getting started's first scout search runs after the save returns.
+export const maxDuration = 300;
 
 /**
  * The Command Center reads from the same `getOrganizationSnapshot()`

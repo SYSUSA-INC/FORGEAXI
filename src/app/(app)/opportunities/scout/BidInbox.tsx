@@ -1,5 +1,6 @@
 import { Panel } from "@/components/ui/Panel";
-import { requireCurrentOrg } from "@/lib/auth-helpers";
+import { loadResourceJobs } from "@/lib/ai-jobs";
+import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { listInboundEmails, type InboundEmailView } from "@/lib/inbound-email";
 import { safeQuery } from "@/lib/schema-resilience";
 import { ReadBidsButton } from "./ReadBidsButton";
@@ -20,6 +21,7 @@ const KIND: Record<InboundEmailView["kind"], { label: string; cls: string }> = {
  * is for org admins.
  */
 export async function BidInbox({ isAdmin }: { isAdmin: boolean }) {
+  const user = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   if (!isAdmin) {
     return (
@@ -29,6 +31,8 @@ export async function BidInbox({ isAdmin }: { isAdmin: boolean }) {
     );
   }
   const emails = await safeQuery(() => listInboundEmails(organizationId, 50), [], { tag: "scout.inbox" });
+  // BL-STAB-15 part 4a — a read running in the background, or how the last one ended.
+  const jobs = await safeQuery(() => loadResourceJobs({ organizationId, userId: user.id, kind: "inbound_email_read", resourceIds: emails.map((e) => e.id) }), {}, { tag: "scout.inboxJobs" });
   const accounts = emails.filter((e) => e.kind === "account").length;
   return (
     <Panel title="Bid inbox" eyebrow={emails.length === 0 ? "Nothing received yet" : `${emails.length} latest${accounts ? ` · ${accounts} portal account email${accounts === 1 ? "" : "s"}` : ""}`}>
@@ -57,7 +61,7 @@ export async function BidInbox({ isAdmin }: { isAdmin: boolean }) {
                   {e.error ? <p className="mt-1 font-body text-[12px] text-gold">{e.error}</p> : null}
                   {e.status !== "parsed" || e.kind === "account" ? (
                     <div className="mt-2">
-                      <ReadBidsButton emailId={e.id} label={e.status === "failed" ? "Read it again" : "Read the bids"} />
+                      <ReadBidsButton emailId={e.id} label={e.status === "failed" ? "Read it again" : "Read the bids"} initialJob={jobs[e.id] ?? null} />
                     </div>
                   ) : null}
                   {e.preview ? <p className="mt-1 whitespace-pre-line font-body text-[12px] leading-[1.5] text-muted">{e.preview}</p> : null}

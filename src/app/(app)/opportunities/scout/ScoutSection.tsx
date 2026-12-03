@@ -3,6 +3,7 @@ import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { getSamKeyStatus } from "@/lib/samgov-key";
 import { samKeyNotice } from "@/lib/samgov-key-logic";
 import { safeQuery } from "@/lib/schema-resilience";
+import { loadResourceJob } from "@/lib/ai-jobs";
 import {
   getScoutLearning,
   getScoutProfile,
@@ -68,6 +69,8 @@ export async function ScoutSection({ source }: { source: IdentifySource | null }
   ]);
 
   // The organization's own codes: the scout searches them after the bar's (BL-STAB-10d).
+  // BL-STAB-15 part 4a — a search running in the background, or how the last one ended.
+  const scoutJob = isAdmin ? await safeQuery(() => loadResourceJob({ organizationId, userId: user.id, kind: "scout_run", resourceId: organizationId }), null, { tag: "scout.job" }) : null;
   const [org] = await db.select({ primary: organizations.primaryNaics, list: organizations.naicsList }).from(organizations).where(eq(organizations.id, organizationId)).limit(1);
   const orgCodes = [...new Set([org?.primary ?? "", ...(org?.list ?? [])].map((c) => naicsCodeOf(c)).filter(Boolean))];
 
@@ -98,6 +101,8 @@ export async function ScoutSection({ source }: { source: IdentifySource | null }
           learning={learning}
           isAdmin={isAdmin}
           suggestions={suggestions}
+          organizationId={organizationId}
+          scoutJob={scoutJob}
         />
       )}
     </>

@@ -19,7 +19,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { and, desc, eq, gte, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
-import { backgroundJobs, notifications, opportunities, organizations, proposalReviews, proposals, solicitationReviews, solicitations, users, type BackgroundJob } from "@/db/schema";
+import { backgroundJobs, inboundEmails, notifications, opportunities, organizations, proposalReviews, proposals, solicitationReviews, solicitations, users, type BackgroundJob } from "@/db/schema";
 import { getAIProviderStatus, refuseIfOverCap, runAsAiUser } from "@/lib/ai";
 import type { AiFeature } from "@/lib/ai-features";
 import {
@@ -78,6 +78,9 @@ const FEATURE: Record<AiJobKind, AiFeature | null> = {
   proposal_winner: "winner_analysis",
   proposal_lessons: "lessons_extract",
   proposal_preflight: "compliance_preflight",
+  // A search still runs, without its AI review, when the AI is out: no check at the click.
+  scout_run: null,
+  inbound_email_read: "inbound_bids",
 };
 
 /** The record the job acts on, in this organization: its title, or why it cannot start. */
@@ -109,6 +112,15 @@ async function loadSubject(
     if (resourceId !== organizationId) return { error: "Not found." };
     const [org] = await db.select({ id: organizations.id, name: organizations.name }).from(organizations).where(eq(organizations.id, organizationId)).limit(1);
     return org ? { id: org.id, title: "" } : { error: "Not found." };
+  }
+  if (aiJobResource(kind) === "inbound_email") {
+    // A reply to a submission is read on its opportunity's Deliver tab, never for bids.
+    const [email] = await db
+      .select({ id: inboundEmails.id, subject: inboundEmails.subject, kind: inboundEmails.kind })
+      .from(inboundEmails)
+      .where(and(eq(inboundEmails.id, resourceId), eq(inboundEmails.organizationId, organizationId)))
+      .limit(1);
+    return email && email.kind !== "proposal_reply" ? { id: email.id, title: email.subject || "(no subject)" } : { error: "Email not found." };
   }
   if (aiJobResource(kind) === "opportunity") {
     const [opp] = await db

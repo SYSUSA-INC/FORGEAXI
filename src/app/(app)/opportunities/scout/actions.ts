@@ -1,19 +1,20 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { recordAudit } from "@/lib/audit-log";
 import { requireAuth, requireCurrentOrg, requireOrgAdmin } from "@/lib/auth-helpers";
 import {
   answerScoutSuggestion,
   decideScoutCandidate,
   resetScoutLearning,
   restoreScoutCandidate,
-  runScoutForOrganization,
   saveScoutProfile,
   setScoutLearning,
   type ScoutDecideResult,
 } from "@/lib/scout";
-import type { ScoutDecision, ScoutProfileView, ScoutRunSummary } from "@/lib/scout-logic";
+import type { ScoutDecision, ScoutProfileView } from "@/lib/scout-logic";
+import { scoutJobOptions } from "@/lib/scout-job-logic";
+import { startAiJob, type StartAiJobResult } from "@/lib/ai-jobs";
+import { log } from "@/lib/log";
 
 /**
  * BL-AIP-7b — the Scout page's actions. Settings and "run now" are for
@@ -99,40 +100,25 @@ export async function resetScoutLearningAction(): Promise<{ ok: true } | { ok: f
 /**
  * Run the scout now: with the saved criteria, or (BL-SCOUT-ONEPAGE, the
  * search bar's Search) once with the bar's, which changes nothing saved.
+ * BL-STAB-15 part 4a — it runs in the background: this returns as soon as
+ * the job is queued (or joins the search already running), so the page
+ * stays free; the ribbon says what it found. Audited `scout.run` by the job.
  */
-export async function runScoutNowAction(criteria?: { keywords: string; extraNaics: string; postedDaysBack: number }, opts?: { backfill?: boolean }): Promise<
-  { ok: true; summary: ScoutRunSummary } | { ok: false; error: string }
-> {
+export async function startScoutRunAction(criteria?: { keywords: string; extraNaics: string; postedDaysBack: number }, opts?: { backfill?: boolean }): Promise<StartAiJobResult> {
   const { organizationId } = await requireCurrentOrg();
   const actor = await requireOrgAdmin(organizationId);
+  const backfill = !!opts?.backfill && !criteria;
   try {
-    const summary = await runScoutForOrganization({
-      organizationId,
-      trigger: "manual",
-      requestedByUserId: actor.id,
-      ...(opts?.backfill && !criteria ? { backfill: true } : {}),
-      ...(criteria
-        ? {
-            criteria: {
-              keywords: splitTerms(String(criteria.keywords ?? "")),
-              extraNaics: splitTerms(String(criteria.extraNaics ?? "")),
-              postedDaysBack: Number(criteria.postedDaysBack) || 3,
-            },
-          }
-        : {}),
-    });
-    await recordAudit({
+    return await startAiJob({
       organizationId,
       actor: { userId: actor.id, email: actor.email },
-      action: "scout.run",
-      resourceType: "scout_run",
-      resourceId: summary.runId ?? undefined,
-      metadata: { ...summary, oneOff: !!criteria, backfill: !!opts?.backfill && !criteria },
+      kind: "scout_run",
+      resourceId: organizationId,
+      options: { mode: backfill ? "backfill" : "search", ...(backfill ? {} : scoutJobOptions(criteria)) },
     });
-    revalidatePath("/pipeline/identify");
-    return { ok: true, summary };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Run failed." };
+    log.error("[startScoutRunAction]", "could not start the scout", { error: err });
+    return { ok: false, error: "The search could not be started just now. Try again." };
   }
 }
 

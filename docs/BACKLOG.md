@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-03, `main` at `524e9f7`, through PR #569 (BL-STAB-15 part 3d, the compliance pre-flight in the background and auto-map as a plain request; part 3 of BL-STAB-15 is complete). BL-ACCESS-REQUEST's design, `docs/design/BL-ACCESS-REQUEST.md`, written in PR #570, for the owner's approval; BL-STAB-15 parts 4 to 6 follow it. Migrations 0192 to 0195 applied on production (owner, 2026-12-03). BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests, shipped (PR #564); part 3a, a proposal's Build outline, Scan now and Mine into Brain and a round's debrief in the background, shipped (PR #565); part 3b, the exports and a new proposal's outline in the background, shipped (PR #566); BL-SCOUT-REJECTED shipped (PR #567); part 3c, the Outcome tab's AI in the background, shipped (PR #568); part 3d shipped (PR #569).** Checked
+**As of 2026-12-03, `main` at `75dc698`, through PR #570 (BL-ACCESS-REQUEST's design, `docs/design/BL-ACCESS-REQUEST.md`, merged 2026-12-03; the owner answered "Approve with changes" on 2026-12-03 and has not yet named the changes, so no access-request code is written). BL-STAB-15 part 4a, the Scout's searches and "Read the bids" in the background (migration 0196), in the PR for `claude/stab15-part4a`; parts 4b to 6 follow it. Migrations 0192 to 0195 applied on production (owner, 2026-12-03). BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests, shipped (PR #564); part 3a, a proposal's Build outline, Scan now and Mine into Brain and a round's debrief in the background, shipped (PR #565); part 3b, the exports and a new proposal's outline in the background, shipped (PR #566); BL-SCOUT-REJECTED shipped (PR #567); part 3c, the Outcome tab's AI in the background, shipped (PR #568); part 3d shipped (PR #569).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -72,8 +72,8 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | BL-EVAL-EXPIRED | An **Expired** section (owner, 2026-12-02; recorded under BL-EVAL-ORDER). Built for Identified and Evaluated (PR #553): an Expired tile on the Command Center and the Opportunities list, an Expired panel on Pipeline → Evaluate and Decide, one shared rule. Nothing deleted by it. Left: the later stages before Submitted | Open owner decision 27: every stage before Submitted, or only these two |
 | BL-EVAL-AUTO | The qualification scorecard filled from the capability matrix's answers, still editable, a manual change asking why (owner, 2026-12-02). Not started | The owner's answer on how answers map to the five scores (Open owner decisions, 21) |
 | BL-STAB-17 | The Partners tab, "buttons don't work" (owner, 2026-12-02): the circled items are panel headings. Nothing changed | The owner's answer: restyle the headings or leave them |
-| BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | Design written (`docs/design/BL-STAB-15_BACKGROUND_AI.md`, PR #560); design approved by the owner 2026-12-03 with decisions A to D (PR #560); part 1, Analyze and the capability matrix Build in the background with the ribbon, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, partner search and rating, the palette, A/B Compare, Suggest graphics, Brain Suggest, loss patterns and the auto-draft poll as plain requests, shipped (PR #564, merged 2026-12-03); part 3a, Build outline, Scan now, Mine into Brain and the round debrief in the background, shipped (PR #565, merged 2026-12-03); part 3b, the PDF, Word and crosswalk exports and a new proposal's outline in the background, shipped (PR #566, merged 2026-12-03); part 3c, the Outcome tab's protest check, competitor analysis and Draft lessons in the background, shipped (PR #568, merged 2026-12-03); part 3d, the compliance pre-flight in the background and auto-map as a plain request, shipped (PR #569, merged 2026-12-03); parts 4 to 6 next, after BL-ACCESS-REQUEST's design |
-| BL-ACCESS-REQUEST | People ask for access instead of waiting for an invitation (owner, 2026-12-03): company people approved by their company's admin by email domain; partner people as limited partner users approved by the customer they choose; one sign-in, one environment per session. Eight choices answered 2026-12-03. Design written (`docs/design/BL-ACCESS-REQUEST.md`, PR #570) | The owner's approval of the design; then phase 1, one environment per session |
+| BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | Design written (`docs/design/BL-STAB-15_BACKGROUND_AI.md`, PR #560); design approved by the owner 2026-12-03 with decisions A to D (PR #560); part 1, Analyze and the capability matrix Build in the background with the ribbon, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, partner search and rating, the palette, A/B Compare, Suggest graphics, Brain Suggest, loss patterns and the auto-draft poll as plain requests, shipped (PR #564, merged 2026-12-03); part 3a, Build outline, Scan now, Mine into Brain and the round debrief in the background, shipped (PR #565, merged 2026-12-03); part 3b, the PDF, Word and crosswalk exports and a new proposal's outline in the background, shipped (PR #566, merged 2026-12-03); part 3c, the Outcome tab's protest check, competitor analysis and Draft lessons in the background, shipped (PR #568, merged 2026-12-03); part 3d, the compliance pre-flight in the background and auto-map as a plain request, shipped (PR #569, merged 2026-12-03); part 4a, the Scout's Search and "Search every open notice", Getting started's first scout run and the Bid inbox's "Read the bids" in the background, in the PR for `claude/stab15-part4a` (migration 0196); parts 4b to 6 next |
+| BL-ACCESS-REQUEST | People ask for access instead of waiting for an invitation (owner, 2026-12-03): company people approved by their company's admin by email domain; partner people as limited partner users approved by the customer they choose; one sign-in, one environment per session. Eight choices answered 2026-12-03. Design written and merged (`docs/design/BL-ACCESS-REQUEST.md`, PR #570, merged 2026-12-03); the owner answered "Approve with changes" (2026-12-03), changes not yet named | The owner's changes to the design; then phase 1, one environment per session |
 | BL-STAB-14 | A sweep for older functionality that conflicts with the new (owner, 2026-12-01): the inventory first, for the owner to mark keep, merge or remove | The inventory, then the owner's marks |
 | BL-SCOUT-SOURCES | ForgeAXI reads state, local, education and commercial procurement sites itself, with no aggregator in between (owner, 2026-12-01). Planned (PR #527): research R1 to R6, a design S1 to S10, then one PR per piece. Nothing built | The research (the owner runs it in Claude Chat from `docs/design/SCOUT_SOURCES_RESEARCH_PROMPT.md`), then the owner's approval of the design; four open questions in the entry |
 | BL-STAB-12 | "Sync from SAM.gov" leaves fields empty (owner, 2026-11-30). 12a, a sync never erases what the company has and says what SAM.gov did not send, shipped (PR #523). 12b: read NAICS codes, designations and contacts from where SAM.gov really puts them | SAM.gov's documentation or one real answer for a UEI (the session's network blocks both) |
@@ -301,6 +301,8 @@ the log complete as it goes.
 | 2026-12-03 (44) | "2 or 3" (relayed by session 44) | The eVA portal forbids automated reading (robots.txt); the owner chose asking the portal's owner for permission (2) or an official public listing (3) | Session 44 drafts the permission request; a helper checks eva.virginia.gov and data.virginia.gov. BL-SCOUT-SOURCES. Recorded in PR #570 |
 | 2026-12-03 (44) | "merged" (PR #569, confirmed on GitHub) | BL-STAB-15 part 3d merged | Shipped (PR #569) |
 | 2026-12-03 (45) | Four multiple-choice answers on access requests: "Same reply always", "Link from a teammate", "Keep both", "Remind, then expire" | BL-ACCESS-REQUEST decisions 5 to 8 | Recorded in the entry; the design written in PR #570 |
+| 2026-12-03 (45) | merged (PR #570, confirmed on GitHub) | BL-ACCESS-REQUEST's design merged (not an approval) | Merged (PR #570) |
+| 2026-12-03 (46) | "Approve with changes" (asked: approve the access-request design as written, with changes, or not yet) | BL-ACCESS-REQUEST design approval | Waiting for the owner to name the changes; no code before then |
 | 2026-12-02 (31) | "change the Description of the Acronym … to 'ForgeAXI — Framework for Optimized Response Generation & Execution'" | The line under the name | Shipped (PR #539) |
 
 ### Owner and operator steps outstanding
@@ -2855,6 +2857,39 @@ mind. Bandage will come off but a true fix will stay."
     closes part 3. *Not tested in a browser* (stub mode locally); tests:
     `tests/isolation/ai-background-jobs-compliance.test.ts` and the
     auto-map cases in `tests/isolation/plain-answers.test.ts`.
+  - **Part 4a — in the PR for `claude/stab15-part4a` (2026-12-03,
+    session FORGE AXI 46):** the Scout tab's **Search** and **Search
+    every open notice**, Getting started's **Save to ForgeAXI** with
+    **Run the scout now** ticked, and the Bid inbox's **Read the bids**
+    run as background jobs with the ribbon. The Scout buttons read
+    "Searching…" / "Reading…" with who started it; one search runs at a
+    time for a company and a click while one runs joins it; Getting
+    started saves the setup at once and starts the first search after
+    it. Part 4 is split in two to stay under 1,500 lines: part 4b is
+    group 2's import and extraction buttons (eBuy and GSA "Extract with
+    AI", the SAM.gov import's "Search" and "Check 10 more", the awards
+    and USAspending searches) as plain requests. *Screens:* Pipeline →
+    Identify → Scout (the search bar), Enterprise portals (the Bid
+    inbox), the Command Center's Getting started panel. *Data:*
+    migration 0196: `background_job_kind` gains `scout_run` (keyed by
+    the organization's id; the bar's one-off criteria on its payload)
+    and `inbound_email_read` (keyed by the email's id); what a run finds
+    is stored where it was (`scout_run`, `scout_candidate`,
+    `inbound_email`). *Outside services and cost:* none new: the same
+    SAM.gov searches and AI calls (`opportunity_triage`, up to 25 a run;
+    `inbound_bids`, one an email); at most one more run when a run dies
+    part way (decision B). No AI check at the Scout click (a search
+    still runs without its AI review when the AI is out); "Read the
+    bids" is checked against `inbound_bids`. *Replaced:*
+    `runScoutNowAction` by `startScoutRunAction`,
+    `readInboundEmailAction` by `startReadBidsAction`;
+    `applyOnboardingProposal` no longer runs the scout itself (its
+    result loses `scout`; the action starts the job); the `scout.run`
+    audit entry is written by the job, `src/lib/ai-jobs-scout.ts`. The
+    Command Center allows 5 minutes (`maxDuration`) for the first run.
+    *Not tested in a browser* (stub mode locally); tests:
+    `tests/isolation/ai-background-jobs-scout.test.ts`,
+    `tests/ai/scout-job-logic.test.ts`.
   - **Found (owner, 2026-12-01):** "when I am on the capability page or
     any other page running any of those analysis or questionnaire
     tools, I cannot navigate off the page. I can click on any other
@@ -5216,9 +5251,13 @@ and only what is public or offered through an official API.
 
 ### BL-ACCESS-REQUEST — asking for access, routed to the right admin
 
-**Status:** 📋 design written (PR #570,
-session FORGE AXI 45, 2026-12-03): `docs/design/BL-ACCESS-REQUEST.md`,
-for the owner's approval before any code. Asked by the owner 2026-12-03
+**Status:** 📋 design written and merged (PR #570, merged 2026-12-03,
+session FORGE AXI 45): `docs/design/BL-ACCESS-REQUEST.md`. The merge is
+not an approval. Asked in session FORGE AXI 46 (2026-12-03) whether to
+approve it as written, with changes, or not yet, the owner answered
+**"Approve with changes"** and has not yet said which changes: the design
+is updated with them first, and no access-request code is written before
+then. Asked by the owner 2026-12-03
 (session FORGE AXI 44):
 
 > "I have a question: currently, users are added by invitation only.
