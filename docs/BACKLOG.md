@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-03, `main` at `e831be8`, through PR #572 (BL-ACCESS-REQUEST's design approved by the owner with two changes: switching environments asks for the password and the second step again; a rejected person always sees the reason; and BL-SCOUT-PORTAL-LOGIN's design, approved by the owner 2026-12-03, its answers recorded in PR #573). PR #571 (BL-STAB-15 part 4a) merged; migration 0196 to apply on production. Next: BL-ACCESS-REQUEST phase 1 (one environment per session), then BL-STAB-15 parts 4b to 6. Migrations 0192 to 0195 applied on production (owner, 2026-12-03). BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests, shipped (PR #564); part 3a, a proposal's Build outline, Scan now and Mine into Brain and a round's debrief in the background, shipped (PR #565); part 3b, the exports and a new proposal's outline in the background, shipped (PR #566); BL-SCOUT-REJECTED shipped (PR #567); part 3c, the Outcome tab's AI in the background, shipped (PR #568); part 3d shipped (PR #569).** Checked
+**As of 2026-12-03, `main` at `c6cdc1c`, through PR #573. A new owner request, BL-PIPELINE-FLOW (a find added from Scout leaves Scout and lands on the Pipeline page; the Pipeline page lists each stage's opportunities beside the funnel with a button to the next stage; Evaluate shows every attachment at the top), recorded in PR #574; it comes first in the next session. Earlier, through PR #572 (BL-ACCESS-REQUEST's design approved by the owner with two changes: switching environments asks for the password and the second step again; a rejected person always sees the reason; and BL-SCOUT-PORTAL-LOGIN's design, approved by the owner 2026-12-03, its answers recorded in PR #573). PR #571 (BL-STAB-15 part 4a) merged; migration 0196 to apply on production. Next: BL-PIPELINE-FLOW (the owner's newest request), then BL-ACCESS-REQUEST phase 1 (one environment per session), then BL-STAB-15 parts 4b to 6. Migrations 0192 to 0195 applied on production (owner, 2026-12-03). BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests, shipped (PR #564); part 3a, a proposal's Build outline, Scan now and Mine into Brain and a round's debrief in the background, shipped (PR #565); part 3b, the exports and a new proposal's outline in the background, shipped (PR #566); BL-SCOUT-REJECTED shipped (PR #567); part 3c, the Outcome tab's AI in the background, shipped (PR #568); part 3d shipped (PR #569).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -100,6 +100,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 |---|---|---|
 | BL-PLATFORM-MAP | One document of what the platform does today and how it is put together: every function by lifecycle stage, its data, the AI and outside services it uses and what they cost, the background jobs, how companies are kept apart (owner, 2026-12-02). Approved; documentation only | Written, parts 1 to 3 (PR #550, #552, #554): the platform, its data, its jobs, AI, outside services, the gates, every function, and 110 overlaps and gaps in section 8. None of the 110 is acted on: they wait for the owner to rank |
 | BL-SCOUT-ALIGN | Scout asks the company what it pursues (a pursuit profile) and reads a notice's attachments, so a find is tied to the business and not to a code, a set-aside or one keyword (owner, 2026-12-02). Nothing built | The owner's choice of what the profile asks, and whether Scout reads attachments before a find is added (a cost) |
+| BL-PIPELINE-FLOW | A find added from Scout leaves Scout and lands on the Pipeline page; beside the funnel each stage lists its first 5 opportunities with a button to the next stage (Identified: Move to Evaluate) and See all; the Evaluate tab shows every attachment at the top, then Analyze, the capability matrix, the pursuit brief, the document review and the questionnaire (owner, 2026-12-03) | Nothing: next to build (session 47) |
 | BL-SCOUT-PORTAL-LOGIN | ForgeAXI signs in to the procurement portals a company holds accounts on (state, OSDBU, local, university, any portal URL) with the username and password a company admin saves under Settings, and reads their opportunities into Scout (owner, 2026-12-03). Part of BL-SCOUT-SOURCES; four decisions answered 2026-12-03 | Design approved 2026-12-03 (`docs/design/BL-SCOUT-PORTAL-LOGIN.md`, PR #572): any portal an admin adds; portals per plan, extra as a priced add-on. Built after BL-ACCESS-REQUEST and BL-STAB-15 parts 4b to 6; the owner sets each plan's allowance and the add-on price |
 | BL-SCOUT-GWAC (I-7) | Task orders from the contract vehicles a company holds | The owner: which vehicles first, API or email, how a company records its vehicles |
 | FORGE II C-8, C-9, C-10 | Agreements, templates and e-signature with partners | Phase 8 |
@@ -306,6 +307,9 @@ the log complete as it goes.
 | 2026-12-03 (44) | "EVA doesn't have an API, but we do have usernames and passwords for many of these sites. Can we add functionality to our ForgeAXI where, under the customer's settings page, the customer admin has the ability to add different state-level portals, OSDBU sites, Local Portals, University Portals, or any procurement portal URLs and their associated username and passwords for these portals, and ForgeAXI can log in to extract the data?" (relayed to session 46 by sessions 44 and 45) | Portal sign-ins: BL-SCOUT-PORTAL-LOGIN, under BL-SCOUT-SOURCES; four decisions answered (customer confirms; built readers + AI; ask a person for codes; after access requests) | Recorded in PR #571; design next |
 | 2026-12-03 (46) | "Approve with changes" (asked: approve the access-request design as written, with changes, or not yet) | BL-ACCESS-REQUEST design approval | Asked the changes as choices (next rows) |
 | 2026-12-03 (46) | "Still waiting on you: which changes you want to the access-request design - what do you need, i thought we had a process to ask questions" | The session asked an open question instead of multiple choice (convention 15) | Asked as four choices at once; recorded |
+| 2026-12-03 (46) | "merged" (PR #573, confirmed on GitHub) | The portal sign-in design's approval merged | Merged (PR #573) |
+| 2026-12-03 (46) | Two annotated screenshots (Scout's Finds with Add to pipeline and Not for us highlighted; the Pipeline page's funnel with a list beside each stage): "few layout changes are going to be happening along the way. When on the Scout page, we click on "Add to Pipeline"; I think it should move to the pipeline page we have dedicated for pipeline, as it makes it less confusing and people know where anything that is moved to pipeline is. Keeping the image on the left, we can have the opportunities on the right as a list, with a button. When I have a yellow-highlighted box, it has a button, "Move to Evaluate." Once a person clicks "Move to Evaluate," it should move to the Evaluate tab where we can have the Analyze, Capability Matrix," | BL-PIPELINE-FLOW | Recorded in PR #574; asked the rest as choices (next row) |
+| 2026-12-03 (46) | "Move to the Pipeline page as I have requested; anything that has been added to the pipeline should be moved to the Pipeline page and should not be on the Scout Page anymore"; "Next step on every stage"; "First 5, then 'See all'"; Evaluate: "We need to ensure that, on the Evaluate page, all document attachments downloaded as part of the opportunity or added to it are available at the top of the page, so a person can open and review them as needed to compare information and provide additional feedback." with Pursuit brief, Document review, Questionnaire | BL-PIPELINE-FLOW decisions 1 to 4 | Recorded; built first in session 47 |
 | 2026-12-03 (46) | merged (PR #572, confirmed on GitHub) | The access-request approval and the portal sign-in design merged | Merged (PR #572) |
 | 2026-12-03 (46) | Portal sign-ins: "I thought we were making this part of the admin settings where an admin can input credentials and URL for portals…"; "This should be based on their plan; each plan should have some allowance. The super admin should also be able to edit each plan and add additional portals if the customer wants more (for a price that we can determine)."; "Any company admin"; "Approve" | BL-SCOUT-PORTAL-LOGIN decisions 5 to 8: any portal an admin adds; portals per plan plus a priced add-on; any admin types a code; design approved | Design updated in PR #573; the per-plan allowances and the add-on price are the owner's to set |
 | 2026-12-03 (46) | "571 merged" (PR #571, confirmed on GitHub) | BL-STAB-15 part 4a merged; migration 0196 to apply | Shipped (PR #571) |
@@ -5006,6 +5010,51 @@ and only what is public or offered through an official API.
 3. Which states and which enterprise portals first.
 4. Whether the customer-registered bid address (BL-SCOUT-INBOX) stays
    as it is beside this, or is retired once coverage is good.
+
+### BL-PIPELINE-FLOW — from Scout to the Pipeline page, and stage by stage from there
+**Priority:** P1  ·  **Effort:** M (two or three PRs)  ·  **Status:** 📋 planned (owner, 2026-12-03); recorded in PR #574; first to build in session FORGE AXI 47.
+
+**Ask (owner, 2026-12-03, session FORGE AXI 46, with two annotated
+screenshots: Scout's Finds with **Add to pipeline** and **Not for us**
+highlighted; the Pipeline page's "Stage funnel" with a box drawn beside
+each stage).** "few layout changes are going to be happening along the
+way. When on the Scout page, we click on "Add to Pipeline"; I think it
+should move to the pipeline page we have dedicated for pipeline, as it
+makes it less confusing and people know where anything that is moved to
+pipeline is. Keeping the image on the left, we can have the
+opportunities on the right as a list, with a button. When I have a
+yellow-highlighted box, it has a button, "Move to Evaluate." Once a
+person clicks "Move to Evaluate," it should move to the Evaluate tab
+where we can have the Analyze, Capability Matrix," (the message ended
+there; the rest was asked as choices).
+
+**Decisions (owner, 2026-12-03, asked as choices):**
+1. **After Add to pipeline:** "Move to the Pipeline page as I have
+   requested; anything that has been added to the pipeline should be
+   moved to the Pipeline page and should not be on the Scout Page
+   anymore." The click takes the person to the Pipeline page with the new
+   opportunity shown at Identified, and an added find no longer appears
+   on any Scout list (today it stays, marked added).
+2. **Buttons beside the funnel:** "Next step on every stage": Identified
+   rows **Move to Evaluate**, Evaluated rows **Move to Qualify**, and so
+   on down the funnel, each moving the opportunity to that stage
+   (audited, Command Center counts refreshed).
+3. **How many per stage:** "First 5, then 'See all'" (See all opens
+   that stage's own tab).
+4. **The Evaluate tab holds:** "We need to ensure that, on the Evaluate
+   page, all document attachments downloaded as part of the opportunity
+   or added to it are available at the top of the page, so a person can
+   open and review them as needed to compare information and provide
+   additional feedback." Below them: Analyze, the capability matrix, the
+   pursuit brief, the document review and the questionnaire.
+
+**To build (session 47 reads the code first):** the Scout decide action
+and its Finds lists (exclude imported finds; navigate on add); the
+Pipeline page (`src/app/(app)/pipeline/page.tsx`: the funnel stays on
+the left, the per-stage lists on the right, the move buttons through the
+existing stage-change action with its gates and audit); an opportunity's
+Evaluate tab (the attachments panel first). Manuals and the platform map
+in the same PRs. No migration is expected.
 
 ### BL-SCOUT-PORTAL-LOGIN — ForgeAXI signs in to the company's procurement portals
 **Priority:** P1  ·  **Effort:** XL (a design, then phases each under 1,500 lines)  ·  **Status:** 📋 planned (owner, 2026-12-03); recorded in PR #571; design written in PR #572 (`docs/design/BL-SCOUT-PORTAL-LOGIN.md`) and **approved by the owner 2026-12-03** (decisions 5 to 8 below); was for the owner's approval before any code. Part of BL-SCOUT-SOURCES.
