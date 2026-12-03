@@ -1,7 +1,8 @@
 # BL-STAB-15 — AI work runs in the background
 
-**Status:** design for the owner's approval (2026-12-03). No code is
-written until the owner approves it; the decisions in §8 are the owner's.
+**Status:** design for the owner's approval (2026-12-03). Decisions A to
+D answered by the owner on 2026-12-03 (§8); no code until the design
+itself is approved.
 
 ## 1. What the owner asked
 
@@ -106,11 +107,14 @@ cron already finds rows stuck in `running`. For AI jobs:
 
 - The stuck window is **6 minutes** (the longest function limit is 5),
   not the 15 used for parsing, so the person learns soon.
-- By default the job is **not** run again automatically (decision B): it
-  is marked failed with "This didn't finish — please try again", its AI
-  request is refunded, and the ribbon and inbox say so. Running an AI
-  job again unattended would spend a second request without anyone
-  asking.
+- **It runs once more automatically** (decision B, owner 2026-12-03).
+  The cron re-queues it and starts it on its next run (within 15
+  minutes); the button keeps showing "Running…". The retry is a new AI
+  request, counted against the monthly limits like any other, and is
+  refused, not run, if the person or company is over a limit by then.
+- If the second run also fails, the job is marked failed with "This
+  didn't finish — please try again", its request is refunded, and the
+  ribbon and inbox say so. Never more than two runs per click.
 
 ### 4.4 Who sees a running job
 
@@ -204,15 +208,28 @@ seconds moves to group 2.
 ## 7. Cost
 
 - **No new outside service** and no new paid product.
-- **AI spend:** unchanged. The same calls, once each. Decision B's
-  recommended choice adds none; the other choice adds up to one more AI
-  request per job that dies.
+- **AI spend:** unchanged. The same calls, once each. Decision B (retry once)
+  adds at most one more AI request for a job that dies part way, which
+  is rare (a deploy or a crash mid-run); a job that fails with an
+  error the AI service returned is retried the same way.
 - **Hosting:** the same function time as today (the work moves from
   "while you wait" to "after the reply", in the same function). Polling
   adds one small indexed database read every 4 seconds per person, only
   while that person has a job running.
 
 ## 8. Decisions for the owner
+
+Answered by the owner on 2026-12-03:
+
+- **A — ribbon and an inbox notification** (no email).
+- **B — run it once more automatically** (not the recommended choice;
+  §4.3 and §7 updated).
+- **C — everyone on the record sees it and who started it; only the
+  starter gets the ribbon.**
+- **D — Analyze and the capability matrix first, then the rest in
+  batches.**
+
+The choices as they were put:
 
 - **A. Where the "done" message appears.** Ribbon only; **ribbon and an
   inbox notification (recommended)**; or ribbon, inbox and an email.
