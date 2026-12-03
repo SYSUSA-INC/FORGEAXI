@@ -224,6 +224,10 @@ export async function recordBatchOutcome<T>(input: {
   if (tokens > 0) {
     const { enforceQuota } = await import("@/lib/subscription-gates");
     await enforceQuota(input.organizationId, "aiTokensPerMonth", tokens).catch(() => undefined);
+    // BL-AI-COST part 3 — the same 80% and 100% warnings as a live call.
+    const { getCurrentTier } = await import("@/lib/subscription-gates");
+    const { alertIfNearAiLimit } = await import("@/lib/ai-usage-alerts");
+    await alertIfNearAiLimit(input.organizationId, await getCurrentTier(input.organizationId));
   }
   return { result, validation, error: validation?.parseError ?? null };
 }

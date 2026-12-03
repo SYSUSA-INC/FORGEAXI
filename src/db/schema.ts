@@ -1109,6 +1109,34 @@ export const aiCallLogs = pgTable(
   }),
 );
 
+/**
+ * BL-AI-COST part 3 — the warnings sent to a company's admins when its
+ * monthly AI use reaches 80% or 100% of a limit (tokens or requests).
+ * One row per company, month (YYYY-MM, UTC), measure and threshold: the
+ * row is claimed before sending, so a warning goes once a month.
+ */
+export const aiUsageAlerts = pgTable(
+  "ai_usage_alert",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    period: varchar("period", { length: 7 }).notNull(),
+    /** "tokens" or "requests". */
+    metric: varchar("metric", { length: 16 }).notNull(),
+    /** 80 or 100. */
+    threshold: integer("threshold").notNull(),
+    used: bigint("used", { mode: "number" }).notNull().default(0),
+    cap: bigint("cap", { mode: "number" }).notNull().default(0),
+    recipients: integer("recipients").notNull().default(0),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => ({
+    onceIdx: uniqueIndex("ai_usage_alert_once_uidx").on(t.organizationId, t.period, t.metric, t.threshold),
+  }),
+);
+
 export type AiCallLog = typeof aiCallLogs.$inferSelect;
 export type NewAiCallLog = typeof aiCallLogs.$inferInsert;
 
@@ -2208,6 +2236,8 @@ export const notificationKindEnum = pgEnum("notification_kind", [
   "milestone_due_soon",
   // BL-NAV-LIFECYCLE 4b-2 — a section you own is past its due date with no draft (drizzle/0163).
   "proposal_section_overdue",
+  // BL-AI-COST part 3 — the company's AI use reached 80% or 100% of a monthly limit (drizzle/0188).
+  "ai_usage_threshold",
 ]);
 
 export const notifications = pgTable("notification", {

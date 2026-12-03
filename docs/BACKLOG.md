@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-02, `main` at `9f3fa6b`, through PR #556; BL-AI-COST part 2, monthly request limits per person and per feature (PR #557).** Checked
+**As of 2026-12-03, `main` at `40d6b76`, through PR #557; BL-AI-COST part 3, warnings to company admins at 80% and 100% of the monthly AI limit (PR #558).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -65,7 +65,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | Entry | What remains | Waits on |
 |---|---|---|
 | BL-STAB-13 | The capability matrix against FORGE II (owner, 2026-12-01). 13a, Build no longer fails on a long answer, shipped (PR #528). 13b part 1, the names (capability matrix and required capability, not questionnaire), and the Evaluate row's Capability Matrix button building the matrix as it opens, shipped with the design `docs/design/BL-STAB-13_CAPABILITY_MATRIX.md` (PR #530). 13c, every requirement covered in passes of 40 with no limit of 20 rows, shipped (PR #531). 13d, one table with a column per partner and a Comments column, answers entered on a partner's behalf, Compare leading to the table, shipped (PR #532). 13e, Export to Excel, shipped (PR #533). **Share with partners** on the Capability page, leading to the Partners tab's Invite, shipped (PR #534; owner, 2026-12-02: "I also don't see an option to share with partners"). 13h, the owner's edits to the table (add a row by hand, a visible Edit, take an answer off, row numbers and a pop-up naming the rows missed), shipped (PR #535). 13i, a reference on every row (every section it draws on, each one a button that shows the requirement's text), shipped (PR #538). 13f + 13g, one capability matrix behind every button (the older per-document score screen retired, its buttons replaced by Open the capability matrix), shipped (PR #545). 13b part 2, the Questionnaire (questions to the agency) in its own place on the opportunity beside the agency's answers, shipped (PR #546). Every part is built | Three owner answers, each with a default in the design: an AI request per 40 requirements or one per Build; partners by link or in the table; Excel re-import |
-| BL-AI-COST | An admin dashboard for AI usage and cost with controls (owner, 2026-12-01). Designed and answered 2026-12-02: companies see requests (not dollars), use and caps per person, warnings to admins by inbox and email; the platform owner sees cost per model | Part 1 (use per person, cost per model) in PR #556; part 2 (limits per person and per feature) in PR #557; part 3 (warnings) next |
+| BL-AI-COST | An admin dashboard for AI usage and cost with controls (owner, 2026-12-01). Designed and answered 2026-12-02: companies see requests (not dollars), use and caps per person, warnings to admins by inbox and email; the platform owner sees cost per model | Part 1 (use per person, cost per model) in PR #556; part 2 (limits per person and per feature) in PR #557; part 3 (warnings at 80% and 100%) in PR #558; part 2b (quiet fallbacks) left |
 | BL-NAV-OPP-STEPS | The opportunity's eleven tabs as a chevron of steps shown stage by stage and coloured by completion; the Evaluate row's Decide button renamed and pointed at the capability questions (owner, 2026-12-02). The proposal was approved (owner, "yes", 2026-12-02). Built (PR #542; the dots on the lifecycle chevron, PR #543). Left: the Compliance matrix step, which appears once that matrix exists (BL-COMPLIANCE-OPP) | BL-COMPLIANCE-OPP; open owner decision 23 |
 | BL-EVAL-ORDER | The Evaluate list: "Expired" for "past due" and questions-to-answer first by response date, built (PR #544). Left: removing an expired opportunity two weeks after its date (owner, 2026-12-02) | Open owner decision 24: what "removed from the system" means |
 | BL-EVAL-EXPIRED | An **Expired** section (owner, 2026-12-02; recorded under BL-EVAL-ORDER). Built for Identified and Evaluated (PR #553): an Expired tile on the Command Center and the Opportunities list, an Expired panel on Pipeline → Evaluate and Decide, one shared rule. Nothing deleted by it. Left: the later stages before Submitted | Open owner decision 27: every stage before Submitted, or only these two |
@@ -2307,7 +2307,7 @@ mind. Bandage will come off but a true fix will stay."
     and "Needs matrix" already read the one matrix (PR #530, #542).
 
 - **BL-AI-COST — An admin dashboard for AI usage and cost, with controls.**
-  🟡 designed and answered (session 37, 2026-12-02); part 1 built (PR #556); part 2, limits, built (PR #557); part 3 (warnings) next, and part 2b (the quiet fallbacks below).
+  🟡 designed and answered (session 37, 2026-12-02); part 1 built (PR #556); part 2, limits, built (PR #557); part 3, warnings, built (PR #558); left: part 2b (the quiet fallbacks below).
   - **Asked (owner, 2026-12-01):** "an admin dashboard component to
     monitor AI token usage and costs. The admin should be able to
     control the amount of token usage/cost for running their company's
@@ -2454,6 +2454,56 @@ mind. Bandage will come off but a true fix will stay."
       1 pressing Build the model and reading the message; screenshots
       sent. **Not tested:** production data; the other refusal paths in
       the browser.
+  - **Part 3 design (session 38, 2026-12-03), warnings:**
+    - **When:** the company's monthly limit is the cap the gateway
+      enforces (the plan's, lowered by the company budget), in tokens
+      and in requests, each checked on its own; an unlimited one is
+      never warned about. After every AI call the gateway completes
+      (live and batch), and when it refuses one at the company cap,
+      it compares this month's use with each cap: at 80% it sends
+      "approaching", at 100% "reached". If one call jumps past both,
+      only "reached" is sent.
+    - **To whom and how:** every active company admin gets an inbox
+      notice (new kind `ai_usage_threshold`, linking to Settings → AI
+      Engine) and an email through the existing sender (Resend). The
+      notice records whether its email went (`email_sent_at` or
+      `email_error`).
+    - **Once a month per threshold:** a new table `ai_usage_alert`
+      (company, month, tokens or requests, 80 or 100, when sent and to
+      how many admins) with one row allowed per company, month, measure
+      and threshold. The row is claimed first, so two calls at the same
+      moment cannot both send.
+    - **Audited:** `ai_engine.usage_alert.sent` (measure, threshold,
+      use, cap, number of admins), by the system.
+    - **Cost:** at most four emails a company a month on the existing
+      email service; no AI cost. A check reads two counters only when
+      the company has a limit, and writes only when a threshold is
+      first crossed.
+    - **Migration 0188:** the table and the new notice kind; additive.
+  - **Part 3, built (PR #558).**
+    - **Screens:** the inbox (Notifications) shows the new kind "AI
+      limit" to company admins; the same notice goes by email. No
+      settings screen changed.
+    - **Data:** migration 0188, table `ai_usage_alert` (one row per
+      company, month, measure and threshold, with the use, the cap and
+      how many admins) and the inbox kind `ai_usage_threshold`;
+      additive and idempotent.
+    - **Outside services and cost:** the existing email service
+      (Resend), at most four emails a company a month; no AI cost. A
+      company with no limit (unlimited plan, no budget) does no extra
+      work; one with a limit reads two usage counters after each AI
+      call.
+    - **Replaced:** nothing; the "Approaching cap" meter on Settings →
+      AI Engine stays as it was.
+    - **Tested:** unit tests of when a warning is due and its wording;
+      tests against Postgres: 80% then 100% each sent once, to both
+      admins and not to a member; a jump past the limit sends only
+      "reached"; another company hears nothing; the gateway sends the
+      warning after the call that crosses 80%; one audit entry each.
+      Seen in a signed-in browser on a local copy: an admin's inbox
+      with an 80% token warning and a reached request limit;
+      screenshot sent. **Not tested:** a real email (no email key
+      locally); production data.
 
 - **BL-STAB-14 — Sweep the platform for older functionality that conflicts with the new.**
   📋 planned (owner, 2026-12-01); the inventory first, nothing removed.

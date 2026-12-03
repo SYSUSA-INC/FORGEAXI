@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { applyAiBudget, burnDown, capRefusalMessage, diffCaps, featureCapFor, featureRoutingRows, personCapFor, sanitizeBudget, sanitizeCaps } from "@/lib/ai-control";
+import { applyAiBudget, burnDown, capRefusalMessage, diffCaps, featureCapFor, featureRoutingRows, personCapFor, sanitizeBudget, sanitizeCaps, usageAlertText, usageThresholdsReached } from "@/lib/ai-control";
 import { AI_FEATURES } from "@/lib/ai-features";
 import { resolveModelForFeature } from "@/lib/ai-routing";
 
@@ -139,5 +139,24 @@ describe("BL-AI-COST part 2 — request caps per person and per feature", () => 
     expect(capRefusalMessage({ kind: "feature", cap: 3, featureLabel: "Section chat", now })).toContain(
       "Section chat has used its 3 AI requests for December",
     );
+  });
+});
+
+describe("BL-AI-COST part 3 — usage warnings", () => {
+  it("is due from 80% of a cap, both at the cap, never when unlimited", () => {
+    expect(usageThresholdsReached(799, 1000)).toEqual([]);
+    expect(usageThresholdsReached(800, 1000)).toEqual([80]);
+    expect(usageThresholdsReached(1000, 1000)).toEqual([80, 100]);
+    expect(usageThresholdsReached(5000, 0)).toEqual([]);
+  });
+
+  it("says what was used, of what, and when it resets", () => {
+    const now = new Date(Date.UTC(2026, 11, 3));
+    const near = usageAlertText({ metric: "requests", threshold: 80, used: 400, cap: 500, orgName: "Harbor Point", now });
+    expect(near.subject).toBe("Harbor Point has used 80% of its monthly AI requests");
+    expect(near.body).toContain("400 of its 500 AI requests for December");
+    const done = usageAlertText({ metric: "tokens", threshold: 100, used: 2_000_000, cap: 2_000_000, orgName: "Harbor Point", now });
+    expect(done.subject).toBe("Harbor Point has reached its monthly limit of AI tokens");
+    expect(done.body).toContain("paused for everyone until 1 January");
   });
 });
