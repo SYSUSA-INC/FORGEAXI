@@ -10,7 +10,9 @@ import {
   users,
 } from "@/db/schema";
 import { Panel } from "@/components/ui/Panel";
+import { loadResourceJob } from "@/lib/ai-jobs";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
+import { safeQuery } from "@/lib/schema-resilience";
 import {
   CATEGORIES,
   CATEGORY_LABELS,
@@ -27,14 +29,22 @@ import { ComplianceClient } from "./ComplianceClient";
 import { THEME } from "@/lib/theme-colors";
 
 export const dynamic = "force-dynamic";
+// BL-STAB-15 part 3d — Run pre-flight runs in the background after the click returns.
+export const maxDuration = 300;
 
 export default async function ProposalCompliancePage({
   params,
 }: {
   params: { id: string };
 }) {
-  await requireAuth();
+  const user = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
+  // BL-STAB-15 part 3d — the pre-flight's job, running or just settled.
+  const preflightJob = await safeQuery(
+    () => loadResourceJob({ organizationId, userId: user.id, kind: "proposal_preflight", resourceId: params.id }),
+    null,
+    { tag: "compliance.preflightJob" },
+  );
 
   const [p] = await db
     .select({ id: proposals.id })
@@ -176,6 +186,7 @@ export default async function ProposalCompliancePage({
 
       <ComplianceClient
         proposalId={params.id}
+        preflightJob={preflightJob}
         categories={CATEGORIES}
         statuses={STATUSES}
         ownerStatuses={OWNER_STATUSES}

@@ -3,10 +3,11 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Panel } from "@/components/ui/Panel";
+import { requestAnswer } from "@/lib/plain-request";
 import {
   applyComplianceAutoMapAction,
-  runComplianceAutoMapAction,
   type AutoMapSuggestion,
+  type RunComplianceAutoMapResult,
 } from "./actions";
 import { withAlpha, THEME } from "@/lib/theme-colors";
 
@@ -49,7 +50,8 @@ export function AutoMapPanel({
     setOverrides({});
     setExcluded({});
     startTransition(async () => {
-      const res = await runComplianceAutoMapAction(proposalId);
+      // BL-STAB-15 part 3d — a plain request, so the page is not held while the AI maps.
+      const res = await requestAnswer<RunComplianceAutoMapResult>(`/api/proposals/${proposalId}/compliance-automap`, {});
       if (!res.ok) {
         setError(res.error);
         return;
