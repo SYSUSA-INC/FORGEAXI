@@ -38,17 +38,21 @@ const work = vi.hoisted(() => ({
   graphics: vi.fn(),
   answer: vi.fn(),
   palette: vi.fn(),
+  rate: vi.fn(),
 }));
 vi.mock("@/lib/partner-rank", () => ({ rankPartners: (...a: unknown[]) => work.rank(...a) }));
 vi.mock("@/lib/partner-search", () => ({ searchPartners: (...a: unknown[]) => work.search(...a), addPartnerFromSearch: vi.fn() }));
 vi.mock("@/lib/graphics", () => ({ suggestSectionGraphics: (...a: unknown[]) => work.graphics(...a) }));
 vi.mock("@/lib/brain-answer", () => ({ answerFromBrain: (...a: unknown[]) => work.answer(...a) }));
 vi.mock("@/lib/palette-search", () => ({ searchWorkspace: (...a: unknown[]) => work.palette(...a) }));
+vi.mock("@/lib/partner-rate", () => ({ ratePartners: (...a: unknown[]) => work.rate(...a) }));
 
 import { POST as partnerSearch } from "@/app/api/opportunities/[id]/partner-search/route";
 import { GET as paletteSearch, POST as askBrain } from "@/app/api/palette/route";
 import { POST as sectionAssist } from "@/app/api/sections/[id]/assist/route";
 import { GET as autoDraftProgress } from "@/app/api/proposals/[id]/auto-draft/route";
+import { POST as partnerRate } from "@/app/api/opportunities/[id]/partner-rate/route";
+import { POST as lossNarrative } from "@/app/api/intelligence/loss-narrative/route";
 
 const post = (url: string, body: unknown) =>
   new NextRequest(`http://localhost${url}`, { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
@@ -70,6 +74,7 @@ describe("BL-STAB-15 part 2c — answers shown in place are plain requests", () 
     work.graphics.mockReset().mockResolvedValue({ ok: true, suggestions: [], stubbed: true, fallback: false });
     work.answer.mockReset().mockResolvedValue({ ok: true, view: { answer: "x", sources: [] } });
     work.palette.mockReset().mockResolvedValue([]);
+    work.rate.mockReset().mockResolvedValue({ ok: true, rated: [], gaps: 0, dropped: 0 });
   });
 
   afterEach(async () => {
@@ -84,6 +89,8 @@ describe("BL-STAB-15 part 2c — answers shown in place are plain requests", () 
       askBrain(post("/api/palette", { question: "What is our past performance?" })),
       sectionAssist(post(`/api/sections/${SECTION}/assist`, { tool: "graphics" }), { params: { id: SECTION } }),
       autoDraftProgress(get(`/api/proposals/${fx.orgA.proposalId}/auto-draft`), { params: { id: fx.orgA.proposalId } }),
+      partnerRate(post(`/api/opportunities/${fx.orgA.opportunityId}/partner-rate`, {}), { params: { id: fx.orgA.opportunityId } }),
+      lossNarrative(),
     ]);
     for (const res of responses) {
       expect(res.status).toBe(401);
@@ -103,6 +110,10 @@ describe("BL-STAB-15 part 2c — answers shown in place are plain requests", () 
     // The action's own check still answers in its words.
     const bad = await partnerSearch(post(`/api/opportunities/${id}/partner-search`, { rank: true, state: "Virginia" }), { params: { id } });
     expect(await bad.json()).toEqual({ ok: false, error: "Use a two-letter state code, e.g. VA." });
+    // Rate the N partners (owner, 2026-12-03: "Free the page").
+    const rated = await partnerRate(post(`/api/opportunities/${id}/partner-rate`, { organizationId: fx.orgA.organizationId }), { params: { id } });
+    expect(await rated.json()).toMatchObject({ ok: true });
+    expect(work.rate).toHaveBeenCalledWith(expect.objectContaining({ organizationId: fx.orgB.organizationId, opportunityId: id }));
   });
 
   it("asks the Brain and searches the palette as the session's organization", async () => {
@@ -153,6 +164,8 @@ describe("BL-STAB-15 part 2c — answers shown in place are plain requests", () 
       ["app/(app)/proposals/[id]/sections/ai/GraphicsPanel.tsx", ["suggestSectionGraphicsAction"]],
       ["app/(app)/proposals/[id]/sections/ai/BrainSuggestPanel.tsx", ["brainSuggestForSectionAction"]],
       ["app/(app)/proposals/[id]/sections/ai/AutoDraftButton.tsx", ["autoDraftProgressAction"]],
+      ["app/(app)/opportunities/[id]/partners/compare/RatePanel.tsx", ["ratePartnersAction"]],
+      ["app/(app)/intelligence/losses/LossNarrativePanel.tsx", ["generateLossNarrativeAction"]],
     ];
     for (const [file, names] of screens) {
       const text = readFileSync(join(root, file), "utf8");

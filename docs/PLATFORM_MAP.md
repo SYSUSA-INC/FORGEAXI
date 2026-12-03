@@ -568,7 +568,7 @@ compare the answers, choose, and move to Plan.
 | (The partner, no account) Answer on the public page | `/partner/[token]` · `app/partner/[token]/actions.ts` | `opportunity_partner` (answers, certifications) | none | `opportunity.partner.invite.open` on every load; `opportunity.partner.answers.save`, `.submit` |
 | Enter a partner's answer for them | the Capability page | `opportunity_partner` | none | `opportunity.partner.answers.enter_on_behalf` |
 | Compare partners side by side | `/opportunities/[id]/partners/compare` | nothing | none | none |
-| Have AI rate the partners that answered | `ratePartnersAction` → `lib/partner-rate.ts` (10 an hour) | nothing (the rating is not kept) | `partner_rate` **charged** | `opportunity.partner.rate` |
+| Have AI rate the partners that answered | `POST /api/opportunities/[id]/partner-rate` (BL-STAB-15 part 2c, a plain request) → `ratePartnersAction` → `lib/partner-rate.ts` (10 an hour) | nothing (the rating is not kept) | `partner_rate` **charged** | `opportunity.partner.rate` |
 | Choose, decline or reconsider a partner | `setPartnerStatusAction` | `opportunity_partner` | none | `opportunity.partner.choose`, `.decline`, `.reconsider` |
 | Remove a partner | `removePartnerAction` | deletes the row and its answers | none | `opportunity.partner.remove` |
 | Move to Plan | `moveToPlanAction` | the stage → `capture`; a timeline note | none | `opportunity.advance_stage` |
@@ -1907,7 +1907,10 @@ writing each row under its own company.
   search and rank (`/api/opportunities/[id]/partner-search`), the
   palette's record search and "Ask the Brain" (`/api/palette`), the
   section panel's A/B Compare, Suggest graphics and Brain Suggest
-  (`/api/sections/[id]/assist`) and the "Draft N sections" progress
+  (`/api/sections/[id]/assist`), partner rating
+  (`/api/opportunities/[id]/partner-rate`), Intelligence → Losses
+  "Explain patterns" (`/api/intelligence/loss-narrative`; owner
+  2026-12-03, "Free the page") and the "Draft N sections" progress
   poll (`GET /api/proposals/[id]/auto-draft`, which also keeps a queued
   run moving). Each route answers 401 when signed out
   (`requireApiTenant`), then runs the same gated server function as

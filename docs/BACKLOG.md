@@ -71,7 +71,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | BL-EVAL-EXPIRED | An **Expired** section (owner, 2026-12-02; recorded under BL-EVAL-ORDER). Built for Identified and Evaluated (PR #553): an Expired tile on the Command Center and the Opportunities list, an Expired panel on Pipeline → Evaluate and Decide, one shared rule. Nothing deleted by it. Left: the later stages before Submitted | Open owner decision 27: every stage before Submitted, or only these two |
 | BL-EVAL-AUTO | The qualification scorecard filled from the capability matrix's answers, still editable, a manual change asking why (owner, 2026-12-02). Not started | The owner's answer on how answers map to the five scores (Open owner decisions, 21) |
 | BL-STAB-17 | The Partners tab, "buttons don't work" (owner, 2026-12-02): the circled items are panel headings. Nothing changed | The owner's answer: restyle the headings or leave them |
-| BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | Design written (`docs/design/BL-STAB-15_BACKGROUND_AI.md`, PR #560); design approved by the owner 2026-12-03 with decisions A to D (PR #560); part 1, Analyze and the capability matrix Build in the background with the ribbon, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, partner search, the palette, A/B Compare, Suggest graphics, Brain Suggest and the auto-draft poll as plain requests (PR #564); parts 3 to 6 next |
+| BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | Design written (`docs/design/BL-STAB-15_BACKGROUND_AI.md`, PR #560); design approved by the owner 2026-12-03 with decisions A to D (PR #560); part 1, Analyze and the capability matrix Build in the background with the ribbon, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, partner search and rating, the palette, A/B Compare, Suggest graphics, Brain Suggest, loss patterns and the auto-draft poll as plain requests (PR #564); parts 3 to 6 next |
 | BL-STAB-14 | A sweep for older functionality that conflicts with the new (owner, 2026-12-01): the inventory first, for the owner to mark keep, merge or remove | The inventory, then the owner's marks |
 | BL-SCOUT-SOURCES | ForgeAXI reads state, local, education and commercial procurement sites itself, with no aggregator in between (owner, 2026-12-01). Planned (PR #527): research R1 to R6, a design S1 to S10, then one PR per piece. Nothing built | The research (the owner runs it in Claude Chat from `docs/design/SCOUT_SOURCES_RESEARCH_PROMPT.md`), then the owner's approval of the design; four open questions in the entry |
 | BL-STAB-12 | "Sync from SAM.gov" leaves fields empty (owner, 2026-11-30). 12a, a sync never erases what the company has and says what SAM.gov did not send, shipped (PR #523). 12b: read NAICS codes, designations and contacts from where SAM.gov really puts them | SAM.gov's documentation or one real answer for a UEI (the session's network blocks both) |
@@ -2663,9 +2663,10 @@ mind. Bandage will come off but a true fix will stay."
     2b and put to the owner as a question; 2c builds whichever is chosen.
     Options asked: 1 "Free the page" (a plain request like the rest of
     2c; recommended), 2 "Save it, with ribbon" (store the latest rating
-    and narrative; a migration), 3 "Leave as is". **Still OPEN** at 2c
-    (asked again by session FORGE AXI 42, 2026-12-03); 2c leaves both
-    buttons as they are.
+    and narrative; a migration), 3 "Leave as is". **Answered (owner,
+    2026-12-03, multiple choice, asked again by session FORGE AXI 42):**
+    "Free the page (Recommended)". Both buttons are built in part 2c
+    (PR #564) as plain requests; their results stay unkept.
   - **Part 2c (PR #564):** design §5's
     group 2 on the partner, palette and Develop-panel buttons: the
     answer is shown in place and not stored, so no job and no ribbon;
@@ -2675,12 +2676,16 @@ mind. Bandage will come off but a true fix will stay."
     ForgeAXI", "Search only", "Find more"), the ⌘K palette (the record
     search as you type, and "Ask the Brain"), and a proposal section's
     AI panel ("A/B Compare", "Suggest graphics", the Brain "Suggest"),
-    plus the "Draft N sections" dialog's progress poll. Nothing on them
+    the partner comparison's "Rate the N partners" and Intelligence →
+    Losses "Explain patterns" (owner's choice above), plus the "Draft N
+    sections" dialog's progress poll. Nothing on them
     looks different. *Data:* none; no migration. *Outside services and
     cost:* none new and no extra AI cost: the same calls as before.
     *Routes (new):* `POST /api/opportunities/[id]/partner-search`,
     `GET`/`POST /api/palette`, `POST /api/sections/[id]/assist` (tool
-    `ab`, `graphics` or `brain`), `GET /api/proposals/[id]/auto-draft`.
+    `ab`, `graphics` or `brain`), `POST /api/opportunities/[id]/partner-rate`,
+    `POST /api/intelligence/loss-narrative`,
+    `GET /api/proposals/[id]/auto-draft`.
     Each answers 401 when signed out, then runs the same gated function
     the server action ran (sign-in, the organization from the session,
     the record's organization check, the AI limits, the question limit,
@@ -2688,7 +2693,8 @@ mind. Bandage will come off but a true fix will stay."
     *Replaced:* the screens' calls to `rankPartnersAction`,
     `searchPartnersAction`, `paletteSearchAction`, `askBrainAction`,
     `generateSectionDraftABAction`, `suggestSectionGraphicsAction`,
-    `brainSuggestForSectionAction` and `autoDraftProgressAction`; the
+    `brainSuggestForSectionAction`, `ratePartnersAction`,
+    `generateLossNarrativeAction` and `autoDraftProgressAction`; the
     functions stay as the routes' gated entry. The palette's record
     search was not named in §5; it moved too, since it runs on every
     keystroke and would hold a link clicked from the results. *Not

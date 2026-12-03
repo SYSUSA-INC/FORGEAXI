@@ -4,10 +4,8 @@ import { useState, useTransition } from "react";
 import { Panel } from "@/components/ui/Panel";
 import { StubModeBanner } from "@/components/ui/StubModeBanner";
 import { LOSS_NARRATIVE_MIN_DECIDED } from "@/lib/loss-patterns";
-import {
-  generateLossNarrativeAction,
-  type LossNarrativeResult,
-} from "./actions";
+import { requestAnswer } from "@/lib/plain-request";
+import type { LossNarrativeResult } from "./actions";
 
 type Narrative = Extract<LossNarrativeResult, { ok: true }>;
 
@@ -31,7 +29,8 @@ export function LossNarrativePanel({
   function generate() {
     setError(null);
     startTransition(async () => {
-      const res = await generateLossNarrativeAction();
+      // BL-STAB-15 part 2c — a plain request, so the page is not held while it runs.
+      const res = await requestAnswer<LossNarrativeResult>("/api/intelligence/loss-narrative", {});
       if (!res.ok) {
         setError(res.error);
         return;
