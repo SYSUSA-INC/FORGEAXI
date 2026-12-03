@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-03, `main` at `a244b15`, through PR #565 (BL-STAB-15 part 3a). BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests, shipped (PR #564); part 3a, a proposal's Build outline, Scan now and Mine into Brain and a round's debrief in the background, shipped (PR #565); part 3b, the exports and a new proposal's outline in the background (PR #566).** Checked
+**As of 2026-12-03, `main` at `d0d52fb`, through PR #566 (BL-STAB-15 part 3b). Scout's Reject button and Rejected tab (BL-SCOUT-REJECTED, owner 2026-12-03) in the PR for `claude/scout-rejected`; BL-STAB-15 part 3c follows it. BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests, shipped (PR #564); part 3a, a proposal's Build outline, Scan now and Mine into Brain and a round's debrief in the background, shipped (PR #565); part 3b, the exports and a new proposal's outline in the background, shipped (PR #566).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -57,6 +57,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | BL-NAV-LIFECYCLE phases 0 to 6 | The menu, Identify, Evaluate, Capture, Plan, Develop, Deliver (migrations 0150 to 0180) | #449, #452, #453, #463 to #510 |
 | Test fixes | `tests/isolation/milestones.test.ts` no longer depends on the hour or on midnight UTC | #511 to #513 |
 | BL-SCOUT-WHY | "Not for us" asks why (part 1, several reasons at once), and Scout suggests a settings change after the same reason repeats five times, with three leave-out settings (owner, 2026-12-02). The owner may still change the two choices in open decision 28 | #548, #549, #555 |
+| BL-SCOUT-REJECTED | Scout's "Set aside" button reads **Reject**, and a **Rejected** tab lists every rejected find with its reasons and who rejected it, with **Add to pipeline** and **Put back** (owner, 2026-12-03) | PR for `claude/scout-rejected` |
 | BL-STAB-19 | Scout's finds as a table: headings over their columns, the notice link under the source, an Issued column, "Fit score" (owner, 2026-12-02) | #551 |
 | BL-AI-COST | AI use and cost with controls (owner, 2026-12-01): use per person and cost per model, monthly limits per person and per feature, warnings to company admins at 80% and 100%, and every screen saying when a limit refused it. Longer history and CSV export were not asked for again | #556, #557, #558; part 2b: PR #559 |
 | BL-STAB-18 | Scout: a find added or set aside stays in its row saying so, "Recently decided" above the finds; Getting started says a NAICS code is missing instead of "Done" (owner, 2026-12-02) | #549 |
@@ -71,7 +72,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | BL-EVAL-EXPIRED | An **Expired** section (owner, 2026-12-02; recorded under BL-EVAL-ORDER). Built for Identified and Evaluated (PR #553): an Expired tile on the Command Center and the Opportunities list, an Expired panel on Pipeline → Evaluate and Decide, one shared rule. Nothing deleted by it. Left: the later stages before Submitted | Open owner decision 27: every stage before Submitted, or only these two |
 | BL-EVAL-AUTO | The qualification scorecard filled from the capability matrix's answers, still editable, a manual change asking why (owner, 2026-12-02). Not started | The owner's answer on how answers map to the five scores (Open owner decisions, 21) |
 | BL-STAB-17 | The Partners tab, "buttons don't work" (owner, 2026-12-02): the circled items are panel headings. Nothing changed | The owner's answer: restyle the headings or leave them |
-| BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | Design written (`docs/design/BL-STAB-15_BACKGROUND_AI.md`, PR #560); design approved by the owner 2026-12-03 with decisions A to D (PR #560); part 1, Analyze and the capability matrix Build in the background with the ribbon, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, partner search and rating, the palette, A/B Compare, Suggest graphics, Brain Suggest, loss patterns and the auto-draft poll as plain requests, shipped (PR #564, merged 2026-12-03); part 3a, Build outline, Scan now, Mine into Brain and the round debrief in the background, shipped (PR #565, merged 2026-12-03); part 3b, the PDF, Word and crosswalk exports and a new proposal's outline in the background (PR #566); parts 3c and 4 to 6 next |
+| BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | Design written (`docs/design/BL-STAB-15_BACKGROUND_AI.md`, PR #560); design approved by the owner 2026-12-03 with decisions A to D (PR #560); part 1, Analyze and the capability matrix Build in the background with the ribbon, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, partner search and rating, the palette, A/B Compare, Suggest graphics, Brain Suggest, loss patterns and the auto-draft poll as plain requests, shipped (PR #564, merged 2026-12-03); part 3a, Build outline, Scan now, Mine into Brain and the round debrief in the background, shipped (PR #565, merged 2026-12-03); part 3b, the PDF, Word and crosswalk exports and a new proposal's outline in the background, shipped (PR #566, merged 2026-12-03); parts 3c and 4 to 6 next |
 | BL-STAB-14 | A sweep for older functionality that conflicts with the new (owner, 2026-12-01): the inventory first, for the owner to mark keep, merge or remove | The inventory, then the owner's marks |
 | BL-SCOUT-SOURCES | ForgeAXI reads state, local, education and commercial procurement sites itself, with no aggregator in between (owner, 2026-12-01). Planned (PR #527): research R1 to R6, a design S1 to S10, then one PR per piece. Nothing built | The research (the owner runs it in Claude Chat from `docs/design/SCOUT_SOURCES_RESEARCH_PROMPT.md`), then the owner's approval of the design; four open questions in the entry |
 | BL-STAB-12 | "Sync from SAM.gov" leaves fields empty (owner, 2026-11-30). 12a, a sync never erases what the company has and says what SAM.gov did not send, shipped (PR #523). 12b: read NAICS codes, designations and contacts from where SAM.gov really puts them | SAM.gov's documentation or one real answer for a UEI (the session's network blocks both) |
@@ -2746,7 +2747,7 @@ mind. Bandage will come off but a true fix will stay."
     line under the panel instead of a banner. *Not tested in a browser*
     (stub mode locally); tests:
     `tests/isolation/ai-background-jobs-part3.test.ts`.
-  - **Part 3b (PR #566):** the Export
+  - **Part 3b — shipped (PR #566, merged 2026-12-03):** the Export
     panel's **Generate** / **Download as PDF** (through the Word template
     when there is one), **Download as Word** and **Crosswalk PDF** run as
     background jobs; the ribbon and the line under the buttons offer
@@ -5101,6 +5102,49 @@ and only what is public or offered through an official API.
     status page showed an Actions incident, with webhooks and pull
     requests degraded. Nothing to change in the repository; the checks
     run once GitHub recovers.
+
+### BL-SCOUT-REJECTED — "Reject", and a Rejected tab on Scout
+
+Built (PR for `claude/scout-rejected`). Asked by the owner 2026-12-03,
+with an annotated screenshot of Scout's Skipped list, the "Not for us"
+reasons open, "Set aside" and the filter tabs highlighted:
+
+> "What is this? When I select it, what am I supposed to do? What does
+> set aside mean? Shouldn't we have a save button to move this
+> opportunity out of the queue? We should also add another section
+> under the pink highlight labeled REJECTED."
+
+- **Answered in chat (session FORGE AXI 43):** the panel is "Not for
+  us"; "Set aside" already was the save button (it stores the reasons,
+  takes the find off the list, and Scout learns from it), but its name
+  did not say so, and afterwards the find showed only in the collapsed
+  "Recently decided" line, which keeps the last 20 decisions, added and
+  rejected together.
+- **Decisions (owner, 2026-12-03, multiple choice):** the button reads
+  **"Reject (Recommended)"** (other choices were "Save and remove" and
+  keeping "Set aside"); the Rejected tab offers **"Add or put back
+  (Recommended)"** (other choices: add only; view only).
+- **Built.** *Screens:* Pipeline → Identify → Scout: the reasons panel's
+  button reads **Reject**; a **Rejected (N)** tab after Weak fit lists
+  every rejected find, newest first (the newest 200; the count is all
+  of them), each row opening to "Rejected by *name* on *date* · the
+  reasons: the note", with **Add to pipeline** and **Put back**; a row
+  acted on stays in place saying what happened. The row's done state,
+  the Recently decided badge and its tally say "rejected" instead of
+  "set aside"; the column head reads "Add or reject" ("Add or put back"
+  on Rejected); the page's intro says what Reject does. *Data:* none new;
+  rejected finds are `scout_candidate` rows with status `dismissed`. Put
+  back sets status `new` and clears the reason, note, grade and who
+  decided, so the rejection stops counting toward Scout's learning,
+  its suggestions and its track record; a put-back find is then like any
+  waiting find (a later run removes it if it no longer fits). Add from
+  Rejected is the usual import. *Audit:* `scout.candidate.restore` (the
+  withdrawn reasons, the note and who had rejected it, convention 16);
+  `scout.candidate.import` gains `fromRejected` and the reasons it
+  overrode. *Outside services and cost:* none. *Replaced:* the word "Set
+  aside" for a Scout decision (the small-business set-aside wording is
+  unchanged). *Seen in a browser* locally with seeded data (AI in stub
+  mode). Tests: `tests/isolation/scout.test.ts`.
 
 ### BL-SCOUT-WHY — "Not for us" asks why, and Scout learns from it
 

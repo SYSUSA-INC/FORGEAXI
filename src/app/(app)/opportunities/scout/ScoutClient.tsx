@@ -26,7 +26,7 @@ import {
 } from "@/lib/scout-logic";
 import { SCOUT_DISMISS_REASONS, SCOUT_NOTE_MAX, SCOUT_REASON_GROUPS, scoutReasonVerdict } from "@/lib/scout-reasons";
 import type { ScoutSuggestionView } from "@/lib/scout-suggest";
-import { answerScoutSuggestionAction, decideScoutCandidateAction, resetScoutLearningAction, runScoutNowAction, saveScoutProfileAction, setScoutLearningAction } from "./actions";
+import { answerScoutSuggestionAction, decideScoutCandidateAction, resetScoutLearningAction, restoreScoutCandidateAction, runScoutNowAction, saveScoutProfileAction, setScoutLearningAction } from "./actions";
 
 /**
  * BL-SCOUT-ONEPAGE — the All tab of the Scout: the search bar (what the
@@ -48,12 +48,17 @@ export function ScoutClient({
   skippedTotal,
   waitingTotal,
   suggestions,
+  rejected = [],
+  rejectedTotal = 0,
 }: {
   profile: ScoutProfileView;
   /** The organization's own NAICS codes, searched after the bar's. */
   orgCodes: string[];
   candidates: ScoutCandidateView[];
   decided: ScoutCandidateView[];
+  /** BL-SCOUT-REJECTED — the finds a person rejected, newest first, and how many in all. */
+  rejected?: ScoutCandidateView[];
+  rejectedTotal?: number;
   track: ScoutTrack;
   lastRun: ScoutRunView | null;
   /** BL-SCOUT-LEARN — what Scout learns from; null when it could not be read. */
@@ -83,7 +88,7 @@ export function ScoutClient({
               <li key={c.id} className="flex flex-wrap items-center gap-2 px-1 py-2">
                 <GradeMark grade={c.grade} />
                 <span className={`rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-widest ${c.status === "imported" ? "border-emerald/40 bg-emerald/10 text-emerald-300" : "border-layer/15 bg-layer/[0.04] text-muted"}`}>
-                  {c.status === "imported" ? "added" : "set aside"}
+                  {c.status === "imported" ? "added" : "rejected"}
                 </span>
                 {c.opportunityId ? (
                   <Link href={`/opportunities/${c.opportunityId}`} className="min-w-0 truncate font-display text-[13px] text-text hover:underline">
@@ -106,7 +111,7 @@ export function ScoutClient({
           </ul>
         </details>
       ) : null}
-      <FindsList candidates={candidates} lastRun={lastRun} unreviewedTotal={unreviewedTotal ?? 0} weakTotal={weakTotal ?? 0} skippedTotal={skippedTotal ?? 0} waitingTotal={waitingTotal ?? candidates.length} />
+      <FindsList candidates={candidates} rejected={rejected} rejectedTotal={rejectedTotal} lastRun={lastRun} unreviewedTotal={unreviewedTotal ?? 0} weakTotal={weakTotal ?? 0} skippedTotal={skippedTotal ?? 0} waitingTotal={waitingTotal ?? candidates.length} />
     </>
   );
 }
@@ -386,7 +391,25 @@ function LearningStatus({ learning, isAdmin }: { learning: ScoutLearningView; is
 /** BL-SCOUT-REACH — the not-yet-reviewed view opens on its best 20. */
 const UNREVIEWED_SHOWN = 20;
 
-function FindsList({ candidates, lastRun, unreviewedTotal, weakTotal, skippedTotal, waitingTotal }: { candidates: ScoutCandidateView[]; lastRun: ScoutRunView | null; unreviewedTotal: number; weakTotal: number; skippedTotal: number; waitingTotal: number }) {
+function FindsList({
+  candidates,
+  rejected,
+  rejectedTotal,
+  lastRun,
+  unreviewedTotal,
+  weakTotal,
+  skippedTotal,
+  waitingTotal,
+}: {
+  candidates: ScoutCandidateView[];
+  rejected: ScoutCandidateView[];
+  rejectedTotal: number;
+  lastRun: ScoutRunView | null;
+  unreviewedTotal: number;
+  weakTotal: number;
+  skippedTotal: number;
+  waitingTotal: number;
+}) {
   const [filter, setFilter] = useState<ScoutListFilter>(() => defaultFindsFilter(candidates));
   const [showAll, setShowAll] = useState(false);
   // BL-STAB-18 — a find added or set aside in this visit stays in its row,
@@ -407,8 +430,14 @@ function FindsList({ candidates, lastRun, unreviewedTotal, weakTotal, skippedTot
     all: tally.shown,
     skipped: skippedCount,
     weak: weakCount,
+    rejected: rejectedTotal,
   };
-  const shown = filterFinds(listed, filter);
+  // BL-SCOUT-REJECTED — the Rejected tab lists rejected finds, not waiting ones;
+  // one added or put back in this visit keeps its row, saying what happened.
+  const [touched, setTouched] = useState<ScoutCandidateView[]>([]);
+  const rejectedIds = new Set(rejected.map((c) => c.id));
+  const rejectedListed = [...rejected, ...touched.filter((c) => !rejectedIds.has(c.id))];
+  const shown = filter === "rejected" ? rejectedListed : filterFinds(listed, filter);
   const capped = (filter === "unreviewed" || filter === "all" || filter === "best") && !showAll ? shown.slice(0, filter === "unreviewed" ? UNREVIEWED_SHOWN : 50) : shown;
   const why = unreviewedReason(candidates.filter((c) => !c.recommendation && !isWeakFit(c)), lastRun);
 
@@ -439,18 +468,35 @@ function FindsList({ candidates, lastRun, unreviewedTotal, weakTotal, skippedTot
       {(filter === "unreviewed" || filter === "all" || filter === "best") && why ? <p className="mb-2 font-body text-[12px] leading-[1.5] text-muted">{why}</p> : null}
       {filter === "weak" ? <p className="mb-2 font-body text-[12px] leading-[1.5] text-muted">These match nothing your company does, so they are kept out of the default views and the AI&apos;s queue. Nothing is deleted: add any that Scout got wrong.</p> : null}
       {filter === "skipped" && shown.length > 0 ? <p className="mb-2 font-body text-[12px] leading-[1.5] text-muted">The AI&apos;s skips, shown so you can overrule it.</p> : null}
+      {filter === "rejected" && shown.length > 0 ? (
+        <p className="mb-2 font-body text-[12px] leading-[1.5] text-muted">
+          Finds your team rejected, newest first, with the reasons ticked and who rejected them. <strong>Add to pipeline</strong> if one was a mistake; <strong>Put back</strong> returns it to Not yet reviewed and withdraws its reasons, so Scout stops learning from that rejection.
+          {rejectedTotal > shown.length ? ` The newest ${shown.length} of ${rejectedTotal} are listed.` : ""}
+        </p>
+      ) : null}
       {shown.length === 0 ? (
         <p className="font-body text-[13px] leading-relaxed text-muted">
           {filter === "recommended"
             ? "Nothing the AI recommends right now. See Best first for every find, or search with other keywords and codes above."
-            : "Nothing here. The scout runs every night; Search above runs it now."}
+            : filter === "rejected"
+              ? "Nothing rejected yet. Not for us on a find asks why, then Reject moves it here."
+              : "Nothing here. The scout runs every night; Search above runs it now."}
         </p>
       ) : (
         <>
-          <ResultHead />
+          <ResultHead actionsLabel={filter === "rejected" ? "Add or put back" : "Add or reject"} />
           <ul>
             {capped.map((c) => (
-              <FindRow key={c.id} candidate={c} decided={keptById.get(c.id) ?? null} onDecided={(d) => setKept((prev) => [...prev.filter((x) => x.candidate.id !== c.id), { candidate: c, ...d }])} />
+              <FindRow
+                key={c.id}
+                candidate={c}
+                decided={keptById.get(c.id) ?? null}
+                onDecided={(d) =>
+                  c.status === "dismissed"
+                    ? setTouched((prev) => [...prev.filter((x) => x.id !== c.id), c])
+                    : setKept((prev) => [...prev.filter((x) => x.candidate.id !== c.id), { candidate: c, ...d }])
+                }
+              />
             ))}
           </ul>
           {capped.length < shown.length || (filter === "unreviewed" && counts.unreviewed > shown.length) ? (
@@ -486,8 +532,23 @@ function FindRow({ candidate: c, decided, onDecided }: { candidate: ScoutCandida
   const [error, setError] = useState<string | null>(null);
   const [justDone, setDone] = useState<FindDecided | null>(null);
   const done = justDone ?? decided ?? null;
-  // BL-SCOUT-WHY — "Not for us" opens the reasons; the find is set aside only once one is chosen.
+  // BL-SCOUT-WHY — "Not for us" opens the reasons; the find is rejected only once one is chosen.
   const [asking, setAsking] = useState(false);
+  // BL-SCOUT-REJECTED — a row on the Rejected tab: added, or put back.
+  const isRejected = c.status === "dismissed";
+  const [putBack, setPutBack] = useState(false);
+  const rejectedWhy = isRejected ? scoutReasonVerdict(c.dismissReason) : null;
+
+  function restore() {
+    setError(null);
+    startTransition(async () => {
+      const res = await restoreScoutCandidateAction(c.id);
+      if (!res.ok) return setError(res.error);
+      setPutBack(true);
+      onDecided?.({ status: "dismissed", opportunityId: null, reason: null });
+      router.refresh();
+    });
+  }
 
   function decide(decision: ScoutDecision, why?: { reasons: string[]; note: string }) {
     setError(null);
@@ -519,6 +580,15 @@ function FindRow({ candidate: c, decided, onDecided }: { candidate: ScoutCandida
       badges={c.source === "watchlist_award" ? <span className="rounded border border-violet/40 bg-violet/10 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-text">Expiring award</span> : null}
       details={
         <div className="flex flex-col gap-2">
+          {isRejected ? (
+            <p className="font-body text-[12px] leading-relaxed text-muted">
+              <span className="text-text">Rejected</span>
+              {c.decidedByName ? ` by ${c.decidedByName}` : ""}
+              {c.decidedAt ? ` on ${new Date(c.decidedAt).toLocaleDateString()}` : ""}
+              {rejectedWhy ? ` · ${rejectedWhy.labels.join("; ")}` : " · no reason recorded"}
+              {c.dismissNote ? `: ${c.dismissNote}` : ""}
+            </p>
+          ) : null}
           {c.signals.length > 0 ? (
             <ul className="flex flex-wrap gap-1">
               {c.signals.map((s) => (
@@ -540,7 +610,11 @@ function FindRow({ candidate: c, decided, onDecided }: { candidate: ScoutCandida
         </div>
       }
       actions={
-        done ? (
+        putBack ? (
+          <span role="status" className="rounded border border-layer/15 bg-layer/[0.04] px-2 py-1 font-mono text-[10px] uppercase tracking-widest text-muted">
+            Put back · Not yet reviewed
+          </span>
+        ) : done && !(isRejected && done.status === "dismissed") ? (
           done.opportunityId ? (
             <span role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-green/30 bg-green/5 px-2 py-1">
               <span className="font-mono text-[10px] uppercase tracking-widest text-green">✓ Added to Evaluate</span>
@@ -553,9 +627,19 @@ function FindRow({ candidate: c, decided, onDecided }: { candidate: ScoutCandida
             </span>
           ) : (
             <span role="status" className="rounded border border-layer/15 bg-layer/[0.04] px-2 py-1 font-mono text-[10px] uppercase tracking-widest text-muted" title={scoutReasonVerdict(done.reason)?.labels.join(" · ")}>
-              Set aside{scoutReasonVerdict(done.reason) ? ` · ${SCOUT_REASON_GROUPS.find((g) => g.key === scoutReasonVerdict(done.reason)!.group)?.title ?? ""}` : ""}
+              Rejected{scoutReasonVerdict(done.reason) ? ` · ${SCOUT_REASON_GROUPS.find((g) => g.key === scoutReasonVerdict(done.reason)!.group)?.title ?? ""}` : ""}
             </span>
           )
+        ) : isRejected ? (
+          <>
+            <button type="button" className="aur-btn aur-btn-primary" disabled={pending} onClick={() => decide("imported")}>
+              {pending ? "…" : "Add to pipeline"}
+            </button>
+            <button type="button" className="aur-btn aur-btn-ghost" disabled={pending} onClick={restore} title="Back to Not yet reviewed; its reasons are withdrawn, so Scout stops learning from this rejection.">
+              Put back
+            </button>
+            {error ? <span className="font-mono text-[11px] text-red">{error}</span> : null}
+          </>
         ) : (
           <>
             <button type="button" className="aur-btn aur-btn-primary" disabled={pending} onClick={() => decide("imported")}>
@@ -576,7 +660,8 @@ function FindRow({ candidate: c, decided, onDecided }: { candidate: ScoutCandida
 /**
  * BL-SCOUT-WHY — the reasons asked when a find is set aside: every reason
  * that applies (owner, 2026-12-02: "there can be multiple factors"), an
- * optional one-line note (needed for "Other"), then Set aside.
+ * optional one-line note (needed for "Other"), then Reject (BL-SCOUT-REJECTED:
+ * "Set aside" until the owner renamed it, 2026-12-03).
  */
 function NotForUsReason({ title, pending, error, onCancel, onConfirm }: { title: string; pending: boolean; error: string | null; onCancel: () => void; onConfirm: (why: { reasons: string[]; note: string }) => void }) {
   const [reasons, setReasons] = useState<string[]>([]);
@@ -622,7 +707,7 @@ function NotForUsReason({ title, pending, error, onCancel, onConfirm }: { title:
           onChange={(e) => setNote(e.target.value)}
         />
         <button type="submit" className="aur-btn aur-btn-primary" disabled={pending || reasons.length === 0 || needsNote}>
-          {pending ? "…" : "Set aside"}
+          {pending ? "…" : "Reject"}
         </button>
         <button type="button" className="aur-btn aur-btn-ghost" disabled={pending} onClick={onCancel}>
           Cancel
@@ -660,7 +745,7 @@ function unreviewedReason(unreviewed: ScoutCandidateView[], lastRun: ScoutRunVie
 function trackLine(t: ScoutTrack): string {
   if (t.n === 0) return "No decisions yet";
   const acc = t.accuracy === null ? "no decisive call yet" : `${Math.round(t.accuracy * 100)}% of decisive calls matched you`;
-  return `${t.imported} added · ${t.dismissed} set aside · ${acc}`;
+  return `${t.imported} added · ${t.dismissed} rejected · ${acc}`;
 }
 
 function GradeMark({ grade }: { grade: ScoutCandidateView["grade"] }) {

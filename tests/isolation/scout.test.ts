@@ -12,10 +12,12 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLogs, opportunities, scoutCandidates } from "@/db/schema";
 import {
+  countRejectedScoutCandidates,
   decideScoutCandidate,
   getScoutProfile,
   getScoutTrack,
   listScoutCandidates,
+  restoreScoutCandidate,
   saveScoutProfile,
 } from "@/lib/scout";
 import { DEFAULT_SCOUT_PROFILE, EMPTY_SCOUT_TRACK } from "@/lib/scout-logic";
@@ -182,6 +184,44 @@ describe("BL-AIP-7b — scout", () => {
       .from(opportunities)
       .where(eq(opportunities.organizationId, fx.orgB.organizationId));
     expect(bOpps).toHaveLength(1); // the fixture's own seed opportunity
+  });
+
+  it("BL-SCOUT-REJECTED — lists rejected finds with who rejected them; put back withdraws the reasons; add works from Rejected", async () => {
+    const reject = (id: string) => decideScoutCandidate({ organizationId: fx.orgA.organizationId, candidateId: id, decision: "dismissed", reasons: ["not_our_work"], note: "janitorial", actor: { userId: fx.orgA.userId } });
+    expect((await reject(a1)).ok).toBe(true);
+    expect((await reject(a2)).ok).toBe(true);
+
+    const rejected = await listScoutCandidates({ organizationId: fx.orgA.organizationId, status: "rejected" });
+    expect(rejected.map((c) => c.id).sort()).toEqual([a1, a2].sort());
+    expect(rejected[0]).toMatchObject({ status: "dismissed", dismissReason: "not_our_work", dismissNote: "janitorial", decidedByName: expect.any(String) });
+    expect(await countRejectedScoutCandidates({ organizationId: fx.orgA.organizationId })).toBe(2);
+    expect(await listScoutCandidates({ organizationId: fx.orgB.organizationId, status: "rejected" })).toEqual([]);
+    expect(await countRejectedScoutCandidates({ organizationId: fx.orgB.organizationId })).toBe(0);
+
+    // B cannot put back A's find; a waiting find cannot be put back.
+    expect(await restoreScoutCandidate({ organizationId: fx.orgB.organizationId, candidateId: a1, actor: { userId: fx.orgB.userId } })).toEqual({ ok: false, error: "That find is not in Rejected any more." });
+    expect(await restoreScoutCandidate({ organizationId: fx.orgB.organizationId, candidateId: b1, actor: { userId: fx.orgB.userId } })).toMatchObject({ ok: false });
+
+    // Put back: waiting again, not reviewed by a person, its reasons withdrawn (kept in the audit).
+    expect(await restoreScoutCandidate({ organizationId: fx.orgA.organizationId, candidateId: a1, actor: { userId: fx.orgA.userId } })).toEqual({ ok: true });
+    const [back] = await db.select().from(scoutCandidates).where(eq(scoutCandidates.id, a1));
+    expect(back).toMatchObject({ status: "new", grade: null, dismissReason: null, dismissNote: "", decidedByUserId: null, decidedAt: null });
+    const [restoreAudit] = await db.select().from(auditLogs).where(and(eq(auditLogs.organizationId, fx.orgA.organizationId), eq(auditLogs.action, "scout.candidate.restore"), eq(auditLogs.resourceId, a1)));
+    expect(restoreAudit!.metadata).toMatchObject({ withdrawnReasons: ["not_our_work"], withdrawnNote: "janitorial", rejectedByUserId: fx.orgA.userId });
+    expect(await getScoutTrack({ organizationId: fx.orgA.organizationId })).toMatchObject({ dismissed: 1 });
+
+    // Add to pipeline straight from Rejected; another organization cannot.
+    expect(await decideScoutCandidate({ organizationId: fx.orgB.organizationId, candidateId: a2, decision: "imported", actor: { userId: fx.orgB.userId } })).toMatchObject({ ok: false });
+    const added = await decideScoutCandidate({ organizationId: fx.orgA.organizationId, candidateId: a2, decision: "imported", actor: { userId: fx.orgA.userId } });
+    expect(added).toMatchObject({ ok: true, status: "imported", opportunityId: expect.any(String) });
+    const [a2Row] = await db.select().from(scoutCandidates).where(eq(scoutCandidates.id, a2));
+    expect(a2Row).toMatchObject({ status: "imported", dismissReason: null });
+    const [importAudit] = await db.select().from(auditLogs).where(and(eq(auditLogs.organizationId, fx.orgA.organizationId), eq(auditLogs.action, "scout.candidate.import"), eq(auditLogs.resourceId, a2)));
+    expect(importAudit!.metadata).toMatchObject({ fromRejected: true, withdrawnReasons: ["not_our_work"] });
+    expect(await countRejectedScoutCandidates({ organizationId: fx.orgA.organizationId })).toBe(0);
+
+    // A rejected find is still never re-rejected, and a decided one never put back.
+    expect(await restoreScoutCandidate({ organizationId: fx.orgA.organizationId, candidateId: a2, actor: { userId: fx.orgA.userId } })).toMatchObject({ ok: false });
   });
 
   it("profile defaults, cleans what it saves, and is per organization", async () => {

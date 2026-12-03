@@ -9,6 +9,7 @@ import {
   getScoutTrack,
   latestScoutRun,
   countNewScoutCandidates,
+  countRejectedScoutCandidates,
   listScoutCandidates,
   listScoutSuggestions,
 } from "@/lib/scout";
@@ -42,7 +43,7 @@ export async function ScoutSection({ source }: { source: IdentifySource | null }
   const { organizationId } = await requireCurrentOrg();
   const isAdmin = user.role === "admin" || !!user.isSuperadmin;
 
-  const [profile, fresh, decided, track, lastRun, sam, waiting, learning, suggestions] = await Promise.all([
+  const [profile, fresh, decided, track, lastRun, sam, waiting, learning, suggestions, rejected, rejectedTotal] = await Promise.all([
     safeQuery(() => getScoutProfile({ organizationId }), DEFAULT_SCOUT_PROFILE, { tag: "scout.profile" }),
     safeQuery<ScoutCandidateView[]>(
       () => listScoutCandidates({ organizationId, status: "new", limit: 200 }),
@@ -61,6 +62,9 @@ export async function ScoutSection({ source }: { source: IdentifySource | null }
     safeQuery<ScoutLearningView | null>(() => getScoutLearning({ organizationId }), null, { tag: "scout.learning" }),
     // BL-SCOUT-WHY part 2 — only an org admin can act on a suggestion, so only an admin sees them.
     isAdmin ? safeQuery<ScoutSuggestionView[]>(() => listScoutSuggestions({ organizationId }), [], { tag: "scout.suggestions" }) : Promise.resolve([] as ScoutSuggestionView[]),
+    // BL-SCOUT-REJECTED — the Rejected tab: the newest 200, and how many in all.
+    safeQuery<ScoutCandidateView[]>(() => listScoutCandidates({ organizationId, status: "rejected", limit: 200 }), [], { tag: "scout.rejected" }),
+    safeQuery(() => countRejectedScoutCandidates({ organizationId }), 0, { tag: "scout.rejectedCount" }),
   ]);
 
   // The organization's own codes: the scout searches them after the bar's (BL-STAB-10d).
@@ -70,7 +74,7 @@ export async function ScoutSection({ source }: { source: IdentifySource | null }
   return (
     <>
       <p className="mb-3 max-w-3xl font-body text-[13px] leading-[1.5] text-muted">
-        Every source on one page. <strong>All</strong> is what the scout finds every night on SAM.gov and your watchlist, scored and reviewed by the AI; the other tabs search SAM.gov for something specific, read a pasted GSA eBuy RFQ or GSA email, or ask for a source ForgeAXI doesn&apos;t read yet. <strong>Add to pipeline</strong> on any row makes it an opportunity on <strong>Pipeline → Evaluate</strong>, with a SAM.gov notice&apos;s attachments downloaded to it; <strong>Not for us</strong> sets a find aside, and both teach the scout your taste; <strong>Not for us</strong> asks why first.
+        Every source on one page. <strong>All</strong> is what the scout finds every night on SAM.gov and your watchlist, scored and reviewed by the AI; the other tabs search SAM.gov for something specific, read a pasted GSA eBuy RFQ or GSA email, or ask for a source ForgeAXI doesn&apos;t read yet. <strong>Add to pipeline</strong> on any row makes it an opportunity on <strong>Pipeline → Evaluate</strong>, with a SAM.gov notice&apos;s attachments downloaded to it; <strong>Not for us</strong> asks why and then <strong>Reject</strong> takes the find off the list into the <strong>Rejected</strong> tab, where it can still be added or put back; both teach the scout your taste.
       </p>
       <SourceBar source={source} />
       {/* BL-STAB-7d — why the SAM.gov searches would come back empty. */}
@@ -87,6 +91,8 @@ export async function ScoutSection({ source }: { source: IdentifySource | null }
           skippedTotal={waiting.skipped}
           waitingTotal={Math.max(waiting.total, fresh.length)}
           decided={decided}
+          rejected={rejected}
+          rejectedTotal={Math.max(rejectedTotal, rejected.length)}
           track={track}
           lastRun={lastRun}
           learning={learning}

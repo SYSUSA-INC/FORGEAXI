@@ -50,6 +50,7 @@ import {
   opportunityDecisions,
   scoutProfiles,
   scoutRuns,
+  users,
   type NewScoutCandidate,
   type ScoutCandidate,
   type ScoutCandidateSource,
@@ -1739,11 +1740,22 @@ function toView(row: ScoutCandidate, now: Date): ScoutCandidateView {
  */
 export async function listScoutCandidates(input: {
   organizationId: string;
-  status: "new" | "decided";
+  /** "rejected": the finds a person rejected ("Not for us"), newest first, with who rejected each (BL-SCOUT-REJECTED). */
+  status: "new" | "decided" | "rejected";
   limit?: number;
 }): Promise<ScoutCandidateView[]> {
   const { organizationId } = input;
   const now = new Date();
+  if (input.status === "rejected") {
+    const rows = await db
+      .select({ row: scoutCandidates, byName: users.name, byEmail: users.email })
+      .from(scoutCandidates)
+      .leftJoin(users, eq(users.id, scoutCandidates.decidedByUserId))
+      .where(and(eq(scoutCandidates.organizationId, organizationId), eq(scoutCandidates.status, "dismissed")))
+      .orderBy(desc(scoutCandidates.decidedAt))
+      .limit(input.limit ?? 200);
+    return rows.map((r) => ({ ...toView(r.row, now), decidedByName: r.byName || r.byEmail || null }));
+  }
   const base = and(
     eq(scoutCandidates.organizationId, organizationId),
     input.status === "new" ? eq(scoutCandidates.status, "new") : ne(scoutCandidates.status, "new"),
@@ -1769,6 +1781,15 @@ export async function listScoutCandidates(input: {
 }
 
 /** BL-SCOUT-REACH — how many finds are waiting, and how many of them the AI hasn't reviewed, for the page's counts (the list itself is capped). */
+/** BL-SCOUT-REJECTED — how many finds a person has rejected, for the Rejected tab's count. */
+export async function countRejectedScoutCandidates(input: { organizationId: string }): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(scoutCandidates)
+    .where(and(eq(scoutCandidates.organizationId, input.organizationId), eq(scoutCandidates.status, "dismissed")));
+  return row?.n ?? 0;
+}
+
 export async function countNewScoutCandidates(input: { organizationId: string }): Promise<{ total: number; unreviewed: number; weak: number; skipped: number }> {
   const [row] = await db
     .select({
@@ -1816,6 +1837,8 @@ export async function decideScoutCandidate(input: {
     if (!checked.ok) return { ok: false, error: checked.error };
     why = { reasons: checked.reasons, reason: checked.stored, note: checked.note };
   }
+  // BL-SCOUT-REJECTED — a rejected find can still be added from the Rejected tab.
+  const from: ("new" | "dismissed")[] = input.decision === "imported" ? ["new", "dismissed"] : ["new"];
   const [c] = await db
     .select()
     .from(scoutCandidates)
@@ -1823,7 +1846,7 @@ export async function decideScoutCandidate(input: {
       and(
         eq(scoutCandidates.id, input.candidateId),
         eq(scoutCandidates.organizationId, organizationId),
-        eq(scoutCandidates.status, "new"),
+        inArray(scoutCandidates.status, from),
       ),
     )
     .limit(1);
@@ -1889,7 +1912,7 @@ export async function decideScoutCandidate(input: {
   const updated = await db
     .update(scoutCandidates)
     .set(decided)
-    .where(and(eq(scoutCandidates.id, c.id), eq(scoutCandidates.organizationId, organizationId), eq(scoutCandidates.status, "new")))
+    .where(and(eq(scoutCandidates.id, c.id), eq(scoutCandidates.organizationId, organizationId), eq(scoutCandidates.status, c.status)))
     .returning({ id: scoutCandidates.id });
   // BL-STAB-10d — a scout run cleared the find while this decision was made: keep the decision.
   if (updated.length === 0) await db.insert(scoutCandidates).values({ ...c, ...decided }).onConflictDoNothing();
@@ -1907,11 +1930,50 @@ export async function decideScoutCandidate(input: {
       grade,
       fitScore: c.fitScore,
       opportunityId,
+      ...(c.status === "dismissed" ? { fromRejected: true, withdrawnReasons: c.dismissReason ? c.dismissReason.split(",") : [] } : {}),
       // Convention 16 — what the person gave when asked why, with the step it covered.
       ...(why ? { step: "scout.not_for_us", reasons: why.reasons, reasonLabels: scoutReasonVerdict(why.reason)?.labels ?? [], reasonGroup: scoutReasonVerdict(why.reason)?.group ?? null, note: why.note } : {}),
     },
   });
   return { ok: true, status: input.decision, opportunityId };
+}
+
+/**
+ * BL-SCOUT-REJECTED — "Put back" on the Rejected tab (owner, 2026-12-03):
+ * the find returns to the waiting list, not yet reviewed by a person, and
+ * its reasons are withdrawn, so Scout stops learning from that rejection.
+ * The withdrawn reasons are kept in the audit entry.
+ */
+export async function restoreScoutCandidate(input: { organizationId: string; candidateId: string; actor: Actor }): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { organizationId } = input;
+  const [c] = await db
+    .select({ id: scoutCandidates.id, noticeId: scoutCandidates.noticeId, reason: scoutCandidates.dismissReason, note: scoutCandidates.dismissNote, by: scoutCandidates.decidedByUserId, at: scoutCandidates.decidedAt })
+    .from(scoutCandidates)
+    .where(and(eq(scoutCandidates.id, input.candidateId), eq(scoutCandidates.organizationId, organizationId), eq(scoutCandidates.status, "dismissed")))
+    .limit(1);
+  if (!c) return { ok: false, error: "That find is not in Rejected any more." };
+  const now = new Date();
+  const updated = await db
+    .update(scoutCandidates)
+    .set({ status: "new", grade: null, dismissReason: null, dismissNote: "", decidedByUserId: null, decidedAt: null, updatedAt: now })
+    .where(and(eq(scoutCandidates.id, c.id), eq(scoutCandidates.organizationId, organizationId), eq(scoutCandidates.status, "dismissed")))
+    .returning({ id: scoutCandidates.id });
+  if (updated.length === 0) return { ok: false, error: "That find is not in Rejected any more." };
+  await recordAudit({
+    organizationId,
+    actor: input.actor,
+    action: "scout.candidate.restore",
+    resourceType: "scout_candidate",
+    resourceId: c.id,
+    metadata: {
+      noticeId: c.noticeId,
+      withdrawnReasons: c.reason ? c.reason.split(",") : [],
+      withdrawnNote: c.note,
+      rejectedByUserId: c.by,
+      rejectedAt: c.at ? c.at.toISOString() : null,
+    },
+  });
+  return { ok: true };
 }
 
 /** How the scout's calls have matched this team's decisions. */
