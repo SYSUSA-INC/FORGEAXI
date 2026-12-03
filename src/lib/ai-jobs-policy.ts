@@ -30,6 +30,8 @@ export const AI_JOB_KINDS = [
   "proposal_protest",
   "proposal_winner",
   "proposal_lessons",
+  // BL-STAB-15 part 3d (drizzle/0195): the compliance pre-flight.
+  "proposal_preflight",
 ] as const;
 export type AiJobKind = (typeof AI_JOB_KINDS)[number];
 
@@ -95,6 +97,7 @@ const WHAT: Record<AiJobKind, string> = {
   proposal_protest: "The protest check",
   proposal_winner: "The competitor analysis",
   proposal_lessons: "The lessons draft",
+  proposal_preflight: "The compliance pre-flight",
 };
 
 /** The record a kind's job acts on: its `resourceId` is that record's id. */
@@ -126,6 +129,8 @@ export function aiJobHref(kind: AiJobKind, resourceId: string, parentId?: string
     case "proposal_winner":
     case "proposal_lessons":
       return `/proposals/${resourceId}/outcome`;
+    case "proposal_preflight":
+      return `/proposals/${resourceId}/compliance`;
     case "review_summary":
       return parentId ? `/proposals/${parentId}/reviews/${resourceId}` : "/proposals";
     case "opportunity_analysis":

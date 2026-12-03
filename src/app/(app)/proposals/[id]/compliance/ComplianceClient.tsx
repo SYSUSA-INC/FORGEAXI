@@ -2,7 +2,10 @@
 
 import { FormEvent, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import { useAiJob } from "@/components/ai-jobs/useAiJob";
 import { Panel } from "@/components/ui/Panel";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
 import type {
   ComplianceCategory,
   ComplianceOwnerStatus,
@@ -14,8 +17,8 @@ import {
   createComplianceItemAction,
   deleteComplianceItemAction,
   dismissComplianceAIAssessmentAction,
-  runCompliancePreflightAction,
   seedComplianceFromSolicitationAction,
+  startCompliancePreflightAction,
   updateComplianceItemAction,
   type EvidenceRow as EvidenceRowType,
 } from "./actions";
@@ -80,6 +83,7 @@ export function ComplianceClient({
   team,
   byCategory,
   items,
+  preflightJob = null,
 }: {
   proposalId: string;
   categories: CategoryDef[];
@@ -94,6 +98,8 @@ export function ComplianceClient({
   team: TeamMember[];
   byCategory: Record<string, number>;
   items: ItemRow[];
+  /** BL-STAB-15 part 3d — the pre-flight's job, running or just settled. */
+  preflightJob?: AiJobView | null;
 }) {
   const [catFilter, setCatFilter] = useState<ComplianceCategory | "all">("all");
   const [statusFilter, setStatusFilter] = useState<ComplianceStatus | "all">(
@@ -127,6 +133,7 @@ export function ComplianceClient({
       <PreflightBar
         proposalId={proposalId}
         items={items}
+        initialJob={preflightJob}
       />
       <SeedFromSolicitation proposalId={proposalId} itemCount={items.length} />
       <BulkImport proposalId={proposalId} categories={categories} />
@@ -1212,38 +1219,23 @@ function ComplianceHeatmap({
 function PreflightBar({
   proposalId,
   items,
+  initialJob,
 }: {
   proposalId: string;
   items: ItemRow[];
+  initialJob: AiJobView | null;
 }) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // BL-STAB-15 part 3d — the pre-flight runs in the background; the page
+  // refreshes with the verdicts on the rows when it is done.
+  const job = useAiJob({ kind: "proposal_preflight", resourceId: proposalId, initial: initialJob });
+  const busy = job.starting || job.open;
 
   const mapped = items.filter((i) => !!i.proposalSectionId).length;
   const unmapped = items.length - mapped;
   const assessed = items.filter((i) => !!i.aiAssessment).length;
 
   function runPreflight() {
-    setError(null);
-    setNotice(null);
-    startTransition(async () => {
-      const res = await runCompliancePreflightAction(proposalId);
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      const stubNote = res.stubbed ? " (stub mode)" : "";
-      const unmappedNote =
-        res.unmapped > 0
-          ? ` ${res.unmapped} item${res.unmapped === 1 ? "" : "s"} skipped (no section mapped).`
-          : "";
-      setNotice(
-        `${res.limit ? "Pre-flight stopped part-way." : "Pre-flight complete."} Assessed ${res.assessed} item${res.assessed === 1 ? "" : "s"}.${unmappedNote}${stubNote}${res.limit ? ` ${res.limit}` : ""}`,
-      );
-      router.refresh();
-    });
+    void job.start(() => startCompliancePreflightAction(proposalId));
   }
 
   return (
@@ -1254,7 +1246,7 @@ function PreflightBar({
         <button
           type="button"
           onClick={runPreflight}
-          disabled={pending || mapped === 0}
+          disabled={busy || mapped === 0}
           className="aur-btn aur-btn-primary disabled:opacity-60"
           title={
             mapped === 0
@@ -1262,7 +1254,7 @@ function PreflightBar({
               : "Run the AI pre-flight against every mapped item."
           }
         >
-          {pending ? "Scanning…" : "Run pre-flight"}
+          {job.starting ? "Starting…" : job.open ? "Scanning…" : "Run pre-flight"}
         </button>
       }
     >
@@ -1285,16 +1277,7 @@ function PreflightBar({
           <span className="text-teal-300">{assessed}</span>
         </span>
       </div>
-      {error ? (
-        <div className="mt-3 rounded-md border border-rose/40 bg-rose/10 px-3 py-2 font-mono text-[11px] text-rose">
-          {error}
-        </div>
-      ) : null}
-      {notice ? (
-        <div className="mt-3 rounded-md border border-emerald-400/40 bg-emerald-400/10 px-3 py-2 font-mono text-[11px] text-emerald">
-          {notice}
-        </div>
-      ) : null}
+      <AiJobStatus job={job.job} error={job.error} align="left" />
     </Panel>
   );
 }

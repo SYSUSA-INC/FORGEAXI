@@ -5024,6 +5024,8 @@ export const backgroundJobKindEnum = pgEnum("background_job_kind", [
   "proposal_protest",
   "proposal_winner",
   "proposal_lessons",
+  // BL-STAB-15 part 3d — the compliance pre-flight (drizzle/0195).
+  "proposal_preflight",
 ]);
 
 export const backgroundJobStatusEnum = pgEnum("background_job_status", [

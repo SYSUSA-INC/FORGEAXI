@@ -514,8 +514,8 @@ pages; the working screens are `/solicitations/[id]`, its `/verify` and
 | Delete a solicitation or a companion document | `deleteSolicitationAction`, `deleteSolicitationDocumentAction` | deletes the row and, with it, its amendments, documents, Q&A, roles, review and corrections; the files are released for deletion. Compliance rows already made from it stay | none | `solicitation.delete`, `solicitation.document.delete` |
 | Compliance matrix: add, edit, delete, paste in rows | `/proposals/[id]/compliance` · `app/proposals/[id]/compliance/actions.ts` | `compliance_item`, `compliance_seed_dismissal` | none | `proposal.compliance.create`, `.update`, `.delete`, `.bulk_import` |
 | Fill the matrix from the solicitation | `seedComplianceFromSolicitationAction` (400 rows; also automatic when a proposal is created) | `compliance_item` | none | `proposal.compliance.seed` |
-| Map requirements to sections | `runComplianceAutoMapAction`, `applyComplianceAutoMapAction` (5 an hour) | `compliance_item` | `compliance_automap` **charged**, one request a run | `proposal.compliance.automap.run`, `.apply`, `.auto_apply` |
-| AI pre-flight: does each section meet its requirements? | `runCompliancePreflightAction` (10 an hour); accept or dismiss each finding | `compliance_item` | `compliance_preflight` **charged**, one request a run, one AI call per section | `proposal.compliance.preflight.run`, `.ai_accept`, `.ai_dismiss` |
+| Map requirements to sections | `runComplianceAutoMapAction` through the plain request `POST /api/proposals/[id]/compliance-automap` (BL-STAB-15 part 3d), `applyComplianceAutoMapAction` (5 an hour) | `compliance_item` | `compliance_automap` **charged**, one request a run | `proposal.compliance.automap.run`, `.apply`, `.auto_apply` |
+| AI pre-flight: does each section meet its requirements? | `startCompliancePreflightAction`, a background job `proposal_preflight` (BL-STAB-15 part 3d, `handleProposalPreflight` in `lib/ai-jobs-compliance.ts`) → `runCompliancePreflight` in `lib/compliance-preflight.ts` (10 an hour); accept or dismiss each finding | `compliance_item` | `compliance_preflight` **charged**, one request a run, one AI call per section | `proposal.compliance.preflight.run`, `.ai_accept`, `.ai_dismiss` |
 | Link evidence to a requirement | `attachComplianceEvidenceAction`, `detachComplianceEvidenceAction` | `compliance_item_evidence` | none | `proposal.compliance.evidence.attach`, `.detach` |
 | Export the compliance crosswalk | `startProposalExportAction` format `crosswalk`, a background job (BL-STAB-15 part 3b, `handleProposalCrosswalk` in `lib/ai-jobs-export.ts`) → `renderComplianceCrosswalk` in `lib/proposal-export.ts` (2.7) | `proposal_pdf_render` | none | `proposal.compliance.crosswalk.render` |
 
@@ -1900,7 +1900,9 @@ writing each row under its own company.
   checked at the click, the ribbon linking to the download; and a new
   proposal's outline is the outline job in create mode; part 3c the
   Outcome tab's protest check, winner analysis and Draft lessons,
-  migration 0194, handlers in `src/lib/ai-jobs-measure.ts`; a list screen reads each row's newest job with
+  migration 0194, handlers in `src/lib/ai-jobs-measure.ts`; part 3d the
+  compliance pre-flight, migration 0195, `src/lib/ai-jobs-compliance.ts`
+  (the compliance auto-map is a plain request); a list screen reads each row's newest job with
   `loadResourceJobs`, one query): the click checks access and the AI limits, queues the
   row (the person in `requested_by_user_id`) and returns. Two runs at
   most (a failed first run is run again at once); presumed dead after

@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-03, `main` at `72904d7`, through PR #567 (BL-SCOUT-REJECTED, Scout's Reject button and Rejected tab, owner 2026-12-03). BL-STAB-15 part 3c, the Outcome tab's protest check, competitor analysis and Draft lessons in the background, in PR #568; part 3d, the compliance pre-flight and auto-map, follows it. Migrations 0192 and 0193 applied on production (owner, 2026-12-03: "migration 0192 and 0193 applied"); 0194 comes with part 3c. BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests, shipped (PR #564); part 3a, a proposal's Build outline, Scan now and Mine into Brain and a round's debrief in the background, shipped (PR #565); part 3b, the exports and a new proposal's outline in the background, shipped (PR #566); BL-SCOUT-REJECTED shipped (PR #567).** Checked
+**As of 2026-12-03, `main` at `9fa49f9`, through PR #568 (BL-STAB-15 part 3c, the Outcome tab's protest check, competitor analysis and Draft lessons in the background). BL-STAB-15 part 3d, the compliance pre-flight in the background and auto-map as a plain request, in the PR for `claude/stab15-part3d`; parts 4 to 6 follow it. Migrations 0192 and 0193 applied on production (owner, 2026-12-03: "migration 0192 and 0193 applied"); 0194 (part 3c) and 0195 (part 3d) to apply. BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests, shipped (PR #564); part 3a, a proposal's Build outline, Scan now and Mine into Brain and a round's debrief in the background, shipped (PR #565); part 3b, the exports and a new proposal's outline in the background, shipped (PR #566); BL-SCOUT-REJECTED shipped (PR #567); part 3c, the Outcome tab's AI in the background, shipped (PR #568).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -72,7 +72,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | BL-EVAL-EXPIRED | An **Expired** section (owner, 2026-12-02; recorded under BL-EVAL-ORDER). Built for Identified and Evaluated (PR #553): an Expired tile on the Command Center and the Opportunities list, an Expired panel on Pipeline → Evaluate and Decide, one shared rule. Nothing deleted by it. Left: the later stages before Submitted | Open owner decision 27: every stage before Submitted, or only these two |
 | BL-EVAL-AUTO | The qualification scorecard filled from the capability matrix's answers, still editable, a manual change asking why (owner, 2026-12-02). Not started | The owner's answer on how answers map to the five scores (Open owner decisions, 21) |
 | BL-STAB-17 | The Partners tab, "buttons don't work" (owner, 2026-12-02): the circled items are panel headings. Nothing changed | The owner's answer: restyle the headings or leave them |
-| BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | Design written (`docs/design/BL-STAB-15_BACKGROUND_AI.md`, PR #560); design approved by the owner 2026-12-03 with decisions A to D (PR #560); part 1, Analyze and the capability matrix Build in the background with the ribbon, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, partner search and rating, the palette, A/B Compare, Suggest graphics, Brain Suggest, loss patterns and the auto-draft poll as plain requests, shipped (PR #564, merged 2026-12-03); part 3a, Build outline, Scan now, Mine into Brain and the round debrief in the background, shipped (PR #565, merged 2026-12-03); part 3b, the PDF, Word and crosswalk exports and a new proposal's outline in the background, shipped (PR #566, merged 2026-12-03); part 3c, the Outcome tab's protest check, competitor analysis and Draft lessons in the background, in PR #568; part 3d (the compliance pre-flight and auto-map) and parts 4 to 6 next |
+| BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | Design written (`docs/design/BL-STAB-15_BACKGROUND_AI.md`, PR #560); design approved by the owner 2026-12-03 with decisions A to D (PR #560); part 1, Analyze and the capability matrix Build in the background with the ribbon, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, partner search and rating, the palette, A/B Compare, Suggest graphics, Brain Suggest, loss patterns and the auto-draft poll as plain requests, shipped (PR #564, merged 2026-12-03); part 3a, Build outline, Scan now, Mine into Brain and the round debrief in the background, shipped (PR #565, merged 2026-12-03); part 3b, the PDF, Word and crosswalk exports and a new proposal's outline in the background, shipped (PR #566, merged 2026-12-03); part 3c, the Outcome tab's protest check, competitor analysis and Draft lessons in the background, shipped (PR #568, merged 2026-12-03); part 3d, the compliance pre-flight in the background and auto-map as a plain request, in the PR for `claude/stab15-part3d`; parts 4 to 6 next |
 | BL-STAB-14 | A sweep for older functionality that conflicts with the new (owner, 2026-12-01): the inventory first, for the owner to mark keep, merge or remove | The inventory, then the owner's marks |
 | BL-SCOUT-SOURCES | ForgeAXI reads state, local, education and commercial procurement sites itself, with no aggregator in between (owner, 2026-12-01). Planned (PR #527): research R1 to R6, a design S1 to S10, then one PR per piece. Nothing built | The research (the owner runs it in Claude Chat from `docs/design/SCOUT_SOURCES_RESEARCH_PROMPT.md`), then the owner's approval of the design; four open questions in the entry |
 | BL-STAB-12 | "Sync from SAM.gov" leaves fields empty (owner, 2026-11-30). 12a, a sync never erases what the company has and says what SAM.gov did not send, shipped (PR #523). 12b: read NAICS codes, designations and contacts from where SAM.gov really puts them | SAM.gov's documentation or one real answer for a UEI (the session's network blocks both) |
@@ -2788,7 +2788,7 @@ mind. Bandage will come off but a true fix will stay."
     browser* (stub mode locally); tests:
     `tests/isolation/ai-background-jobs-export.test.ts` and the create
     mode case in `ai-background-jobs-part3.test.ts`.
-  - **Part 3c — built (PR #568):** the Outcome
+  - **Part 3c — shipped (PR #568, merged 2026-12-03):** the Outcome
     tab's **Run protest check** / **Re-run analysis**, **Run AI
     competitor analysis** / **Re-run AI analysis** and **Draft lessons**
     run as background jobs with the ribbon; the lessons ForgeAXI drafts
@@ -2820,6 +2820,29 @@ mind. Bandage will come off but a true fix will stay."
     handlers are in `src/lib/ai-jobs-measure.ts`. *Not tested in a
     browser* (stub mode locally); tests:
     `tests/isolation/ai-background-jobs-measure.test.ts`.
+  - **Part 3d — built (PR for `claude/stab15-part3d`):** the compliance
+    matrix's **Run pre-flight** runs as a background job with the ribbon
+    (the button reads "Scanning…" with who started it, and the verdicts
+    appear on the rows when the page refreshes); **Auto-map N unmapped**
+    is a plain request (design §5 group 2: it keeps nothing until the
+    person applies the suggestions), so the page is no longer held while
+    the AI maps. *Screens:* a proposal's Compliance tab (the Pre-flight
+    panel and the Auto-map panel). *Data:* migration 0195:
+    `background_job_kind` gains `proposal_preflight`, keyed by the
+    proposal's id; the verdicts are stored where they were
+    (`compliance_item.ai_assessment`). *Outside services and cost:* none
+    new; the same AI calls, one request a run, refunded when nothing was
+    assessed, 10 runs an hour per proposal; at most one more request when
+    a run dies part way (decision B). The click is checked against the
+    plan's AI settings (`compliance_preflight`). *Replaced:*
+    `runCompliancePreflightAction` by `startCompliancePreflightAction`;
+    the pre-flight moved to `src/lib/compliance-preflight.ts`, its
+    handler in `src/lib/ai-jobs-compliance.ts`; the Auto-map panel calls
+    `POST /api/proposals/[id]/compliance-automap` (the same gated
+    `runComplianceAutoMapAction`) instead of the server action. This
+    closes part 3. *Not tested in a browser* (stub mode locally); tests:
+    `tests/isolation/ai-background-jobs-compliance.test.ts` and the
+    auto-map cases in `tests/isolation/plain-answers.test.ts`.
   - **Found (owner, 2026-12-01):** "when I am on the capability page or
     any other page running any of those analysis or questionnaire
     tools, I cannot navigate off the page. I can click on any other

@@ -488,6 +488,7 @@ const HANDLERS: Record<BackgroundJobKind, Handler> = {
   proposal_protest: async (job) => (await import("@/lib/ai-jobs-measure")).handleProposalProtest(job),
   proposal_winner: async (job) => (await import("@/lib/ai-jobs-measure")).handleProposalWinner(job),
   proposal_lessons: async (job) => (await import("@/lib/ai-jobs-measure")).handleProposalLessons(job),
+  proposal_preflight: async (job) => (await import("@/lib/ai-jobs-compliance")).handleProposalPreflight(job),
 };
 
 /**
