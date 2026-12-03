@@ -31,7 +31,12 @@ vi.mock("@/lib/ai", async (orig) => ({
   }),
 }));
 
-import { addCapabilityQuestionAction, answerCapabilityQuestionAction, buildCapabilityQuestionsAction, clearCapabilityAnswerAction } from "@/app/(app)/opportunities/[id]/capability-matrix-actions";
+import { addCapabilityQuestionAction, answerCapabilityQuestionAction, clearCapabilityAnswerAction } from "@/app/(app)/opportunities/[id]/capability-matrix-actions";
+import { buildCapabilityQuestions } from "@/lib/capability-matrix-build";
+
+// BL-STAB-15 — Build runs as a background job now; this file tests what it builds.
+const buildCapabilityQuestionsAction = (input: { opportunityId: string }) =>
+  buildCapabilityQuestions({ organizationId: session.organizationId, opportunityId: input.opportunityId, actor: { userId: session.id, email: session.email } });
 
 describe("BL-STAB-13h — add a row, take an answer off", () => {
   let fx: TwoTenantFixture;

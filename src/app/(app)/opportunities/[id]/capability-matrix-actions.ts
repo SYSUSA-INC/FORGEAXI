@@ -4,9 +4,11 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { companies, opportunityCapabilityMatrices } from "@/db/schema";
+import { startAiJob, type StartAiJobResult } from "@/lib/ai-jobs";
 import { recordAudit } from "@/lib/audit-log";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
-import { buildCapabilityQuestions, suggestCapabilityAnswers } from "@/lib/capability-matrix-build";
+import { suggestCapabilityAnswers } from "@/lib/capability-matrix-build";
+import { log } from "@/lib/log";
 import { saveMatrixReport } from "@/lib/opportunity-report-store";
 import { enterPartnerAnswer } from "@/lib/partner-invite-store";
 import {
@@ -189,14 +191,21 @@ export async function enterPartnerAnswerAction(input: {
   return res;
 }
 
-export async function buildCapabilityQuestionsAction(input: {
-  opportunityId: string;
-}): Promise<Awaited<ReturnType<typeof buildCapabilityQuestions>>> {
+/**
+ * BL-STAB-15 — Build runs in the background: this returns as soon as the
+ * job is queued (or joins the one already running); the page stays free
+ * and the ribbon says when the matrix is ready.
+ */
+export async function startCapabilityBuildAction(input: { opportunityId: string }): Promise<StartAiJobResult> {
   const actor = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
-  const res = await buildCapabilityQuestions({ organizationId, opportunityId: input.opportunityId, actor: { userId: actor.id, email: actor.email } });
-  if (res.ok) revalidateMatrix(input.opportunityId);
-  return res;
+  const opportunityId = String(input?.opportunityId ?? "");
+  try {
+    return await startAiJob({ organizationId, actor: { userId: actor.id, email: actor.email }, kind: "capability_matrix_build", opportunityId });
+  } catch (err) {
+    log.error("[startCapabilityBuildAction]", "could not start the build", { opportunityId, error: err });
+    return { ok: false, error: "The build could not be started just now. Try again." };
+  }
 }
 
 export async function answerCapabilityQuestionAction(input: {

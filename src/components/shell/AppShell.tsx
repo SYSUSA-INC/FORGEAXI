@@ -9,6 +9,7 @@ import { MfaOffBanner } from "@/components/shell/MfaOffBanner";
 import { MfaMissingBanner } from "@/components/shell/MfaMissingBanner";
 import { ImpersonationBanner } from "@/components/shell/ImpersonationBanner";
 import { TrialBanner } from "@/components/shell/TrialBanner";
+import { AiJobRibbon } from "@/components/ai-jobs/AiJobRibbon";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
 import { UserMenu } from "@/components/auth/UserMenu";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
@@ -58,6 +59,8 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
       <ImpersonationBanner />
       {/* BL-AUTH-ABUSE Slice 2a — days left on a trial; AI paused once it ends */}
       <TrialBanner hasWorkspace={hasWorkspace} />
+      {/* BL-STAB-15 — AI work you started finished or failed, on whatever page you are on */}
+      {hasWorkspace ? <AiJobRibbon /> : null}
       <div className="flex min-h-screen text-text">
         <SideNav
         isOrgAdmin={isOrgAdmin}

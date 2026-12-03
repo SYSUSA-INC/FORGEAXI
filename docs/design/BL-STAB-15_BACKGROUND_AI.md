@@ -1,7 +1,7 @@
 # BL-STAB-15 — AI work runs in the background
 
 **Status:** approved by the owner on 2026-12-03, with decisions A to D
-(§8). Part 1 is next.
+(§8). Part 1 built (PR #561).
 
 ## 1. What the owner asked
 

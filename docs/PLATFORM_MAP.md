@@ -1885,6 +1885,17 @@ writing each row under its own company.
   stuck and re-queued.
 - Platform staff can see the queue and press "Run now" on
   `/admin/jobs`.
+- **AI work a person starts (BL-STAB-15, `src/lib/ai-jobs.ts`,
+  `src/lib/ai-jobs-policy.ts`).** Analyze and the capability matrix
+  Build are jobs: the click checks access and the AI limits, queues the
+  row (the person in `requested_by_user_id`) and returns. Two runs at
+  most (a failed first run is run again at once); presumed dead after
+  6 minutes, not 15. When one settles for good the starter gets an
+  inbox notification (`ai_job_finished`), and `result` holds the
+  ribbon's words and link. The page and the ribbon (`AiJobRibbon` in
+  the app shell) read `/api/ai-jobs`, a plain `GET`, never a server
+  action: Next.js holds a click on a link while a server action runs.
+  `seen_at` records the ribbon was dismissed or followed.
 
 | Kind | Started by | What it does | AI feature |
 |---|---|---|---|
@@ -1897,6 +1908,8 @@ writing each row under its own company.
 | `inbound_email_parse` | The `inbound-mail` schedule | Reads a bid-alert email and turns each bid into a Scout find | `inbound_bids` |
 | `submission_reply_parse` | The `inbound-mail` schedule | Reads a government reply to a submission | `delivery_reply` |
 | `sam_notice_files` | Importing from SAM.gov; adding a Scout find | Fetches the notice's attached files | none itself (queues `solicitation_parse`) |
+| `opportunity_analysis` | "Run the analysis" on an opportunity's Analysis tab | PWin, the pursuit brief and the Analysis Report | `opportunity_brief`, `analysis_report` |
+| `capability_matrix_build` | "Build capability matrix" / "Rebuild matrix"; arriving from a Capability Matrix button | Lists the required capabilities, one AI request per 40 requirements | `capability_questions` |
 | `submission_send` | "Send" on Deliver | Copies the files and sends the submission email once (the job's id guards against a second send) | none |
 
 Other work that runs after the response without a queue row (so it is

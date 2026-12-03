@@ -2238,6 +2238,8 @@ export const notificationKindEnum = pgEnum("notification_kind", [
   "proposal_section_overdue",
   // BL-AI-COST part 3 — the company's AI use reached 80% or 100% of a monthly limit (drizzle/0188).
   "ai_usage_threshold",
+  // BL-STAB-15 — AI work you started finished or failed (drizzle/0189).
+  "ai_job_finished",
 ]);
 
 export const notifications = pgTable("notification", {
@@ -4998,6 +5000,9 @@ export const backgroundJobKindEnum = pgEnum("background_job_kind", [
   "submission_send",
   // BL-NAV-LIFECYCLE 6c — a reply to a submission, read and filed (drizzle/0179).
   "submission_reply_parse",
+  // BL-STAB-15 part 1 — AI work a person started, run after the click returns (drizzle/0189).
+  "opportunity_analysis",
+  "capability_matrix_build",
 ]);
 
 export const backgroundJobStatusEnum = pgEnum("background_job_status", [
@@ -5030,6 +5035,10 @@ export const backgroundJobs = pgTable(
     startedAt: timestamp("started_at", { withTimezone: true }),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
     error: text("error").notNull().default(""),
+    /** BL-STAB-15 — what the ribbon says when it is done and where it links; never AI text (drizzle/0189). */
+    result: jsonb("result").$type<{ message?: string; href?: string }>().notNull().default({}),
+    /** BL-STAB-15 — when the person who started it dismissed or followed the ribbon. */
+    seenAt: timestamp("seen_at", { withTimezone: true }),
     requestedByUserId: text("requested_by_user_id").references(() => users.id, {
       onDelete: "set null",
     }),

@@ -1,29 +1,23 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
+import { startAiJob, type StartAiJobResult } from "@/lib/ai-jobs";
 import { log } from "@/lib/log";
-import { runAnalysis } from "@/lib/opportunity-analysis";
-import { QuotaExceededError } from "@/lib/subscription-gates";
 
-/** BL-NAV-LIFECYCLE 2c — Analyze: the next Analysis Report for this opportunity. */
-export async function runAnalysisAction(input: { opportunityId: string }): Promise<{ ok: true; id: string; version: number } | { ok: false; error: string }> {
+/**
+ * BL-NAV-LIFECYCLE 2c — Analyze: the next Analysis Report for this
+ * opportunity. BL-STAB-15 — it runs in the background: this returns as
+ * soon as the job is queued (or joins the one already running), so the
+ * page stays free; the ribbon says when the report is ready.
+ */
+export async function startAnalysisAction(input: { opportunityId: string }): Promise<StartAiJobResult> {
   const actor = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   const opportunityId = String(input?.opportunityId ?? "");
   try {
-    const res = await runAnalysis({ organizationId, opportunityId, actor: { userId: actor.id, email: actor.email } });
-    if (res.ok) {
-      revalidatePath(`/opportunities/${opportunityId}`);
-      revalidatePath(`/opportunities/${opportunityId}/analysis`);
-      revalidatePath("/pipeline/evaluate");
-      revalidatePath("/pipeline/decide");
-    }
-    return res;
+    return await startAiJob({ organizationId, actor: { userId: actor.id, email: actor.email }, kind: "opportunity_analysis", opportunityId });
   } catch (err) {
-    // BL-AI-COST part 2b — a monthly AI limit says so (the request was given back).
-    if (err instanceof QuotaExceededError) return { ok: false, error: err.message };
-    log.error("[runAnalysisAction]", "analysis failed", { opportunityId, error: err });
-    return { ok: false, error: "The analysis could not be run just now. Try again." };
+    log.error("[startAnalysisAction]", "could not start the analysis", { opportunityId, error: err });
+    return { ok: false, error: "The analysis could not be started just now. Try again." };
   }
 }
