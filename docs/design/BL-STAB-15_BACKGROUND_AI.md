@@ -122,15 +122,61 @@ it gets the ribbon and the inbox notification.
 
 - Buttons that answer in a few seconds stay ordinary actions; only work
   that can take longer than about 10 seconds becomes a job (§5 says which).
-- Streaming features that already return while working (Ask the Brain
-  chat, the section editor's drafting through `/api/ai/*`) are route
-  handlers, not server actions, and do not hold the page; they stay.
+- The section editor's streaming draft, its chat and dictation are
+  already route handlers (`/api/ai/*`), not server actions, and do not
+  hold the page; they stay.
 - The prompts, the results stored, the audit entries and the AI limits
   do not change.
 
 ## 5. The long buttons
 
-INVENTORY
+Read from the code on 2026-12-03 (not timed in a browser). **77
+buttons** wait on a long call while the page is held: 42 on AI, the rest
+on SAM.gov, USAspending, embeddings, PDF conversion or text extraction.
+Already in the background, and unchanged: uploads and their parsing,
+"Draft N sections" with its research step, the AI pre-review when a
+review starts, the stale-proposal scan, the compliance auto-map after a
+proposal is created, the win harvest, the SAM.gov notice files, the
+inbound and correspondence email reads, and the nightly Scout triage.
+
+The 77 fall into three groups, each handled differently.
+
+**Group 1 — becomes a job (§4.1), with the ribbon.** The result is
+stored, so it is worth telling the person when it is ready wherever they
+are.
+
+| Area | Buttons |
+|---|---|
+| Evaluate | Analysis "Run the analysis"; opportunity brief "Generate brief"; Docs & AI "Initiate review" and the solicitation's "Run the review"; "Generate questionnaire" (both screens); capability matrix "Build" and "Suggest answers" |
+| Plan and partners | Charter "Draft with ForgeAXI"; partners "Rate the N partners" |
+| Develop | "Create a Draft" / "Create proposal" (the Section L outline); "Build outline"; "Scan now"; "Mine into Brain"; review "Summarise this round"; PDF and crosswalk export ("Your PDF is ready — Download") |
+| Compliance | "Run pre-flight"; "Auto-map N unmapped" |
+| Measure | "Run protest check"; "Run AI competitor analysis"; "Draft lessons"; the lessons drafted quietly when an outcome or debrief is saved (moved to the background, no ribbon) |
+| Intelligence | Pipeline brief; loss patterns "Explain patterns" |
+| Scout | "Search" and "Search every open notice" (up to 25 AI calls in a row); Getting started's "Save" with the Scout ticked; "Read the bids" again |
+| Knowledge base | "Run extraction"; "Embed for search"; "Approve all N"; "Reclassify" (up to 50 AI calls); both "Embed missing" |
+| Settings and admin | "Build the model" (company model); "Run eval"; gold set "Draft annotations" and "Run accuracy check"; "Run due jobs now" |
+
+**Group 2 — the answer is shown in place, not stored.** Searches,
+suggestions and one-off extractions the person reads on the spot. They
+do not need a job or a ribbon: they move from a server action to a
+plain request (a route handler), which does not hold the page. If the
+person leaves, the answer is simply not shown, as with any search. This
+covers partner "Rank the best 10" and "Search only", "A/B Compare",
+"Suggest graphics", the Brain "Suggest", "Ask the Brain" in the command
+palette, eBuy and GSA "Extract with AI", the SAM.gov import "Search" and
+"Check 10 more", the awards and USAspending searches, the knowledge-base
+semantic search, "Search SAM.gov" for companies, the retrieval check and
+"Propose a starting setup".
+
+**Group 3 — stays as it is.** A single lookup of a few seconds (one
+SAM.gov record, one embedding when a knowledge entry is saved, a key
+test) or an admin-only tool: "Check SAM.gov now", "Sync from SAM.gov",
+"Pull from SAM.gov", "Add" and "Import" a company, "Test and save",
+knowledge entry create and save, single candidate "Approve", and the
+SBA 8(a), SAM notice load and spot-check, and gold-set "Add" admin tools.
+Part 6 measures these on production; any that takes more than about 10
+seconds moves to group 2.
 
 ## 6. Parts (one PR each, each under 1,500 lines, manuals in the same PR)
 
@@ -143,11 +189,17 @@ INVENTORY
    still shows at once; a failed job refunds; a stuck job is failed and
    refunded by the cron; the status endpoint never returns another
    organization's or another person's job.
-2. **Part 2 onward** — the rest of §5 in batches of related screens
-   (Evaluate and Capture; Plan and Develop; Scout and partners; the
-   rest), each moving its buttons onto the same machinery.
-3. **Last part** — BL-STAB-15 complete: no server action left in §5 that
-   waits on AI; a test that fails if a listed action awaits an AI call.
+2. **Part 2** — the rest of Evaluate, Plan and partners, and
+   Intelligence (group 1), and group 2's partner, palette and
+   Develop-panel buttons.
+3. **Part 3** — Develop, Compliance and Measure (group 1).
+4. **Part 4** — the Scout and Getting started (group 1), and group 2's
+   import and extraction buttons.
+5. **Part 5** — knowledge base, settings and admin (group 1), and the
+   rest of group 2.
+6. **Part 6** — BL-STAB-15 complete: group 3 timed on production; a test
+   that fails if a server action called from a button awaits an AI call
+   (a new one must be a job or a plain request); both manuals.
 
 ## 7. Cost
 
