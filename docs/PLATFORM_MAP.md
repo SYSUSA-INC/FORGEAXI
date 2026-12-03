@@ -561,8 +561,8 @@ compare the answers, choose, and move to Plan.
 | What a person can do | Where | Stores | AI | Audit |
 |---|---|---|---|---|
 | Add one of the company's known companies as a candidate | `/opportunities/[id]/partners` · `app/opportunities/[id]/partners/actions.ts` → `lib/capture-store.ts` | `opportunity_partner` | none | `opportunity.partner.add` (the optional reason is stored but is not in the entry) |
-| Search for candidate partners | `searchPartnersAction` → `lib/partner-search.ts` (40 results) | nothing | none | `opportunity.partner.search` (a read) |
-| Have AI rank the results | `rankPartnersAction` → `lib/partner-rank.ts` (20 an hour) | nothing | `partner_rank` **charged** | `opportunity.partner.rank` |
+| Search for candidate partners | `POST /api/opportunities/[id]/partner-search` (BL-STAB-15 part 2c, a plain request) → `searchPartnersAction` → `lib/partner-search.ts` (40 results) | nothing | none | `opportunity.partner.search` (a read) |
+| Have AI rank the results | the same route with `rank: true` → `rankPartnersAction` → `lib/partner-rank.ts` (20 an hour) | nothing | `partner_rank` **charged** | `opportunity.partner.rank` |
 | Add a found firm | `addSearchedPartnerAction` | `company` (from SAM.gov when it answers), `opportunity_partner` | none | `company.import_samgov` or `company.create`, then `opportunity.partner.add` |
 | Invite a partner to answer by link | `invitePartnerAction` → `lib/partner-invite-store.ts` | `opportunity_partner_invite` (14 days; earlier unanswered links for that partner are deleted) | none | `opportunity.partner.invite` |
 | (The partner, no account) Answer on the public page | `/partner/[token]` · `app/partner/[token]/actions.ts` | `opportunity_partner` (answers, certifications) | none | `opportunity.partner.invite.open` on every load; `opportunity.partner.answers.save`, `.submit` |
@@ -684,18 +684,18 @@ the colour-team reviews (pink, red, green, gold, white gloves).
 | What a person can do | Where | Stores | AI | Audit |
 |---|---|---|---|---|
 | Draft, improve or tighten one section, with sources cited | `POST /api/ai/draft` (streamed) · `lib/section-draft.ts` | `section_draft_signal` | `section_draft` **charged**; the citation check that follows is a second call, **not charged**. **No hourly or daily limit on this route** | **none** |
-| Get two versions and pick one | `generateSectionDraftABAction` | `section_draft_signal` | `section_draft` **charged twice** | none |
+| Get two versions and pick one | `POST /api/sections/[id]/assist` tool `ab` (BL-STAB-15 part 2c, a plain request) → `generateSectionDraftABAction` | `section_draft_signal` | `section_draft` **charged twice** | none |
 | Draft every empty section in the background | `startAutoDraftAction` → job `section_auto_draft` | `proposal_section`, versions before and after; over existing text the draft lands as tracked changes | `section_draft` **charged** per section; 200 drafts a day per company | `proposal.auto_draft.start`, `proposal.section.auto_draft` |
 | Web research with numbered sources | runs only as the first step of the background draft · job `proposal_research` | `proposal_research_source` (each run replaces the last) | `develop_research` **charged**; up to 5 web searches reserved from the monthly allowance; Anthropic only | `proposal.research.run` |
 | Research rail: company knowledge, uncovered requirements, the customer's own phrases | `researchForSectionAction` (40 calls in 10 minutes per person) | nothing | one embedding, not charged | none |
-| Search the Brain for a section | `brainSuggestForSectionAction` | nothing | one embedding, not charged | none |
+| Search the Brain for a section | `POST /api/sections/[id]/assist` tool `brain` (part 2c) → `brainSuggestForSectionAction` | nothing | one embedding, not charged | none |
 | Chat with AI about a section; slash commands; @mentions | `POST /api/ai/chat` (streamed) · `lib/section-chat.ts` | `section_chat_message` | `section_chat` **charged**; 30 an hour per section | **none** for an AI turn |
 | Team notes in the thread; clear the thread | `app/proposals/[id]/sections/ai/chat-actions.ts` | `section_chat_message`, `section_chat_read` (clearing deletes the messages and the attachments) | none | `section_chat.note`, `.notes_to_model`, `.clear` |
 | Attach a file to the chat; save it to Knowledge | same file (5 files a section) | `section_chat_attachment`, `knowledge_artifact` | text extraction; an embedding on save | `section_chat.attach`, `.detach`, `.attachment.save_to_knowledge` |
 | Dictate | the browser's own speech recognition; else `POST /api/ai/transcribe` | nothing (the clip is not kept) | on the server: **charged**; 60 clips an hour | none |
 | Health scan of the whole proposal | `runProposalScanAction` (10 an hour); also automatic after saves and by schedule 5 | `proposal_scan_result` | `proposal_scan` / `proposal_scan_background` **charged** | none seen |
 | Tone check | in the browser · `lib/tone-check.ts` | nothing | none | none |
-| Suggest graphics | `suggestSectionGraphicsAction` | nothing | `graphics_suggest` **charged** | `section.graphics.suggest` |
+| Suggest graphics | `POST /api/sections/[id]/assist` tool `graphics` (part 2c) → `suggestSectionGraphicsAction` | nothing | `graphics_suggest` **charged** | `section.graphics.suggest` |
 | Insert a ready-made block | `app/proposals/[id]/sections/block-actions.ts` | `knowledge_entry` (use count) | none | `knowledge_entry.reuse` |
 | Voice check against the author's own style | `sectionVoiceProfileAction`; `/proposals/[id]/voices` | `author_voice_profile` | none | `voice.*` (the settings actions: not read) |
 | See how much AI text survived, and the style notes | `getDraftInsightsAction` | nothing | none | none |
@@ -962,7 +962,7 @@ and the search are.
 | Index a file for search; search the files by meaning | `app/knowledge-base/import/embed-actions.ts` | `knowledge_artifact_chunk` (replaced each time) | `embedding`, `embedding_query` **not charged** | none |
 | Mine a file for entries; approve, edit, reject or reset each candidate; approve all | `/knowledge-base/import/[id]` · `app/knowledge-base/import/[id]/actions.ts` · `lib/knowledge-extraction.ts` | `knowledge_extraction_run`, `knowledge_extraction_candidate`; an approval adds a `knowledge_entry` | `knowledge_extract` **not charged** from the button | `knowledge_extraction.run`, `.promote`, `.dismiss`, `.reset`, `.bulk_promote` |
 | Find the company's federal awards and import them as past performance | `/knowledge-base/usaspending` · `app/knowledge-base/usaspending/actions.ts` | `knowledge_entry` | none | `knowledge.usaspending.search` (a read), `knowledge_artifact.usaspending_import` |
-| Ask the Brain a question (Ctrl or ⌘ K) | the command palette · `app/palette/actions.ts` `askBrainAction` · `lib/brain-answer.ts` | nothing (the answer is not kept) | `brain_answer` **charged**; 60 an hour a company; plan switch `aiAutoDraft` | `brain.answer` (with the first 200 characters of the question) |
+| Ask the Brain a question (Ctrl or ⌘ K) | the command palette · `POST /api/palette` (BL-STAB-15 part 2c, a plain request) → `app/palette/actions.ts` `askBrainAction` · `lib/brain-answer.ts` | nothing (the answer is not kept) | `brain_answer` **charged**; 60 an hour a company; plan switch `aiAutoDraft` | `brain.answer` (with the first 200 characters of the question) |
 | Build, edit, approve or discard the company model; adopt its keywords for searches (company admin) | `/settings/company-model` · `app/settings/company-model/actions.ts` | `organization_model`, `organization_model_version`; keywords onto `organization` | `company_model` **charged**; 5 an hour a company | `organization.model.build`, `.edit`, `.approve`, `.discard`, `.keywords` |
 | Mark a suggested next action done, or dismiss it for 14 days (admin, Capture, or the pursuit's owner) | the opportunity page · `app/opportunities/[id]/next-action-actions.ts` | `opportunity_next_action` (never deleted) | none | `opportunity.next_action.done`, `.dismiss`; the rules write `.propose` |
 | Check drafting against won proposals (company admin) | `/settings/ai-engine` · `runGoldenEvalAction` · `lib/golden-eval.ts` | `ai_eval_run` (with the drafts) | `section_draft` and `draft_judge` **charged**, two a case, up to 5 cases, unused ones returned | `ai.eval.run` |
@@ -1119,7 +1119,7 @@ company's record of who did what.
 |---|---|---|---|---|
 | See the Command Center (any member), with an Expired tile since PR #553 (2.0) | `/` · `app/page.tsx` · `lib/org-snapshot.ts` | nothing | none | none |
 | Getting started: pull the SAM.gov registration, have a setup proposed, save it and run Scout once (company admin) | `/` · `app/getting-started-actions.ts` · `lib/onboarding.ts`; calls SAM.gov | `organization`; the Scout profile; one `knowledge_entry` | `onboarding_assist` **charged**; the Scout run charges `opportunity_triage`, one a find | `settings.samgov_sync`, `onboarding.assist.generate`, `onboarding.apply`, `scout.run` |
-| Find a page or a record with Ctrl or ⌘ K (any member) | the palette · `app/palette/actions.ts` `paletteSearchAction` · `lib/palette-search.ts` | nothing | none (asking the Brain is in 2.10) | none |
+| Find a page or a record with Ctrl or ⌘ K (any member) | the palette · `GET /api/palette?q=` (part 2c) → `app/palette/actions.ts` `paletteSearchAction` · `lib/palette-search.ts` | nothing | none (asking the Brain is in 2.10) | none |
 | Read the user guide and the FAQ (anyone signed in); the admin guide (company admin) | `/help/user`, `/help/faq`, `/help/admin` | nothing | none | none |
 | Browse and filter the audit log (company admin) | `/audit-log` · `app/audit-log/actions.ts` | nothing | none | none |
 | Export the audit log as CSV (company admin; plan switch `bulkExport`) | `exportAuditLogCsvAction` | nothing | none | none |
@@ -1900,6 +1900,19 @@ writing each row under its own company.
   the app shell) read `/api/ai-jobs`, a plain `GET`, never a server
   action: Next.js holds a click on a link while a server action runs.
   `seen_at` records the ribbon was dismissed or followed.
+- **Answers shown in place are plain requests (BL-STAB-15 part 2c).**
+  Buttons whose answer is read on the spot and not stored need no job:
+  they call a route handler with `fetch` (`requestAnswer` in
+  `src/lib/plain-request.ts`), which does not hold the page. Partner
+  search and rank (`/api/opportunities/[id]/partner-search`), the
+  palette's record search and "Ask the Brain" (`/api/palette`), the
+  section panel's A/B Compare, Suggest graphics and Brain Suggest
+  (`/api/sections/[id]/assist`) and the "Draft N sections" progress
+  poll (`GET /api/proposals/[id]/auto-draft`, which also keeps a queued
+  run moving). Each route answers 401 when signed out
+  (`requireApiTenant`), then runs the same gated server function as
+  before through `plainAnswer` (`src/lib/api-tenant.ts`), so sign-in,
+  organization, limits and audits are those of the action.
 
 | Kind | Started by | What it does | AI feature |
 |---|---|---|---|

@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { AutoDraftProgress } from "@/lib/auto-draft-logic";
+import { requestAnswer } from "@/lib/plain-request";
 import {
-  autoDraftProgressAction,
   listSectionsForAutoDraftAction,
   startAutoDraftAction,
   type AutoDraftSection,
@@ -40,7 +40,8 @@ export function AutoDraftButton({ proposalId }: { proposalId: string }) {
   const [pending, startTransition] = useTransition();
 
   const refresh = useCallback(async () => {
-    const res = await autoDraftProgressAction(proposalId);
+    // BL-STAB-15 part 2c — a plain GET, so the poll never holds a click on a link.
+    const res = await requestAnswer<{ ok: true; progress: Progress }>(`/api/proposals/${proposalId}/auto-draft`);
     if (res.ok) setProgress(res.progress);
     else setError(res.error);
     return res.ok ? res.progress : null;

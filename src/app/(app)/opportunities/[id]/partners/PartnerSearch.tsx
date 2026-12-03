@@ -5,7 +5,10 @@ import { useState, useTransition } from "react";
 import { Panel } from "@/components/ui/Panel";
 import type { RankedHit } from "@/lib/partner-rank";
 import { formatMoney, PARTNER_CERT_LABELS, PARTNER_CERTS, PARTNER_SOURCE_LABELS, PARTNER_SEARCH_YEAR_OPTIONS, PARTNER_SEARCH_YEARS, reasonFromFacts, type PartnerHit, type SetAsideNeed } from "@/lib/partner-search-logic";
-import { addSearchedPartnerAction, rankPartnersAction, searchPartnersAction } from "./actions";
+import type { PartnerRankResult } from "@/lib/partner-rank";
+import type { PartnerSearchResult } from "@/lib/partner-search";
+import { requestAnswer } from "@/lib/plain-request";
+import { addSearchedPartnerAction } from "./actions";
 
 type Found = { hits: PartnerHit[]; notes: string[]; criteria: { naics: string; agency: string; setAside: string; need: SetAsideNeed; widened: boolean } };
 type Mode = "plain" | "ai";
@@ -44,13 +47,16 @@ export function PartnerSearch(props: { opportunityId: string; naics: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [running, setRunning] = useState<Mode | null>(null);
 
+  // BL-STAB-15 part 2c — a plain request, so the page is not held while it runs.
+  const searchUrl = `/api/opportunities/${props.opportunityId}/partner-search`;
+
   function run(next: Mode, widen: boolean) {
     setError(null);
     setMode(next);
     setRunning(next);
     start(async () => {
       if (next === "ai") {
-        const res = await rankPartnersAction({ opportunityId: props.opportunityId, state, cert, widen, naics: code, years });
+        const res = await requestAnswer<PartnerRankResult>(searchUrl, { rank: true, state, cert, widen, naics: code, years });
         setRunning(null);
         if (!res.ok) return setError(res.error);
         setFound({ hits: res.hits, notes: res.notes, criteria: res.criteria });
@@ -58,7 +64,7 @@ export function PartnerSearch(props: { opportunityId: string; naics: string }) {
         setDropped(res.dropped);
         return;
       }
-      const res = await searchPartnersAction({ opportunityId: props.opportunityId, state, cert, widen, naics: code, years });
+      const res = await requestAnswer<PartnerSearchResult>(searchUrl, { rank: false, state, cert, widen, naics: code, years });
       setRunning(null);
       if (!res.ok) {
         setFound(null);

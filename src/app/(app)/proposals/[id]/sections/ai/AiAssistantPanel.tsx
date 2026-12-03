@@ -5,11 +5,8 @@ import { MentionText } from "@/components/mentions/MentionText";
 import { StubModeBanner } from "@/components/ui/StubModeBanner";
 import type { TipTapDoc } from "@/db/schema";
 import type { SectionDraftResult } from "./actions";
-import {
-  generateSectionDraftABAction,
-  selectABVariantAction,
-  type ABDraftResult,
-} from "./ab-actions";
+import { requestAnswer } from "@/lib/plain-request";
+import { selectABVariantAction, type ABDraftResult } from "./ab-actions";
 import {
   attachChatDocumentAction,
   clearSectionChatAction,
@@ -521,7 +518,8 @@ export function AiAssistantPanel({
     setResult(null);
     setError(null);
     startAbTransition(async () => {
-      const res = await generateSectionDraftABAction({ sectionId });
+      // BL-STAB-15 part 2c — a plain request, so the page is not held while two drafts are written.
+      const res = await requestAnswer<ABDraftResult>(`/api/sections/${sectionId}/assist`, { tool: "ab" });
       if (!res.ok) {
         setAbError(res.error);
         return;
