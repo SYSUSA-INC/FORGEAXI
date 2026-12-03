@@ -9,6 +9,9 @@
  * tenant cannot start a job on A's solicitation or read A's jobs; the
  * brief's "regenerate" reaches the run; a list screen reads each
  * document's newest job in one query, scoped to the organization.
+ * BL-STAB-15 part 2b — the charter draft and the pipeline brief: the
+ * brief is the organization's own (keyed by its id; another
+ * organization's id is refused), and both run for the starter.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
@@ -30,7 +33,10 @@ vi.mock("@/lib/solicitation-review-run", () => ({
   runQuestionGenerator: (...a: unknown[]) => questions(...a),
 }));
 const brief = vi.fn();
-vi.mock("@/lib/briefs", () => ({ generatePursuitBrief: (...a: unknown[]) => brief(...a) }));
+const pipeline = vi.fn();
+vi.mock("@/lib/briefs", () => ({ generatePursuitBrief: (...a: unknown[]) => brief(...a), generatePipelineBrief: (...a: unknown[]) => pipeline(...a) }));
+const charter = vi.fn();
+vi.mock("@/lib/plan-charter-draft", () => ({ draftCharter: (...a: unknown[]) => charter(...a) }));
 const suggest = vi.fn();
 vi.mock("@/lib/capability-matrix-build", async (orig) => ({
   ...(await orig<typeof import("@/lib/capability-matrix-build")>()),
@@ -55,6 +61,8 @@ describe("BL-STAB-15 part 2a — Evaluate's AI buttons in the background", () =>
     review.mockReset().mockImplementation(async () => ({ ok: true, reviewId: "r", stubbed: false, model: "t", requirementCount: 12 }));
     questions.mockReset().mockImplementation(async () => ({ ok: true, questionSetId: "q", questionCount: 4, stubbed: false }));
     brief.mockReset().mockImplementation(async () => ({ ok: true, reused: false, brief: { recommendation: "pursue" } }));
+    pipeline.mockReset().mockImplementation(async () => ({ ok: true, reused: true, brief: {} }));
+    charter.mockReset().mockImplementation(async () => ({ ok: true, dropped: 1, sources: 4 }));
     suggest.mockReset().mockImplementation(async () => ({ ok: true, suggested: 2, fromMatrix: 2, fromPrior: 0, fromAi: 0, aiSkipped: null }));
     const [doc] = await db
       .insert(solicitations)
@@ -130,5 +138,28 @@ describe("BL-STAB-15 part 2a — Evaluate's AI buttons in the background", () =>
     await drain();
     expect(suggest).toHaveBeenCalledTimes(2); // not retried: the refusal is not a failure to run
     expect(await jobRow(again.job.id)).toMatchObject({ status: "failed", error: "Build the capability matrix first." });
+  });
+
+  it("drafts the charter as a job and says what was left out", async () => {
+    const started = await startAiJob({ organizationId: fx.orgA.organizationId, actor: actorA(), kind: "charter_draft", resourceId: fx.orgA.opportunityId });
+    if (!started.ok) throw new Error(started.error);
+    expect(charter).not.toHaveBeenCalled();
+    await drain();
+    expect(charter).toHaveBeenCalledWith(expect.objectContaining({ organizationId: fx.orgA.organizationId, opportunityId: fx.orgA.opportunityId }));
+    expect((await jobRow(started.job.id)).result).toMatchObject({
+      message: "1 claim did not rest on the records and was left out. Read it, edit it and sign it.",
+      href: `/opportunities/${fx.orgA.opportunityId}/plan`,
+    });
+  });
+
+  it("the pipeline brief is the organization's own: another organization's id is refused", async () => {
+    const other = await startAiJob({ organizationId: fx.orgA.organizationId, actor: actorA(), kind: "pipeline_brief", resourceId: fx.orgB.organizationId });
+    expect(other).toEqual({ ok: false, error: "Not found." });
+
+    const started = await startAiJob({ organizationId: fx.orgA.organizationId, actor: actorA(), kind: "pipeline_brief", resourceId: fx.orgA.organizationId, options: { force: true } });
+    if (!started.ok) throw new Error(started.error);
+    await drain();
+    expect(pipeline).toHaveBeenCalledWith(expect.objectContaining({ organizationId: fx.orgA.organizationId, force: true }));
+    expect((await jobRow(started.job.id)).result).toMatchObject({ message: "Nothing has changed since today's brief; it is the one shown.", href: "/intelligence" });
   });
 });

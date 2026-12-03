@@ -24,6 +24,7 @@ import type { DevelopView } from "@/lib/plan-freeze-store";
 import { addPlanRoleAction, removePlanRoleAction, setPlanRaciAction } from "./actions";
 import { PartsPanel } from "./PartsPanel";
 import { CharterPanel } from "./CharterPanel";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
 import { DevelopPanel } from "./DevelopPanel";
 import { PlanRecordPanel } from "./PlanRecordPanel";
 import { SchedulePanel } from "./SchedulePanel";
@@ -38,7 +39,26 @@ const COLOR_TONE: Record<PlanColorTeam, string> = {
 
 type Result = { ok: true; id?: string } | { ok: false; error: string };
 
-export function PlanClient({ opportunityId, plan, members, schedule, parts, charter, develop }: { opportunityId: string; plan: PlanView; members: PlanMember[]; schedule: ScheduleView; parts: PartsView; charter: CharterPanelView; develop: DevelopView }) {
+export function PlanClient({
+  opportunityId,
+  plan,
+  members,
+  schedule,
+  parts,
+  charter,
+  develop,
+  charterJob = null,
+}: {
+  opportunityId: string;
+  plan: PlanView;
+  members: PlanMember[];
+  schedule: ScheduleView;
+  parts: PartsView;
+  charter: CharterPanelView;
+  develop: DevelopView;
+  /** BL-STAB-15 part 2b — the newest "Draft with ForgeAXI" job, running or recently settled. */
+  charterJob?: AiJobView | null;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -210,7 +230,7 @@ export function PlanClient({ opportunityId, plan, members, schedule, parts, char
 
       <SchedulePanel opportunityId={opportunityId} schedule={schedule} members={members} partDueDates={parts.parts.map((p) => p.dueDate).filter((d): d is string => !!d)} />
       <PartsPanel opportunityId={opportunityId} parts={parts} members={members} />
-      <CharterPanel key={`${charter.charter.draftedAt ?? ""}|${charter.signedAt ?? ""}`} opportunityId={opportunityId} view={charter} />
+      <CharterPanel key={`${charter.charter.draftedAt ?? ""}|${charter.signedAt ?? ""}`} opportunityId={opportunityId} view={charter} initialJob={charterJob} />
       <PlanRecordPanel opportunityId={opportunityId} view={charter} members={members} />
       <DevelopPanel opportunityId={opportunityId} view={develop} />
     </div>

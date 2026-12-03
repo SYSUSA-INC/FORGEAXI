@@ -5008,6 +5008,9 @@ export const backgroundJobKindEnum = pgEnum("background_job_kind", [
   "capability_suggest",
   "solicitation_review",
   "solicitation_questions",
+  // BL-STAB-15 part 2b — the charter's "Draft with ForgeAXI" and the pipeline brief (drizzle/0191).
+  "charter_draft",
+  "pipeline_brief",
 ]);
 
 export const backgroundJobStatusEnum = pgEnum("background_job_status", [

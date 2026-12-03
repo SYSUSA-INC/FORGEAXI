@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Panel } from "@/components/ui/Panel";
+import { loadResourceJob } from "@/lib/ai-jobs";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { getAIProviderStatus } from "@/lib/ai";
 import { latestBrief, toStoredBrief } from "@/lib/briefs";
@@ -11,6 +12,9 @@ import { OutcomeInsightsPanel } from "./OutcomeInsightsPanel";
 import { SectionSignalsPanel } from "./SectionSignalsPanel";
 
 export const dynamic = "force-dynamic";
+// BL-STAB-15 part 2b — the pipeline brief runs in the background after the
+// click returns, and a failed run once more: the function stays alive.
+export const maxDuration = 300;
 
 const BD_LINKS = [
   {
@@ -36,7 +40,7 @@ const BD_LINKS = [
 ];
 
 export default async function IntelligencePage() {
-  await requireAuth();
+  const user = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   const providerStatus = getAIProviderStatus();
   const bdEnabled = process.env.AWARDS_INTEL_ENABLED === "1";
@@ -46,6 +50,8 @@ export default async function IntelligencePage() {
     null,
     { tag: "intelligence.pipelineBrief" },
   );
+  // BL-STAB-15 part 2b — a brief running in the background, or just settled.
+  const briefJob = await safeQuery(() => loadResourceJob({ organizationId, userId: user.id, kind: "pipeline_brief", resourceId: organizationId }), null, { tag: "intelligence.briefJob" });
 
   return (
     <>
@@ -74,7 +80,7 @@ export default async function IntelligencePage() {
       ) : null}
 
       <section className="mb-8 grid grid-cols-1 gap-4 xl:grid-cols-[2fr_1fr]">
-        <PipelineBriefPanel initial={pipelineBrief ? toStoredBrief(pipelineBrief) : null} />
+        <PipelineBriefPanel organizationId={organizationId} initial={pipelineBrief ? toStoredBrief(pipelineBrief) : null} initialJob={briefJob} />
         <ProviderStatusPanel
           active={providerStatus.active}
           all={providerStatus.all}

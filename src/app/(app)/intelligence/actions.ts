@@ -1,38 +1,35 @@
 "use server";
 
+import { startAiJob, type StartAiJobResult } from "@/lib/ai-jobs";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { getAIProviderStatus } from "@/lib/ai";
-import type { PipelineSnapshot } from "@/lib/ai-prompts";
 import type { BriefFeedback, StoredBrief } from "@/lib/brief-logic";
-import { generatePipelineBrief, latestBrief, setBriefFeedback, toStoredBrief } from "@/lib/briefs";
+import { latestBrief, setBriefFeedback, toStoredBrief } from "@/lib/briefs";
 import { log } from "@/lib/log";
 
 /**
  * BL-AIP-7a — the pipeline brief is generated, stored and grounded in
  * `src/lib/briefs.ts`; these actions keep the gates.
  */
-export type PipelineBriefResult = {
-  ok: true;
-  brief: StoredBrief;
-  reused: boolean;
-  snapshot?: PipelineSnapshot;
-};
-export type PipelineBriefError = { ok: false; error: string };
-
-export async function generatePipelineBriefAction(
-  options: { force?: boolean } = {},
-): Promise<PipelineBriefResult | PipelineBriefError> {
+/**
+ * BL-STAB-15 part 2b — the brief runs in the background: this returns as
+ * soon as the job is queued (or joins the one already running), so the
+ * page stays free; the ribbon says when it is ready.
+ */
+export async function startPipelineBriefAction(options: { force?: boolean } = {}): Promise<StartAiJobResult> {
   const user = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   try {
-    return await generatePipelineBrief({
+    return await startAiJob({
       organizationId,
       actor: { userId: user.id, email: user.email },
-      force: options.force,
+      kind: "pipeline_brief",
+      resourceId: organizationId,
+      options: { force: options?.force === true },
     });
   } catch (err) {
-    log.error("[generatePipelineBriefAction]", "error", { error: err });
-    return { ok: false, error: err instanceof Error ? err.message : "AI request failed." };
+    log.error("[startPipelineBriefAction]", "could not start the brief", { error: err });
+    return { ok: false, error: "The brief could not be started just now. Try again." };
   }
 }
 

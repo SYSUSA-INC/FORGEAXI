@@ -1,34 +1,32 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import { useAiJob } from "@/components/ai-jobs/useAiJob";
 import { Panel } from "@/components/ui/Panel";
 import { StubModeBanner } from "@/components/ui/StubModeBanner";
 import type { BriefFeedback, StoredBrief } from "@/lib/brief-logic";
-import { generatePipelineBriefAction, setPipelineBriefFeedbackAction } from "./actions";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
+import { setPipelineBriefFeedbackAction, startPipelineBriefAction } from "./actions";
 
 /**
  * BL-AIP-7a — the pipeline brief: stored (the last one shows on load),
  * grounded in the model's track record and the organization's loss
  * intelligence, with priorities, risks and the reader's feedback.
+ * BL-STAB-15 part 2b — it is written in the background: the click returns
+ * at once, the page stays free, and the panel shows it when it is done.
  */
-export function PipelineBriefPanel({ initial }: { initial: StoredBrief | null }) {
+export function PipelineBriefPanel({ organizationId, initial, initialJob = null }: { organizationId: string; initial: StoredBrief | null; initialJob?: AiJobView | null }) {
   const [pending, startTransition] = useTransition();
   const [brief, setBrief] = useState<StoredBrief | null>(initial);
+  // The page refreshes when the job is done: show the brief it brings.
+  useEffect(() => setBrief(initial), [initial]);
   const [error, setError] = useState<string | null>(null);
-  const [note, setNote] = useState<string>("");
+  const job = useAiJob({ kind: "pipeline_brief", resourceId: organizationId, initial: initialJob });
 
   function generate(force: boolean) {
     setError(null);
-    setNote("");
-    startTransition(async () => {
-      const res = await generatePipelineBriefAction({ force });
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      setBrief(res.brief);
-      if (res.reused) setNote("Nothing has changed since today's brief; showing it.");
-    });
+    void job.start(() => startPipelineBriefAction({ force }));
   }
 
   function feedback(value: BriefFeedback) {
@@ -51,10 +49,10 @@ export function PipelineBriefPanel({ initial }: { initial: StoredBrief | null })
         <button
           type="button"
           className={`aur-btn ${brief ? "aur-btn-ghost" : "aur-btn-primary"}`}
-          disabled={pending}
+          disabled={pending || job.starting || job.open}
           onClick={() => generate(!!brief)}
         >
-          {pending ? "Reading the pipeline…" : brief ? "Regenerate" : "Generate brief"}
+          {job.starting ? "Starting…" : job.open ? "Reading the pipeline…" : brief ? "Regenerate" : "Generate brief"}
         </button>
       }
     >
@@ -63,7 +61,9 @@ export function PipelineBriefPanel({ initial }: { initial: StoredBrief | null })
           {error}
         </div>
       ) : null}
-      {note ? <p className="mb-3 font-mono text-[11px] text-muted">{note}</p> : null}
+      <div className="mb-3">
+        <AiJobStatus job={job.job} error={job.error} align="left" />
+      </div>
 
       {!brief ? (
         <p className="font-body text-[13px] leading-relaxed text-muted">
