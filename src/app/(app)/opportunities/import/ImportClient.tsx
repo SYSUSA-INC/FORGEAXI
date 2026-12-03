@@ -206,7 +206,10 @@ export function ImportClient({ defaultNaics, autoSearch }: { defaultNaics: strin
       setResults((prev) => (prev ?? []).map(imported));
       setUnchecked((prev) => prev.map(imported));
       setSelected((prev) => new Set([...prev].filter((id) => !sent.has(id))));
-      router.refresh();
+      // BL-PIPELINE-FLOW (owner, 2026-12-03) — once all of them are in, on to the
+      // Pipeline page; with more still to add, the notice above says how many.
+      if (res.imported > 0 && wanted <= sent.size) router.push("/pipeline");
+      else router.refresh();
     });
   }
 

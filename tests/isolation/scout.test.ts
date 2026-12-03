@@ -173,7 +173,8 @@ describe("BL-AIP-7b — scout", () => {
     expect(await getScoutTrack({ organizationId: fx.orgB.organizationId })).toEqual(EMPTY_SCOUT_TRACK);
 
     const decided = await listScoutCandidates({ organizationId: fx.orgA.organizationId, status: "decided" });
-    expect(decided.map((c) => c.title)).toEqual(["A two", "A one"]);
+    // BL-PIPELINE-FLOW — the added find ("A one") leaves the Scout lists.
+    expect(decided.map((c) => c.title)).toEqual(["A two"]);
     expect(await listScoutCandidates({ organizationId: fx.orgA.organizationId, status: "new" })).toEqual([]);
 
     // B's candidate is untouched, and B created no opportunity.

@@ -1758,7 +1758,10 @@ export async function listScoutCandidates(input: {
   }
   const base = and(
     eq(scoutCandidates.organizationId, organizationId),
-    input.status === "new" ? eq(scoutCandidates.status, "new") : ne(scoutCandidates.status, "new"),
+    // BL-PIPELINE-FLOW (owner, 2026-12-03) — a find added to the pipeline
+    // leaves every Scout list; it lives on the Pipeline page now. So the
+    // decided list holds the rejected ones only.
+    input.status === "new" ? eq(scoutCandidates.status, "new") : eq(scoutCandidates.status, "dismissed"),
   );
   const isWeak = and(eq(scoutCandidates.capabilityBand, "weak"), isNull(scoutCandidates.recommendation));
   // BL-SCOUT-FIT — weak-fit finds are loaded apart (their own best 50), so the cap on the list never crowds them out or lets them crowd it.

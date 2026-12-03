@@ -142,6 +142,7 @@ export async function decideScoutCandidateAction(
   });
   if (res.ok) {
     revalidatePath("/pipeline/identify");
+    revalidatePath("/pipeline");
     revalidatePath("/opportunities");
     revalidatePath("/");
   }

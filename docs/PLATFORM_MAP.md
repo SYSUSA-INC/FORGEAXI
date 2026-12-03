@@ -351,6 +351,23 @@ note, writes the audit entry `opportunity.advance_stage` or
 `opportunity.gate_decision`, and fires the notification rules. There is
 one exception (2.2, "Ask for a bid/no-bid view").
 
+**The Pipeline page** (`/pipeline`, `app/pipeline/page.tsx`,
+BL-PIPELINE-FLOW, owner 2026-12-03) draws the funnel on the left and,
+beside each band, the stage's first five opportunities in the page's
+time window (soonest due first; `lib/pipeline-next.ts`
+`firstPerStage`), with **See all N** when there are more (the same
+filtered list the band opens). Each row has the step to the next stage:
+**Move to Evaluate** (Identified → Evaluated), **Move to Qualify**,
+**Move to Capture**, **Move to Develop**, **Mark submitted**; a
+Submitted row's **Record outcome** opens the opportunity. The move is
+`movePipelineStageAction` (`app/pipeline/actions.ts`): it checks the
+stage the page saw is still the stored one (a second click never skips
+a stage), then calls `applyOpportunityStage()` with source
+`pipeline_move` (audit `opportunity.advance_stage`, timeline note,
+rules). It stores nothing else, calls no outside service and takes no
+AI request. `?added=<id>` names an opportunity just added from Scout
+above the funnel and puts it first in its stage's list.
+
 **3. Which AI features take an AI request.** Read from each feature's
 own code:
 
@@ -373,7 +390,7 @@ uploaded document). The older addresses `/opportunities/scout`,
 | Set Scout's criteria (keywords, extra NAICS codes, agencies, look-back, and what to leave out: codes, agencies, set-asides we do not qualify for). Admin | `app/opportunities/scout/actions.ts` `saveScoutProfileAction` | `scout_profile` | none | `scout.profile.update` |
 | Run Scout now, search once from the bar, or "search every open notice". Admin | same file, `startScoutRunAction`, a background job `scout_run` on the organization (BL-STAB-15 part 4a, `handleScoutRun` in `lib/ai-jobs-scout.ts`, payload rules in `lib/scout-job-logic.ts`) → `runScoutForOrganization` | `scout_run`, `scout_candidate` | `opportunity_triage` **charged**, up to 25 finds a run; Scout keeps a fifth of the month's requests for the rest of the product. Embeddings for fit | `scout.run` |
 | (Nightly) Scout runs by itself | schedule 11 (4.1) | the same | the same, as a half-price batch | **none** for a scheduled run |
-| Add a find to the pipeline | `decideScoutCandidateAction` | `opportunity` (owner = the person), `scout_candidate`; queues the notice's files | none | `scout.candidate.import` |
+| Add a find to the pipeline; the find leaves every Scout list and the person lands on the Pipeline page (BL-PIPELINE-FLOW: `/pipeline?added=<id>`; the same for a pasted eBuy RFQ, a GSA email with every file filed, and a SAM.gov search import). The "Recently rejected" line lists rejected finds only | `decideScoutCandidateAction`; `listScoutCandidates` status `decided` reads `dismissed` only | `opportunity` (owner = the person), `scout_candidate`; queues the notice's files | none | `scout.candidate.import` |
 | Reject a find, "Not for us", with a reason (the button read "Set aside" until BL-SCOUT-REJECTED) | the same action | `scout_candidate` (reason, note) | none | `scout.candidate.dismiss`, with the reason in the entry |
 | See the rejected finds; add one, or put it back (BL-SCOUT-REJECTED) | Scout tab, **Rejected** · `lib/scout.ts` `listScoutCandidates` status `rejected`, `countRejectedScoutCandidates`; add is `decideScoutCandidateAction` (allowed from rejected); put back is `restoreScoutCandidateAction` → `restoreScoutCandidate` | `scout_candidate` (put back: status `new`, reason, note, grade and decider cleared) | none | `scout.candidate.import` with `fromRejected`; `scout.candidate.restore` with the withdrawn reasons |
 | See Scout's suggestions after the same "Not for us" reason repeats five times (BL-SCOUT-WHY). Admin | Scout tab · `lib/scout-suggest.ts`, `lib/scout.ts` `listScoutSuggestions` | nothing | none | none |

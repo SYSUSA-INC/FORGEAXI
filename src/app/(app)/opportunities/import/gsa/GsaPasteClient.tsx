@@ -149,7 +149,10 @@ export function GsaPasteClient({ maxBytes }: { maxBytes: number }) {
       }
       // BL-SCOUT-ONEPAGE — added from the Scout page: the row says so, with any attachment not filed.
       setCreated({ opportunityId: res.opportunityId, skipped: res.attachmentsSkipped });
-      router.refresh();
+      // BL-PIPELINE-FLOW (owner, 2026-12-03) — on to the Pipeline page, unless an
+      // attachment wasn't filed: then the row says which, with the link to open it.
+      if (res.attachmentsSkipped.length === 0) router.push(`/pipeline?added=${res.opportunityId}`);
+      else router.refresh();
     });
   }
 

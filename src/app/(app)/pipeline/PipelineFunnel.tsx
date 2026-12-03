@@ -1,5 +1,8 @@
 import Link from "next/link";
+import type { OpportunityStage } from "@/db/schema";
 import { drillHref, type PipelineWindow } from "@/lib/pipeline-drill";
+import { pipelineNextStep, type PipelineListRow } from "@/lib/pipeline-next";
+import { StageMoveButton } from "./StageMoveButton";
 import {
   formatDollars,
   type FunnelData,
@@ -16,6 +19,11 @@ import {
  * having left at Qualification (the same rule as Reports). Clicking a
  * band opens the dashboard filtered to that stage, in the page's window.
  *
+ * BL-PIPELINE-FLOW (owner, 2026-12-03) — beside each band, the stage's
+ * first five opportunities, each with the button to the next stage
+ * ("Move to Evaluate" on Identified, and so on), and "See all" when
+ * there are more. The band grows with its list.
+ *
  * Server component: the count/value toggle lives in PipelineFilters and
  * only changes the figure shown beside each segment.
  */
@@ -28,11 +36,17 @@ export function PipelineFunnel({
   data,
   mode,
   window = "all",
+  lists = {},
+  addedId = null,
 }: {
   data: FunnelData;
   mode: "count" | "value";
   /** The page's time window, kept when a stage opens its list (BL-PIPE-DRILL). */
   window?: PipelineWindow;
+  /** BL-PIPELINE-FLOW — each stage's first opportunities. */
+  lists?: Partial<Record<OpportunityStage, PipelineListRow[]>>;
+  /** The opportunity just added from Scout, marked in its stage's list. */
+  addedId?: string | null;
 }) {
   const won = data.closed.find((s) => s.key === "won");
   const lost = data.closed.find((s) => s.key === "lost");
@@ -61,56 +75,111 @@ export function PipelineFunnel({
           mode === "value"
             ? formatDollars(s.weightedValue)
             : `${s.count} here now`;
+        const rows = lists[s.key] ?? [];
+        const seeAll = drillHref(window, null, s.key, mode);
         return (
-          <Link
+          <div
             key={s.key}
-            href={drillHref(window, null, s.key, mode)}
-            className="group grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-4 px-1 py-[1px] transition-colors hover:bg-cobalt-400/[0.06] md:grid-cols-[320px_1fr]"
-            title={`${s.label}: ${s.reached} reached this stage. Open them.`}
+            className="grid grid-cols-[88px_minmax(0,1fr)] items-stretch gap-3 px-1 py-[1px] md:grid-cols-[280px_minmax(0,1fr)] md:gap-4"
           >
-            <svg
-              viewBox={`0 0 100 ${SEG_H}`}
-              preserveAspectRatio="none"
-              className="h-10 w-full"
-              aria-hidden
+            <Link
+              href={seeAll}
+              className="group flex min-h-10 transition-colors hover:bg-cobalt-400/[0.06]"
+              title={`${s.label}: ${s.reached} reached this stage. Open them.`}
             >
-              <polygon
-                points={points}
-                style={{ fill }}
-                className="transition-opacity group-hover:opacity-80"
-              />
-              {/* A light rim along the top edge gives the band some depth. */}
-              <ellipse
-                cx="50"
-                cy="0"
-                rx={top / 2}
-                ry="3"
-                fill="rgb(255 255 255 / 0.28)"
-              />
-            </svg>
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-              <span
+              <svg
+                viewBox={`0 0 100 ${SEG_H}`}
+                preserveAspectRatio="none"
+                className="h-full min-h-10 w-full"
                 aria-hidden
-                className="hidden h-px w-6 shrink-0 border-t border-dotted border-layer/40 md:block"
-              />
-              <span className="aur-tag">
-                <span
-                  aria-hidden
-                  className="inline-block h-1.5 w-1.5 flex-none rotate-45"
-                  style={{ backgroundColor: s.color }}
+              >
+                <polygon
+                  points={points}
+                  style={{ fill }}
+                  className="transition-opacity group-hover:opacity-80"
                 />
-                {s.label}
-                <span className="ml-1 tabular-nums text-text">{s.reached}</span>
-              </span>
-              <span className="font-mono text-[10px] text-muted">
-                {s.conversion !== null && prev
-                  ? `${Math.round(s.conversion * 100)}% of ${prev.label}`
-                  : "reached"}
-                {" · "}
-                {figure}
-              </span>
+                {/* A light rim along the top edge gives the band some depth. */}
+                <ellipse
+                  cx="50"
+                  cy="0"
+                  rx={top / 2}
+                  ry="3"
+                  fill="rgb(255 255 255 / 0.28)"
+                />
+              </svg>
+            </Link>
+            <div className="flex min-w-0 flex-col gap-1 py-1.5">
+              <Link
+                href={seeAll}
+                className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 hover:opacity-80"
+              >
+                <span className="aur-tag">
+                  <span
+                    aria-hidden
+                    className="inline-block h-1.5 w-1.5 flex-none rotate-45"
+                    style={{ backgroundColor: s.color }}
+                  />
+                  {s.label}
+                  <span className="ml-1 tabular-nums text-text">{s.reached}</span>
+                </span>
+                <span className="font-mono text-[10px] text-muted">
+                  {s.conversion !== null && prev
+                    ? `${Math.round(s.conversion * 100)}% of ${prev.label}`
+                    : "reached"}
+                  {" · "}
+                  {figure}
+                </span>
+              </Link>
+              {rows.length > 0 ? (
+                <ul className="flex flex-col divide-y divide-layer/10 border-l border-layer/10 pl-3">
+                  {rows.map((r) => {
+                    const step = pipelineNextStep(r.stage);
+                    const added = r.id === addedId;
+                    return (
+                      <li
+                        key={r.id}
+                        className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 ${added ? "bg-cobalt/10 px-2" : ""}`}
+                      >
+                        <Link
+                          href={`/opportunities/${r.id}`}
+                          className="min-w-0 flex-1 truncate font-body text-[13px] text-text hover:underline"
+                          title={r.title}
+                        >
+                          {r.title}
+                        </Link>
+                        {added ? (
+                          <span className="font-mono text-[10px] uppercase tracking-widest text-cobalt">
+                            Just added
+                          </span>
+                        ) : null}
+                        <span className="hidden max-w-[12rem] truncate font-mono text-[11px] text-muted md:inline">
+                          {r.agency || "—"}
+                        </span>
+                        <span className="font-mono text-[11px] text-muted">
+                          {r.responseDueDate ? `due ${r.responseDueDate.slice(0, 10)}` : "no due date"}
+                        </span>
+                        {step?.kind === "move" ? (
+                          <StageMoveButton opportunityId={r.id} from={r.stage} label={step.label} />
+                        ) : step?.kind === "open" ? (
+                          <Link
+                            href={`/opportunities/${r.id}`}
+                            className="aur-btn whitespace-nowrap px-2.5 py-1 text-[12px]"
+                          >
+                            {step.label}
+                          </Link>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : null}
+              {s.count > rows.length ? (
+                <Link href={seeAll} className="aur-link self-start font-mono text-[11px]">
+                  See all {s.count} →
+                </Link>
+              ) : null}
             </div>
-          </Link>
+          </div>
         );
       })}
 
