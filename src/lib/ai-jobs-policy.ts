@@ -1,0 +1,127 @@
+/**
+ * BL-STAB-15 — AI work a person starts runs as a background job
+ * (`docs/design/BL-STAB-15_BACKGROUND_AI.md`). The pure rules: which job
+ * kinds are AI work, how long a run may take before it is presumed dead,
+ * how many runs a click may cost, and the shape the page and the ribbon
+ * read. No database here, so the client can import the types.
+ */
+
+export const AI_JOB_KINDS = ["opportunity_analysis", "capability_matrix_build"] as const;
+export type AiJobKind = (typeof AI_JOB_KINDS)[number];
+
+export function isAiJobKind(kind: string): kind is AiJobKind {
+  return (AI_JOB_KINDS as readonly string[]).includes(kind);
+}
+
+/**
+ * Decision B (owner, 2026-12-03): "Retry once automatically". A click
+ * costs at most two runs; the second is a new AI request like any other.
+ */
+export const AI_JOB_MAX_ATTEMPTS = 2;
+
+/** Pages that start AI jobs allow 5 minutes; a run longer than 6 has died. */
+export const AI_JOB_STUCK_AFTER_MS = 6 * 60_000;
+
+/** How often a page asks whether its job is done. */
+export const AI_JOB_POLL_MS = 4_000;
+
+/** A finished job the starter has not seen stays on the ribbon this long. */
+export const AI_JOB_RIBBON_WINDOW_MS = 24 * 60 * 60_000;
+
+/** What a person sees of a job: the page's button and the ribbon. */
+export type AiJobView = {
+  id: string;
+  kind: AiJobKind;
+  resourceId: string;
+  status: "queued" | "running" | "done" | "failed";
+  /** "Running" covers queued too: the person sees one state until it settles. */
+  open: boolean;
+  startedByName: string;
+  mine: boolean;
+  createdAt: string;
+  finishedAt: string | null;
+  /** On the ribbon when it is done, or why it failed. */
+  message: string;
+  href: string;
+  seen: boolean;
+};
+
+/** What a click on a background AI button gets back, at once. */
+export type StartAiJobResult = { ok: true; job: AiJobView; reused: boolean } | { ok: false; error: string };
+
+/** The ribbon hears of a job started on this tab without waiting for its next look. */
+export const AI_JOB_STARTED_EVENT = "forge:ai-job-started";
+
+const WHAT: Record<AiJobKind, string> = {
+  opportunity_analysis: "The analysis",
+  capability_matrix_build: "The capability matrix",
+};
+
+export function aiJobWhat(kind: AiJobKind): string {
+  return WHAT[kind];
+}
+
+export function aiJobHref(kind: AiJobKind, resourceId: string): string {
+  return kind === "opportunity_analysis" ? `/opportunities/${resourceId}/analysis` : `/opportunities/${resourceId}/capability`;
+}
+
+/** The ribbon's and the inbox's words for a settled job. */
+export function aiJobSettledText(input: {
+  kind: AiJobKind;
+  status: "done" | "failed";
+  subject: string;
+  message: string;
+  error: string;
+}): { subject: string; body: string } {
+  const what = aiJobWhat(input.kind);
+  const of = input.subject ? ` for “${input.subject}”` : "";
+  if (input.status === "done") {
+    return { subject: `${what}${of} is ready`, body: input.message || `${what} is ready.` };
+  }
+  return {
+    subject: `${what}${of} didn't finish`,
+    body: `${aiJobFailureReason(input.error)} Open it and try again.`,
+  };
+}
+
+/** A job's stored error in words a person can act on; never a stack. */
+export function aiJobFailureReason(error: string): string {
+  if (!error || error.startsWith("Run died with its instance")) return "It stopped part way (the service restarted) and did not finish on its second try.";
+  return error.length > 300 ? `${error.slice(0, 297)}…` : error;
+}
+
+/** The button's words while a job runs. */
+export function aiJobRunningLabel(view: Pick<AiJobView, "mine" | "startedByName" | "createdAt">, now: Date = new Date()): string {
+  const at = new Date(view.createdAt);
+  const mins = Math.max(0, Math.round((now.getTime() - at.getTime()) / 60_000));
+  const when = mins < 1 ? "just now" : `${mins} min ago`;
+  return view.mine ? `Running in the background — started ${when}` : `Running — started by ${view.startedByName} ${when}`;
+}
+
+/** The capability matrix Build's outcome in one line (was the panel's notice). */
+export function capabilityBuildSummary(res: {
+  questions: number;
+  requirements: number;
+  uncovered: number;
+  carried: number;
+  partnerCarried: number;
+  partnerDropped: number;
+  aiRequests: number;
+  failedBatches: number;
+  limit?: string;
+}): string {
+  return (
+    [
+      `${res.questions} required capabilities listed`,
+      res.requirements > 0 ? `${res.requirements - res.uncovered} of ${res.requirements} requirements covered` : "read from the notice text (no solicitation is parsed)",
+      res.carried > 0 ? `${res.carried} earlier answers kept` : "",
+      res.partnerCarried > 0 ? `${res.partnerCarried} partner answers kept with their rows` : "",
+      res.partnerDropped > 0 ? `${res.partnerDropped} partner answer${res.partnerDropped === 1 ? "" : "s"} dropped (${res.partnerDropped === 1 ? "its row is" : "their rows are"} no longer in the matrix)` : "",
+      `${res.aiRequests} AI request${res.aiRequests === 1 ? "" : "s"} used`,
+      res.failedBatches > 0 ? `${res.failedBatches} part${res.failedBatches === 1 ? "" : "s"} of the solicitation could not be read and ${res.failedBatches === 1 ? "was" : "were"} not charged: press Rebuild matrix to try again` : "",
+      res.limit ? res.limit.replace(/\.$/, "") : "",
+    ]
+      .filter(Boolean)
+      .join("; ") + "."
+  );
+}

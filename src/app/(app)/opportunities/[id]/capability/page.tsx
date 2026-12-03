@@ -2,6 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
 import { companies, opportunities, opportunityCapabilityMatrices } from "@/db/schema";
+import { loadResourceJob } from "@/lib/ai-jobs";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { listPartnerAnswerSheets } from "@/lib/capture-store";
 import { CAPABILITY_DESCRIPTION_MIN, CAPABILITY_SOURCE_TEXT_MAX, capabilityBuildCost, parseVersionOf, uncoveredRequirements, type CapabilitySource } from "@/lib/capability-matrix-types";
@@ -25,7 +26,7 @@ export const maxDuration = 300;
  * answered No or Partial (where Partners → Compare now leads).
  */
 export default async function OpportunityCapabilityPage({ params, searchParams }: { params: { id: string }; searchParams?: { build?: string; show?: string } }) {
-  await requireAuth();
+  const user = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   const [opp] = await db
     .select({ id: opportunities.id, description: opportunities.description })
@@ -91,6 +92,7 @@ export default async function OpportunityCapabilityPage({ params, searchParams }
       partnerColumns={sheets.map((s) => ({ id: s.id, name: s.name, status: s.status, answers: s.answers, enteredBy: s.enteredBy, answeredAt: s.answeredAt, answered: totals.get(s.id)?.answered ?? 0, closed: totals.get(s.id)?.closed ?? 0 }))}
       rowGaps={rowGaps}
       gapsOnly={searchParams?.show === "gaps"}
+      initialJob={await loadResourceJob({ organizationId, userId: user.id, kind: "capability_matrix_build", resourceId: params.id })}
       latestReport={matrixReport ? { id: matrixReport.id, version: matrixReport.version, createdAt: matrixReport.createdAt } : null}
     />
   );

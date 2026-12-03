@@ -28,13 +28,16 @@ import {
   type CapabilityQuestion,
   type CapabilitySuggestion,
 } from "@/lib/capability-matrix-types";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import { useAiJob } from "@/components/ai-jobs/useAiJob";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
 import { pendingSuggestions } from "@/lib/capability-suggestions";
 import type { PartnerAnswer, PartnerAnswerEntry } from "@/lib/partner-invite-logic";
 import {
   addCapabilityQuestionAction,
   answerCapabilityQuestionAction,
   clearCapabilityAnswerAction,
-  buildCapabilityQuestionsAction,
+  startCapabilityBuildAction,
   dismissCapabilitySuggestionAction,
   enterPartnerAnswerAction,
   removeCapabilityQuestionAction,
@@ -99,6 +102,7 @@ export function CapabilityMatrixPanel({
   rowGaps = {},
   gapsOnly = false,
   sectionTexts = {},
+  initialJob = null,
 }: {
   opportunityId: string;
   matrix: CapabilityMatrixView | null;
@@ -120,6 +124,8 @@ export function CapabilityMatrixPanel({
   gapsOnly?: boolean;
   /** BL-STAB-13i — the solicitation's requirements by section, for a row built before rows kept their own. */
   sectionTexts?: Record<string, CapabilitySource[]>;
+  /** BL-STAB-15 — the newest Build job on this opportunity, running or recently settled. */
+  initialJob?: AiJobView | null;
 }) {
   const router = useRouter();
   const [source, setSource] = useState<{ title: string; items: CapabilitySource[]; whole: boolean } | null>(null);
@@ -156,31 +162,14 @@ export function CapabilityMatrixPanel({
   const gapCount = (matrix?.questions ?? []).filter((q) => rowGaps[q.id]?.gap).length;
   const base = `/opportunities/${opportunityId}/capability`;
 
+  // BL-STAB-15 — Build runs in the background: the click returns at once,
+  // the page stays free, and it refreshes when the matrix is ready.
+  const buildJob = useAiJob({ kind: "capability_matrix_build", resourceId: opportunityId, initial: initialJob });
+  const building = buildJob.starting || buildJob.open;
   function build() {
     setError(null);
     setNotice(null);
-    startTransition(async () => {
-      const res = await buildCapabilityQuestionsAction({ opportunityId });
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      setNotice(
-        [
-          `${res.questions} required capabilities listed`,
-          res.requirements > 0 ? `${res.requirements - res.uncovered} of ${res.requirements} requirements covered` : "read from the notice text (no solicitation is parsed)",
-          res.carried > 0 ? `${res.carried} earlier answers kept` : "",
-          res.partnerCarried > 0 ? `${res.partnerCarried} partner answers kept with their rows` : "",
-          res.partnerDropped > 0 ? `${res.partnerDropped} partner answer${res.partnerDropped === 1 ? "" : "s"} dropped (${res.partnerDropped === 1 ? "its row is" : "their rows are"} no longer in the matrix)` : "",
-          `${res.aiRequests} AI request${res.aiRequests === 1 ? "" : "s"} used`,
-          res.failedBatches > 0 ? `${res.failedBatches} part${res.failedBatches === 1 ? "" : "s"} of the solicitation could not be read and ${res.failedBatches === 1 ? "was" : "were"} not charged: press Rebuild matrix to try again` : "",
-          res.limit ? res.limit.replace(/\.$/, "") : "",
-        ]
-          .filter(Boolean)
-          .join("; ") + ".",
-      );
-      router.refresh();
-    });
+    void buildJob.start(() => startCapabilityBuildAction({ opportunityId }));
   }
 
   // BL-STAB-13g (owner, 2026-12-01) — "once you click Capability Matrix,
@@ -191,7 +180,7 @@ export function CapabilityMatrixPanel({
     if (!autoBuild || autoStarted.current) return;
     autoStarted.current = true;
     router.replace(`/opportunities/${opportunityId}/capability`, { scroll: false });
-    if (!matrix && hasRequirements) build();
+    if (!matrix && hasRequirements && !buildJob.open) build();
     // Once, on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -290,7 +279,7 @@ export function CapabilityMatrixPanel({
           <button
             type="button"
             className="aur-btn aur-btn-primary"
-            disabled={pending || !hasRequirements}
+            disabled={pending || building || !hasRequirements}
             onClick={build}
             title={
               hasRequirements
@@ -300,11 +289,14 @@ export function CapabilityMatrixPanel({
                 : "Add and parse a solicitation on this opportunity first."
             }
           >
-            {pending ? "Building the capability matrix…" : `${matrix ? "Rebuild matrix" : "Build capability matrix"}${hasRequirements ? ` · ${buildCost} AI request${buildCost === 1 ? "" : "s"}` : ""}`}
+            {building ? "Building the capability matrix…" : `${matrix ? "Rebuild matrix" : "Build capability matrix"}${hasRequirements ? ` · ${buildCost} AI request${buildCost === 1 ? "" : "s"}` : ""}`}
           </button>
         </div>
       }
     >
+      <div className="mb-3">
+        <AiJobStatus job={buildJob.job} error={buildJob.error} align="left" />
+      </div>
       <p className="mb-3 font-body text-[13px] leading-[1.5] text-muted">
         The capability matrix lists what the solicitation requires of a bidder: ForgeAXI extracts the required capabilities from
         its requirements and Section M, plus the standing ones every bid needs. Review them, drop or reword any, and assess the company against each one honestly: <strong className="font-medium text-text">Yes</strong> (tick
@@ -461,8 +453,8 @@ export function CapabilityMatrixPanel({
 
       {!matrix ? (
         <p className="font-body text-[13px] text-muted">
-          {pending
-            ? "Reading the solicitation and listing what it requires of a bidder. A long solicitation takes a minute or two; stay on this page."
+          {building
+            ? "Reading the solicitation and listing what it requires of a bidder. A long solicitation takes a minute or two; you can leave this page meanwhile."
             : hasRequirements
             ? "No capability matrix yet. Build it to list what the solicitation requires of a bidder."
             : "There is nothing to read yet: no solicitation on this opportunity is parsed and the notice has no description. Add the solicitation's files on the Overview and parse them."}

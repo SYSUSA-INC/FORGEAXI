@@ -5,14 +5,17 @@ import { db } from "@/db";
 import { opportunities } from "@/db/schema";
 import { Panel } from "@/components/ui/Panel";
 import { AnalysisReportView } from "@/components/reports/AnalysisReportView";
+import { loadResourceJob } from "@/lib/ai-jobs";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { asAnalysisReport } from "@/lib/opportunity-report";
 import { getReport, latestReports } from "@/lib/opportunity-report-store";
 import { RunAnalysisButton } from "./RunAnalysisButton";
 
 export const dynamic = "force-dynamic";
-// The analysis runs the PWin model, the pursuit brief and one AI call.
-export const maxDuration = 120;
+// The analysis runs the PWin model, the pursuit brief and one AI call, in
+// the background after the click returns (BL-STAB-15), and a failed run
+// once more: the function stays alive for both.
+export const maxDuration = 300;
 
 /**
  * BL-NAV-LIFECYCLE phase 2c (FORGE II footnote 5, E-3, E-4) — Analyze: the
@@ -20,7 +23,7 @@ export const maxDuration = 120;
  * version. Evaluate's Analyze button opens it.
  */
 export default async function OpportunityAnalysisPage({ params }: { params: { id: string } }) {
-  await requireAuth();
+  const user = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   const [opp] = await db
     .select({ id: opportunities.id })
@@ -31,6 +34,7 @@ export default async function OpportunityAnalysisPage({ params }: { params: { id
   const latest = (await latestReports(organizationId, params.id)).find((r) => r.kind === "analysis") ?? null;
   const found = latest ? await getReport(organizationId, latest.id) : null;
   const body = found ? asAnalysisReport(found.report.body) : null;
+  const job = await loadResourceJob({ organizationId, userId: user.id, kind: "opportunity_analysis", resourceId: opp.id });
 
   return (
     <Panel
@@ -43,7 +47,7 @@ export default async function OpportunityAnalysisPage({ params }: { params: { id
               Print or save as PDF{latest.versions > 1 ? ` · ${latest.versions} versions` : ""}
             </Link>
           ) : null}
-          <RunAnalysisButton opportunityId={params.id} again={!!latest} />
+          <RunAnalysisButton opportunityId={params.id} again={!!latest} initialJob={job} />
         </div>
       }
     >

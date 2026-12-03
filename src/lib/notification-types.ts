@@ -14,6 +14,7 @@ export const NOTIFICATION_KIND_LABELS: Record<NotificationKind, string> = {
   milestone_due_soon: "Milestone due soon",
   proposal_section_overdue: "Section overdue",
   ai_usage_threshold: "AI limit",
+  ai_job_finished: "AI work finished",
 };
 
 export const NOTIFICATION_KIND_ICONS: Record<NotificationKind, string> = {
@@ -29,6 +30,7 @@ export const NOTIFICATION_KIND_ICONS: Record<NotificationKind, string> = {
   milestone_due_soon: "◷",
   proposal_section_overdue: "!",
   ai_usage_threshold: "%",
+  ai_job_finished: "◆",
 };
 
 export const NOTIFICATION_KIND_COLORS: Record<NotificationKind, string> = {
@@ -50,4 +52,6 @@ export const NOTIFICATION_KIND_COLORS: Record<NotificationKind, string> = {
   proposal_section_overdue: THEME.red,
   // Attention: the company's AI use nears or reaches its monthly limit.
   ai_usage_threshold: THEME.brass,
+  // In progress until it is done: work started in the background.
+  ai_job_finished: THEME.cobalt,
 };

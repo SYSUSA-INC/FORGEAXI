@@ -30,6 +30,7 @@
  * complete aggregate, so quota, telemetry and validation are unchanged.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { z } from "zod";
 import { fetchWithRetry } from "@/lib/http-retry";
 import { withUntrustedContentRule } from "@/lib/prompt-safety";
@@ -1360,7 +1361,20 @@ export async function refuseIfOverCap(
  * there is none (a scheduled job, a background worker, a test). Never
  * throws: reading the session outside a request fails, and that is "none".
  */
+/**
+ * BL-STAB-15 — the person a background job runs for. A job started by a
+ * click (or retried by the jobs cron) has no signed-in request of its
+ * own, so the person caps and the telemetry row name the starter here.
+ */
+const aiActor = new AsyncLocalStorage<{ userId: string | null }>();
+
+export function runAsAiUser<T>(userId: string | null, work: () => Promise<T>): Promise<T> {
+  return aiActor.run({ userId }, work);
+}
+
 async function requestUserId(): Promise<string | null> {
+  const forced = aiActor.getStore();
+  if (forced) return forced.userId;
   try {
     const { getSessionUser } = await import("@/lib/auth-helpers");
     return (await getSessionUser())?.id ?? null;

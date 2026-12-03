@@ -37,6 +37,7 @@ import {
   type BackgroundJobKind,
 } from "@/db/schema";
 import { runInBackground } from "@/lib/background";
+import { AI_JOB_STUCK_AFTER_MS, isAiJobKind } from "@/lib/ai-jobs-policy";
 import {
   JOB_MAX_ATTEMPTS,
   JobPermanentError,
@@ -262,12 +263,13 @@ export async function executeJob(
 
   const label = `[jobs:${claimed.kind}]`;
   try {
-    await HANDLERS[claimed.kind](claimed, ctx);
+    const result = await HANDLERS[claimed.kind](claimed, ctx);
     const done = new Date();
     await db
       .update(backgroundJobs)
-      .set({ status: "done", error: "", finishedAt: done, updatedAt: done })
+      .set({ status: "done", error: "", finishedAt: done, updatedAt: done, ...(result ? { result } : {}) })
       .where(and(eq(backgroundJobs.id, jobId), eq(backgroundJobs.organizationId, organizationId)));
+    await settleAiJob(claimed.kind, jobId, organizationId);
     return { ran: true, ok: true };
   } catch (err) {
     // Waiting on another job is not a failure: back to the queue, attempt not counted.
@@ -301,6 +303,7 @@ export async function executeJob(
         updatedAt: failedAt,
       })
       .where(and(eq(backgroundJobs.id, jobId), eq(backgroundJobs.organizationId, organizationId)));
+    if (next.giveUp) await settleAiJob(claimed.kind, jobId, organizationId);
     (next.giveUp ? log.error : log.warn)(label, "job failed", {
       jobId,
       organizationId,
@@ -351,6 +354,7 @@ export async function runJobsCron(opts: {
     .select({
       id: backgroundJobs.id,
       organizationId: backgroundJobs.organizationId,
+      kind: backgroundJobs.kind,
       attempts: backgroundJobs.attempts,
       maxAttempts: backgroundJobs.maxAttempts,
       startedAt: backgroundJobs.startedAt,
@@ -360,7 +364,8 @@ export async function runJobsCron(opts: {
     .where(and(eq(backgroundJobs.status, "running"), inOrgs))
     .limit(100);
   for (const row of running) {
-    if (!jobIsStuck(row.startedAt, now)) continue;
+    // BL-STAB-15 — AI work a person waits for is presumed dead sooner.
+    if (!jobIsStuck(row.startedAt, now, isAiJobKind(row.kind) ? AI_JOB_STUCK_AFTER_MS : undefined)) continue;
     const resolution = resolveStuckJob(row.attempts, row.maxAttempts);
     const note = `Run died with its instance after attempt ${row.attempts} (recovered by the jobs cron).`;
     await db
@@ -380,7 +385,10 @@ export async function runJobsCron(opts: {
         ),
       );
     if (resolution === "queued") summary.recovered += 1;
-    else summary.abandoned += 1;
+    else {
+      summary.abandoned += 1;
+      await settleAiJob(row.kind, row.id, row.organizationId);
+    }
   }
 
   // 2. Due rows, oldest first.
@@ -431,7 +439,19 @@ export async function latestJobForResource(input: {
 
 // ── handlers ──────────────────────────────────────────────────────────
 
-type Handler = (job: BackgroundJob, ctx: JobContext) => Promise<void>;
+/** What a handler may leave for the ribbon (BL-STAB-15); most leave nothing. */
+type Handler = (job: BackgroundJob, ctx: JobContext) => Promise<void | { message: string; href: string }>;
+
+/** BL-STAB-15 — the person who started AI work hears it settled (inbox). Never throws. */
+async function settleAiJob(kind: BackgroundJobKind, jobId: string, organizationId: string): Promise<void> {
+  if (!isAiJobKind(kind)) return;
+  try {
+    // Loaded when needed: ai-jobs starts its jobs through this module.
+    await (await import("@/lib/ai-jobs")).notifyAiJobSettled(jobId, organizationId);
+  } catch (err) {
+    log.warn("[jobs]", "could not tell the person their AI work settled", { jobId, organizationId, error: err });
+  }
+}
 
 const HANDLERS: Record<BackgroundJobKind, Handler> = {
   solicitation_parse: handleSolicitationParse,
@@ -449,6 +469,9 @@ const HANDLERS: Record<BackgroundJobKind, Handler> = {
   submission_send: async (job) => (await import("@/lib/deliver-send")).handleSubmissionSend(job),
   // BL-NAV-LIFECYCLE 6c — loaded when run: correspondence queues its own job through this module.
   submission_reply_parse: async (job) => (await import("@/lib/correspondence")).handleSubmissionReply(job),
+  // BL-STAB-15 — loaded when run: ai-jobs starts its jobs through this module.
+  opportunity_analysis: async (job) => (await import("@/lib/ai-jobs")).handleOpportunityAnalysis(job),
+  capability_matrix_build: async (job) => (await import("@/lib/ai-jobs")).handleCapabilityMatrixBuild(job),
 };
 
 /**

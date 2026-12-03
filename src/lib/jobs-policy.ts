@@ -53,9 +53,9 @@ export function nextJobAttempt(
 }
 
 /** True when a `running` row started long enough ago to be presumed dead. */
-export function jobIsStuck(startedAt: Date | null, now: Date = new Date()): boolean {
+export function jobIsStuck(startedAt: Date | null, now: Date = new Date(), afterMs: number = JOB_STUCK_AFTER_MS): boolean {
   if (!startedAt) return true;
-  return now.getTime() - startedAt.getTime() >= JOB_STUCK_AFTER_MS;
+  return now.getTime() - startedAt.getTime() >= afterMs;
 }
 
 /**
