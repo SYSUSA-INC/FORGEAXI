@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { OpportunityStage } from "@/db/schema";
-import { firstPerStage, movedLabel, pipelineNextStep, PIPELINE_STAGE_LIST_SIZE, type PipelineListRow } from "@/lib/pipeline-next";
+import { firstPerStage, movedLabel, pipelineNextStep, pipelineSource, PIPELINE_STAGE_LIST_SIZE, type PipelineListRow } from "@/lib/pipeline-next";
 
 describe("BL-PIPELINE-FLOW — the next step on every stage", () => {
   it("moves one stage down the funnel, with the owner's button names", () => {
@@ -55,5 +55,33 @@ describe("BL-PIPELINE-FLOW — the first five per stage", () => {
     const rows = [row("a", "identified", "2026-12-10T00:00:00.000Z"), row("added", "identified", null), row("w", "writing", null)];
     expect(firstPerStage(rows, ["added"]).get("identified")!.map((r) => r.id)).toEqual(["added", "a"]);
     expect(firstPerStage(rows, [null]).get("pre_proposal")!.map((r) => r.id)).toEqual(["w"]);
+  });
+});
+
+describe("BL-PIPELINE-COLUMNS — the Source column", () => {
+  it("names SAM.gov and links the notice, from the kept link or the notice id", () => {
+    expect(pipelineSource({ source: "samgov", sourceUrl: "https://sam.gov/opp/abc12345/view", noticeId: "" })).toMatchObject({ label: "SAM.gov", href: "https://sam.gov/opp/abc12345/view" });
+    expect(pipelineSource({ source: "samgov", sourceUrl: "", noticeId: "abc12345" })).toMatchObject({ label: "SAM.gov", href: "https://sam.gov/opp/abc12345/view" });
+    expect(pipelineSource({ source: "samgov", sourceUrl: "", noticeId: "" })).toEqual({ label: "SAM.gov", href: null, title: "SAM.gov" });
+  });
+
+  it("names another portal by its address, linked; without a link, by its kind", () => {
+    expect(pipelineSource({ source: "portal_email", sourceUrl: "https://www.bidnetdirect.com/x/1" })).toMatchObject({ label: "bidnetdirect.com", href: "https://www.bidnetdirect.com/x/1" });
+    expect(pipelineSource({ source: "state", sourceUrl: "" })).toMatchObject({ label: "State portal", href: null });
+    expect(pipelineSource({ source: "gsa_ebuy", sourceUrl: "https://www.ebuy.gsa.gov/rfq/1" })).toMatchObject({ label: "GSA eBuy", href: "https://www.ebuy.gsa.gov/rfq/1" });
+  });
+
+  it("says Uploaded document for an upload", () => {
+    expect(pipelineSource({ source: "document" })).toMatchObject({ label: "Uploaded document", href: null });
+  });
+
+  it("names the person who entered it by hand, or says so without one", () => {
+    expect(pipelineSource({ source: "manual", createdByName: "Dana Reyes" })).toMatchObject({ label: "Dana Reyes", title: "Entered by hand by Dana Reyes" });
+    expect(pipelineSource({ source: "manual", createdByName: null })).toMatchObject({ label: "Entered by hand" });
+    expect(pipelineSource({})).toMatchObject({ label: "Entered by hand" });
+  });
+
+  it("never links a link that is not http(s)", () => {
+    expect(pipelineSource({ source: "commercial", sourceUrl: "javascript:alert(1)" })).toMatchObject({ label: "Commercial or prime portal", href: null });
   });
 });

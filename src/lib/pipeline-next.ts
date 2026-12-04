@@ -1,5 +1,6 @@
 import type { OpportunityStage } from "@/db/schema";
 import { canonicalStage } from "@/lib/opportunity-types";
+import { normalizeSourceUrl, samNoticeUrl, sourceHost, sourceLabel } from "@/lib/opportunity-source";
 
 /**
  * BL-PIPELINE-FLOW (owner, 2026-12-03, decision 2: "Next step on every
@@ -55,7 +56,39 @@ export type PipelineListRow = {
   stage: OpportunityStage;
   responseDueDate: string | null;
   createdAt: Date;
+  /** BL-PIPELINE-COLUMNS — where it came from (`opportunity.source`), its link and SAM.gov notice. */
+  source?: string;
+  sourceUrl?: string;
+  noticeId?: string;
+  /** The issue (release) date, ISO, or null. */
+  releaseDate?: string | null;
+  /** The name (or email) of the person who created it, for one entered by hand. */
+  createdByName?: string | null;
 };
+
+/**
+ * BL-PIPELINE-COLUMNS (owner, 2026-12-04): "Source is where we got it
+ * from- if it came from Scout, then we put where Scout found it (SAM.gov,
+ * or other portal name with link to that portal). it it was manually
+ * created then we have teh name of the person who" — "yes you understood
+ * what i meant". The Source column's words and link: the portal's name
+ * linked to the notice (SAM.gov; for a portal, its address's host when
+ * kept, e.g. "bidnetdirect.com"); "Uploaded document"; or, entered by
+ * hand, the name of the person who created it. Pure.
+ */
+const NAMED_BY_HOST = new Set(["portal_email", "state", "local", "commercial", "gwac"]);
+
+export function pipelineSource(r: Pick<PipelineListRow, "source" | "sourceUrl" | "noticeId" | "createdByName">): { label: string; href: string | null; title: string } {
+  const source = r.source || "manual";
+  const url = normalizeSourceUrl(r.sourceUrl) || (source === "samgov" ? samNoticeUrl(r.noticeId ?? "") : "");
+  if (source === "manual") {
+    const who = (r.createdByName ?? "").trim();
+    return { label: who || "Entered by hand", href: url || null, title: who ? `Entered by hand by ${who}` : "Entered by hand" };
+  }
+  const host = url ? sourceHost(url) : "";
+  const label = NAMED_BY_HOST.has(source) && host ? host : sourceLabel(source);
+  return { label, href: url || null, title: url ? `${sourceLabel(source)}: open the notice` : sourceLabel(source) };
+}
 
 /**
  * The first rows of each stage: soonest due first (no date last), then
