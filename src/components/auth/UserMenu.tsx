@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { signOut } from "@/auth";
+import { RequestCompanyAccessButton } from "@/components/auth/RequestCompanyAccessButton";
 
 type UserLike = {
   name?: string | null;
@@ -11,8 +12,19 @@ type UserLike = {
  * `canSwitch` (BL-ACCESS-REQUEST phase 1): the person has more than one
  * environment. Switch environment ends this session and asks for the
  * password and the second step again (decision 9), then opens the picker.
+ *
+ * `canRequestCompany` (phase 2b part 2, design §4.2): the person's
+ * verified address belongs to a company environment they are not in.
  */
-export function UserMenu({ user, canSwitch = false }: { user: UserLike | null; canSwitch?: boolean }) {
+export function UserMenu({
+  user,
+  canSwitch = false,
+  canRequestCompany = false,
+}: {
+  user: UserLike | null;
+  canSwitch?: boolean;
+  canRequestCompany?: boolean;
+}) {
   if (!user) {
     return (
       <Link
@@ -56,6 +68,7 @@ export function UserMenu({ user, canSwitch = false }: { user: UserLike | null; c
         </div>
         <div className="text-muted">{user.email ?? "Signed in"}</div>
       </div>
+      {canRequestCompany ? <RequestCompanyAccessButton /> : null}
       {canSwitch ? (
         <form
           action={async () => {

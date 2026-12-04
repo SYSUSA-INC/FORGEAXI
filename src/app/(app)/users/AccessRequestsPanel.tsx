@@ -9,7 +9,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Panel } from "@/components/ui/Panel";
-import type { Role } from "@/db/schema";
+import type { AccessRequestVia, Role } from "@/db/schema";
 import { approveAccessRequestAction, rejectAccessRequestAction } from "./access-request-actions";
 
 export type AccessRequestView = {
@@ -18,13 +18,13 @@ export type AccessRequestView = {
   email: string;
   jobTitle: string;
   note: string;
-  via: "form";
+  via: AccessRequestVia;
   askedAt: string;
   expiresAt: string;
 };
 
 const REASON_MAX = 500;
-const VIA_LABEL: Record<AccessRequestView["via"], string> = { form: "Request access form" };
+const VIA_LABEL: Record<AccessRequestView["via"], string> = { form: "Request access form", signed_in: "Asked while signed in" };
 
 export function AccessRequestsPanel({
   requests,

@@ -18,6 +18,7 @@ import { auth } from "@/auth";
 import { getActiveImpersonationSession } from "@/lib/impersonation";
 import { isWorkspace, WORKSPACE_COOKIE } from "@/lib/nav-workspaces";
 import { environmentsOf } from "@/lib/session-environment";
+import { canRequestCompanyAccess } from "@/lib/access-requests";
 import { EnvironmentGuard } from "@/components/auth/EnvironmentGuard";
 
 export async function AppShell({ children }: { children: React.ReactNode }) {
@@ -42,6 +43,9 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
 
   // BL-ACCESS-REQUEST phase 1 — Switch environment, for a person with more than one.
   const canSwitch = !!user?.id && user.mfa === "ok" && (await environmentsOf(user.id)).length > 1;
+  // Phase 2b part 2 (design §4.2) — Request access to my company, when the
+  // person's verified address belongs to an environment they are not in.
+  const canRequestCompany = !!user?.id && user.mfa === "ok" && (await canRequestCompanyAccess(user.id));
 
   // Trim down to what the nav needs — avoid passing the full session
   // user object across the client boundary.
@@ -115,7 +119,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
               hasWorkspace={hasWorkspace}
               preferredWorkspace={preferredWorkspace}
             />
-            <UserMenu user={user} canSwitch={canSwitch} />
+            <UserMenu user={user} canSwitch={canSwitch} canRequestCompany={canRequestCompany} />
           </div>
         </header>
 

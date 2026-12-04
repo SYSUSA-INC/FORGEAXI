@@ -125,13 +125,15 @@ An invite marked **Awaiting platform approval** has neither Copy link nor Resend
 People whose work email belongs to your company can ask to join from the sign-in page (**No account? Request access**; user manual §1.7). Once they confirm their address, the request reaches every active admin of the environment that owns the address's domain:
 
 - an inbox item, **Access request: *name***, and one email saying who asked, with **Review in ForgeAXI**. The email has no approve or reject button, so a forwarded copy cannot decide anything;
-- the **Requests (N)** tab at the top of **Users**, next to **Team**. Each row shows the person's name, job title, email, their note, how they came (the Request access form), when they asked and when the request expires (14 days after it reached you).
+- the **Requests (N)** tab at the top of **Users**, next to **Team**. Each row shows the person's name, job title, email, their note, how they came (the Request access form, or "Asked while signed in" for a person already using ForgeAXI in another environment who chose **Request access to my company** in their account menu), when they asked and when the request expires (14 days after it reached you).
 
 **Approve** asks for a role (the same list as the invite form) and, in an ITAR-restricted environment, the same US-person attestation as an invite. Someone who already has a ForgeAXI sign-in becomes a member at once and is emailed "You now have access to *your company*"; anyone else gets the normal invitation (it shows under Pending invitations) and sets a password from it. The seat limit applies as for an invite. If the person's access here was turned off, approval is refused: turn them back on in the Members list instead.
 
 **Reject** asks for a reason (required, up to 500 characters). The person reads it: we email "Your request was not approved" with your reason, always. If they ask again within 30 days, the request closes by itself with the same reason; you can still invite them.
 
 Two admins acting at once: the first decision wins, and the second sees "Already decided by *name*".
+
+If two active environments list the same email domain, a request from that domain cannot go to one set of admins: it is held for the platform admins (§3.2, Held access requests), who fix the domains and send it on. The person is told nothing until then.
 
 **At most 30 new requests a day** reach you; the rest wait until the next day, and the tab says "N more waiting". Every decision is in the audit log: `access_request.approved` with the role, the ITAR attestation and who approved; `access_request.rejected` with the reason; `access_request.routed` when a request arrived.
 
@@ -274,6 +276,13 @@ At the top of the tab, **Cross-domain approvals** is your queue (BL-AUTH-DOMAIN)
 
 Every decision is written to the tenant's audit log (`user.invite_cross_domain_approve` / `user.invite_cross_domain_deny`, plus `tenant.approved_domain_add` when a domain is allowed). The platform admins are also emailed when a request is created, when email delivery is configured. The header tile **Cross-domain approvals** counts what is waiting; the same requests appear on the tenant's **Users** page with the same buttons.
 
+Below it, **Held access requests** appears while any is held (BL-ACCESS-REQUEST). A person asked to join their company, but more than one active environment lists their email domain, so the request could not go to one set of admins; the person has not been told anything. Each row shows the person, the date they asked, their note, and the environments that list the domain (each a link to its tenant page). Remove the domain from every environment but its owner, then:
+
+- **Route again** — sends the request on as if it had just been confirmed: to the one owner's admins (their Requests tab), or closed with the usual email if the person is already a member there, already has a request waiting, or was refused there in the last 30 days. While two active environments still list the domain it refuses and says so.
+- **Close** — ends the request; the person is emailed that their address could not be matched to a company on ForgeAXI.
+
+Each is audited at platform level in your own environment's log (`access_request.held_rerouted` / `access_request.held_closed`, with the outcome); a request sent on also writes `access_request.routed` in the environment it reaches.
+
 Right: **All organizations** — searchable list with member count, created date, disabled status, and pending admin invite if any.
 
 Per-row actions:
@@ -327,7 +336,7 @@ What it shows:
 - **Subscription tier panel**: current tier name + status + effective quotas + override status. Dropdown to **change tier** (see §6.5).
 - **Storage & config**: knowledge artifact count + total bytes used (formatted B / KB / MB / GB / TB), notification rule count.
 - **Most active operators (last 30d)**: top five actors by audit-row count, with a deep link into `/platform/audit-log?orgId=<id>` for the full trail.
-- **Email domains** (BL-AUTH-DOMAIN): the tenant's **owned domains** and **approved external domains**, editable only here (one per line; public mailbox providers are refused). Below the editor, **Members from other domains** lists every current member whose address is on neither list, so you can decide to allow the domain or remove the person on the tenant users page — nothing is removed automatically. This is where you set a tenant's domains when its invite panel says *no domains on file*, and where you record that a partner company is allowed in.
+- **Email domains** (BL-AUTH-DOMAIN): the tenant's **owned domains** and **approved external domains**, editable only here (one per line; public mailbox providers are refused). An owned domain that another active environment already lists is refused too, naming that environment: one domain has one owner, because access requests are routed by domain. Remove it there first, or approve it here as an external domain instead. A domain this tenant already lists keeps saving, and a disabled environment's domains do not count. Below the editor, **Members from other domains** lists every current member whose address is on neither list, so you can decide to allow the domain or remove the person on the tenant users page — nothing is removed automatically. This is where you set a tenant's domains when its invite panel says *no domains on file*, and where you record that a partner company is allowed in.
 
 Loading this page is itself a sensitive cross-tenant read, so every visit writes a `tenant.view_summary` row into the *target* tenant's audit log. The tenant's own org-admin can see in `/audit-log` when platform support looked at their workspace.
 

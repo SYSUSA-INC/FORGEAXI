@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { allowlist, memberships, organizations, users } from "@/db/schema";
 import { requireSuperadmin } from "@/lib/auth-helpers";
 import { listPendingApprovals } from "@/lib/invite-approval";
+import { listHeldAccessRequests } from "@/lib/access-requests";
 import { pendingTrialRequestCount } from "@/lib/trial-requests";
 import { AdminClient } from "./AdminClient";
 
@@ -61,6 +62,12 @@ export default async function AdminPage({
   // BL-AUTH-DOMAIN — the platform admin's approval queue: cross-domain
   // invites every tenant admin has requested and nobody has approved.
   const approvals = await listPendingApprovals({});
+  // BL-ACCESS-REQUEST phase 2b part 2 — access requests held because two
+  // active environments list the domain (design §4.3).
+  const heldRequests = (await listHeldAccessRequests()).map((r) => ({
+    ...r,
+    confirmedAt: r.confirmedAt ? r.confirmedAt.toISOString() : null,
+  }));
   // BL-AUTH-ABUSE Slice 2b — Request-a-trial submissions waiting for a decision.
   const pendingTrialRequests = await pendingTrialRequestCount();
 
@@ -155,6 +162,7 @@ export default async function AdminPage({
       orgs={orgs}
       users={usersWithOrgs}
       approvals={approvals}
+      heldRequests={heldRequests}
       stats={{
         orgCount: orgs.length,
         userCount: usersWithOrgs.length,
