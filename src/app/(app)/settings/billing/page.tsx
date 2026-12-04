@@ -240,6 +240,12 @@ export default async function BillingPage({
                         </span>
                       </span>
                       <span>
+                        Partner users:{" "}
+                        <span className="text-text">
+                          {(quotas.partnerUsersIncluded ?? 0) > 0 ? String(quotas.partnerUsersIncluded) : "Not included"}
+                        </span>
+                      </span>
+                      <span>
                         Storage:{" "}
                         <span className="text-text">
                           {quotas.storageGb === 0

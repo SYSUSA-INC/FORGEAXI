@@ -1,9 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
+import { requireAuth, requireCurrentOrg, requireOrgAdmin } from "@/lib/auth-helpers";
 import { addPartnerCandidate, moveToPlan, removePartner, setPartnerStatus } from "@/lib/capture-store";
 import { invitePartner, type InviteResult } from "@/lib/partner-invite-store";
+import { decidePartnerRequest, requestPartnerUser, revokePartnerUser } from "@/lib/partner-users";
 import { isPartnerCert } from "@/lib/partner-search-logic";
 import { rankPartners, type PartnerRankResult } from "@/lib/partner-rank";
 import { ratePartners, type PartnerRateResult } from "@/lib/partner-rate";
@@ -118,4 +119,46 @@ export async function invitePartnerAction(input: { opportunityId: string; partne
 export async function ratePartnersAction(input: { opportunityId: string }): Promise<PartnerRateResult> {
   const { organizationId, actor } = await who();
   return ratePartners({ organizationId, opportunityId: String(input?.opportunityId ?? ""), actor });
+}
+
+type PartnerUserResult = { ok: true; message: string; inviteUrl?: string | null } | { ok: false; error: string };
+
+/**
+ * BL-ACCESS-REQUEST phase 3a — Make partner user (design §7.3). An admin's
+ * is granted at once; anyone else's waits for an admin (owner, 2026-12-04).
+ */
+export async function makePartnerUserAction(input: { opportunityId: string; partnerId: string; email: string; name?: string }): Promise<PartnerUserResult> {
+  const actor = await requireAuth();
+  const { organizationId } = await requireCurrentOrg();
+  const res = await requestPartnerUser({
+    organizationId,
+    opportunityId: String(input?.opportunityId ?? ""),
+    partnerId: String(input?.partnerId ?? ""),
+    email: input?.email,
+    name: input?.name,
+    actor: { userId: actor.id, email: actor.email, name: actor.name },
+    isAdmin: actor.role === "admin" || actor.isSuperadmin,
+  });
+  if (res.ok) refresh(String(input.opportunityId));
+  return res;
+}
+
+/** An admin approves or rejects a teammate's request; a rejection needs a reason, which is audited. */
+export async function decidePartnerUserAction(input: { opportunityId: string; memberId: string; approve: boolean; reason?: string }): Promise<PartnerUserResult> {
+  const actor = await requireAuth();
+  const { organizationId } = await requireCurrentOrg();
+  await requireOrgAdmin(organizationId);
+  const res = await decidePartnerRequest({ organizationId, memberId: String(input?.memberId ?? ""), approve: input?.approve === true, reason: input?.reason, actor: { userId: actor.id, email: actor.email, name: actor.name } });
+  if (res.ok) refresh(String(input.opportunityId));
+  return res;
+}
+
+/** An admin takes a partner user's access to this opportunity away. */
+export async function revokePartnerUserAction(input: { opportunityId: string; memberId: string }): Promise<PartnerUserResult> {
+  const actor = await requireAuth();
+  const { organizationId } = await requireCurrentOrg();
+  await requireOrgAdmin(organizationId);
+  const res = await revokePartnerUser({ organizationId, memberId: String(input?.memberId ?? ""), actor: { userId: actor.id, email: actor.email, name: actor.name } });
+  if (res.ok) refresh(String(input.opportunityId));
+  return res;
 }

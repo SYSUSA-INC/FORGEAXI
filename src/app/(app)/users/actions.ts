@@ -457,6 +457,15 @@ export async function changeMemberRoleAction(
   if (memberUserId === actor.id) {
     return { ok: false, error: "You cannot change your own role." };
   }
+  // BL-ACCESS-REQUEST phase 3a — a partner user never becomes a team member by a role change: remove them and invite them to the team.
+  const [current] = await db
+    .select({ role: memberships.role })
+    .from(memberships)
+    .where(and(eq(memberships.userId, memberUserId), eq(memberships.organizationId, organizationId)))
+    .limit(1);
+  if (current?.role === "partner") {
+    return { ok: false, error: "A partner user keeps the Partner role. To make them a team member, remove them and invite them to the team." };
+  }
 
   await db
     .update(memberships)

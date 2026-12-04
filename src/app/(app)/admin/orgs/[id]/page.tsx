@@ -31,6 +31,8 @@ import { TenantAddonsSection } from "./TenantAddonsSection";
 import { TenantApiTokensSection } from "./TenantApiTokensSection";
 import { TrialControls } from "./TrialControls";
 import { SearchCreditsControl } from "./SearchCreditsControl";
+import { PartnerAllowanceControl } from "./PartnerAllowanceControl";
+import { partnerUsersUsed } from "@/lib/partner-users";
 import { getSearchCreditBalance } from "@/lib/search-credits";
 
 export const dynamic = "force-dynamic";
@@ -166,10 +168,11 @@ export default async function TenantDetailPage({
   // BL-16 Phase C-2 — also load the list of active tiers for the
   // assignment dropdown. BL-TIER-ASSIGN — always: a tenant with no
   // subscription row is exactly the one that needs the dropdown.
-  const [searchCreditBalance, currentTier, activeTiers] = await Promise.all([
+  const [searchCreditBalance, currentTier, activeTiers, partnerUsed] = await Promise.all([
     getSearchCreditBalance(org.id).catch(() => 0),
     getCurrentTier(org.id),
     listActiveTiersAction(),
+    partnerUsersUsed(org.id),
   ]);
 
   // BL-15 Phase B-2 — load active admins for the transfer-ownership
@@ -393,6 +396,15 @@ export default async function TenantDetailPage({
           />
           {/* BL-NAV-LIFECYCLE 5b-2a — the prepaid web-search pack balance and its correction */}
           <SearchCreditsControl organizationId={org.id} balance={searchCreditBalance} />
+          {/* BL-ACCESS-REQUEST phase 3a — the customer's partner-user allowance */}
+          {currentTier ? (
+            <PartnerAllowanceControl
+              organizationId={org.id}
+              planValue={currentTier.quotas.partnerUsersIncluded ?? 0}
+              overrideValue={typeof currentTier.overrides.quotas?.partnerUsersIncluded === "number" ? currentTier.overrides.quotas.partnerUsersIncluded : null}
+              used={partnerUsed}
+            />
+          ) : null}
           {activeTiers.length > 0 ? (
             <TierAssignmentForm
               organizationId={org.id}

@@ -4,6 +4,7 @@ import { type Role } from "@/db/schema";
 import { recordAuthDenied } from "@/lib/audit-log";
 import { getActiveImpersonationSession } from "@/lib/impersonation";
 import { CHOOSE_ENVIRONMENT_PATH } from "@/lib/session-policy";
+import { findPartnerGrant } from "@/lib/partner-users";
 
 export type SessionUser = {
   id: string;
@@ -40,10 +41,50 @@ export async function requireAuthOrPending(): Promise<{ id: string; email: strin
   return { id: session.user.id, email: session.user.email ?? null, pending };
 }
 
+/** BL-ACCESS-REQUEST phase 3a — where a partner user works (design §7.1). */
+export const PARTNER_WORKSPACE_PATH = "/partner-work";
+
+/**
+ * Every gate below starts here, so a partner user is refused by every
+ * existing screen, server action and API route without touching each one
+ * (deny by default, design §7.1): the refusal is recorded and the person
+ * is sent to the Partner workspace, whose own gates are
+ * `requirePartnerUser` and `requirePartnerOpportunity`.
+ */
 export async function requireAuth(): Promise<SessionUser> {
   const user = await getSessionUser();
   if (!user) redirect("/sign-in");
+  if (user.role === "partner" && !user.isSuperadmin) {
+    await recordAuthDenied({ user, organizationId: user.organizationId, reason: "partner_user" });
+    redirect(PARTNER_WORKSPACE_PATH);
+  }
   return user;
+}
+
+export type PartnerContext = { user: SessionUser; organizationId: string; email: string };
+
+/** The Partner workspace's own gate: a signed-in partner user, in the environment their session is in. */
+export async function requirePartnerUser(): Promise<PartnerContext> {
+  const user = await getSessionUser();
+  if (!user) redirect("/sign-in");
+  if (!user.organizationId) redirect(user.choose ? CHOOSE_ENVIRONMENT_PATH : "/onboarding");
+  if (user.role !== "partner") redirect("/");
+  return { user, organizationId: user.organizationId, email: (user.email ?? "").trim().toLowerCase() };
+}
+
+/**
+ * A partner user and an active grant for this opportunity in the
+ * session's environment. Anything else is recorded and refused; a revoked
+ * grant closes at once because it is read on every call.
+ */
+export async function requirePartnerOpportunity(opportunityId: string): Promise<PartnerContext & { partnerId: string }> {
+  const ctx = await requirePartnerUser();
+  const grant = await findPartnerGrant(ctx.organizationId, opportunityId, ctx.email);
+  if (!grant) {
+    await recordAuthDenied({ user: ctx.user, organizationId: ctx.organizationId, reason: "no_partner_grant", metadata: { opportunityId } });
+    redirect(PARTNER_WORKSPACE_PATH);
+  }
+  return { ...ctx, partnerId: grant.partnerId };
 }
 
 /**

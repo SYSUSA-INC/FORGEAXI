@@ -282,6 +282,7 @@ function mergeQuotas(
       overrides.aiRequestsPerMonth ?? base.aiRequestsPerMonth,
     aiTokensPerMonth: overrides.aiTokensPerMonth ?? base.aiTokensPerMonth,
     webSearchesPerMonth: overrides.webSearchesPerMonth ?? base.webSearchesPerMonth,
+    partnerUsersIncluded: overrides.partnerUsersIncluded ?? base.partnerUsersIncluded,
     seatsIncluded: overrides.seatsIncluded ?? base.seatsIncluded,
     storageGb: overrides.storageGb ?? base.storageGb,
     proposalsPerMonth: overrides.proposalsPerMonth ?? base.proposalsPerMonth,
@@ -552,6 +553,8 @@ export async function getActiveMembershipCount(
       and(
         eq(memberships.organizationId, organizationId),
         eq(memberships.status, "active"),
+        // BL-ACCESS-REQUEST phase 3a — partner users have their own allowance, not a seat.
+        ne(memberships.role, "partner"),
       ),
     );
   return Number(row?.n ?? 0);
