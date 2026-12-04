@@ -77,6 +77,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | BL-ACCESS-REQUEST | People ask for access instead of waiting for an invitation (owner, 2026-12-03): company people approved by their company's admin by email domain; partner people as limited partner users approved by the customer they choose; one sign-in, one environment per session. Eight choices answered 2026-12-03. Design written and merged (`docs/design/BL-ACCESS-REQUEST.md`, PR #570, merged 2026-12-03); approved by the owner 2026-12-03 with two changes (sign in again on switching; the rejection reason always shown), recorded in PR #572 | Phase 1, one environment per session, shipped (PR #580, merged 2026-12-04; migration 0197 applied automatically at deploy); phase 2a, the Request access form, confirmation and routing, shipped (PR #581, merged 2026-12-04; migration 0198 applied automatically at deploy); phase 2b part 1, the Requests tab, approve and reject, notifications and the sign-in links, shipped (PR #582, merged 2026-12-04; migration 0199 applied automatically at deploy); 2b part 2, held requests for the platform admins, the tenant page's domain check and "Request access to my company" signed in, shipped (PR #585, merged 2026-12-04); 2c, reminders at 3 days, expiry at 14 and the 90-day prune, shipped (PR #586, merged 2026-12-04); 3 and 4 next |
 | BL-UPLOAD-CORS | Uploads fail on the live site (owner, 2026-12-04, session 52): every file added on Create → Start from a document says "The file did not reach storage… an administrator can check Admin → Jobs → File storage", and that menu does not exist | ✅ Uploads fixed 2026-12-04: the live R2 bucket's CORS rule now lists www.forgeaxi.com and forgeaxi.com (set by the owner in Cloudflare, "upload works"); the message's path corrected to Operations → Background jobs → File storage, shipped (PR #587, merged 2026-12-04) |
 | BL-CREATE-UPLOAD | Create → Start from a document (owner, 2026-12-04, session 52): no reading on upload; uploaded documents listed, each with "Analyze / Add to pipeline"; the reading survives leaving the page; and the reading itself fixed (it returned nothing for a real RFP) | 🚧 Part 1 ✅ shipped (PR #589, merged 2026-12-04); part 2, the upload list and Analyze in the background (migration 0200), built in PR #590 (session FORGE AXI 54, 2026-12-04) |
+| BL-EXTRACT-FIELDS | Read every field the opportunity form has from any solicitation format (owner, 2026-12-04, session 53: "This is critical") | 📋 Recorded 2026-12-04 (session FORGE AXI 54); next after PR #590 |
 | BL-TRIAL-SAME-REPLY | The Request-a-trial form gives the same reply to every address (owner, 2026-12-04, "Same reply always"): today an address at an existing customer is told "Your organization (*name*) is already on ForgeAXI", which reveals who the customers are; instead everyone sees the thank-you, and that person is emailed that their company is on ForgeAXI and how to request access | ✅ Shipped (PR #588, merged 2026-12-04): see the entry below |
 | BL-STAB-14 | A sweep for older functionality that conflicts with the new (owner, 2026-12-01): the inventory first, for the owner to mark keep, merge or remove | The inventory, then the owner's marks |
 | BL-SCOUT-SOURCES | ForgeAXI reads state, local, education and commercial procurement sites itself, with no aggregator in between (owner, 2026-12-01). Planned (PR #527): research R1 to R6, a design S1 to S10, then one PR per piece. Nothing built | The research (the owner runs it in Claude Chat from `docs/design/SCOUT_SOURCES_RESEARCH_PROMPT.md`), then the owner's approval of the design; four open questions in the entry |
@@ -363,6 +364,8 @@ the log complete as it goes.
 | 2026-12-04 (53) | merged (PR #588, confirmed on GitHub) | BL-TRIAL-SAME-REPLY | Shipped (PR #588); its last commit (the BL-CREATE-UPLOAD entry) landed after the merge and was carried into PR #589 |
 | 2026-12-04 (53) | (none new; session 53 took up BL-CREATE-UPLOAD as decided 2026-12-04, "Read, then check", the reading first) | BL-CREATE-UPLOAD part 1 | Built in PR #589 |
 | 2026-12-04 (53) | merged (PR #589, GitHub event) | BL-CREATE-UPLOAD part 1 | Shipped (PR #589) |
+| 2026-12-04 (53) | "uploaded the Denver Water RFP, it works" | BL-CREATE-UPLOAD part 1 | Post-merge check passed on the live site (PR #589) |
+| 2026-12-04 (53) | "It is not about Denver water, we will have RFP/RFI/etc. coming in all different formats, so we need to have an ability to extract maximum information to populate the fields we have. This is critical, we need this capability working well" | Reading a document into the opportunity's fields | BL-EXTRACT-FIELDS: recorded (relayed by session 53); next after PR #590 |
 | 2026-12-04 (54) | (none new; session 54 took up BL-CREATE-UPLOAD part 2 as decided 2026-12-04, "Read, then check") | BL-CREATE-UPLOAD part 2 | Built in PR #590 |
 | 2026-12-02 (31) | "change the Description of the Acronym … to 'ForgeAXI — Framework for Optimized Response Generation & Execution'" | The line under the name | Shipped (PR #539) |
 
@@ -5590,9 +5593,10 @@ caps; the manuals; and the phases.
 (PR #589, merged 2026-12-04; session FORGE AXI 53; no migration). Part 2
 (plan a to c: the upload list, Analyze in the background, Ready to
 check) built in PR #590 (session FORGE
-AXI 54, 2026-12-04; migration 0200). Post-merge check still owed: the
-owner re-uploading the Denver Water RFP (expect agency Denver Water,
-number 506818, due 2026-12-03, its requirements).
+AXI 54, 2026-12-04; migration 0200). Part 1's post-merge check is
+done: the owner, 2026-12-04, "uploaded the Denver Water RFP, it works".
+The owner's follow-on request, every field read from any format, is
+BL-EXTRACT-FIELDS.
 
 **Part 2, what the platform now does** (session 54):
 - **Screens changed.** Create → Start from a document: an upload is
@@ -5714,6 +5718,37 @@ Ready to check or the failure; (c) Ready to check opens today's check
 form filled with what was read; Add to pipeline files it as today;
 (d) the extraction fixes in findings 1 and 2. Manuals, PLATFORM_MAP and
 tests in the same PRs; likely two PRs (the flow; the reading).
+
+### BL-EXTRACT-FIELDS — read every form field, from any format
+
+**Status:** 📋 recorded 2026-12-04 (session FORGE AXI 54); next, after
+PR #590 (BL-CREATE-UPLOAD part 2).
+
+**Asked** by the owner in session FORGE AXI 53 on 2026-12-04, right
+after "uploaded the Denver Water RFP, it works": "It is not about Denver
+water, we will have RFP/RFI/etc. coming in all different formats, so we
+need to have an ability to extract maximum information to populate the
+fields we have. This is critical, we need this capability working
+well".
+
+**Starting point (session 53's reading, to be checked against the
+code).** The document's front matter is read for title, agency, office,
+solicitation number, type, NAICS, set-aside, due date, the L and M
+summaries and key dates only. The opportunity form also has the notice
+id, source link, estimated value low/high, release (issue) date, award
+date, PSC, contract type, place of performance, incumbent and a scope
+description; none of these is read today, so each shows "Not found in
+the document".
+
+**Plan (to confirm).** (1) Read every form field the document states,
+for federal (SF-33, SF-1449, SAM notices) and state, local and
+commercial layouts (RFP, RFI, RFQ, Sources Sought; PDF, Word, Excel),
+dates normalised; keep them and fill the form from them. (2) Read the
+details from wherever they are (cover letter, Section B / schedule, the
+instructions), not only the opening pages, at little extra cost.
+(3) A per-field accuracy check: fixtures of different shapes with the
+expected value of each field, as a regression test and a per-field
+accuracy report; the cost per document recorded.
 
 ### BL-TRIAL-SAME-REPLY — the trial form answers every address the same
 
