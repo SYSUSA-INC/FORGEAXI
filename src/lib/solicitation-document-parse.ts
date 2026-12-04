@@ -132,6 +132,8 @@ export async function parseSolicitationDocumentFromBytes(
 
   const aiRes = await aiExtractSolicitation(organizationId, rawText, { pageStarts });
   if (!aiRes.ok) { await fail(aiRes.error, rawText); return; }
+  // A companion document is read for its requirements alone: none read is a failed read.
+  if (aiRes.requirementsError) { await fail(aiRes.requirementsError, rawText); return; }
 
   await applyExtraction(documentId, solicitationId, organizationId, {
     rawText: rawText.slice(0, RAW_TEXT_CAP),

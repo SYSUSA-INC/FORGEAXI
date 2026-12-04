@@ -113,7 +113,9 @@ export async function CreateSection({
     return (
       <Panel title="Check what ForgeAXI read, then add it" eyebrow={doc.fileName || "Document"}>
         <p className="mb-4 font-body text-[13px] leading-[1.5] text-muted">
-          {doc.parseStatus === "parsed"
+          {doc.parseStatus === "parsed" && doc.parseError
+            ? "Filled in from the document's details, but its requirements could not be read. Check the fields; saving adds the opportunity with the document linked, and Re-parse on the document reads the requirements again."
+            : doc.parseStatus === "parsed"
             ? "Filled in from the document. Correct anything that is off; saving adds the opportunity to the pipeline with the document linked, so its requirements and Sections L and M are already there for Evaluate."
             : doc.parseStatus === "failed"
               ? `ForgeAXI could not read the document${doc.parseError ? ` (${doc.parseError})` : ""}. Fill in the fields; the document is still linked when you save.`
