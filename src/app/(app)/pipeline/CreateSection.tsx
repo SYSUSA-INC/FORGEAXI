@@ -1,24 +1,18 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { solicitations, users } from "@/db/schema";
 import { Panel } from "@/components/ui/Panel";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { resolvePolicy } from "@/lib/upload-policy";
-import { detailsFrom } from "@/lib/solicitation-details";
-import { listOpportunityOwners } from "@/app/(app)/opportunities/actions";
-import { OpportunityForm, type InitialOpportunity } from "@/app/(app)/opportunities/OpportunityForm";
 import { UploadSolicitationForm } from "@/app/(app)/solicitations/new/UploadSolicitationForm";
-import { loadResourceJob, loadResourceJobs } from "@/lib/ai-jobs";
+import { loadResourceJobs } from "@/lib/ai-jobs";
 import { ParseWaiter } from "./ParseWaiter";
 import { UploadedDocumentRow, type UploadedDocument } from "./UploadedDocumentRow";
 
 /** The newest documents listed; older ones are on Evaluate's "Documents not yet on an opportunity". */
 const UPLOADED_LIST_LIMIT = 25;
-
-function day(d: Date | null): string | null {
-  return d ? d.toISOString().slice(0, 10) : null;
-}
 
 /**
  * BL-NAV-LIFECYCLE 1a (FORGE II, footnote 4) — Create: New opportunity and
@@ -31,6 +25,10 @@ function day(d: Date | null): string | null {
  * read: it is listed under "Uploaded documents" with "Analyze", which
  * reads it in the background (the person may leave); the row then says
  * Ready to review and "Review" opens the form filled from it.
+ *
+ * BL-REVIEW-PAGE (owner, 2026-12-04: "On this page, there should be no
+ * form") — the form is the review page, `/pipeline/review`: from a
+ * document, or empty from "No document? Enter the opportunity by hand".
  */
 export async function CreateSection({
   from,
@@ -44,114 +42,11 @@ export async function CreateSection({
   const user = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   const userId = user.id;
-  const owners = await listOpportunityOwners();
   const maxBytes = resolvePolicy("document", process.env).maxBytes;
 
-  // ── Created from a document: read it, then the form filled from it.
-  if (from) {
-    const [doc] = await db
-      .select({
-        id: solicitations.id,
-        fileName: solicitations.fileName,
-        parseStatus: solicitations.parseStatus,
-        parseError: solicitations.parseError,
-        opportunityId: solicitations.opportunityId,
-        title: solicitations.title,
-        agency: solicitations.agency,
-        office: solicitations.office,
-        solicitationNumber: solicitations.solicitationNumber,
-        noticeId: solicitations.noticeId,
-        naicsCode: solicitations.naicsCode,
-        setAside: solicitations.setAside,
-        responseDueDate: solicitations.responseDueDate,
-        postedDate: solicitations.postedDate,
-        extractedDetails: solicitations.extractedDetails,
-      })
-      .from(solicitations)
-      .where(and(eq(solicitations.organizationId, organizationId), eq(solicitations.id, from)))
-      .limit(1);
-
-    if (!doc) {
-      return (
-        <Panel title="Document not found" eyebrow="Create">
-          <p className="font-body text-[13px] text-muted">
-            That document is not in this workspace.{" "}
-            <Link href="/pipeline/identify?tab=create" className="font-medium text-cobalt hover:underline">
-              Start again
-            </Link>
-            .
-          </p>
-        </Panel>
-      );
-    }
-    if (doc.opportunityId) {
-      return (
-        <Panel title="Already in the pipeline" eyebrow={doc.fileName || "Document"}>
-          <p className="font-body text-[13px] text-muted">This document already belongs to an opportunity.</p>
-          <Link href={`/opportunities/${doc.opportunityId}`} className="aur-btn aur-btn-primary mt-3 inline-flex">
-            Open the opportunity
-          </Link>
-        </Panel>
-      );
-    }
-
-    // An upload is read only on Analyze: "uploaded" with no read under way is not being read.
-    const readJob = doc.parseStatus === "uploaded" ? await loadResourceJob({ organizationId, userId, kind: "solicitation_read", resourceId: doc.id }) : null;
-    const reading = doc.parseStatus === "parsing" || Boolean(readJob?.open);
-    if (reading && wait) {
-      return (
-        <Panel title="Reading the document…" eyebrow={doc.fileName || "Document"}>
-          <ParseWaiter />
-          <p className="font-body text-[13px] leading-[1.5] text-muted">
-            ForgeAXI is reading it for every field of the opportunity (title, agency, numbers, codes, set-aside, value, dates, contract type, place of performance, incumbent and scope), and for its requirements and Sections L and M. The form opens filled in when it is done; a large document can take a few minutes.
-          </p>
-          <Link href={`/pipeline/identify?tab=create&from=${doc.id}&wait=0`} className="aur-link mt-3">
-            Don&apos;t wait: fill in the rest by hand
-          </Link>
-        </Panel>
-      );
-    }
-
-    // BL-EXTRACT-FIELDS — every field the document states fills the form.
-    const read = detailsFrom(doc.extractedDetails);
-    const initial: InitialOpportunity = {
-      title: doc.title || doc.fileName.replace(/\.[^.]+$/, ""),
-      agency: doc.agency,
-      office: doc.office,
-      solicitationNumber: doc.solicitationNumber,
-      noticeId: doc.noticeId || read.noticeId,
-      sourceUrl: read.sourceUrl,
-      valueLow: read.valueLow,
-      valueHigh: read.valueHigh,
-      naicsCode: doc.naicsCode,
-      pscCode: read.pscCode,
-      setAside: doc.setAside,
-      contractType: read.contractType,
-      placeOfPerformance: read.placeOfPerformance,
-      incumbent: read.incumbent,
-      description: read.description,
-      responseDueDate: day(doc.responseDueDate),
-      releaseDate: day(doc.postedDate) || read.releaseDate,
-      awardDate: read.awardDate,
-      stage: "identified",
-    };
-    return (
-      <Panel title="Review what ForgeAXI read" eyebrow={doc.fileName || "Document"}>
-        <p className="mb-4 font-body text-[13px] leading-[1.5] text-muted">
-          {doc.parseStatus === "parsed" && doc.parseError
-            ? "Filled in from the document's details, but its requirements could not be read. Check the fields; Move to pipeline adds the opportunity with the document linked, and Re-parse on the document reads the requirements again."
-            : doc.parseStatus === "parsed"
-            ? "Filled in from the document. Correct anything that is off, then press Move to pipeline: the opportunity is added with the document linked, so its requirements and Sections L and M are already there for Evaluate."
-            : doc.parseStatus === "failed"
-              ? `ForgeAXI could not read the document${doc.parseError ? ` (${doc.parseError})` : ""}. Fill in the fields; the document is still linked when you save.`
-              : reading
-                ? "Still reading the document. Fill in what you know; the document is linked when you save, and its reading finishes on the opportunity."
-                : "ForgeAXI has not read this document. Fill in the fields by hand (the document is linked when you save), or go back to Uploaded documents and press Analyze."}
-        </p>
-        <OpportunityForm mode="create" owners={owners} defaultOwnerUserId={userId} afterCreate={afterCreate} initial={initial} solicitationId={doc.id} />
-      </Panel>
-    );
-  }
+  // BL-REVIEW-PAGE — a document's form is its own page now; older links
+  // (a ribbon or inbox note from before) land there.
+  if (from) redirect(`/pipeline/review?from=${encodeURIComponent(from)}${wait ? "" : "&wait=0"}${afterCreate ? "&afterCreate=proposal" : ""}`);
 
   // ── The documents uploaded here and not yet on an opportunity.
   const rows = await db
@@ -211,11 +106,13 @@ export async function CreateSection({
           )}
         </div>
       </Panel>
-      <div className="mt-6">
-        <Panel title="Or fill in by hand" eyebrow="A lead, an RFI, a pre-RFP notice">
-          <OpportunityForm mode="create" owners={owners} defaultOwnerUserId={userId} afterCreate={afterCreate} />
-        </Panel>
-      </div>
+      <p className="mt-4 font-body text-[13px] text-muted">
+        No document?{" "}
+        <Link href={`/pipeline/review${afterCreate ? "?afterCreate=proposal" : ""}`} className="aur-link">
+          Enter the opportunity by hand
+        </Link>{" "}
+        (a lead, an RFI, a pre-RFP notice).
+      </p>
     </>
   );
 }

@@ -123,6 +123,28 @@ export async function readOpportunityAttachment(i: {
   return read.ok ? { fileName, ok: true, bytes: read.bytes } : { fileName, ok: false };
 }
 
+/**
+ * BL-REVIEW-PAGE — the file of one solicitation in this tenant, on an
+ * opportunity or not yet (the review page opens the original before it
+ * is moved to the pipeline). Null when there is no such file.
+ */
+export async function readSolicitationFile(i: {
+  organizationId: string;
+  id: string;
+}): Promise<null | { fileName: string; ok: false } | { fileName: string; ok: true; bytes: Uint8Array }> {
+  const { organizationId, id } = i;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const [row] = await db
+    .select({ fileName: solicitations.fileName, storagePath: solicitations.storagePath })
+    .from(solicitations)
+    .where(and(eq(solicitations.id, id), eq(solicitations.organizationId, organizationId)))
+    .limit(1);
+  if (!row || !row.storagePath) return null;
+  const fileName = row.fileName || "document";
+  const read = await getVerifiedObject({ organizationId, storagePath: row.storagePath });
+  return read.ok ? { fileName, ok: true, bytes: read.bytes } : { fileName, ok: false };
+}
+
 const INLINE: { ext: RegExp; type: string; magic: (b: Uint8Array) => boolean }[] = [
   { ext: /\.pdf$/i, type: "application/pdf", magic: (b) => starts(b, [0x25, 0x50, 0x44, 0x46, 0x2d]) },
   { ext: /\.png$/i, type: "image/png", magic: (b) => starts(b, [0x89, 0x50, 0x4e, 0x47]) },

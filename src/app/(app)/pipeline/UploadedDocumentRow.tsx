@@ -34,7 +34,7 @@ export function UploadedDocumentRow({ doc, initialJob }: { doc: UploadedDocument
   const [removeError, setRemoveError] = useState<string | null>(null);
 
   const reading = job.starting || job.open || doc.parseStatus === "parsing";
-  const check = `/pipeline/identify?tab=create&from=${doc.id}&wait=0`;
+  const check = `/pipeline/review?from=${doc.id}&wait=0`;
   const status = reading
     ? "Reading…"
     : doc.parseStatus === "parsed"

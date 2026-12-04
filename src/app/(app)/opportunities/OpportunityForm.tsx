@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { OpportunityStage } from "@/db/schema";
@@ -27,6 +28,7 @@ export function OpportunityForm({
   defaultOwnerUserId,
   afterCreate,
   solicitationId,
+  review,
 }: {
   mode: "create" | "edit";
   id?: string;
@@ -38,6 +40,11 @@ export function OpportunityForm({
   afterCreate?: "proposal";
   /** BL-NAV-LIFECYCLE 1a — the uploaded document this opportunity is created from. */
   solicitationId?: string;
+  /**
+   * BL-REVIEW-PAGE (owner, 2026-12-04) — the review page: the button
+   * ("Move to pipeline") at the top and the bottom, with a way back.
+   */
+  review?: { backHref: string; backLabel: string };
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -133,8 +140,22 @@ export function OpportunityForm({
   // in italics, so neither can be taken for a value that was read.
   const hint = (example: string) => (solicitationId ? "Not found in the document" : `e.g. ${example}`);
 
+  const actions = (
+    <div className="flex flex-wrap items-center gap-3">
+      <button type="submit" disabled={pending || !title.trim()} className="aur-btn aur-btn-primary text-sm disabled:opacity-60">
+        {pending ? "Saving…" : mode === "create" ? (solicitationId || review ? "Move to pipeline" : "Create opportunity") : "Save changes"}
+      </button>
+      {review ? (
+        <Link href={review.backHref} className="aur-link">
+          {review.backLabel}
+        </Link>
+      ) : null}
+    </div>
+  );
+
   return (
     <form className="flex flex-col gap-4 [&_input::placeholder]:italic [&_textarea::placeholder]:italic" onSubmit={onSubmit}>
+      {review ? <div className="border-b border-layer/10 pb-4">{actions}</div> : null}
       <Field label="Title" required>
         <input
           className="aur-input"
@@ -370,21 +391,7 @@ export function OpportunityForm({
         </div>
       ) : null}
 
-      <div className="flex gap-2">
-        <button
-          type="submit"
-          disabled={pending || !title.trim()}
-          className="aur-btn aur-btn-primary text-sm disabled:opacity-60"
-        >
-          {pending
-            ? "Saving…"
-            : mode === "create"
-              ? solicitationId
-                ? "Move to pipeline"
-                : "Create opportunity"
-              : "Save changes"}
-        </button>
-      </div>
+      {actions}
     </form>
   );
 }
