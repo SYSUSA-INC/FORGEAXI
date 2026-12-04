@@ -9,6 +9,8 @@ import type { MembersSummary } from "@/lib/settings-status";
 import { InviteLinkNotice } from "@/components/auth/InviteLinkNotice";
 import { domainOf, isCrossDomainInvite, type TenantDomains } from "@/lib/email-domain";
 import type { InviteResult } from "@/lib/invite-types";
+import Link from "next/link";
+import { AccessRequestsPanel, type AccessRequestView } from "./AccessRequestsPanel";
 import { superadminInviteUserAction } from "@/app/(app)/admin/orgs/[id]/users/actions";
 import {
   changeMemberRoleAction,
@@ -103,6 +105,9 @@ export function UsersClient({
   currentOrganizationId,
   tenants = [],
   tenantDomains = NO_DOMAINS,
+  tab = "team",
+  accessRequests = [],
+  waitingRequests = 0,
 }: {
   currentUserId: string;
   summary: MembersSummary;
@@ -115,6 +120,10 @@ export function UsersClient({
   tenants?: TenantOption[];
   /** BL-AUTH-DOMAIN — the current tenant's owned + approved domains. */
   tenantDomains?: TenantDomains;
+  /** BL-ACCESS-REQUEST phase 2b — the Requests tab and its rows. */
+  tab?: "team" | "requests";
+  accessRequests?: AccessRequestView[];
+  waitingRequests?: number;
 }) {
   return (
     <>
@@ -123,6 +132,18 @@ export function UsersClient({
         title="Team access"
         subtitle="Invite teammates, assign roles, and manage access for your organization."
       />
+      <nav className="mb-4 flex gap-1 border-b border-layer/15" aria-label="Users sections">
+        <TabLink href="/users" active={tab === "team"}>
+          Team
+        </TabLink>
+        <TabLink href="/users?tab=requests" active={tab === "requests"}>
+          Requests ({accessRequests.length})
+        </TabLink>
+      </nav>
+      {tab === "requests" ? (
+        <AccessRequestsPanel requests={accessRequests} waiting={waitingRequests} itarRestricted={itarRestricted} roles={ROLES} />
+      ) : (
+        <>
 
       <div className="mb-4">
         <RolesOverviewPanel summary={summary} />
@@ -146,7 +167,23 @@ export function UsersClient({
       <div className="mt-4">
         <MembersPanel members={members} currentUserId={currentUserId} />
       </div>
+        </>
+      )}
     </>
+  );
+}
+
+function TabLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={`-mb-px border-b-2 px-3 py-2 font-mono text-[11px] uppercase tracking-label ${
+        active ? "border-cobalt text-text" : "border-transparent text-muted hover:text-text"
+      }`}
+    >
+      {children}
+    </Link>
   );
 }
 

@@ -21,6 +21,9 @@ vi.mock("@/lib/email", () => ({
   sendAccessRequestUnroutedEmail: async (to: string) => void sent.unrouted.push(to),
   sendAccessRequestAlreadyMemberEmail: async (to: string) => void sent.member.push(to),
   sendAccessRequestRejectedEmail: async (o: { to: string; reason: string }) => void sent.rejected.push(o),
+  // Phase 2b: the admins' notice when a request reaches them.
+  sendEmailTracked: async () => ({ stubbed: true }),
+  emailShell: (_t: string, body: string) => body,
 }));
 
 import { and, eq, inArray } from "drizzle-orm";

@@ -14,14 +14,15 @@
  *
  * Public and pre-tenant: a request belongs to no environment until it is
  * routed, so these take no session. Callers own rate limits and bot
- * checks. Phase 2b adds the admins' Requests tab, approve and reject;
- * phase 2c reminders and expiry.
+ * checks. Phase 2b's admin side is in access-request-admin.ts; phase 2c
+ * adds reminders and expiry.
  */
 import "server-only";
 
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { accessRequests, memberships, organizations, users, type AccessRequestStatus } from "@/db/schema";
+import { releaseWaitingRequests } from "@/lib/access-request-admin";
 import { decideRoute, ACCESS_REQUEST_LIMITS, type AccessRequestInput, type RouteDecision } from "@/lib/access-request-logic";
 import { recordAudit } from "@/lib/audit-log";
 import {
@@ -134,7 +135,9 @@ export async function confirmAccessRequest(input: { requestId: string; token: st
         status,
         organizationId: routedTo,
         confirmedAt: now,
-        routedAt: decision.kind === "open" ? now : null,
+        // Reaches the admins when released below: at most 30 a day per
+        // environment (design §4.4).
+        routedAt: null,
         decisionReason: decision.kind === "refused_recent" ? decision.reason : "",
         decidedAt: decision.kind === "refused_recent" ? now : null,
         updatedAt: now,
@@ -161,6 +164,7 @@ export async function confirmAccessRequest(input: { requestId: string; token: st
       metadata: { requestId: request.id, via: "form" },
     });
   }
+  if (decision.kind === "open") await releaseWaitingRequests(decision.organizationId, now);
   if (decision.kind === "held") {
     // Two environments claim one domain: a data error for the platform
     // admins (their screen for it arrives in phase 2b).
