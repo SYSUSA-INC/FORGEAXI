@@ -84,9 +84,9 @@ export function progressSnapshot(prev: ProgressSnap | null, loaded: number, tota
 export function describeUploadFailure(code: string): string {
   switch (code) {
     case "network_or_cors":
-      return "The file did not reach storage. Your network or the storage setup (CORS) may be blocking it; an administrator can check Admin → Jobs → File storage.";
+      return "The file did not reach storage. Your network or the storage setup (CORS) may be blocking it; ask your ForgeAXI platform admin to check Operations → Background jobs → File storage.";
     case "fatal_signature":
-      return "Storage refused the upload link. Try again; if it keeps happening, an administrator can check Admin → Jobs → File storage.";
+      return "Storage refused the upload link. Try again; if it keeps happening, ask your ForgeAXI platform admin to check Operations → Background jobs → File storage.";
     case "fatal_too_large":
       return "Storage refused the file as too large.";
     case "renew":

@@ -5,7 +5,7 @@
  * they depend on three things the app cannot see from a normal request:
  * the R2 credentials, R2 honouring the signed URL, and the bucket's CORS
  * rule allowing the app's origin. This probe checks each from the server
- * and says which is missing; the browser self-test on Admin → Jobs then
+ * and says which is missing; the browser self-test on Operations → Background jobs then
  * proves the whole path from a real browser. All objects it writes live
  * under `tmp/diagnostic/` and are deleted before it returns.
  *
