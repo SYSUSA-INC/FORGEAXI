@@ -14,13 +14,15 @@ import { listOpportunityOwners } from "../actions";
 import { OpportunityBriefPanel } from "./ai/OpportunityBriefPanel";
 import { CustomerContactsPanel } from "./CustomerContactsPanel";
 import { OpportunityAttachmentsPanel } from "./OpportunityAttachmentsPanel";
+import { AnalyzeSection, CapabilityMatrixSection, QuestionnaireSection } from "./EvaluateSections";
 import { OpportunityDocsAndAIPanel } from "./OpportunityDocsAndAIPanel";
 import { PwinPanel } from "./PwinPanel";
 import { ReportsStrip } from "./ReportsStrip";
 import { NextActionPanel } from "@/components/intelligence/NextActionPanel";
 import { RecompeteRadarPanel } from "@/components/intelligence/RecompeteRadarPanel";
 
-// BL-SCOUT-AMEND — "Check SAM.gov now" downloads the solicitation's new attachments.
+// BL-SCOUT-AMEND — "Check SAM.gov now" downloads the solicitation's new attachments;
+// BL-PIPELINE-FLOW 2b — Analyze runs from this page in the background (BL-STAB-15).
 export const maxDuration = 300;
 
 export const dynamic = "force-dynamic";
@@ -82,6 +84,20 @@ export default async function OpportunityOverviewPage({
     {/* BL-PIPELINE-FLOW part 2 (decision 4) — every attachment first, to open and review. */}
     <OpportunityAttachmentsPanel opportunityId={opp.id} />
     <ReportsStrip opportunityId={opp.id} />
+    {/* BL-PIPELINE-FLOW part 2b (decision 4) — the Evaluate work, in the owner's order:
+        Analyze, the capability matrix, the pursuit brief, the document review, the questionnaire. */}
+    <div className="mb-4 grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+      <AnalyzeSection opportunityId={opp.id} />
+      <CapabilityMatrixSection opportunityId={opp.id} />
+      <OpportunityBriefPanel
+        opportunityId={opp.id}
+        initial={briefRow ? toStoredBrief(briefRow) : null}
+        track={briefTrack}
+        initialJob={briefJob}
+      />
+      <OpportunityDocsAndAIPanel opportunityId={opp.id} />
+      <QuestionnaireSection opportunityId={opp.id} />
+    </div>
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[2fr_1fr]">
       <Panel title="Opportunity details">
         <OpportunityForm
@@ -122,18 +138,9 @@ export default async function OpportunityOverviewPage({
           organizationId={organizationId}
           target={{ kind: "opportunity", id: opp.id }}
         />
-        {/* BL-NAV-LIFECYCLE 2a — Evaluate's Analyze lands here until the analysis page (2c). */}
-        <div id="analysis" className="scroll-mt-24" />
         <PwinPanel organizationId={organizationId} opportunityId={opp.id} />
         {/* BL-FB-X-CRM — who we know at this agency; nothing when the agency is blank. */}
         <CustomerContactsPanel organizationId={organizationId} opportunityId={opp.id} />
-        <OpportunityBriefPanel
-          opportunityId={opp.id}
-          initial={briefRow ? toStoredBrief(briefRow) : null}
-          track={briefTrack}
-          initialJob={briefJob}
-        />
-        <OpportunityDocsAndAIPanel opportunityId={opp.id} />
       </div>
     </div>
     </>
