@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { sweepAccessRequests } from "@/lib/access-request-admin";
 import { collectAiBatches } from "@/lib/ai-batch-queue";
 import { queueMissingParse, runJobsCron } from "@/lib/jobs";
 import { log } from "@/lib/log";
@@ -22,8 +23,11 @@ export const maxDuration = 300;
  * sweeps the upload ledger (BL-STAB-2d, `sweepUploads`) inside 15
  * seconds: uploads never filed are deleted, filings that died are
  * settled (a record they saved gets the parse they never queued, which
- * this tick's job run may pick up). Budgets: 60 + 15 + 165 s, inside the
- * 300 s limit.
+ * this tick's job run may pick up). Then the access requests
+ * (BL-ACCESS-REQUEST phase 2c, `sweepAccessRequests`): release, the
+ * 3-day reminder, the 14-day expiry and the 90-day prune, a few queries
+ * and at most 100 of each. Budgets: 60 + 15 + 165 s, inside the 300 s
+ * limit.
  *
  * Auth: Bearer ${CRON_SECRET} — same pattern as all other cron routes.
  */
@@ -55,9 +59,13 @@ export async function GET(req: NextRequest) {
       log.error("[jobs-cron]", "upload sweep failed", { error: err });
       return null;
     });
+    const accessRequests = await sweepAccessRequests().catch((err) => {
+      log.error("[jobs-cron]", "access request sweep failed", { error: err });
+      return null;
+    });
     const result = await runJobsCron({ budgetMs: 165_000 });
-    log.info("[jobs-cron]", "tick complete", { ...result, batches, uploads });
-    return NextResponse.json({ ok: true, ...result, batches, uploads });
+    log.info("[jobs-cron]", "tick complete", { ...result, batches, uploads, accessRequests });
+    return NextResponse.json({ ok: true, ...result, batches, uploads, accessRequests });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     log.error("[jobs-cron]", "cron run failed", { error: message });

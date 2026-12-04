@@ -26,6 +26,12 @@ export const ACCESS_REQUEST_LIMITS = {
   reasonMax: 500,
   /** Days an open request waits before it expires (phase 2c closes it). */
   expiryDays: 14,
+  /** Phase 2c: days after reaching the admins that one reminder goes out. */
+  reminderDays: 3,
+  /** Phase 2c: unconfirmed and unrouted requests (no environment) are deleted after this many days. */
+  pruneDays: 90,
+  /** Phase 2c: requests reminded or expired per cron tick, each. */
+  sweepBatch: 100,
 } as const;
 
 /** Roles an admin may give when approving a request: the invite form's list. */

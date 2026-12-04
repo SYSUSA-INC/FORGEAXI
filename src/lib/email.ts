@@ -200,6 +200,22 @@ export async function sendAccessRequestUnroutedEmail(to: string): Promise<void> 
   });
 }
 
+/** BL-ACCESS-REQUEST phase 2c — nobody decided within 14 days (design §5.4). */
+export async function sendAccessRequestExpiredEmail(to: string): Promise<void> {
+  const url = `${appBaseUrl()}/request-access`;
+  const body = accessRequestBody(
+    "Your request expired",
+    ["Your request for access to your company&#39;s ForgeAXI was not decided within 14 days, so it expired. You can ask again."],
+    { href: url, label: "Ask again" },
+  );
+  await sendEmail({
+    to,
+    subject: "Your request for access to ForgeAXI expired",
+    html: emailShell("Your request expired", body),
+    text: `Your request for access to your company's ForgeAXI was not decided within 14 days, so it expired. You can ask again: ${url}`,
+  });
+}
+
 /** The person already has access where the request would go. */
 export async function sendAccessRequestAlreadyMemberEmail(to: string): Promise<void> {
   const url = `${appBaseUrl()}/sign-in`;
