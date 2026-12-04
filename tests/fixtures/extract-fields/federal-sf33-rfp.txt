@@ -1,0 +1,60 @@
+SOLICITATION, OFFER AND AWARD
+1. THIS CONTRACT IS A RATED ORDER UNDER DPAS (15 CFR 700)   RATING: N/A
+2. CONTRACT NUMBER   3. SOLICITATION NUMBER W91QV1-26-R-0047   4. TYPE OF SOLICITATION [ ] SEALED BID (IFB) [X] NEGOTIATED (RFP)
+5. DATE ISSUED 09/15/2026   6. REQUISITION/PURCHASE NUMBER 0011234567
+7. ISSUED BY  CODE W91QV1
+   ARMY CONTRACTING COMMAND - FORT BELVOIR
+   MISSION AND INSTALLATION CONTRACTING COMMAND
+   9410 JACKSON LOOP, FORT BELVOIR VA 22060
+8. ADDRESS OFFER TO (If other than Item 7) SEE ITEM 7
+
+NOTE: In sealed bid solicitations "offer" and "offeror" mean "bid" and "bidder".
+
+SOLICITATION
+9. Sealed offers in original and 0 copies for furnishing the supplies or services in the Schedule will be received at the place specified in Item 8, or if hand carried, in the depository located in N/A until 2:00 PM local time 30 OCT 2026.
+10. FOR INFORMATION CALL: A. NAME: Dana Whitfield, Contracting Officer  B. TELEPHONE: 703-555-0141  C. E-MAIL: dana.whitfield.civ@army.example
+
+11. TABLE OF CONTENTS
+SEC A Solicitation/Contract Form ..... 1
+SEC B Supplies or Services and Prices/Costs ..... 2
+SEC C Description/Specs./Work Statement ..... 4
+SEC F Deliveries or Performance ..... 9
+SEC H Special Contract Requirements ..... 11
+SEC L Instrs., Conds., and Notices to Offerors ..... 14
+SEC M Evaluation Factors for Award ..... 19
+
+SECTION A - SOLICITATION/CONTRACT FORM
+Title: Enterprise IT Service Management and End-User Support Services (EITSM)
+This acquisition is a 100% Total Small Business Set-Aside in accordance with FAR 19.502-2.
+NAICS Code: 541512, Computer Systems Design Services. Size standard: $34 million.
+Product Service Code (PSC): DA01
+Anticipated contract award date: on or about 15 February 2027.
+
+SECTION B - SUPPLIES OR SERVICES AND PRICES/COSTS
+B.1 The Government intends to award a single-award Indefinite Delivery/Indefinite Quantity (IDIQ) contract under which firm-fixed-price and time-and-materials task orders will be issued.
+B.2 The guaranteed minimum is $250,000. The maximum ordering ceiling over the life of the contract is $60,000,000. The Government estimates task orders totalling between $45,000,000 and $60,000,000 over the ordering period.
+B.3 CLIN 0001 Base Year IT Service Management Support  1 LOT
+    CLIN 1001 Option Year 1 IT Service Management Support  1 LOT
+    CLIN 2001 Option Year 2 IT Service Management Support  1 LOT
+
+SECTION C - DESCRIPTION/SPECIFICATIONS/WORK STATEMENT
+C.1 Scope. The contractor shall provide enterprise IT service management (ITSM), Tier 1 through Tier 3 end-user support, service desk operations, asset management and ServiceNow platform administration for approximately 14,000 users across the installation and its tenant organizations.
+C.2 The contractor shall operate the service desk 24 hours a day, 7 days a week, 365 days a year.
+C.3 The contractor shall resolve 80 percent of Tier 1 tickets at first contact.
+C.4 The contractor shall maintain an accurate hardware and software asset inventory and reconcile it quarterly.
+
+SECTION F - DELIVERIES OR PERFORMANCE
+F.1 Period of Performance. The ordering period is one 12-month base period and four 12-month option periods.
+F.2 Place of Performance. Work shall be performed at Fort Belvoir, Virginia, and at government sites in the National Capital Region as specified in each task order.
+
+SECTION H - SPECIAL CONTRACT REQUIREMENTS
+H.1 Transition. The services are currently performed by Keystone Federal Solutions LLC under contract W91QV1-21-C-0112, which expires 31 March 2027. The contractor shall complete phase-in within 45 days of award.
+H.2 Key Personnel. The Program Manager and the Service Desk Lead are key personnel.
+
+SECTION L - INSTRUCTIONS, CONDITIONS, AND NOTICES TO OFFERORS
+L.1 Proposals shall be submitted electronically through the PIEE Solicitation Module no later than 2:00 PM Eastern Time on 30 October 2026.
+L.2 Questions shall be submitted to the Contracting Officer by 1 October 2026.
+L.3 Volume I, Technical, shall not exceed 30 pages. Volume II, Past Performance, shall not exceed 10 pages. Volume III, Price, has no page limit. Pages shall be 8.5 x 11 inches with 12-point Times New Roman font and one-inch margins.
+
+SECTION M - EVALUATION FACTORS FOR AWARD
+M.1 Award will be made on a best value tradeoff basis. Factor 1, Technical Approach, is significantly more important than Factor 2, Past Performance. The non-price factors combined are significantly more important than Factor 3, Price.

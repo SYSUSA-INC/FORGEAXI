@@ -20,9 +20,11 @@ export type UploadedDocument = {
 
 /**
  * BL-CREATE-UPLOAD part 2 (owner, 2026-12-04) — one uploaded document on
- * Create, not yet on an opportunity. Nothing is read until "Analyze / Add
- * to pipeline"; the read runs in the background (the person may leave),
- * then the row says Ready to check and opens the form filled from it.
+ * Create, not yet on an opportunity. Nothing is read until "Analyze"; the
+ * read runs in the background (the person may leave), then the row says
+ * Ready to review and "Review" opens the form filled from it, whose
+ * button is "Move to pipeline" (owner, 2026-12-04, session 55: the labels
+ * were "Analyze / Add to pipeline" and "Check and add to pipeline").
  */
 export function UploadedDocumentRow({ doc, initialJob }: { doc: UploadedDocument; initialJob: AiJobView | null }) {
   const router = useRouter();
@@ -37,8 +39,8 @@ export function UploadedDocumentRow({ doc, initialJob }: { doc: UploadedDocument
     ? "Reading…"
     : doc.parseStatus === "parsed"
       ? doc.parseError
-        ? "Ready to check · details read, requirements not"
-        : "Ready to check"
+        ? "Ready to review · details read, requirements not"
+        : "Ready to review"
       : doc.parseStatus === "failed"
         ? "Could not be read"
         : "Not read yet";
@@ -86,7 +88,7 @@ export function UploadedDocumentRow({ doc, initialJob }: { doc: UploadedDocument
             </button>
           ) : doc.parseStatus === "parsed" ? (
             <Link href={check} className="aur-btn aur-btn-primary">
-              Check and add to pipeline
+              Review
             </Link>
           ) : doc.parseStatus === "failed" ? (
             <>
@@ -99,7 +101,7 @@ export function UploadedDocumentRow({ doc, initialJob }: { doc: UploadedDocument
             </>
           ) : (
             <button type="button" className="aur-btn aur-btn-primary" onClick={analyze}>
-              Analyze / Add to pipeline
+              Analyze
             </button>
           )}
           {!reading && !confirming ? (

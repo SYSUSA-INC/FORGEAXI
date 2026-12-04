@@ -54,7 +54,7 @@ export function UploadSolicitationForm({ maxBytes, then = "solicitation", opport
           return;
         }
         if (then === "create") {
-          setNotice("Uploaded. It is listed under Uploaded documents: press Analyze / Add to pipeline when you want ForgeAXI to read it.");
+          setNotice("Uploaded. It is listed under Uploaded documents: press Analyze when you want ForgeAXI to read it.");
           router.refresh();
           return;
         }
@@ -150,7 +150,7 @@ export function UploadSolicitationForm({ maxBytes, then = "solicitation", opport
 
         <div className="font-mono text-[10px] uppercase tracking-label text-subtle">
           {then === "create"
-            ? "The file goes straight to secure storage and waits in the list below; nothing is read until you press Analyze / Add to pipeline."
+            ? "The file goes straight to secure storage and waits in the list below; nothing is read until you press Analyze."
             : `${many ? "Each file goes" : "The file goes"} straight to secure storage, then text extraction and the AI parse run in the background.`}
           {many ? "" : " Several files at once: ForgeAXI labels each one (solicitation, amendment, Q&A, attachment, pricing sheet, form) and you confirm before anything is filed."}
         </div>

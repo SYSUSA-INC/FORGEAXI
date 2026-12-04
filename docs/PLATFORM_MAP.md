@@ -421,9 +421,9 @@ uploaded document). The older addresses `/opportunities/scout`,
 | Paste a forwarded GSA email with its attachments | GSA source · `app/opportunities/import/gsa/actions.ts` | `opportunity`, `opportunity_activity`, a `solicitation` per attachment; queues their reading | `gsa_extract` **not charged** | `opportunity.create_from_gsa` |
 | Create an opportunity by hand | Create tab · `app/opportunities/actions.ts` `createOpportunityAction` | `opportunity` | none | `opportunity.create` |
 | Upload a document on Create without reading it; see it under "Uploaded documents" (every root solicitation of the company with no opportunity, newest 25, with its status, uploader and date) | Create tab · `CreateSection.tsx`, `UploadedDocumentRow.tsx`; `createSolicitationFromUploadAction` with `read: false` (a batch's base: `fileSolicitationBatchAction` with `read: false`) | `solicitation` with `parse_status` `uploaded`; no job queued (BL-CREATE-UPLOAD part 2) | none | `solicitation.upload` with `readLater: true` |
-| "Analyze / Add to pipeline" (and Re-try) on an uploaded document | Create tab · `startSolicitationReadAction` in `app/solicitations/actions.ts`, a background job `solicitation_read` (BL-CREATE-UPLOAD part 2, migration 0200; the same read as `solicitation_parse`, `handleSolicitationRead` in `lib/jobs.ts`); refused for an amendment, a document on an opportunity or one being read | the solicitation's reading; the job's `result` links to Create's check form | `solicitation_extract` **charged** (checked at the click) | `ai_job.started` |
+| "Analyze" (and Re-try) on an uploaded document (labelled "Analyze / Add to pipeline" until 2026-12-04) | Create tab · `startSolicitationReadAction` in `app/solicitations/actions.ts`, a background job `solicitation_read` (BL-CREATE-UPLOAD part 2, migration 0200; the same read as `solicitation_parse`, `handleSolicitationRead` in `lib/jobs.ts`); refused for an amendment, a document on an opportunity or one being read | the solicitation's reading; the job's `result` links to Create's review form | `solicitation_extract` **charged** (checked at the click) | `ai_job.started` |
 | Remove an uploaded document | Create tab · `deleteSolicitationAction` | deletes the `solicitation`, releases its file | none | `solicitation.delete` |
-| Create one from an uploaded document | Create tab, "Check and add to pipeline" once the read is done (2.3) | `opportunity`, links the `solicitation` | none here | `opportunity.create` |
+| Create one from an uploaded document | Create tab, "Review" once the read is done, then "Move to pipeline" on the form (2.3; "Check and add to pipeline" and "Create opportunity" until 2026-12-04) | `opportunity`, links the `solicitation` | none here | `opportunity.create` |
 | Create the company's bid-alert email address. Admin | Portals source and Settings → Integrations · `app/settings/integrations/inbound-actions.ts` | `inbound_address` | none | `inbound_address.create` |
 | (Automatic) An emailed bid alert becomes Scout finds | schedule 12 → job `inbound_email_parse` · `lib/inbound-bids.ts` | `inbound_email`, `scout_candidate` | `inbound_bids` **charged** | `inbound_email.receive`, `inbound_email.read` |
 | Read a held or failed bid email. Admin | `app/opportunities/scout/inbox-actions.ts`, `startReadBidsAction`, a background job `inbound_email_read` (BL-STAB-15 part 4a, `handleInboundEmailRead` in `lib/ai-jobs-scout.ts`) | the same | `inbound_bids` **charged** | `inbound_email.read` |
@@ -565,6 +565,24 @@ pages; the working screens are `/solicitations/[id]`, its `/verify` and
   `.doc`, `.xls`, `.ppt` are refused. A file larger than the reading
   budget for its type (PDF 150 MiB, Word 100, Excel 40) is stored but
   not read.
+- **The front matter** (`readSolicitationFrontMatter`; BL-EXTRACT-FIELDS,
+  2026-12-04): one AI call reads every field of the opportunity form
+  (title, agency, office, number, type, NAICS, set-aside, due date,
+  notice id, link, value low and high, release and award dates, PSC,
+  contract type, place of performance, incumbent, description), the L
+  and M summaries and the key dates, for any issuer and layout. It reads
+  the whole text up to 90,000 characters; past that, the beginning, the
+  located Sections L and M, and up to eight ~1,500-character passages
+  that mention the place or period of performance, value, contract type,
+  incumbent or award. `lib/solicitation-details.ts` then cleans the
+  answer (dates, money, codes, links, the form's set-aside and contract-
+  type choices) and fills NAICS, PSC, the SAM.gov link and notice id
+  from the text, and the release and award dates from the key dates,
+  where the AI left them empty. The details are kept in
+  `solicitation.extracted_details` (migration 0201) and fill Create's
+  review form and "Create opportunity". About 1.5 to 4.5 cents a
+  document. Per-field accuracy on six sample documents is measured live
+  by `npm run eval:extract-fields` (107 of 108 on 2026-12-04).
 - **AI calls for one document with text:** one for the front matter;
   then the requirement sweep in windows of 60,000 characters, **12
   windows at most** (about 700,000 characters; anything beyond is not
@@ -1753,7 +1771,7 @@ and `organization` itself).
 
 | Table | Company? | What it holds |
 |---|---|---|
-| `solicitation` | yes | An uploaded or fetched RFP, RFI or RFQ: the file, its text, the Section L and M summaries, the extracted requirements and key dates. Amendments hang under their parent |
+| `solicitation` | yes | An uploaded or fetched RFP, RFI or RFQ: the file, its text, the Section L and M summaries, the extracted requirements and key dates, and the other opportunity details it states (`extracted_details`, BL-EXTRACT-FIELDS). Amendments hang under their parent |
 | `solicitation_document` | yes | Companion files (PWS, SOW, CDRL, attachments) with their own text and requirements |
 | `solicitation_qa` | yes | Government questions and answers, and which requirements they touch |
 | `solicitation_assignment` | yes | Who holds which role on a solicitation |
@@ -1992,7 +2010,7 @@ writing each row under its own company.
 | Kind | Started by | What it does | AI feature |
 |---|---|---|---|
 | `solicitation_parse` | Uploading a solicitation anywhere but Create, an amendment, or importing one; an emailed bid; the amendment watch; Re-parse | Reads the file, extracts sections L and M, requirements and dates; re-matches Q&A | `solicitation_extract` |
-| `solicitation_read` | "Analyze / Add to pipeline" or "Re-try" under Create's Uploaded documents (an upload there is stored, not read) | The same read, as AI work: ribbon, inbox note, two runs at most; links to Create's check form | `solicitation_extract` |
+| `solicitation_read` | "Analyze" or "Re-try" under Create's Uploaded documents (an upload there is stored, not read) | The same read, as AI work: ribbon, inbox note, two runs at most; links to Create's review form | `solicitation_extract` |
 | `solicitation_document_parse` | Adding a companion document | The same for one companion file | `solicitation_extract` (not confirmed per call) |
 | `section_auto_draft` | "Draft" on a proposal | Drafts one section. Over existing text it saves a version first and lands the draft as tracked changes. 200 drafts a day per company | `section_draft` |
 | `proposal_research` | The same button, when research is on | Gathers public web sources for the proposal; the searches are reserved against the monthly allowance first | `develop_research` (with web search) |

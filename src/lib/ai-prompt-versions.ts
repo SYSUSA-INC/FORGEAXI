@@ -32,7 +32,7 @@ export const PROMPT_VERSIONS: Record<PromptedFeature, string> = {
   compliance_automap: "2026-12-01.1",
   winner_analysis: "2026-12-01.1",
   protest_viability: "2026-10-05.1",
-  solicitation_extract: "2026-12-01.1",
+  solicitation_extract: "2026-12-04.1",
   solicitation_review: "2026-12-01.1",
   capability_matrix: "2026-12-01.1",
   capability_questions: "2026-12-02.1",

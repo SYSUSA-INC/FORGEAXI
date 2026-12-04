@@ -148,7 +148,7 @@ async function loadSubject(
   if (kind === "solicitation_read") {
     if (doc.opportunityId) return { error: "This document is already on an opportunity. Open it from there." };
     if (doc.parentSolicitationId) return { error: "This is an amendment; it is read with its solicitation." };
-    if (doc.parseStatus === "parsing") return { error: "This document is being read already. It shows Ready to check when it is done." };
+    if (doc.parseStatus === "parsing") return { error: "This document is being read already. It shows Ready to review when it is done." };
   }
   // What the run would refuse, said at the click rather than in the ribbon.
   if (kind === "solicitation_review" && (doc.parseStatus !== "parsed" || !doc.rawText.trim())) {

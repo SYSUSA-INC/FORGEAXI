@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { frontPassExcerpt } from "@/lib/solicitation-sections";
+import { detailSnippets, type SolicitationDetails } from "@/lib/solicitation-details";
 import { fenced } from "@/lib/prompt-safety";
 import { PROMPT_VERSIONS } from "@/lib/ai-prompt-versions";
 import { describeZodIssues } from "@/lib/zod-issues";
@@ -50,9 +51,11 @@ export type SolicitationExtractionResult = {
       | "protest_window"
       | "other";
   }[];
+  /** BL-EXTRACT-FIELDS — the rest of the opportunity form's fields. */
+  details: SolicitationDetails;
 };
 
-const SOLICITATION_EXTRACT_SYSTEM = `You are a federal solicitation analyst inside ForgeAXI — a proposal operations platform. You read raw RFP/RFI/RFQ/SS text and return structured facts as strict JSON.
+const SOLICITATION_EXTRACT_SYSTEM = () => `You are a solicitation analyst inside ForgeAXI — a proposal operations platform. You read raw RFP/RFI/RFQ/SS text and return structured facts as strict JSON.
 
 Rules:
 - Return ONLY a single JSON object matching the schema below. No commentary, no markdown fences.
@@ -64,8 +67,11 @@ Rules:
 - requirements: the shall/should/may statements you find in this text, most important first, up to 50. Prefer Section L (instructions) and Section M (evaluation criteria) over Section C boilerplate. A separate full-text pass captures every clause of a text document; this list is what scanned documents rely on, so be thorough.
 - Section L summary: 2–4 sentences describing what offerors must submit, page caps, and format requirements you found.
 - Section M summary: 2–4 sentences describing evaluation factors and weights you found.
-- If the document is clearly not a federal solicitation, set title to "" and return mostly empty fields.
+- If the document is not a solicitation or request of any kind (federal, state, local or commercial), set title to "" and return mostly empty fields.
 - keyDates: extract ALL explicitly-stated milestone dates. Include the proposal due date as type="proposal_due". Never fabricate dates — only include dates literally present in the document. Use null for isoDate if the date is mentioned but not specific (e.g., "TBD"). Max 20 entries.
+- Also record noticeId, sourceUrl, valueLow, valueHigh, releaseDate, awardDate, pscCode, contractType, placeOfPerformance, incumbent and description, by the rules below.
+
+${OPPORTUNITY_FIELD_RULES}
 
 Schema:
 {
@@ -77,39 +83,58 @@ Schema:
   "naicsCode": string,
   "setAside": string,
   "responseDueDate": string | null,
+  "noticeId": string,
+  "sourceUrl": string,
+  "valueLow": string,
+  "valueHigh": string,
+  "releaseDate": string | null,
+  "awardDate": string | null,
+  "pscCode": string,
+  "contractType": string,
+  "placeOfPerformance": string,
+  "incumbent": string,
+  "description": string,
   "sectionLSummary": string,
   "sectionMSummary": string,
   "requirements": [{ "kind": "shall" | "should" | "may", "text": string, "ref": string }],
   "keyDates": [{ "label": string, "isoDate": "YYYY-MM-DD" | null, "type": "qa_cutoff" | "site_visit" | "final_rfp" | "proposal_due" | "oral_presentation" | "expected_award" | "debrief_window" | "protest_window" | "other" }]
 }`;
 
-const SOLICITATION_FRONT_MATTER_SYSTEM = `You are a federal solicitation analyst inside ForgeAXI — a proposal operations platform. You read raw RFP/RFI/RFQ/SS text and return structured facts as strict JSON.
+/**
+ * BL-EXTRACT-FIELDS — the rules for every opportunity field, shared by
+ * the text read and the scanned-document read. Any issuer and any shape:
+ * federal (SF-33, SF-1449, SAM.gov notices, task orders), state, local,
+ * utility and commercial RFPs, RFIs, RFQs, IFBs and Sources Sought.
+ */
+const OPPORTUNITY_FIELD_RULES = `Fields (one rule each; "" when the document does not state it, null for a date it does not give):
+- title: the name of the requirement or project as the document gives it, without the document type or number ("Enterprise IT Service Management Support", not "RFP W91QV1-26-R-0047").
+- agency: the organisation issuing it: a federal department or agency, a state, city, county, utility or authority, or a company. office: the buying office, command or division under it ("NAVFAC Mid-Atlantic", "Procurement and Contracts Division").
+- solicitationNumber: the document's own RFP / RFQ / RFI / IFB / bid / solicitation number. Never a SAM.gov notice id (32 hexadecimal characters), a requisition number or a contract number.
+- type: rfp (also IFB, invitation to bid, request for qualifications), rfq, rfi, sources_sought (also market research and capability requests), or other.
+- naicsCode: the six-digit NAICS code. pscCode: the four-character product and service code (PSC / FSC), e.g. "DA01", "S201", "R425".
+- setAside: the set-aside or preference that applies, in the document's words ("Total Small Business Set-Aside", "100% SDVOSB", "8(a) sole source", "MWBE participation goal 15%", "Full and open competition"). "" when no decision is stated: a notice that only invites or encourages small, SDVOSB, WOSB or other businesses to respond has not set one aside.
+- responseDueDate: when offers, quotes, bids or responses are due.
+- releaseDate: the date the document was issued, released or published (SF-33 block 5, SF-1449 block 6, "Issue Date", "Published Date"). Not an amendment's date unless the document is the amendment.
+- awardDate: the anticipated or expected award date, when the document gives a day. Never estimate one.
+- valueLow / valueHigh: the estimated value or price range the document states, as written with its units ("$45,000,000", "$1.2 million"). A range fills both; a single estimate fills both with the same figure; a ceiling, maximum or not-to-exceed amount with no estimate fills valueHigh only. Not a guaranteed minimum, a size standard or a bid bond.
+- contractType: the contract or pricing type in the document's words ("IDIQ with firm-fixed-price task orders", "firm-fixed-price", "time and materials", "cost-plus-fixed-fee", "BPA", "Professional Services Agreement on a time-and-materials basis").
+- placeOfPerformance: where the work is done or delivered: a site, installation, city and state, or address ("Fort Belvoir, VA and sites in the National Capital Region"). Only a place the document names for the work; not the issuing office's address, and not a company's footprint.
+- incumbent: the company performing the work now, when the document names it (often with "currently performed by", "incumbent", "predecessor contract"). "" when there is none or the document doesn't say; never "None" or "N/A".
+- noticeId: a SAM.gov notice id, when the text shows one. sourceUrl: the web address of the notice or solicitation, when the text shows one.
+- description: 2 to 4 plain sentences on what is being bought: the work, its scale and who it is for, from the document's own statement of scope.
+Only what the document states: never guess, infer from the issuer's address, or fill a field from general knowledge. Dates as YYYY-MM-DD, whatever format the document uses.`;
+
+const SOLICITATION_FRONT_MATTER_SYSTEM = `You are a solicitation analyst inside ForgeAXI, a proposal operations platform. You read the text of an RFP, RFI, RFQ, IFB, Sources Sought or similar request, from any issuer (federal, state, local, utility or commercial) and in any layout, and record every fact the opportunity record needs.
 
 Rules:
-- Return ONLY a single JSON object matching the schema below. No commentary, no markdown fences.
-- Use empty string "" for any field you cannot find. Use null for missing dates.
-- Date format: YYYY-MM-DD. Convert any encountered date format to that.
-- Type must be one of: rfp, rfi, rfq, sources_sought, other.
+- Record the result with the tool. Use "" for any field the document does not state, and null for a date it does not give.
 - Do not list requirements: a separate full-text pass reads every clause of the document.
-- Section L summary: 2–4 sentences describing what offerors must submit, page caps, and format requirements you found.
-- Section M summary: 2–4 sentences describing evaluation factors and weights you found.
-- If the document is clearly not a federal solicitation, set title to "" and return mostly empty fields.
-- keyDates: extract ALL explicitly-stated milestone dates. Include the proposal due date as type="proposal_due". Never fabricate dates — only include dates literally present in the document. Use null for isoDate if the date is mentioned but not specific (e.g., "TBD"). Max 20 entries.
+- Section L summary: 2–4 sentences on what offerors must submit, page caps and format rules (in any document: the submission or response instructions).
+- Section M summary: 2–4 sentences on the evaluation factors and their weights (in any document: how responses are evaluated or scored).
+- keyDates: ALL milestone dates the document states (issue, questions, site visit, pre-proposal meeting, responses due, orals, anticipated award). The response due date is type "proposal_due". Only dates literally present; isoDate null for one mentioned without a day ("TBD"). At most 20.
+- If the text is not a solicitation or request of any kind, return title "" and leave the fields empty.
 
-Schema:
-{
-  "title": string,
-  "agency": string,
-  "office": string,
-  "solicitationNumber": string,
-  "type": "rfp" | "rfi" | "rfq" | "sources_sought" | "other",
-  "naicsCode": string,
-  "setAside": string,
-  "responseDueDate": string | null,
-  "sectionLSummary": string,
-  "sectionMSummary": string,
-  "keyDates": [{ "label": string, "isoDate": "YYYY-MM-DD" | null, "type": "qa_cutoff" | "site_visit" | "final_rfp" | "proposal_due" | "oral_presentation" | "expected_award" | "debrief_window" | "protest_window" | "other" }]
-}`;
+${OPPORTUNITY_FIELD_RULES}`;
 
 export function buildSolicitationExtractPrompt(
   rawText: string,
@@ -118,6 +143,11 @@ export function buildSolicitationExtractPrompt(
   // Contract Format RFP, so "the first 80k characters" missed them on
   // long documents. Read the beginning plus the located L and M.
   const excerpt = frontPassExcerpt(rawText);
+  // BL-EXTRACT-FIELDS — a long document's place and period of
+  // performance, value, contract type and incumbent often sit past the
+  // excerpt (Sections B, F and H, a statement of work): add the short
+  // passages that mention them, a few thousand characters at most.
+  const snippets = excerpt.partial ? detailSnippets(rawText, excerpt.covered) : [];
   const userPrompt = [
     `Extract structured facts from the following solicitation text.`,
     excerpt.partial
@@ -126,6 +156,13 @@ export function buildSolicitationExtractPrompt(
     ``,
     `Raw text:`,
     fenced(excerpt.text),
+    ...(snippets.length > 0
+      ? [
+          ``,
+          `Passages from the rest of the document that mention the place or period of performance, the value, the contract type, the incumbent or the award, each labelled with its position:`,
+          fenced(snippets.map((p) => `[From character ${p.at.toLocaleString("en-US")}]\n${p.text}`).join("\n\n")),
+        ]
+      : []),
   ]
     .filter(Boolean)
     .join("\n");
@@ -145,14 +182,14 @@ export function buildSolicitationVisionPrompt(): {
   messages: AIMessage[];
 } {
   const userPrompt = [
-    `The attached PDF is a federal solicitation. The document may be a scanned image,`,
+    `The attached PDF is a solicitation or request (federal, state, local or commercial). It may be a scanned image,`,
     `a mixed text/image PDF, or a born-digital PDF whose text layer is unreadable.`,
     `Read the document directly and extract structured facts per the schema in the system prompt.`,
     ``,
     `Return ONLY the JSON object. No commentary.`,
   ].join(" ");
   return {
-    system: SOLICITATION_EXTRACT_SYSTEM,
+    system: SOLICITATION_EXTRACT_SYSTEM(),
     messages: [{ role: "user", content: userPrompt }],
   };
 }
@@ -1986,6 +2023,18 @@ export const solicitationFrontMatterSchema = z.object({
   naicsCode: tolerant(z.string(), ""),
   setAside: tolerant(z.string(), ""),
   responseDueDate: tolerant(z.string().nullable(), null),
+  // BL-EXTRACT-FIELDS — every other field of the opportunity form.
+  noticeId: tolerant(z.string(), ""),
+  sourceUrl: tolerant(z.string(), ""),
+  valueLow: tolerant(z.string(), ""),
+  valueHigh: tolerant(z.string(), ""),
+  releaseDate: tolerant(z.string().nullable(), null),
+  awardDate: tolerant(z.string().nullable(), null),
+  pscCode: tolerant(z.string(), ""),
+  contractType: tolerant(z.string(), ""),
+  placeOfPerformance: tolerant(z.string(), ""),
+  incumbent: tolerant(z.string(), ""),
+  description: tolerant(z.string(), ""),
   sectionLSummary: tolerant(z.string(), ""),
   sectionMSummary: tolerant(z.string(), ""),
   keyDates: tolerant(z.array(keyDateSchema), []),
