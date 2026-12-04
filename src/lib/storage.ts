@@ -333,7 +333,7 @@ export class R2Storage implements StorageProvider {
   /**
    * The type is signed, and the exact length too unless
    * `UPLOAD_SIGN_CONTENT_LENGTH=0`. Whether R2 enforces a signed length is
-   * recorded by the storage check on Admin → Jobs; either way the server
+   * recorded by the storage check on Operations → Background jobs; either way the server
    * checks the stored object's size and type after the upload, which is
    * the control that counts.
    */

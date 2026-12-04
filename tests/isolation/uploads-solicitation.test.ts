@@ -191,7 +191,7 @@ describe("BL-STAB-2c — solicitations from direct uploads (runtime)", () => {
     try {
       const refused = await createUploadIntent({ organizationId: fx.orgA.organizationId, actor: actorA(), purpose: "document", fileName: "RFP.txt", size: RFP.byteLength, origin: "" });
       expect(refused).toMatchObject({ ok: false, code: "storage_unconfigured" });
-      expect((refused as { error: string }).error).toMatch(/Cloudflare R2.*Admin → Jobs → File storage/);
+      expect((refused as { error: string }).error).toMatch(/Cloudflare R2.*Operations → Background jobs → File storage/);
     } finally {
       if (saved === undefined) delete process.env.VERCEL;
       else process.env.VERCEL = saved;

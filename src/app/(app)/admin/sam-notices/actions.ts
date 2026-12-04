@@ -12,7 +12,7 @@ import { runSamNoticeLoad, type SamNoticeLoadResult } from "@/lib/sam-notice-loa
 /**
  * BL-STAB-10b — platform-admin controls for FORGE's copy of SAM.gov's
  * notice descriptions. Platform-wide by design; each audit row lands on
- * the admin's current organization, as on Admin → Jobs.
+ * the admin's current organization, as on Operations → Background jobs.
  */
 async function audit(actor: { id: string; email?: string | null; organizationId?: string | null }, action: string, metadata: Record<string, unknown>) {
   if (!actor.organizationId) return;

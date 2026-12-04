@@ -202,7 +202,7 @@ export function getIntegrationStatuses(): IntegrationStatus[] {
         "Every uploaded file (solicitations, documents, templates, knowledge) and every rendered export. Browsers upload straight to storage.",
       detail:
         getStorageProviderStatus().active.name === "r2"
-          ? `R2 is set (transport ${uploadTransport()}). Browser uploads also need the bucket's CORS rule; a platform admin can check it on Admin → Jobs → File storage.`
+          ? `R2 is set (transport ${uploadTransport()}). Browser uploads also need the bucket's CORS rule; a platform admin can check it on Operations → Background jobs → File storage.`
           : "Set R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY on Vercel. Without them files are kept in memory: lost on redeploy and limited to about 4 MB per upload.",
     },
     {

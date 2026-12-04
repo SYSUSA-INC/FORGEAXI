@@ -19,7 +19,7 @@ describe("classifyPutFailure", () => {
   });
 
   it("every outcome has a message a person can act on", () => {
-    expect(describeUploadFailure("network_or_cors")).toMatch(/Admin → Jobs → File storage/);
+    expect(describeUploadFailure("network_or_cors")).toMatch(/Operations → Background jobs → File storage/);
     for (const code of ["renew", "retry", "fatal_signature", "fatal_too_large", "cancelled", "other"]) expect(describeUploadFailure(code).length).toBeGreaterThan(10);
   });
 });
