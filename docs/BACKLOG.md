@@ -338,6 +338,7 @@ the log complete as it goes.
 | 2026-12-04 (49) | "Need changes to this page. Opportunity details: move it up to where the orange bar is, between the orange lines. Attachments section moves to where the yellow highlight is, between the yellow lines. Capability Matrix: Pink goes under the Attachment Section. AI Pursuit brief moves below Opportunity details. I want the critical information on top, easily visible to the eye, and then the underlying information" (typed in session 49 with a marked-up screenshot; relayed by session 49 via session 50) | The opportunity's Overview layout | BL-OPP-OVERVIEW-LAYOUT; built in PR #583 (session 51) |
 | 2026-12-04 (49) | "i think you can put next action also up, arrange the rest with teh critical information on top" (relayed by session 49) | BL-OPP-OVERVIEW-LAYOUT | Decision: Next action at the top of the right column, the rest ordered by how critical; built in the same PR |
 | 2026-12-04 (49) | "ok, lets see how it looks" (relayed by session 49) | BL-OPP-OVERVIEW-LAYOUT | Screenshots (wide and phone) sent with the PR link (session 51) |
+| 2026-12-04 (51) | "This is good; the only change I will suggest is that the bottom 3 boxes be AI Pursuit Brief, Analyze, and Questionnaire. I suggest making them horizontal" (with the screenshot marked in purple) | BL-OPP-OVERVIEW-LAYOUT | Built in PR #583: the three side by side under both columns |
 | 2026-12-04 (50) | "Doesn't the database get automatically updated" (asked: has migration 0197 been applied on production?) | Migration 0197 on production | Answered in chat: yes, the app applies every pending non-destructive migration itself at its first start after a deploy (unless auto-apply is switched off); 0197 only adds a column, so it was applied when PR #580 deployed; Admin → Migrations shows it. Recorded in PR #581 |
 | 2026-12-04 (50) | "Same reply always (Recommended)" (asked: the trial form tells anyone typing an address at an existing customer that the company is on ForgeAXI; follow the access form's same-reply rule?) | The Request-a-trial form | BL-TRIAL-SAME-REPLY, recorded in PR #581; built after BL-ACCESS-REQUEST phase 2b |
 | 2026-12-04 (50) | merged (PR #581, confirmed on GitHub) | BL-ACCESS-REQUEST phase 2a | Shipped (PR #581); migration 0198 applied automatically at deploy |
@@ -5586,16 +5587,21 @@ Attachments; purple, the pursuit brief under Opportunity details.
 **Decision** (owner, 2026-12-04, session 49): "i think you can put next
 action also up, arrange the rest with teh critical information on top".
 Then "ok, lets see how it looks" (waiting for the screenshot and the PR).
+Seeing the screenshot of PR #583 (owner, 2026-12-04, session 51, with the
+screenshot marked in purple): "This is good; the only change I will suggest
+is that the bottom 3 boxes be AI Pursuit Brief, Analyze, and Questionnaire.
+I suggest making them horizontal". Built in PR #583: the three sit side by
+side under both columns.
 
 **As built (session FORGE AXI 51):** `src/app/(app)/opportunities/[id]/page.tsx`.
 Under the Expired notice and the Reports line, two columns at `xl`
-(3fr : 2fr). Left: Opportunity details, AI pursuit brief, Analyze,
-Questionnaire. Right: Next action, Attachments, Capability matrix,
+(3fr : 2fr), then a row of three. Left: Opportunity details. Right: Next action, Attachments, Capability matrix,
 Probability of win (with the re-compete radar, which shows only when
-there is one), Documents & AI review, Contacts. The order of the rest
-was chosen by how critical each is: the win probability is a headline
-figure, so it comes before the document review and contacts; Analyze
-and the Questionnaire are the underlying work under the brief. Below
+there is one), Documents & AI review, Contacts. Under both columns, side by
+side (owner's second change): AI pursuit brief, Analyze, Questionnaire.
+The order of the rest was chosen by how critical each is: the win
+probability is a headline figure, so it comes before the document
+review and contacts. Below
 `xl` the columns become one column ordered Next action, details,
 Attachments, brief, Capability matrix, PWin, Analyze, Questionnaire,
 Documents & AI review, Contacts (CSS `order` with the column wrappers
