@@ -338,6 +338,7 @@ the log complete as it goes.
 | 2026-12-04 (50) | "Same reply always (Recommended)" (asked: the trial form tells anyone typing an address at an existing customer that the company is on ForgeAXI; follow the access form's same-reply rule?) | The Request-a-trial form | BL-TRIAL-SAME-REPLY, recorded in PR #581; built after BL-ACCESS-REQUEST phase 2b |
 | 2026-12-04 (50) | merged (PR #581, confirmed on GitHub) | BL-ACCESS-REQUEST phase 2a | Shipped (PR #581); migration 0198 applied automatically at deploy |
 | 2026-12-04 (51) | (none new; session 51 took up BL-ACCESS-REQUEST phase 2b as designed and approved 2026-12-03, decision 10 "Always shown") | BL-ACCESS-REQUEST phase 2b part 1 | Built in the PR for `claude/access-request-2b` |
+| 2026-12-04 (51) | "Where si the section where we are supposed to add portal url, username and password to get opportunity data, what section is it under" | BL-SCOUT-PORTAL-LOGIN | Answered in chat: not built yet; the approved design puts it under **Settings → Portals**, a new tab beside Integrations for company admins; phase 1 is queued after BL-ACCESS-REQUEST and BL-STAB-15 parts 4b to 6 |
 | 2026-12-02 (31) | "change the Description of the Acronym … to 'ForgeAXI — Framework for Optimized Response Generation & Execution'" | The line under the name | Shipped (PR #539) |
 
 ### Owner and operator steps outstanding
