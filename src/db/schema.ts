@@ -90,6 +90,8 @@ export const users = pgTable("user", {
   mfaRecoveryTokenHash: text("mfa_recovery_token_hash"),
   mfaRecoveryExpiresAt: timestamp("mfa_recovery_expires_at"),
   mfaRecoverySentAt: timestamp("mfa_recovery_sent_at"),
+  /** BL-ACCESS-REQUEST phase 1 — the environment last chosen on the picker; only marks it "Last used". */
+  lastOrganizationId: uuid("last_organization_id").references((): AnyPgColumn => organizations.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

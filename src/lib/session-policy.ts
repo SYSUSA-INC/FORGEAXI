@@ -86,6 +86,22 @@ export function previewBypassCode(env: { VERCEL_ENV?: string; MFA_PREVIEW_BYPASS
 
 export const GATE_PATHS = { verify: "/sign-in/verify", enrol: "/sign-in/enrol" } as const;
 
+/** BL-ACCESS-REQUEST phase 1 — the environment picker. */
+export const CHOOSE_ENVIRONMENT_PATH = "/choose-environment";
+
+/**
+ * Where a session past the second step but with no environment chosen yet
+ * (the person has more than one) is sent; null when it may stay. It can
+ * reach the picker, sign-out and the account's own security page.
+ */
+export function environmentGateRedirect(pathname: string, mfa: MfaState | undefined, choose: boolean | undefined): string | null {
+  if (mfa !== "ok" || !choose) return null;
+  if (pathname === CHOOSE_ENVIRONMENT_PATH) return null;
+  if (pathname.startsWith("/api/auth") || pathname.startsWith("/api/error-report")) return null;
+  if (pathname === "/settings/security" || pathname.startsWith("/settings/security/")) return null;
+  return CHOOSE_ENVIRONMENT_PATH;
+}
+
 /** Where a pending session is sent for `pathname`; null when it may stay. */
 export function gateRedirect(pathname: string, mfa: MfaState | undefined): string | null {
   if (!mfa || mfa === "ok") return null;

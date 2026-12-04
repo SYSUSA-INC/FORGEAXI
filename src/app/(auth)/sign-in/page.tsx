@@ -10,7 +10,7 @@ import { SignInForm } from "./SignInForm";
 export default async function SignInPage({
   searchParams,
 }: {
-  searchParams: { error?: string; callbackUrl?: string; verified?: string; email?: string };
+  searchParams: { error?: string; callbackUrl?: string; verified?: string; email?: string; switch?: string };
 }) {
   // Validate callbackUrl — only allow same-origin relative paths.
   // Anything off-origin / protocol-relative / pointing at an API
@@ -41,6 +41,12 @@ export default async function SignInPage({
           {verified ? (
             <div className="mt-6 rounded-md border border-emerald/40 bg-emerald/10 px-3 py-2 font-mono text-[11px] text-emerald">
               Email verified. You can now sign in.
+            </div>
+          ) : null}
+
+          {searchParams.switch === "1" ? (
+            <div className="mt-6 rounded-md border border-layer/15 bg-concrete px-3 py-2 font-mono text-[11px] text-text">
+              Sign in again to choose another environment.
             </div>
           ) : null}
 

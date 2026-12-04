@@ -17,6 +17,8 @@ import { cookies } from "next/headers";
 import { auth } from "@/auth";
 import { getActiveImpersonationSession } from "@/lib/impersonation";
 import { isWorkspace, WORKSPACE_COOKIE } from "@/lib/nav-workspaces";
+import { environmentsOf } from "@/lib/session-environment";
+import { EnvironmentGuard } from "@/components/auth/EnvironmentGuard";
 
 export async function AppShell({ children }: { children: React.ReactNode }) {
   const session = await auth();
@@ -38,6 +40,9 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
     Boolean(user?.organizationId) ||
     (isSuperadmin && !!user?.id && !!(await getActiveImpersonationSession(user.id)));
 
+  // BL-ACCESS-REQUEST phase 1 — Switch environment, for a person with more than one.
+  const canSwitch = !!user?.id && user.mfa === "ok" && (await environmentsOf(user.id)).length > 1;
+
   // Trim down to what the nav needs — avoid passing the full session
   // user object across the client boundary.
   const navUser = user
@@ -50,6 +55,8 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
+      {/* BL-ACCESS-REQUEST phase 1 — a tab left open on another environment reloads */}
+      <EnvironmentGuard environmentId={user?.organizationId ?? null} />
       <NonProdBanner />
       {/* BL-STAB-8a-2 — loud while the second step is skipped */}
       <MfaOffBanner />
@@ -108,7 +115,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
               hasWorkspace={hasWorkspace}
               preferredWorkspace={preferredWorkspace}
             />
-            <UserMenu user={user} />
+            <UserMenu user={user} canSwitch={canSwitch} />
           </div>
         </header>
 

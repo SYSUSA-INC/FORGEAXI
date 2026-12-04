@@ -211,6 +211,15 @@ Section 2.16 lists the screens and their audit entries. The mechanics:
   idle, 24 hours at most, 10 minutes to finish the second step. Once a
   minute it is checked against the user's `session_version`, the
   user's disabled flag and a platform-wide "sign everyone out" stamp.
+- **One environment per session** (BL-ACCESS-REQUEST phase 1,
+  `src/lib/session-environment.ts`): the token carries one company,
+  set at sign-in for a person with one and by the picker
+  (`/choose-environment`) for one with more; never changed by the
+  refresh, which on every request checks the person is still an active
+  member of it and ends the session when not. Switching signs out and
+  in again. `requireOrgMember` / `requireOrgAdmin` accept only the
+  session's company (`auth_denied`, `other_environment`). Audited:
+  `session.environment_selected`.
 - **Sign-up:** `SIGNUP_MODE` is `open`, `invite_only` (the default) or
   `disabled`. A new user whose email domain does not already belong to
   a company gets a company of their own and is its admin.
@@ -1651,7 +1660,7 @@ and `organization` itself).
 
 | Table | Company? | What it holds |
 |---|---|---|
-| `user` | platform | A person: email (unique), password hash, superadmin flag, second-step and recovery state, session version, a pending email change. Disabled by `disabled_at` |
+| `user` | platform | A person: email (unique), password hash, superadmin flag, second-step and recovery state, session version, a pending email change, the company last chosen on the picker (`last_organization_id`, only a "Last used" mark). Disabled by `disabled_at` |
 | `user_mfa_factor` | platform | A second factor: an authenticator secret (encrypted) or a passkey |
 | `user_recovery_code` | platform | Hashed one-use recovery codes, ten to a batch |
 | `account` | platform | NextAuth: a linked Google or Microsoft account |

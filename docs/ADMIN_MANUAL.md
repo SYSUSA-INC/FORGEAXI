@@ -130,8 +130,10 @@ Per row:
 - **Avatar + name + email + title**
 - **Role** dropdown — change on the fly; change is immediate
 - **Status** pill — active or disabled
-- **Disable / Enable** — toggles `membership.status`. Disabled members lose access to your org immediately (they stay signed in until their JWT refreshes, which happens on next request)
-- **Remove** — deletes the membership (hard delete). Their user account isn't deleted; they can still sign in, they just lose access to this org
+- **Disable / Enable** — toggles `membership.status`. Disabled members lose access to your org immediately: a person signed in to your org is signed out at their next click (BL-ACCESS-REQUEST phase 1)
+- **Remove** — deletes the membership (hard delete). Their user account isn't deleted; they can still sign in, they just lose access to this org (signed out at their next click if they were in it)
+
+**People in more than one environment** work in one at a time: they choose after signing in and switch by signing in again (user manual §11.2). Being an admin in one environment gives nothing in another; a request for another environment is refused and recorded in your audit log as `auth_denied` with reason `other_environment`. Each choice is recorded in the chosen environment as `session.environment_selected`.
 
 You can't change your own role, status, or membership — use another admin. This is intentional: there must always be a second person in the loop when admin power changes hands.
 
