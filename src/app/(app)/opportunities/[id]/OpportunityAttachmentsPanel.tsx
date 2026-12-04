@@ -22,7 +22,7 @@ export async function OpportunityAttachmentsPanel({ opportunityId }: { opportuni
   const rest = files.slice(SHOWN);
 
   return (
-    <Panel title="Attachments" eyebrow={files.length ? `${files.length} ${files.length === 1 ? "file" : "files"}` : undefined} className="mb-4">
+    <Panel title="Attachments" eyebrow={files.length ? `${files.length} ${files.length === 1 ? "file" : "files"}` : undefined}>
       {files.length === 0 ? (
         <p className="font-body text-[13px] text-muted">
           No documents yet. Files from the SAM.gov notice arrive here once they are downloaded; add one under Documents &amp; AI review below.

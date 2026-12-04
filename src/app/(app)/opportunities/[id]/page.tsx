@@ -81,66 +81,90 @@ export default async function OpportunityOverviewPage({
         <strong className="font-semibold">Expired.</strong> The response date ({opp.responseDueDate?.toISOString().slice(0, 10)}) has passed, so this opportunity is listed under Expired and not under {STAGE_LABELS[opp.stage]}. Nothing is deleted. If the customer moved the date, change the response due date below and save: it returns to its stage.
       </p>
     ) : null}
-    {/* BL-PIPELINE-FLOW part 2 (decision 4) — every attachment first, to open and review. */}
-    <OpportunityAttachmentsPanel opportunityId={opp.id} />
     <ReportsStrip opportunityId={opp.id} />
-    {/* BL-PIPELINE-FLOW part 2b (decision 4) — the Evaluate work, in the owner's order:
-        Analyze, the capability matrix, the pursuit brief, the document review, the questionnaire. */}
-    <div className="mb-4 grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
-      <AnalyzeSection opportunityId={opp.id} />
-      <CapabilityMatrixSection opportunityId={opp.id} />
-      <OpportunityBriefPanel
-        opportunityId={opp.id}
-        initial={briefRow ? toStoredBrief(briefRow) : null}
-        track={briefTrack}
-        initialJob={briefJob}
-      />
-      <OpportunityDocsAndAIPanel opportunityId={opp.id} />
-      <QuestionnaireSection opportunityId={opp.id} />
-    </div>
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[2fr_1fr]">
-      <Panel title="Opportunity details">
-        <OpportunityForm
-          mode="edit"
-          id={opp.id}
-          owners={owners}
-          initial={{
-            title: opp.title,
-            agency: opp.agency,
-            office: opp.office,
-            stage: opp.stage,
-            solicitationNumber: opp.solicitationNumber,
-            noticeId: opp.noticeId,
-            source: opp.source,
-            sourceUrl: opp.sourceUrl,
-            valueLow: opp.valueLow,
-            valueHigh: opp.valueHigh,
-            releaseDate: toIsoOrNull(opp.releaseDate),
-            responseDueDate: toIsoOrNull(opp.responseDueDate),
-            awardDate: toIsoOrNull(opp.awardDate),
-            naicsCode: opp.naicsCode,
-            pscCode: opp.pscCode,
-            setAside: opp.setAside,
-            contractType: opp.contractType,
-            placeOfPerformance: opp.placeOfPerformance,
-            incumbent: opp.incumbent,
-            description: opp.description,
-            pWin: opp.pWin,
-            ownerUserId: opp.ownerUserId,
-          }}
-        />
-      </Panel>
-      <div className="flex flex-col gap-4">
-        {/* BL-NEXT-ACTION 5a — what to do next on this pursuit, and why. */}
-        <NextActionPanel opportunityId={opp.id} />
-        {/* BL-FB-WIN-RECOMPETE — have we bid this before? Renders nothing when not. */}
-        <RecompeteRadarPanel
-          organizationId={organizationId}
-          target={{ kind: "opportunity", id: opp.id }}
-        />
-        <PwinPanel organizationId={organizationId} opportunityId={opp.id} />
-        {/* BL-FB-X-CRM — who we know at this agency; nothing when the agency is blank. */}
-        <CustomerContactsPanel organizationId={organizationId} opportunityId={opp.id} />
+    {/* BL-OPP-OVERVIEW-LAYOUT (owner, 2026-12-04: "I want the critical information on top,
+        easily visible to the eye, and then the underlying information"). Wide screens: left
+        (wider) the details, the pursuit brief, Analyze, the questionnaire; right the next
+        action, the attachments, the capability matrix, PWin, the document review, contacts.
+        Narrow screens: one column, the most critical first (the `order-*` classes; the two
+        columns are `contents` until xl). */}
+    <div className="flex flex-col gap-4 xl:grid xl:grid-cols-[3fr_2fr] xl:items-start">
+      <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-4">
+        <div className="order-2 min-w-0 empty:hidden xl:order-none">
+          <Panel title="Opportunity details">
+            <OpportunityForm
+              mode="edit"
+              id={opp.id}
+              owners={owners}
+              initial={{
+                title: opp.title,
+                agency: opp.agency,
+                office: opp.office,
+                stage: opp.stage,
+                solicitationNumber: opp.solicitationNumber,
+                noticeId: opp.noticeId,
+                source: opp.source,
+                sourceUrl: opp.sourceUrl,
+                valueLow: opp.valueLow,
+                valueHigh: opp.valueHigh,
+                releaseDate: toIsoOrNull(opp.releaseDate),
+                responseDueDate: toIsoOrNull(opp.responseDueDate),
+                awardDate: toIsoOrNull(opp.awardDate),
+                naicsCode: opp.naicsCode,
+                pscCode: opp.pscCode,
+                setAside: opp.setAside,
+                contractType: opp.contractType,
+                placeOfPerformance: opp.placeOfPerformance,
+                incumbent: opp.incumbent,
+                description: opp.description,
+                pWin: opp.pWin,
+                ownerUserId: opp.ownerUserId,
+              }}
+            />
+          </Panel>
+        </div>
+        <div className="order-4 min-w-0 empty:hidden xl:order-none">
+  <OpportunityBriefPanel
+    opportunityId={opp.id}
+    initial={briefRow ? toStoredBrief(briefRow) : null}
+    track={briefTrack}
+    initialJob={briefJob}
+  />
+        </div>
+        <div className="order-7 min-w-0 empty:hidden xl:order-none">
+  <AnalyzeSection opportunityId={opp.id} />
+        </div>
+        <div className="order-8 min-w-0 empty:hidden xl:order-none">
+  <QuestionnaireSection opportunityId={opp.id} />
+        </div>
+      </div>
+      <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-4">
+          {/* BL-NEXT-ACTION 5a — what to do next on this pursuit, and why. */}
+        <div className="order-1 min-w-0 empty:hidden xl:order-none">
+  <NextActionPanel opportunityId={opp.id} />
+        </div>
+          {/* BL-PIPELINE-FLOW part 2 — every attachment, to open and review. */}
+        <div className="order-3 min-w-0 empty:hidden xl:order-none">
+  <OpportunityAttachmentsPanel opportunityId={opp.id} />
+        </div>
+        <div className="order-5 min-w-0 empty:hidden xl:order-none">
+  <CapabilityMatrixSection opportunityId={opp.id} />
+        </div>
+        <div className="order-6 flex min-w-0 flex-col gap-4 empty:hidden xl:order-none">
+  <PwinPanel organizationId={organizationId} opportunityId={opp.id} />
+  {/* BL-FB-WIN-RECOMPETE — have we bid this before? Renders nothing when not. */}
+  <RecompeteRadarPanel
+    organizationId={organizationId}
+    target={{ kind: "opportunity", id: opp.id }}
+  />
+        </div>
+        <div className="order-9 min-w-0 empty:hidden xl:order-none">
+  <OpportunityDocsAndAIPanel opportunityId={opp.id} />
+        </div>
+          {/* BL-FB-X-CRM — who we know at this agency; nothing when the agency is blank. */}
+        <div className="order-10 min-w-0 empty:hidden xl:order-none">
+  <CustomerContactsPanel organizationId={organizationId} opportunityId={opp.id} />
+        </div>
       </div>
     </div>
     </>
