@@ -420,7 +420,10 @@ uploaded document). The older addresses `/opportunities/scout`,
 | Paste a GSA eBuy request | eBuy source · `app/opportunities/import/ebuy/actions.ts` | `opportunity`, `opportunity_activity` | `ebuy_extract` **not charged** | `opportunity.create_from_ebuy` (the reading step itself: none) |
 | Paste a forwarded GSA email with its attachments | GSA source · `app/opportunities/import/gsa/actions.ts` | `opportunity`, `opportunity_activity`, a `solicitation` per attachment; queues their reading | `gsa_extract` **not charged** | `opportunity.create_from_gsa` |
 | Create an opportunity by hand | Create tab · `app/opportunities/actions.ts` `createOpportunityAction` | `opportunity` | none | `opportunity.create` |
-| Create one from an uploaded document | Create tab, after the upload is read (2.3) | `opportunity`, links the `solicitation` | none here | `opportunity.create` |
+| Upload a document on Create without reading it; see it under "Uploaded documents" (every root solicitation of the company with no opportunity, newest 25, with its status, uploader and date) | Create tab · `CreateSection.tsx`, `UploadedDocumentRow.tsx`; `createSolicitationFromUploadAction` with `read: false` (a batch's base: `fileSolicitationBatchAction` with `read: false`) | `solicitation` with `parse_status` `uploaded`; no job queued (BL-CREATE-UPLOAD part 2) | none | `solicitation.upload` with `readLater: true` |
+| "Analyze / Add to pipeline" (and Re-try) on an uploaded document | Create tab · `startSolicitationReadAction` in `app/solicitations/actions.ts`, a background job `solicitation_read` (BL-CREATE-UPLOAD part 2, migration 0200; the same read as `solicitation_parse`, `handleSolicitationRead` in `lib/jobs.ts`); refused for an amendment, a document on an opportunity or one being read | the solicitation's reading; the job's `result` links to Create's check form | `solicitation_extract` **charged** (checked at the click) | `ai_job.started` |
+| Remove an uploaded document | Create tab · `deleteSolicitationAction` | deletes the `solicitation`, releases its file | none | `solicitation.delete` |
+| Create one from an uploaded document | Create tab, "Check and add to pipeline" once the read is done (2.3) | `opportunity`, links the `solicitation` | none here | `opportunity.create` |
 | Create the company's bid-alert email address. Admin | Portals source and Settings → Integrations · `app/settings/integrations/inbound-actions.ts` | `inbound_address` | none | `inbound_address.create` |
 | (Automatic) An emailed bid alert becomes Scout finds | schedule 12 → job `inbound_email_parse` · `lib/inbound-bids.ts` | `inbound_email`, `scout_candidate` | `inbound_bids` **charged** | `inbound_email.receive`, `inbound_email.read` |
 | Read a held or failed bid email. Admin | `app/opportunities/scout/inbox-actions.ts`, `startReadBidsAction`, a background job `inbound_email_read` (BL-STAB-15 part 4a, `handleInboundEmailRead` in `lib/ai-jobs-scout.ts`) | the same | `inbound_bids` **charged** | `inbound_email.read` |
@@ -536,7 +539,7 @@ pages; the working screens are `/solicitations/[id]`, its `/verify` and
 
 | What a person can do | Where | Stores | AI | Audit |
 |---|---|---|---|---|
-| Upload a solicitation | `app/solicitations/actions.ts` `createSolicitationFromUploadAction` | `solicitation`; queues `solicitation_parse` | see "the reading" below | `solicitation.upload` |
+| Upload a solicitation | `app/solicitations/actions.ts` `createSolicitationFromUploadAction` | `solicitation`; queues `solicitation_parse`, except on Create (`read: false`: stored only, read by the `solicitation_read` job on Analyze) | see "the reading" below | `solicitation.upload` |
 | Upload several files at once; the platform labels each (base, amendment, Q&A, PWS, SOW, …) by rules | `app/solicitations/batch-actions.ts` (25 files) | the same, per file | none for the labelling | `solicitation.batch.upload` plus each file's own entry |
 | Add a companion document | `app/solicitations/[id]/document-actions.ts` | `solicitation_document`; queues its reading | as the reading; pricing, forms and Q&A files are never sent to AI | `solicitation.document.upload` |
 | Read it again | `reparseSolicitationAction`, `reparseSolicitationDocumentAction` | the same | the whole reading again; **no limit on how often** | **none** |
@@ -1958,7 +1961,8 @@ writing each row under its own company.
   (the compliance auto-map is a plain request); part 4a the Scout's
   searches (`scout_run`, one job on the organization) and the Bid inbox's
   "Read the bids" (`inbound_email_read`), migration 0196,
-  `src/lib/ai-jobs-scout.ts`; a list screen reads each row's newest job with
+  `src/lib/ai-jobs-scout.ts`; BL-CREATE-UPLOAD part 2 Create's "Analyze /
+  Add to pipeline" (`solicitation_read`), migration 0200; a list screen reads each row's newest job with
   `loadResourceJobs`, one query): the click checks access and the AI limits, queues the
   row (the person in `requested_by_user_id`) and returns. Two runs at
   most (a failed first run is run again at once); presumed dead after
@@ -1987,7 +1991,8 @@ writing each row under its own company.
 
 | Kind | Started by | What it does | AI feature |
 |---|---|---|---|
-| `solicitation_parse` | Uploading or importing a solicitation; an emailed bid; the amendment watch | Reads the file, extracts sections L and M, requirements and dates; re-matches Q&A | `solicitation_extract` |
+| `solicitation_parse` | Uploading a solicitation anywhere but Create, an amendment, or importing one; an emailed bid; the amendment watch; Re-parse | Reads the file, extracts sections L and M, requirements and dates; re-matches Q&A | `solicitation_extract` |
+| `solicitation_read` | "Analyze / Add to pipeline" or "Re-try" under Create's Uploaded documents (an upload there is stored, not read) | The same read, as AI work: ribbon, inbox note, two runs at most; links to Create's check form | `solicitation_extract` |
 | `solicitation_document_parse` | Adding a companion document | The same for one companion file | `solicitation_extract` (not confirmed per call) |
 | `section_auto_draft` | "Draft" on a proposal | Drafts one section. Over existing text it saves a version first and lands the draft as tracked changes. 200 drafts a day per company | `section_draft` |
 | `proposal_research` | The same button, when research is on | Gathers public web sources for the proposal; the searches are reserved against the monthly allowance first | `develop_research` (with web search) |

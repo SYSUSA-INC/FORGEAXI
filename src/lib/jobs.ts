@@ -37,7 +37,7 @@ import {
   type BackgroundJobKind,
 } from "@/db/schema";
 import { runInBackground } from "@/lib/background";
-import { AI_JOB_STUCK_AFTER_MS, isAiJobKind } from "@/lib/ai-jobs-policy";
+import { AI_JOB_STUCK_AFTER_MS, aiJobHref, isAiJobKind } from "@/lib/ai-jobs-policy";
 import {
   JOB_MAX_ATTEMPTS,
   JobPermanentError,
@@ -491,6 +491,7 @@ const HANDLERS: Record<BackgroundJobKind, Handler> = {
   proposal_preflight: async (job) => (await import("@/lib/ai-jobs-compliance")).handleProposalPreflight(job),
   scout_run: async (job) => (await import("@/lib/ai-jobs-scout")).handleScoutRun(job),
   inbound_email_read: async (job) => (await import("@/lib/ai-jobs-scout")).handleInboundEmailRead(job),
+  solicitation_read: handleSolicitationRead,
 };
 
 /**
@@ -574,6 +575,26 @@ async function handleSolicitationParse(job: BackgroundJob, ctx: JobContext): Pro
   if (after?.parseStatus === "failed") {
     throw new JobPermanentError(after.parseError || "Parse failed.");
   }
+}
+
+/**
+ * BL-CREATE-UPLOAD part 2 — Create's "Analyze / Add to pipeline": the same
+ * read as a parse, started by a person, so it is AI work with the ribbon
+ * and the inbox (BL-STAB-15). Its link opens Create's check form.
+ */
+async function handleSolicitationRead(job: BackgroundJob, ctx: JobContext): Promise<{ message: string; href: string }> {
+  await handleSolicitationParse(job, ctx);
+  const [after] = await db
+    .select({ parseError: solicitations.parseError })
+    .from(solicitations)
+    .where(and(eq(solicitations.id, job.resourceId), eq(solicitations.organizationId, job.organizationId)))
+    .limit(1);
+  return {
+    message: after?.parseError
+      ? "Its details were read but not its requirements. Check the fields, then Add to pipeline."
+      : "Ready to check: correct anything that is off, then Add to pipeline.",
+    href: aiJobHref("solicitation_read", job.resourceId),
+  };
 }
 
 async function handleSolicitationDocumentParse(job: BackgroundJob, ctx: JobContext): Promise<void> {

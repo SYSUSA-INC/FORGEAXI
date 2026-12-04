@@ -35,6 +35,8 @@ export const AI_JOB_KINDS = [
   // BL-STAB-15 part 4a (drizzle/0196): the Scout's searches and "Read the bids".
   "scout_run",
   "inbound_email_read",
+  // BL-CREATE-UPLOAD part 2 (drizzle/0200): Create's "Analyze / Add to pipeline".
+  "solicitation_read",
 ] as const;
 export type AiJobKind = (typeof AI_JOB_KINDS)[number];
 
@@ -103,6 +105,7 @@ const WHAT: Record<AiJobKind, string> = {
   proposal_preflight: "The compliance pre-flight",
   scout_run: "The scout search",
   inbound_email_read: "The bid email read",
+  solicitation_read: "The document read",
 };
 
 /** The record a kind's job acts on: its `resourceId` is that record's id. */
@@ -111,7 +114,7 @@ export function aiJobResource(kind: AiJobKind): "opportunity" | "solicitation" |
   if (kind === "inbound_email_read") return "inbound_email";
   if (kind.startsWith("proposal_")) return "proposal";
   if (kind === "review_summary") return "proposal_review";
-  return kind === "solicitation_review" || kind === "solicitation_questions" ? "solicitation" : "opportunity";
+  return kind === "solicitation_review" || kind === "solicitation_questions" || kind === "solicitation_read" ? "solicitation" : "opportunity";
 }
 
 export function aiJobWhat(kind: AiJobKind): string {
@@ -150,6 +153,9 @@ export function aiJobHref(kind: AiJobKind, resourceId: string, parentId?: string
     case "solicitation_review":
     case "solicitation_questions":
       return `/solicitations/${resourceId}`;
+    case "solicitation_read":
+      // Ready to check: Create's form, filled from what was read.
+      return `/pipeline/identify?tab=create&from=${resourceId}&wait=0`;
     case "charter_draft":
       return `/opportunities/${resourceId}/plan`;
     case "pipeline_brief":

@@ -16,6 +16,8 @@ import { stripExt } from "@/lib/solicitation-parse";
 import { hasAnyJob, runDurable } from "@/lib/jobs";
 import { claimUpload, finishClaim, inlineBytesForMemoryMode, releaseClaim, releaseOrphanedClaims, releaseStoredFiles } from "@/lib/uploads";
 import { log } from "@/lib/log";
+import { startAiJob } from "@/lib/ai-jobs";
+import type { StartAiJobResult } from "@/lib/ai-jobs-policy";
 import { samNoticeUrl } from "@/lib/opportunity-source";
 
 export type UploadResult =
@@ -37,12 +39,19 @@ export async function createSolicitationFromUploadAction(input: {
   amendmentNumber?: string;
   /** BL-SCOUT-FILES — file the document on this opportunity (it must be this organization's). */
   opportunityId?: string | null;
+  /**
+   * BL-CREATE-UPLOAD part 2 — false: store the document only. Create lists
+   * it under "Uploaded documents" and reads it when the person presses
+   * Analyze / Add to pipeline. Applies to a new solicitation only.
+   */
+  read?: boolean;
 }): Promise<UploadResult> {
   const user = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   const parentSolicitationId =
     typeof input?.parentSolicitationId === "string" && input.parentSolicitationId.trim() ? input.parentSolicitationId.trim() : null;
   const amendmentNumber = typeof input?.amendmentNumber === "string" ? input.amendmentNumber.trim().slice(0, 64) : "";
+  const readLater = input?.read === false && !parentSolicitationId;
 
   // Verify the parent belongs to this org (before the claim, so a bad
   // parent leaves the upload ready to try again). BL-AIX Phase 0d — an
@@ -109,7 +118,7 @@ export async function createSolicitationFromUploadAction(input: {
   // was; a record this request created (even one re-created after a
   // delete) is always parsed.
   const parse = { organizationId, kind: "solicitation_parse" as const, resourceId: file.resourceId, requestedByUserId: user.id };
-  if (created || !(await hasAnyJob(parse))) {
+  if (!readLater && (created || !(await hasAnyJob(parse)))) {
     const bytes = await inlineBytesForMemoryMode({ organizationId, storagePath: file.storageKey });
     await runDurable("[createSolicitationFromUploadAction] parse", parse, bytes ? { bytes } : {});
   }
@@ -128,12 +137,32 @@ export async function createSolicitationFromUploadAction(input: {
       contentType: file.contentType,
       ...(parentSolicitationId ? { parentSolicitationId, amendmentNumber } : {}),
       ...(parentOpportunityId ? { opportunityId: parentOpportunityId } : {}),
+      ...(readLater ? { readLater: true } : {}),
     },
   });
 
   revalidatePath("/solicitations");
   if (parentOpportunityId) revalidatePath(`/opportunities/${parentOpportunityId}`);
   return { ok: true, id: file.resourceId };
+}
+
+/**
+ * BL-CREATE-UPLOAD part 2 — Create's "Analyze / Add to pipeline" (and Re-try):
+ * read an uploaded document in the background. Returns as soon as the job
+ * is queued; the row says Reading…, then Ready to check, and the ribbon
+ * tells the person wherever they are. Audited `ai_job.started`.
+ */
+export async function startSolicitationReadAction(id: string): Promise<StartAiJobResult> {
+  const user = await requireAuth();
+  const { organizationId } = await requireCurrentOrg();
+  try {
+    const res = await startAiJob({ organizationId, actor: { userId: user.id, email: user.email }, kind: "solicitation_read", resourceId: String(id ?? "") });
+    if (res.ok) revalidatePath("/pipeline/identify");
+    return res;
+  } catch (err) {
+    log.error("[startSolicitationReadAction]", "could not start the read", { error: err });
+    return { ok: false, error: "The document could not be read just now. Try again in a minute." };
+  }
 }
 
 /**
