@@ -128,8 +128,13 @@ export function OpportunityForm({
     });
   }
 
+  // BL-CREATE-UPLOAD — a form filled from a document says plainly what
+  // the document did not give; a blank form shows examples marked "e.g.",
+  // in italics, so neither can be taken for a value that was read.
+  const hint = (example: string) => (solicitationId ? "Not found in the document" : `e.g. ${example}`);
+
   return (
-    <form className="flex flex-col gap-4" onSubmit={onSubmit}>
+    <form className="flex flex-col gap-4 [&_input::placeholder]:italic [&_textarea::placeholder]:italic" onSubmit={onSubmit}>
       <Field label="Title" required>
         <input
           className="aur-input"
@@ -146,7 +151,7 @@ export function OpportunityForm({
             className="aur-input"
             value={agency}
             onChange={(e) => setAgency(e.target.value)}
-            placeholder="Department of the Army"
+            placeholder={hint("Department of the Army")}
           />
         </Field>
         <Field label="Office / Command">
@@ -154,7 +159,7 @@ export function OpportunityForm({
             className="aur-input"
             value={office}
             onChange={(e) => setOffice(e.target.value)}
-            placeholder="PEO EIS"
+            placeholder={hint("PEO EIS")}
           />
         </Field>
       </div>
@@ -205,7 +210,7 @@ export function OpportunityForm({
             className="aur-input"
             value={solicitationNumber}
             onChange={(e) => setSolicitationNumber(e.target.value)}
-            placeholder="W91CRB-26-R-0001"
+            placeholder={hint("W91CRB-26-R-0001")}
           />
         </Field>
         <Field label="SAM.gov Notice ID">
@@ -246,7 +251,7 @@ export function OpportunityForm({
             className="aur-input"
             value={valueLow}
             onChange={(e) => setValueLow(e.target.value)}
-            placeholder="10M"
+            placeholder={hint("10M")}
           />
         </Field>
         <Field label="Value high ($)">
@@ -254,7 +259,7 @@ export function OpportunityForm({
             className="aur-input"
             value={valueHigh}
             onChange={(e) => setValueHigh(e.target.value)}
-            placeholder="50M"
+            placeholder={hint("50M")}
           />
         </Field>
         <Field label="Contract type">
@@ -305,7 +310,7 @@ export function OpportunityForm({
             className="aur-input"
             value={naicsCode}
             onChange={(e) => setNaicsCode(e.target.value)}
-            placeholder="541512"
+            placeholder={hint("541512")}
           />
         </Field>
         <Field label="PSC">
@@ -313,7 +318,7 @@ export function OpportunityForm({
             className="aur-input"
             value={pscCode}
             onChange={(e) => setPscCode(e.target.value)}
-            placeholder="D307"
+            placeholder={hint("D307")}
           />
         </Field>
         <Field label="Set-aside">
@@ -337,7 +342,7 @@ export function OpportunityForm({
             className="aur-input"
             value={placeOfPerformance}
             onChange={(e) => setPlaceOfPerformance(e.target.value)}
-            placeholder="Fort Belvoir, VA"
+            placeholder={hint("Fort Belvoir, VA")}
           />
         </Field>
         <Field label="Incumbent">

@@ -566,9 +566,21 @@ pages; the working screens are `/solicitations/[id]`, its `/verify` and
   then the requirement sweep in windows of 60,000 characters, **12
   windows at most** (about 700,000 characters; anything beyond is not
   read and is reported as not covered); then up to two for the
-  structure of Sections L and M. A typical large RFP is **15 calls**;
-  the worst case, when windows have to be split and re-read, is **39**.
-  At most 400 requirements are kept per document.
+  structure of Sections L and M. A typical large RFP is **15 calls**.
+  A window's answer may run to 16,000 output tokens and list 300
+  requirements (BL-CREATE-UPLOAD, 2026-12-04; it was 4,000 and 150, too
+  little for a list of several hundred "must" lines); a window whose
+  answer is still cut off is halved, and each half halved again, so the
+  worst case is **87 calls** (1 + 12 × 7 + 2). Output is billed only for
+  what is written: a window that fills its answer costs about $0.24 at
+  Sonnet's $15 per million output tokens. At most 400 requirements are
+  kept per document.
+- **When no window can be read for requirements,** the front matter
+  already read (title, agency, number, dates) is kept and the document
+  is marked read, with the reason in its parse error and the coverage
+  note "None of the document's requirements could be read" (it used to
+  fail the whole parse and fill nothing). A companion document, read
+  for its requirements alone, still fails.
 - **A scanned PDF** (almost no text layer) is sent whole to the model
   in **one** call with a short answer allowed, so a long scanned RFP
   yields only its front matter; there is no requirement sweep. Needs

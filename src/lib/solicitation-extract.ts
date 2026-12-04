@@ -133,10 +133,21 @@ export async function extractTextFromAny(
 
 /** Ceiling on requirements kept from one document after the sweep. */
 export const MAX_REQUIREMENTS_PER_DOCUMENT = 400;
-const REQUIREMENTS_PER_CHUNK = 150;
-const CHUNK_MAX_TOKENS = 4000;
+/**
+ * BL-CREATE-UPLOAD — one window's answer may list this many requirements
+ * and spend this many output tokens. A requirements list of several
+ * hundred "must" lines (the owner's Denver Water RFP) ran past the old
+ * 4,000-token ceiling in every window and in both halves of each, so
+ * nothing was read. Output is billed only for what is written, so the
+ * higher ceiling costs nothing on a short document; a window that fills
+ * it costs about $0.24 at Sonnet's $15 per million output tokens.
+ */
+const REQUIREMENTS_PER_CHUNK = 300;
+export const CHUNK_MAX_TOKENS = 16_000;
 /** Below this a failed window is not split again. */
 const MIN_SPLIT_CHARS = 8_000;
+/** BL-CREATE-UPLOAD — a window may be halved, and its halves halved again (quarters). */
+const MAX_SPLIT_DEPTH = 2;
 
 export type FullTextRequirementsResult = {
   requirements: RequirementLike[];
@@ -216,14 +227,14 @@ export async function readRequirementsWindow(input: {
   // each half once. Keep whatever validated from the long answer as a
   // floor so a split that also fails still yields something.
   let split = 0;
-  if (depth === 0 && text.length >= MIN_SPLIT_CHARS) {
+  if (depth < MAX_SPLIT_DEPTH && text.length >= MIN_SPLIT_CHARS) {
     split = 1;
     const mid = Math.floor(text.length / 2);
     const cut = text.lastIndexOf("\n", mid);
     const at = cut > text.length * 0.3 ? cut : mid;
     const [a, b] = await Promise.all([
-      readRequirementsWindow({ ...input, text: text.slice(0, at), depth: 1 }),
-      readRequirementsWindow({ ...input, text: text.slice(at), depth: 1 }),
+      readRequirementsWindow({ ...input, text: text.slice(0, at), depth: depth + 1 }),
+      readRequirementsWindow({ ...input, text: text.slice(at), depth: depth + 1 }),
     ]);
     const merged = mergeRequirementLists([a.list ?? [], b.list ?? []]);
     if (merged.length > 0 || (a.list && b.list)) return { list: merged, stubbed: a.stubbed || b.stubbed, split };
@@ -313,6 +324,13 @@ export async function aiExtractSolicitation(
       coverage?: ExtractionCoverage;
       /** BL-AIX Phase 2b — Sections L and M as structured data, when found. */
       lm?: LmStructure;
+      /**
+       * BL-CREATE-UPLOAD — set when no window of the requirement sweep
+       * could be read: the front matter (title, agency, number, dates) is
+       * still returned, and `data.requirements` is empty. The caller says
+       * so; it is not a document without requirements.
+       */
+      requirementsError?: string;
     }
   | { ok: false; error: string }
 > {
@@ -380,14 +398,14 @@ export async function aiExtractSolicitation(
       documentLabel: options?.documentLabel ?? data.title,
     });
     let coverage: ExtractionCoverage | undefined;
+    let requirementsError: string | undefined;
     if (!sweep.stubbed) {
       // Every window failing is a failed read, not a document without
-      // requirements; say so rather than store an empty list as parsed.
+      // requirements; say so. BL-CREATE-UPLOAD — but keep the front
+      // matter already read: the title, agency and dates still fill the
+      // form (it used to be thrown away with the whole parse).
       if (sweep.chunks > 0 && sweep.failedChunks === sweep.chunks) {
-        return {
-          ok: false,
-          error: `Couldn't read the requirements from any part of the document${sweep.lastError ? ` (${sweep.lastError})` : ""}. Re-parse to try again.`,
-        };
+        requirementsError = `Couldn't read the requirements from any part of the document${sweep.lastError ? ` (${sweep.lastError})` : ""}. Re-parse to try again.`;
       }
       data.requirements = sweep.requirements;
       coverage = coverageFromSweep({
@@ -440,6 +458,7 @@ export async function aiExtractSolicitation(
       data,
       coverage,
       lm,
+      ...(requirementsError ? { requirementsError } : {}),
     };
   } catch (err) {
     log.error("[aiExtractSolicitation]", "error", { error: err });

@@ -27,6 +27,13 @@ describe("describeCoverage", () => {
     ]);
   });
 
+  it("says when no part could be read for requirements but the details were (BL-CREATE-UPLOAD)", () => {
+    const notes = describeCoverage({ totalChars: 90_000, readChars: 90_000, windows: 2, failedWindows: 2, requirementsFound: 0, requirementsKept: 0 })!;
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatch(/^None of the document's requirements could be read/);
+    expect(notes[0]).toContain("title, agency and dates were read");
+  });
+
   it("explains the scanned-document path", () => {
     expect(describeCoverage({ vision: true })![0]).toContain("scanned document");
   });

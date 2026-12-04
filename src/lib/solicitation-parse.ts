@@ -255,7 +255,9 @@ export async function parseSolicitationFromBytes(
     .update(solicitations)
     .set({
       parseStatus: "parsed",
-      parseError: "",
+      // BL-CREATE-UPLOAD — read, but its requirements could not be: the
+      // details are kept and the reason is shown beside them.
+      parseError: aiRes.requirementsError ?? "",
       rawText: rawText.slice(0, RAW_TEXT_CAP),
       title: d.title || stripExt(fileName),
       agency: d.agency,

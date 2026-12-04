@@ -8,7 +8,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { __setCompleteImplForTest, type AICompleteOptions } from "@/lib/ai";
-import { aiExtractSolicitation } from "@/lib/solicitation-extract";
+import { aiExtractSolicitation, CHUNK_MAX_TOKENS } from "@/lib/solicitation-extract";
 import { createTwoTenants, type TwoTenantFixture } from "../helpers/fixtures";
 import { ucfSolicitation } from "../helpers/ucf-solicitation";
 
@@ -181,7 +181,7 @@ describe("BL-AIX Phase 2a — solicitation intake with provenance (runtime)", ()
     expect(res.data.naicsCode).toBe("");
   });
 
-  it("fails the parse, with the reason, when no part of the document could be read for requirements", async () => {
+  it("keeps the details it read, and says why, when no part of the document could be read for requirements (BL-CREATE-UPLOAD)", async () => {
     __setCompleteImplForTest(async (opts: AICompleteOptions) => ({
       text: "",
       provider: "stub" as const,
@@ -193,10 +193,66 @@ describe("BL-AIX Phase 2a — solicitation intake with provenance (runtime)", ()
     }));
     const { text } = ucfSolicitation();
     const res = await aiExtractSolicitation(fx.orgA.organizationId, text, { documentLabel: "rfp.docx" });
-    expect(res.ok).toBe(false);
-    if (res.ok) return;
-    expect(res.error).toMatch(/Couldn't read the requirements from any part of the document/);
-    expect(res.error).toMatch(/requirements: .*expected array/);
+    if (!res.ok) throw new Error(res.error);
+    // The front matter is no longer thrown away with the requirements.
+    expect(res.data.title).toBe("Help Desk Support Services");
+    expect(res.data.agency).toBe("Department of Examples");
+    expect(res.data.solicitationNumber).toBe("70-RFP-0042");
+    expect(res.data.requirements).toEqual([]);
+    expect(res.requirementsError).toMatch(/Couldn't read the requirements from any part of the document/);
+    expect(res.requirementsError).toMatch(/requirements: .*expected array/);
+    expect(res.coverage?.failedWindows).toBe(res.coverage?.windows);
+  });
+
+  it("reads a long list of \"must\" requirements that overflows one answer, by quartering the window (BL-CREATE-UPLOAD, Denver Water RFP shape)", async () => {
+    // Front matter plus 400 "must" lines, about 40k characters: one window.
+    const musts = Array.from({ length: 400 }, (_, i) => `${i + 1}. The Contractor must configure ServiceNow capability ${i + 1} to the Denver Water standard.`);
+    const text = [
+      "Denver Water",
+      "REQUEST FOR PROPOSAL 506818",
+      "ITSM and SPM Migration and Implementation to ServiceNow",
+      "Issued: November 10, 2026. Questions due: November 16, 2026, 2:00 PM. Proposals due: December 3, 2026, 2:00 PM.",
+      "Contact: Colin Flynn, Procurement Specialist. Term: three years.",
+      "",
+      "REQUIREMENTS",
+      ...musts,
+    ].join("\n");
+    const maxTokensAsked: number[] = [];
+    __setCompleteImplForTest(async (opts: AICompleteOptions) => {
+      const tool = opts.tool?.name;
+      const base = { text: "", provider: "stub" as const, model: "test-mock", inputTokens: 5, outputTokens: 5, stubbed: false };
+      if (tool === "record_solicitation") {
+        return {
+          ...base,
+          structured: {
+            ...frontMatter,
+            title: "ITSM and SPM Migration and Implementation to ServiceNow",
+            agency: "Denver Water",
+            solicitationNumber: "506818",
+            responseDueDate: "2026-12-03",
+            sectionLSummary: "",
+            sectionMSummary: "",
+          },
+        };
+      }
+      if (tool !== "record_requirements") return { ...base, structured: null };
+      maxTokensAsked.push(opts.maxTokens ?? 0);
+      const window = opts.messages.map((m) => m.content).join("\n");
+      const found = musts.filter((m) => window.includes(m));
+      // An answer of more than 120 requirements is cut off at the output limit.
+      if (found.length > 120) return { ...base, stopReason: "max_tokens", structured: null };
+      return { ...base, structured: { requirements: found.map((m) => ({ kind: "shall", text: m.replace(/^\d+\. /, ""), ref: "" })) } };
+    });
+    const res = await aiExtractSolicitation(fx.orgA.organizationId, text, { documentLabel: "506818_Request_for_Proposal.docx" });
+    if (!res.ok) throw new Error(res.error);
+    expect(res.requirementsError).toBeUndefined();
+    expect(res.data.agency).toBe("Denver Water");
+    expect(res.data.solicitationNumber).toBe("506818");
+    // Halves (about 200 each) still overflow; quarters (about 100) fit.
+    expect(res.data.requirements).toHaveLength(400);
+    expect(res.coverage?.failedWindows).toBe(0);
+    expect(Math.max(...maxTokensAsked)).toBe(CHUNK_MAX_TOKENS);
+    expect(CHUNK_MAX_TOKENS).toBeGreaterThanOrEqual(16_000);
   });
 
   it("parses a one-window RFQ whose answer has odd entries, and reads an unreadable short window again (review fixes)", async () => {

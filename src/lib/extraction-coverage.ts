@@ -59,7 +59,10 @@ export function describeCoverage(c: ExtractionCoverage | null | undefined): stri
       `Only the first ${pct}% of the text was read (${fmt(read)} of ${fmt(total)} characters), so requirements after that point are missing. Upload long parts — the PWS, Sections L and M, attachments — as separate companion documents so each is read in full.`,
     );
   }
-  if ((c.failedWindows ?? 0) > 0) {
+  if ((c.windows ?? 0) > 0 && c.failedWindows === c.windows) {
+    // BL-CREATE-UPLOAD — the details were read and kept; the requirements were not.
+    out.push("None of the document's requirements could be read, so the list below is empty; its title, agency and dates were read. Re-parse to try again.");
+  } else if ((c.failedWindows ?? 0) > 0) {
     const n = c.failedWindows!;
     out.push(`${n} part${n === 1 ? "" : "s"} of the document couldn't be read. Re-parse to try again.`);
   }
