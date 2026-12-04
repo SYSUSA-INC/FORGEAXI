@@ -22,12 +22,13 @@
  */
 import "server-only";
 
-import { and, asc, count, eq, gte, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, count, eq, gte, inArray, isNotNull, isNull, lt, lte } from "drizzle-orm";
 import { db } from "@/db";
 import { accessRequests, memberships, notifications, organizations, users, type AccessRequestVia } from "@/db/schema";
 import { ACCESS_REQUEST_LIMITS, startOfUtcDay } from "@/lib/access-request-logic";
+import { recordAudit } from "@/lib/audit-log";
 import { appBaseUrl } from "@/lib/app-url";
-import { emailShell, sendEmailTracked } from "@/lib/email";
+import { emailShell, sendAccessRequestExpiredEmail, sendEmailTracked } from "@/lib/email";
 import { log } from "@/lib/log";
 import { escapeHtml } from "@/lib/notification-email";
 
@@ -82,8 +83,11 @@ export async function releaseWaitingRequests(organizationId: string, now: Date =
   return released;
 }
 
-/** One inbox item and one email per active admin of the environment. */
-async function notifyAdmins(organizationId: string, request: { id: string; name: string; email: string }): Promise<void> {
+/**
+ * One inbox item and one email per active admin of the environment. A
+ * reminder (phase 2c) is a new inbox item, so it comes back to the top.
+ */
+async function notifyAdmins(organizationId: string, request: { id: string; name: string; email: string }, reminder = false): Promise<void> {
   try {
     const admins = await db
       .select({ userId: users.id, email: users.email })
@@ -93,8 +97,10 @@ async function notifyAdmins(organizationId: string, request: { id: string; name:
     if (admins.length === 0) return;
     const [org] = await db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, organizationId)).limit(1);
     const orgName = org?.name || "your company";
-    const subject = `Access request: ${request.name}`;
-    const body = `${request.name} (${request.email}) asked to join ${orgName} on ForgeAXI. Approve or reject it on the Users page.`;
+    const subject = reminder ? `Reminder: access request from ${request.name}` : `Access request: ${request.name}`;
+    const body = reminder
+      ? `${request.name} (${request.email}) is still waiting to join ${orgName} on ForgeAXI. Approve or reject it on the Users page; undecided requests expire ${ACCESS_REQUEST_LIMITS.expiryDays} days after they arrive.`
+      : `${request.name} (${request.email}) asked to join ${orgName} on ForgeAXI. Approve or reject it on the Users page.`;
     const link = `${appBaseUrl()}${ACCESS_REQUESTS_LINK}`;
     for (const admin of admins) {
       const [notice] = await db
@@ -108,7 +114,7 @@ async function notifyAdmins(organizationId: string, request: { id: string; name:
           to: admin.email,
           subject,
           html: emailShell(
-            "Someone asked for access",
+            reminder ? "A request is still waiting" : "Someone asked for access",
             `<p style="margin:0 0 16px 0;">${escapeHtml(body)}</p><p style="margin:0;"><a href="${escapeHtml(link)}">Review in ForgeAXI</a></p>`,
           ),
           text: `${body}\n\nReview in ForgeAXI: ${link}`,
@@ -217,4 +223,114 @@ export async function releaseClaim(input: { organizationId: string; requestId: s
         eq(accessRequests.decidedByUserId, input.decidedByUserId),
       ),
     );
+}
+
+export type AccessRequestSweep = { released: number; reminded: number; expired: number; pruned: number };
+
+/**
+ * BL-ACCESS-REQUEST phase 2c (design §5.4), run by the jobs cron:
+ *  - releases requests that waited for a new day's allowance, in every
+ *    environment that has some (otherwise only an admin opening the
+ *    Users page releases them);
+ *  - reminds: an open request 3 days after it reached the admins gets
+ *    one reminder, a new inbox item and one email per admin
+ *    (`reminded_at`, set once);
+ *  - expires: 14 days after it reached the admins an open request closes
+ *    as `expired`, the person is emailed "Your request expired. You can
+ *    ask again." and `access_request.expired` is audited in the
+ *    environment;
+ *  - prunes: unconfirmed and unrouted requests (no environment) older
+ *    than 90 days are deleted.
+ * Cross-environment by design (a cron has no session): every write is
+ * keyed on the request id and its status, and carries the request's own
+ * environment.
+ */
+export async function sweepAccessRequests(now: Date = new Date()): Promise<AccessRequestSweep> {
+  const DAY = 86_400_000;
+  const L = ACCESS_REQUEST_LIMITS;
+  const result: AccessRequestSweep = { released: 0, reminded: 0, expired: 0, pruned: 0 };
+
+  const waitingIn = await db
+    .selectDistinct({ organizationId: accessRequests.organizationId })
+    .from(accessRequests)
+    .where(and(eq(accessRequests.status, "open"), isNull(accessRequests.routedAt), isNotNull(accessRequests.organizationId)))
+    .limit(L.sweepBatch);
+  for (const w of waitingIn) {
+    if (w.organizationId) result.released += await releaseWaitingRequests(w.organizationId, now);
+  }
+
+  // Expire first: a request past 14 days gets no reminder on the way out.
+  const due = await db
+    .select({ id: accessRequests.id, organizationId: accessRequests.organizationId, email: accessRequests.email })
+    .from(accessRequests)
+    .where(and(eq(accessRequests.status, "open"), lte(accessRequests.routedAt, new Date(now.getTime() - L.expiryDays * DAY))))
+    .orderBy(asc(accessRequests.routedAt))
+    .limit(L.sweepBatch);
+  for (const r of due) {
+    if (!r.organizationId) continue;
+    const [closed] = await db
+      .update(accessRequests)
+      .set({ status: "expired", decidedAt: now, updatedAt: now })
+      .where(and(eq(accessRequests.id, r.id), eq(accessRequests.organizationId, r.organizationId), eq(accessRequests.status, "open")))
+      .returning({ id: accessRequests.id });
+    if (!closed) continue;
+    result.expired += 1;
+    await recordAudit({
+      organizationId: r.organizationId,
+      actor: { userId: null, email: "system" },
+      action: "access_request.expired",
+      resourceType: "access_request",
+      resourceId: r.id,
+      metadata: { requestId: r.id, requester: r.email, afterDays: L.expiryDays },
+    });
+    try {
+      await sendAccessRequestExpiredEmail(r.email);
+    } catch (err) {
+      log.warn("[access-request-admin]", "expiry email failed", { requestId: r.id, error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  const remind = await db
+    .select({ id: accessRequests.id, organizationId: accessRequests.organizationId })
+    .from(accessRequests)
+    .where(
+      and(
+        eq(accessRequests.status, "open"),
+        isNull(accessRequests.remindedAt),
+        lte(accessRequests.routedAt, new Date(now.getTime() - L.reminderDays * DAY)),
+      ),
+    )
+    .orderBy(asc(accessRequests.routedAt))
+    .limit(L.sweepBatch);
+  for (const r of remind) {
+    if (!r.organizationId) continue;
+    const [row] = await db
+      .update(accessRequests)
+      .set({ remindedAt: now, updatedAt: now })
+      .where(
+        and(
+          eq(accessRequests.id, r.id),
+          eq(accessRequests.organizationId, r.organizationId),
+          eq(accessRequests.status, "open"),
+          isNull(accessRequests.remindedAt),
+        ),
+      )
+      .returning({ id: accessRequests.id, name: accessRequests.name, email: accessRequests.email });
+    if (!row) continue;
+    result.reminded += 1;
+    await notifyAdmins(r.organizationId, row, true);
+  }
+
+  const stale = await db
+    .delete(accessRequests)
+    .where(
+      and(
+        isNull(accessRequests.organizationId),
+        inArray(accessRequests.status, ["unconfirmed", "unrouted"]),
+        lt(accessRequests.createdAt, new Date(now.getTime() - L.pruneDays * DAY)),
+      ),
+    )
+    .returning({ id: accessRequests.id });
+  result.pruned = stale.length;
+  return result;
 }
