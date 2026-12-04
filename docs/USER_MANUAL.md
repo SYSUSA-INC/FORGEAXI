@@ -248,6 +248,22 @@ ForgeAXI asks for a second step at every sign-in: after your password (or Google
 
 **Lost everything?** Without your phone and your recovery codes, a platform administrator resets your two-step sign-in (with a written reason, and you are emailed); you then set it up again at the next sign-in.
 
+### 1.7 Requesting access (BL-ACCESS-REQUEST)
+
+No invitation yet? Ask to join your company's ForgeAXI at **https://www.forgeaxi.com/request-access**.
+
+1. Enter your **work email**, your **name**, and if you like your **job title** and a **note to your admin** (up to 500 characters). A personal mailbox (Gmail, Outlook, Yahoo and the like) can't be used: the request finds your company by your address's domain.
+2. The page then says: "Check your email. We sent a link to confirm the address. If your company uses ForgeAXI, its admin will get your request once you confirm, and you will hear back by email." It says the same whatever address you typed, so the form never reveals which companies use ForgeAXI.
+3. Open the email and click **Confirm my address**; on the page that opens, click **Confirm my address** again. The link works once, for 24 hours. Only now is your request matched to your company and sent to its admins.
+4. What follows comes by email, to you only:
+   - **Your company uses ForgeAXI:** nothing more until an admin decides; you then hear "approved" (with how to sign in) or "not approved", always with the admin's reason.
+   - **You already have access there:** "You already have access", with a sign-in link.
+   - **No company on ForgeAXI matches your address:** "We could not match your address to a company on ForgeAXI. Ask your company's ForgeAXI admin to invite you."
+   - **Asked again within 30 days of a refusal:** the same "not approved" email with the admin's reason; your admin can still invite you.
+
+You can send three requests a day from one address, and one request to your company waits at a time.
+
+
 ## 2. The app layout
 
 ### 2.0 Look and feel

@@ -151,6 +151,89 @@ export async function sendVerificationEmail(to: string, token: string): Promise<
   });
 }
 
+/* ------------------------------------------------------------------ */
+/* BL-ACCESS-REQUEST phase 2a — emails to a person who asked for access */
+/* ------------------------------------------------------------------ */
+
+function accessRequestBody(heading: string, paragraphs: string[], button?: { href: string; label: string }): string {
+  const p = (t: string) => `<p style="margin:0 0 16px 0;font-size:14px;line-height:1.55;color:${EMAIL_HEX.muted};">${t}</p>`;
+  return `
+    <h1 style="font-size:20px;font-weight:600;margin:0 0 12px 0;color:${EMAIL_HEX.ink};">${escapeHtml(heading)}</h1>
+    ${paragraphs.map(p).join("\n")}
+    ${
+      button
+        ? `<p style="margin:24px 0;"><a href="${button.href}" style="display:inline-block;padding:14px 24px;border-radius:3px;background:${EMAIL_HEX.accent};color:${EMAIL_HEX.card};text-decoration:none;font-weight:700;font-size:14px;letter-spacing:0.02em;">${escapeHtml(button.label)}</a></p>
+    <p style="margin:0;font-size:12px;color:${EMAIL_HEX.muted};">If the button doesn&#39;t work, paste this URL in your browser:<br/><span style="color:${EMAIL_HEX.muted};word-break:break-all;">${button.href}</span></p>`
+        : ""
+    }`;
+}
+
+/** The link that confirms a request's address (one use, 24 hours). */
+export async function sendAccessRequestConfirmEmail(opts: { to: string; requestId: string; token: string }): Promise<void> {
+  const url = `${appBaseUrl()}/request-access/confirm?id=${encodeURIComponent(opts.requestId)}&token=${encodeURIComponent(opts.token)}`;
+  const body = accessRequestBody(
+    "Confirm your request for access",
+    [
+      "Someone asked for access to ForgeAXI with this address. Confirm it is yours and your request goes on to your company&#39;s admin. The link expires in 24 hours.",
+      "Didn&#39;t ask? You can safely ignore this email; nothing is sent to anyone.",
+    ],
+    { href: url, label: "Confirm my address" },
+  );
+  await sendEmail({
+    to: opts.to,
+    subject: "Confirm your request for access to ForgeAXI",
+    html: emailShell("Confirm your request", body),
+    text: `Confirm your request for access to ForgeAXI: ${url}\n\nThe link expires in 24 hours. Didn't ask? Ignore this email.`,
+  });
+}
+
+/** No environment owns the address's domain (design §4.1). */
+export async function sendAccessRequestUnroutedEmail(to: string): Promise<void> {
+  const body = accessRequestBody("We could not match your address", [
+    "We could not match your address to a company on ForgeAXI. Ask your company&#39;s ForgeAXI admin to invite you.",
+  ]);
+  await sendEmail({
+    to,
+    subject: "Your request for access to ForgeAXI",
+    html: emailShell("We could not match your address", body),
+    text: "We could not match your address to a company on ForgeAXI. Ask your company's ForgeAXI admin to invite you.",
+  });
+}
+
+/** The person already has access where the request would go. */
+export async function sendAccessRequestAlreadyMemberEmail(to: string): Promise<void> {
+  const url = `${appBaseUrl()}/sign-in`;
+  const body = accessRequestBody("You already have access", ["You already have access to your company&#39;s ForgeAXI. Sign in with this address."], {
+    href: url,
+    label: "Sign in",
+  });
+  await sendEmail({
+    to,
+    subject: "You already have access to ForgeAXI",
+    html: emailShell("You already have access", body),
+    text: `You already have access to your company's ForgeAXI. Sign in: ${url}`,
+  });
+}
+
+/**
+ * A request not approved, with the admin's reason, always (decision 10).
+ * Phase 2a sends it when a request repeats a rejection from the last 30
+ * days; phase 2b when an admin rejects.
+ */
+export async function sendAccessRequestRejectedEmail(opts: { to: string; reason: string }): Promise<void> {
+  const body = accessRequestBody("Your request was not approved", [
+    "Your request for access to your company&#39;s ForgeAXI was not approved. The admin&#39;s reason:",
+    `<strong style="color:${EMAIL_HEX.ink};">${escapeHtml(opts.reason)}</strong>`,
+    "If you think this is a mistake, speak to your company&#39;s ForgeAXI admin.",
+  ]);
+  await sendEmail({
+    to: opts.to,
+    subject: "Your request for access to ForgeAXI was not approved",
+    html: emailShell("Your request was not approved", body),
+    text: `Your request for access to your company's ForgeAXI was not approved. The admin's reason: ${opts.reason}\n\nIf you think this is a mistake, speak to your company's ForgeAXI admin.`,
+  });
+}
+
 export async function sendPasswordResetEmail(to: string, token: string): Promise<void> {
   const url = passwordResetUrl(to, token);
   const body = `

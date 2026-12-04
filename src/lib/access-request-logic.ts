@@ -1,0 +1,118 @@
+/**
+ * BL-ACCESS-REQUEST phase 2a — what a Request access submission must
+ * look like, and how a confirmed request is routed
+ * (docs/design/BL-ACCESS-REQUEST.md §4). No I/O; tested in
+ * tests/ai/access-request-logic.test.ts.
+ *
+ * Decision 5 ("Same reply always"): nothing here may depend on whether a
+ * company uses ForgeAXI. The checks below look only at what was typed.
+ */
+
+import { isDisposableEmailDomain, validatePersonName } from "@/lib/account-hygiene-logic";
+import { domainOf, isPublicEmailDomain } from "@/lib/email-domain";
+
+export const ACCESS_REQUEST_LIMITS = {
+  titleMax: 80,
+  noteMax: 500,
+  /** Requests an IP may send in an hour (design §4.4). */
+  perIpPerHour: 5,
+  /** Requests a day one address may send. */
+  perEmailPerDay: 3,
+  /** A rejected person asking the same environment again within this is closed automatically. */
+  recentRejectionDays: 30,
+} as const;
+
+/** The one sentence the form shows after any submission (decision 5). */
+export const ACCESS_REQUEST_SENT_MESSAGE =
+  "Check your email. We sent a link to confirm the address. If your company uses ForgeAXI, its admin will get your request once you confirm, and you will hear back by email.";
+
+/** The one sentence the confirmation page shows after any confirmation. */
+export const ACCESS_REQUEST_CONFIRMED_MESSAGE =
+  "Thank you, your address is confirmed. If your company uses ForgeAXI, its admin has your request. We will email you when it is decided.";
+
+export type AccessRequestInput = {
+  name: string;
+  email: string;
+  emailDomain: string;
+  jobTitle: string;
+  note: string;
+};
+
+export type AccessRequestField = "name" | "email" | "jobTitle" | "note";
+
+function cleanLine(raw: unknown, max: number): string {
+  if (typeof raw !== "string") return "";
+  return raw.replace(/[\u0000-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+/**
+ * Validate a submission; the first problem wins, with its field. A
+ * personal or throwaway mailbox is refused here, from the address alone:
+ * no company can be matched to it, and saying so tells nobody which
+ * companies use ForgeAXI.
+ */
+export function validateAccessRequest(raw: unknown):
+  | { ok: true; value: AccessRequestInput }
+  | { ok: false; field: AccessRequestField; error: string } {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+
+  const email = typeof r.email === "string" ? r.email.trim().toLowerCase() : "";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+    return { ok: false, field: "email", error: "Enter a valid email address." };
+  }
+  const emailDomain = domainOf(email);
+  if (!emailDomain) return { ok: false, field: "email", error: "Enter a valid email address." };
+  if (isPublicEmailDomain(emailDomain) || isDisposableEmailDomain(emailDomain)) {
+    return {
+      ok: false,
+      field: "email",
+      error: "Use your work email. Requests go to your company's admin by the address's domain, so a personal mailbox such as Gmail or Outlook can't be matched.",
+    };
+  }
+
+  const name = validatePersonName(r.name);
+  if (!name.ok) return { ok: false, field: "name", error: name.error };
+
+  const jobTitle = cleanLine(r.jobTitle, ACCESS_REQUEST_LIMITS.titleMax + 1);
+  if (jobTitle.length > ACCESS_REQUEST_LIMITS.titleMax) {
+    return { ok: false, field: "jobTitle", error: `Job title: ${ACCESS_REQUEST_LIMITS.titleMax} characters at most.` };
+  }
+
+  const note = typeof r.note === "string" ? r.note.replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, "").trim() : "";
+  if (note.length > ACCESS_REQUEST_LIMITS.noteMax) {
+    return { ok: false, field: "note", error: `Note: ${ACCESS_REQUEST_LIMITS.noteMax} characters at most.` };
+  }
+
+  return { ok: true, value: { name: name.name, email, emailDomain, jobTitle, note } };
+}
+
+/** What routing found for a confirmed request's domain (design §4.3). */
+export type RouteFacts = {
+  /** Active environments that list the domain. */
+  owners: string[];
+  /** The person is an active member of the single owner. */
+  activeMember: boolean;
+  /** An open request from this address to the single owner already exists. */
+  openRequestExists: boolean;
+  /** The single owner rejected this address within the last 30 days: its reason. */
+  recentRejectionReason: string | null;
+};
+
+export type RouteDecision =
+  | { kind: "unrouted" }
+  | { kind: "held" }
+  | { kind: "already_member"; organizationId: string }
+  | { kind: "duplicate"; organizationId: string }
+  | { kind: "refused_recent"; organizationId: string; reason: string }
+  | { kind: "open"; organizationId: string };
+
+/** Route a confirmed request from the facts found for its domain. */
+export function decideRoute(facts: RouteFacts): RouteDecision {
+  if (facts.owners.length === 0) return { kind: "unrouted" };
+  if (facts.owners.length > 1) return { kind: "held" };
+  const organizationId = facts.owners[0]!;
+  if (facts.activeMember) return { kind: "already_member", organizationId };
+  if (facts.openRequestExists) return { kind: "duplicate", organizationId };
+  if (facts.recentRejectionReason !== null) return { kind: "refused_recent", organizationId, reason: facts.recentRejectionReason };
+  return { kind: "open", organizationId };
+}
