@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-04, `main` at `905ea50`, through PR #579: BL-PIPELINE-FLOW is complete (PRs #574 to #579). BL-ACCESS-REQUEST phase 1, one environment per session (a person in more than one environment chooses one after signing in, works only there, and switches by signing in again; the session ends when they are removed from it), built in PR #580, with migration 0197 (`user.last_organization_id`). Next: BL-ACCESS-REQUEST phases 2 to 4, then BL-STAB-15 parts 4b to 6. Before that, through PR #578: BL-PIPELINE-FLOW part 2a, every document attachment of an opportunity at the top of its page (a PDF or a picture opens in a new tab, any other file downloads, each open audited), shipped (PR #578); part 2b, below the attachments the Evaluate work in the owner's order (Analyze, the capability matrix, the pursuit brief, the document review, the questionnaire), built in PR #579; with it BL-PIPELINE-FLOW is complete. A new owner request, BL-PIPELINE-FUNNEL-H (the Pipeline page's funnel horizontal and slim: entered on the left with its count and full value, each stage's count and value, won on the right, the value submitted against the value entered, and selected : submitted : won), shipped (PR #577). BL-PIPELINE-FLOW part 1 (Add to pipeline lands on the Pipeline page and the find leaves Scout; each stage lists its first five opportunities with the button to the next stage and See all) shipped (PR #575); after a move the opportunity stays on the Pipeline page under its new stage, marked "Moved to Evaluate", and no-bids are under Canceled pursuit (PR #576); part 2a, every attachment at the top of the opportunity, built (above). Migration 0196 applied on production (owner, 2026-12-03, session 47). The owner's request BL-PIPELINE-FLOW was recorded in PR #574. Earlier, through PR #572 (BL-ACCESS-REQUEST's design approved by the owner with two changes: switching environments asks for the password and the second step again; a rejected person always sees the reason; and BL-SCOUT-PORTAL-LOGIN's design, approved by the owner 2026-12-03, its answers recorded in PR #573). PR #571 (BL-STAB-15 part 4a) merged; migration 0196 applied.  Migrations 0192 to 0195 applied on production (owner, 2026-12-03). BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests, shipped (PR #564); part 3a, a proposal's Build outline, Scan now and Mine into Brain and a round's debrief in the background, shipped (PR #565); part 3b, the exports and a new proposal's outline in the background, shipped (PR #566); BL-SCOUT-REJECTED shipped (PR #567); part 3c, the Outcome tab's AI in the background, shipped (PR #568); part 3d shipped (PR #569).** Checked
+**As of 2026-12-04, `main` at `8611b62`, through PR #580: BL-ACCESS-REQUEST phase 1, one environment per session (a person in more than one environment chooses one after signing in, works only there, and switches by signing in again; the session ends when they are removed from it), shipped (PR #580, merged 2026-12-04), with migration 0197 (`user.last_organization_id`). Migration 0197 applied on production, owner 2026-12-04 ("database in sync"). Phase 2a, company access requests (the public Request access form, the confirmation link and the routing by email domain; migration 0198, `access_request`), built in PR #581. Next: BL-ACCESS-REQUEST 2b (the admins' Requests tab, approve and reject, notifications, and the link from sign-in), 2c (reminders and expiry), phases 3 and 4, then BL-STAB-15 parts 4b to 6. Before that, through PR #579: BL-PIPELINE-FLOW is complete (PRs #574 to #579). Before that, through PR #578: BL-PIPELINE-FLOW part 2a, every document attachment of an opportunity at the top of its page (a PDF or a picture opens in a new tab, any other file downloads, each open audited), shipped (PR #578); part 2b, below the attachments the Evaluate work in the owner's order (Analyze, the capability matrix, the pursuit brief, the document review, the questionnaire), built in PR #579; with it BL-PIPELINE-FLOW is complete. A new owner request, BL-PIPELINE-FUNNEL-H (the Pipeline page's funnel horizontal and slim: entered on the left with its count and full value, each stage's count and value, won on the right, the value submitted against the value entered, and selected : submitted : won), shipped (PR #577). BL-PIPELINE-FLOW part 1 (Add to pipeline lands on the Pipeline page and the find leaves Scout; each stage lists its first five opportunities with the button to the next stage and See all) shipped (PR #575); after a move the opportunity stays on the Pipeline page under its new stage, marked "Moved to Evaluate", and no-bids are under Canceled pursuit (PR #576); part 2a, every attachment at the top of the opportunity, built (above). Migration 0196 applied on production (owner, 2026-12-03, session 47). The owner's request BL-PIPELINE-FLOW was recorded in PR #574. Earlier, through PR #572 (BL-ACCESS-REQUEST's design approved by the owner with two changes: switching environments asks for the password and the second step again; a rejected person always sees the reason; and BL-SCOUT-PORTAL-LOGIN's design, approved by the owner 2026-12-03, its answers recorded in PR #573). PR #571 (BL-STAB-15 part 4a) merged; migration 0196 applied.  Migrations 0192 to 0195 applied on production (owner, 2026-12-03). BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests, shipped (PR #564); part 3a, a proposal's Build outline, Scan now and Mine into Brain and a round's debrief in the background, shipped (PR #565); part 3b, the exports and a new proposal's outline in the background, shipped (PR #566); BL-SCOUT-REJECTED shipped (PR #567); part 3c, the Outcome tab's AI in the background, shipped (PR #568); part 3d shipped (PR #569).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -73,7 +73,8 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | BL-EVAL-AUTO | The qualification scorecard filled from the capability matrix's answers, still editable, a manual change asking why (owner, 2026-12-02). Not started | The owner's answer on how answers map to the five scores (Open owner decisions, 21) |
 | BL-STAB-17 | The Partners tab, "buttons don't work" (owner, 2026-12-02): the circled items are panel headings. Nothing changed | The owner's answer: restyle the headings or leave them |
 | BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | Design written (`docs/design/BL-STAB-15_BACKGROUND_AI.md`, PR #560); design approved by the owner 2026-12-03 with decisions A to D (PR #560); part 1, Analyze and the capability matrix Build in the background with the ribbon, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, partner search and rating, the palette, A/B Compare, Suggest graphics, Brain Suggest, loss patterns and the auto-draft poll as plain requests, shipped (PR #564, merged 2026-12-03); part 3a, Build outline, Scan now, Mine into Brain and the round debrief in the background, shipped (PR #565, merged 2026-12-03); part 3b, the PDF, Word and crosswalk exports and a new proposal's outline in the background, shipped (PR #566, merged 2026-12-03); part 3c, the Outcome tab's protest check, competitor analysis and Draft lessons in the background, shipped (PR #568, merged 2026-12-03); part 3d, the compliance pre-flight in the background and auto-map as a plain request, shipped (PR #569, merged 2026-12-03); part 4a, the Scout's Search and "Search every open notice", Getting started's first scout run and the Bid inbox's "Read the bids" in the background, shipped (PR #571, merged 2026-12-03; migration 0196 applied, owner 2026-12-03); parts 4b to 6 next, after BL-ACCESS-REQUEST phase 1 |
-| BL-ACCESS-REQUEST | People ask for access instead of waiting for an invitation (owner, 2026-12-03): company people approved by their company's admin by email domain; partner people as limited partner users approved by the customer they choose; one sign-in, one environment per session. Eight choices answered 2026-12-03. Design written and merged (`docs/design/BL-ACCESS-REQUEST.md`, PR #570, merged 2026-12-03); approved by the owner 2026-12-03 with two changes (sign in again on switching; the rejection reason always shown), recorded in PR #572 | Phase 1, one environment per session, built in PR #580 (migration 0197); phases 2 to 4 next |
+| BL-ACCESS-REQUEST | People ask for access instead of waiting for an invitation (owner, 2026-12-03): company people approved by their company's admin by email domain; partner people as limited partner users approved by the customer they choose; one sign-in, one environment per session. Eight choices answered 2026-12-03. Design written and merged (`docs/design/BL-ACCESS-REQUEST.md`, PR #570, merged 2026-12-03); approved by the owner 2026-12-03 with two changes (sign in again on switching; the rejection reason always shown), recorded in PR #572 | Phase 1, one environment per session, shipped (PR #580, merged 2026-12-04; migration 0197 applied automatically at deploy); phase 2a, the Request access form, confirmation and routing, built in PR #581; 2b, 2c, 3 and 4 next |
+| BL-TRIAL-SAME-REPLY | The Request-a-trial form gives the same reply to every address (owner, 2026-12-04, "Same reply always"): today an address at an existing customer is told "Your organization (*name*) is already on ForgeAXI", which reveals who the customers are; instead everyone sees the thank-you, and that person is emailed that their company is on ForgeAXI and how to request access | 📋 Decided 2026-12-04; a small PR after BL-ACCESS-REQUEST phase 2b |
 | BL-STAB-14 | A sweep for older functionality that conflicts with the new (owner, 2026-12-01): the inventory first, for the owner to mark keep, merge or remove | The inventory, then the owner's marks |
 | BL-SCOUT-SOURCES | ForgeAXI reads state, local, education and commercial procurement sites itself, with no aggregator in between (owner, 2026-12-01). Planned (PR #527): research R1 to R6, a design S1 to S10, then one PR per piece. Nothing built | The research (the owner runs it in Claude Chat from `docs/design/SCOUT_SOURCES_RESEARCH_PROMPT.md`), then the owner's approval of the design; four open questions in the entry |
 | BL-STAB-12 | "Sync from SAM.gov" leaves fields empty (owner, 2026-11-30). 12a, a sync never erases what the company has and says what SAM.gov did not send, shipped (PR #523). 12b: read NAICS codes, designations and contacts from where SAM.gov really puts them | SAM.gov's documentation or one real answer for a UEI (the session's network blocks both) |
@@ -331,6 +332,10 @@ the log complete as it goes.
 | 2026-12-04 (48) | merged (PR #578, confirmed on GitHub) | BL-PIPELINE-FLOW part 2a | Shipped (PR #578); part 2b built in PR #579 |
 | 2026-12-04 (48) | merged (PR #579, confirmed on GitHub) | BL-PIPELINE-FLOW part 2b; BL-PIPELINE-FLOW complete | Shipped (PR #579) |
 | 2026-12-04 (49) | (none new; session 49 took up BL-ACCESS-REQUEST phase 1 as approved 2026-12-03 with decision 9, "Sign in again") | BL-ACCESS-REQUEST phase 1 | Built in PR #580 |
+| 2026-12-04 (49) | merged (PR #580, confirmed on GitHub) | BL-ACCESS-REQUEST phase 1 | Shipped (PR #580) |
+| 2026-12-04 (49) | "database in sync" (typed in session 49 after PR #580 merged; relayed to session 50) | Migration 0197 on production | Applied on production (owner, 2026-12-04); recorded in PR #581 |
+| 2026-12-04 (50) | "Doesn't the database get automatically updated" (asked: has migration 0197 been applied on production?) | Migration 0197 on production | Answered in chat: yes, the app applies every pending non-destructive migration itself at its first start after a deploy (unless auto-apply is switched off); 0197 only adds a column, so it was applied when PR #580 deployed; Admin → Migrations shows it. Recorded in PR #581 |
+| 2026-12-04 (50) | "Same reply always (Recommended)" (asked: the trial form tells anyone typing an address at an existing customer that the company is on ForgeAXI; follow the access form's same-reply rule?) | The Request-a-trial form | BL-TRIAL-SAME-REPLY, recorded in PR #581; built after BL-ACCESS-REQUEST phase 2b |
 | 2026-12-02 (31) | "change the Description of the Acronym … to 'ForgeAXI — Framework for Optimized Response Generation & Execution'" | The line under the name | Shipped (PR #539) |
 
 ### Owner and operator steps outstanding
@@ -5553,9 +5558,14 @@ caps; the manuals; and the phases.
 
 ### BL-ACCESS-REQUEST — asking for access, routed to the right admin
 
-**Status:** 🚧 phase 1, one environment per session, built in PR for
-`claude/one-environment-per-session` (session FORGE AXI 49, 2026-12-04):
-see "Phase 1 as built" below. Phases 2 to 4 next. Earlier: 📋 design
+**Status:** 🚧 phase 2a, company access requests (the
+`access_request` table, the Request access form, the confirmation link
+and the routing), built in PR #581 (session
+FORGE AXI 50, 2026-12-04): see "Phase 2a as built" below; 2b (the
+Requests tab, approve and reject, notifications) and 2c (reminders and
+expiry) next, then phases 3 and 4. Phase 1, one environment per session,
+✅ shipped (PR #580, merged 2026-12-04, session FORGE AXI 49; migration
+0197 applied on production, owner 2026-12-04: "database in sync"): see "Phase 1 as built" below. Earlier: 📋 design
 written and merged (PR #570, merged 2026-12-03,
 session FORGE AXI 45): `docs/design/BL-ACCESS-REQUEST.md`. The merge is
 not an approval. Asked in session FORGE AXI 46 (2026-12-03) whether to
@@ -5690,6 +5700,65 @@ backlog as we have a rule in place for that."
   company requests, (3) partner users, (4) partner colleague requests.
 - **Nothing built yet.**
 
+
+**Phase 2a as built (session FORGE AXI 50, 2026-12-04; design §4.1, §4.3, §4.4):**
+
+- **Screens.** A new public page, **Request access** (`/request-access`):
+  work email, name, job title (optional), a note to the admin (optional,
+  500 characters), with the trial form's honeypot and fill-time check.
+  After any accepted submission it shows one sentence, whatever the
+  address (decision 5). The email's link opens **Confirm your request**
+  (`/request-access/confirm`), where a button confirms the address (a
+  button, not the link, so a mail scanner opening links cannot confirm);
+  it then shows one sentence for every outcome. **Not linked from the
+  sign-in or sign-up page yet:** the link arrives with phase 2b, when the
+  admins can see requests, so nobody's request waits unseen.
+- **What it does.** Submitting writes an `unconfirmed` request with no
+  environment and emails the link (one use, 24 hours; only its sha-256
+  is stored, through `issueToken`); nothing is looked up, so the answer
+  and its timing are the same for every address. Confirming routes the
+  request by the address's domain to every active environment that lists
+  it (not the first, as `findHomeOrganization` does): exactly one makes it
+  `open` there and audits `access_request.routed`; none makes it
+  `unrouted` and emails "We could not match your address…"; more than one
+  makes it `held` (logged; the platform admins' screen comes in 2b); an
+  active member is emailed "You already have access" with a sign-in link;
+  a second open request to the same environment closes as `duplicate`;
+  a repeat within 30 days of a rejection there closes as `refused_recent`,
+  emails the admin's reason and audits
+  `access_request.closed_recent_rejection`.
+- **Settled while building (say if wrong).** A personal or throwaway
+  mailbox (Gmail, Outlook, Mailinator…) is refused on the form itself,
+  rather than after confirmation as the design's table had it: it is
+  known from the address alone, so saying so reveals no company, and it
+  saves the person a pointless email. The per-environment cap of 30 new
+  requests a day (design §4.4) is about what reaches the admins, so it
+  ships with the admins' notifications in 2b.
+- **Noticed, not changed.** The older Request-a-trial form answers an
+  address whose domain a company already owns with "Your organization
+  (*name*) is already on ForgeAXI", which tells anyone typing an address
+  which companies use ForgeAXI; decision 5 rules that out for access
+  requests. The owner chose "Same reply always" for it too (2026-12-04,
+  session 50): BL-TRIAL-SAME-REPLY, after phase 2b.
+- **Data kept.** `access_request` (migration 0198): email and domain,
+  name, job title, note, status, how it came (`form`), the environment
+  once routed, the IP, when confirmed, routed, reminded and decided, by
+  whom and the reason. One open request per address per environment
+  (unique index). Token purpose `access-request` in `verification_token`.
+- **Limits.** 5 requests an hour per IP and 3 a day per address, both
+  refusing when the limiter is down (`failClosed`); an address over its
+  limit gets the same reply and no email. Confirmation: 20 tries an hour
+  per IP.
+- **Outside services and cost.** Resend only: the confirmation, then at
+  most one outcome email. No AI.
+- **Replaced.** Nothing.
+- **Code.** `src/lib/access-request-logic.ts`, `src/lib/access-requests.ts`,
+  `src/lib/email.ts` (four emails), `src/lib/tokens.ts`,
+  `src/app/api/access-request/` (both routes),
+  `src/app/(auth)/request-access/`, `src/auth.config.ts` (public paths),
+  `.isolation-allow.json` (the two pre-tenant functions). Tests:
+  `tests/ai/access-request-logic.test.ts`,
+  `tests/isolation/access-requests.test.ts`.
 
 **Phase 1 as built (session FORGE AXI 49, 2026-12-04; design §6):**
 

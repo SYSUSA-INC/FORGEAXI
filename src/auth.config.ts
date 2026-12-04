@@ -45,6 +45,10 @@ export const authConfig = {
       // BL-AUTH-ABUSE Slice 2b — the public Request-a-trial page and endpoint.
       if (pathname === "/request-trial") return true;
       if (pathname === "/api/trial-request") return true;
+      // BL-ACCESS-REQUEST phase 2a — the public Request access page, its
+      // confirmation page and their two endpoints.
+      if (pathname === "/request-access" || pathname === "/request-access/confirm") return true;
+      if (pathname === "/api/access-request" || pathname === "/api/access-request/confirm") return true;
       if (pathname.startsWith("/api/forgot-password")) return true;
       if (pathname.startsWith("/api/reset-password")) return true;
       if (pathname.startsWith("/api/samgov/health")) return true;

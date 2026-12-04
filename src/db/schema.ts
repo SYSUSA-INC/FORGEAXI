@@ -4505,6 +4505,58 @@ export const trialRequests = pgTable(
 export type TrialRequest = typeof trialRequests.$inferSelect;
 
 /**
+ * BL-ACCESS-REQUEST phase 2a — a company person asks to join
+ * (docs/design/BL-ACCESS-REQUEST.md §4). `organization_id` is set only
+ * once the confirmed address routes to exactly one environment; before
+ * that, and for requests that route nowhere, it is null.
+ */
+export type AccessRequestStatus =
+  | "unconfirmed" // asked, address not yet confirmed
+  | "open" // routed to one environment; waits for its admins
+  | "unrouted" // no environment owns the domain (or a public mailbox)
+  | "held" // more than one environment owns the domain: platform admins
+  | "already_member" // the person already has access there
+  | "duplicate" // an open request to the same environment exists
+  | "refused_recent" // rejected there within 30 days: closed automatically
+  | "approved"
+  | "rejected"
+  | "expired";
+
+export const accessRequests = pgTable(
+  "access_request",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(),
+    emailDomain: text("email_domain").notNull(),
+    name: text("name").notNull(),
+    jobTitle: text("job_title").notNull().default(""),
+    note: text("note").notNull().default(""),
+    status: text("status").$type<AccessRequestStatus>().notNull().default("unconfirmed"),
+    via: text("via").$type<"form">().notNull().default("form"),
+    organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "cascade" }),
+    sourceIp: text("source_ip").notNull().default(""),
+    confirmedAt: timestamp("confirmed_at"),
+    routedAt: timestamp("routed_at"),
+    remindedAt: timestamp("reminded_at"),
+    decidedAt: timestamp("decided_at"),
+    decidedByUserId: text("decided_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    decisionReason: text("decision_reason").notNull().default(""),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => ({
+    orgStatusIdx: index("access_request_org_status_idx").on(t.organizationId, t.status, t.createdAt),
+    emailCreatedIdx: index("access_request_email_created_idx").on(t.email, t.createdAt),
+    statusCreatedIdx: index("access_request_status_created_idx").on(t.status, t.createdAt),
+    openUq: uniqueIndex("access_request_open_uq")
+      .on(t.organizationId, t.email)
+      .where(sql`${t.status} = 'open'`),
+  }),
+);
+
+export type AccessRequest = typeof accessRequests.$inferSelect;
+
+/**
  * BL-16 apiAccess — a workspace's API tokens for the read-only /api/v1
  * API (drizzle/0107). Only the SHA-256 of the token is stored; the
  * prefix is kept for display and the audit trail. Revoked, not deleted.

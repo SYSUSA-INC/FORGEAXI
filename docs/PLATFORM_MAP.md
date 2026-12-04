@@ -81,7 +81,8 @@ and refreshes the page.
 1. **Middleware** (`src/middleware.ts`, `src/auth.config.ts`). Every
    path needs a session except a fixed public list: the sign-in,
    sign-up, verify-email, forgot- and reset-password pages and their API
-   routes, `/request-trial`, `/pricing`, `/api/auth`,
+   routes, `/request-trial`, `/request-access` and
+   `/request-access/confirm` with their two API routes, `/pricing`, `/api/auth`,
    `/api/samgov/health`, `/api/error-report`, `/api/cron/*`,
    `/api/webhooks/stripe`, `/api/v1/*`, `/review/*` and `/partner/*`.
    The public API routes each do their own check (a secret, a signature
@@ -189,7 +190,8 @@ such a query being merged.
 | REST API `/api/v1/*` | A company's API token (`forge_` + 32 random bytes; only its SHA-256 is stored) | Read-only: `me`, opportunities, proposals, one proposal section, the OpenAPI description. 120 requests a minute per token; up to 20 live tokens per company; needs the plan feature `apiAccess`; every successful read is audited (`api.v1.read`). No per-token scopes |
 | Bid/no-bid review link `/review/[token]` | A random token (24 bytes), valid 72 hours, **stored as plain text** in `opportunity_review_request.token` | Read one opportunity's review request and submit a recommendation; each load is audited |
 | Partner link `/partner/[token]` | A random token (24 bytes), valid 14 days; only its SHA-256 is stored | Read and answer that partner's own capability questions; opening and saving are audited |
-| Public forms | Rate limits per address (register 5/hour, trial request 3/hour, forgot password 5/hour, error report 60/hour) | Create an account or a trial request, start a reset, report a browser error |
+| Public forms | Rate limits per address (register 5/hour, trial request 3/hour, access request 5/hour per address and 3/day per email, forgot password 5/hour, error report 60/hour) | Create an account, a trial request or an access request, start a reset, report a browser error |
+| Access request confirmation `/request-access/confirm` | A one-time token (32 bytes), valid 24 hours; only its SHA-256 is stored | Confirm one request's address, which routes it (BL-ACCESS-REQUEST phase 2a) |
 | `/api/samgov/health` | Nothing | Reports whether SAM.gov answers; at most one live call per 30 minutes |
 
 ### 1.5 Sign-in and sessions, in brief
@@ -1551,6 +1553,7 @@ log.
 | Add an authenticator app or a passkey | `/settings/security`, `/sign-in/enrol` · `app/settings/security/actions.ts` | `user_mfa_factor`; 10 recovery codes with the first | 3 methods a person | `user.mfa.enrol` |
 | Remove a method; make new recovery codes (needs a current code) | the same file | hard-deletes the factor; replaces the codes | the 5-wrong limit | `user.mfa.remove`, `user.mfa.recovery_regenerate` |
 | Change the email address (needs a current code), confirm from the new address, or cancel | the same file · `/confirm-email` · `lib/email-change-store.ts` | `user.pending_email`, then `user.email`; every session ended | the link is good for 24 hours | `user.email.change_requested`, `.change_cancelled`, `user.email.change` |
+| Ask to join one's company (BL-ACCESS-REQUEST phase 2a) | `/request-access` · `POST /api/access-request`; the emailed link opens `/request-access/confirm` · `POST /api/access-request/confirm` · `lib/access-requests.ts` | `access_request`; a one-time token in `verification_token` | 5 an hour per IP address, 3 a day per email (both refuse when the limiter is down); honeypot and fill time; link one use, 24 hours | `access_request.routed` (or `access_request.closed_recent_rejection`) in the environment it reaches; nothing for a request that reaches none. Same reply for every address (decision 5). Emails through Resend: the link, then one of "could not match", "already have access" or a repeat refusal |
 | Sign out | the user menu | nothing (this browser's cookie only) | none | none |
 
 **For an engineer.**
@@ -1687,6 +1690,7 @@ and `organization` itself).
 | `search_credit_entry` | yes | Every change to that balance (purchase, use, refund), kept |
 | `promotion_code` | platform | Discount codes |
 | `trial_request` | platform | The request-a-trial queue and what was decided |
+| `access_request` | set once routed | A person's request to join their company (BL-ACCESS-REQUEST, migration 0198): email and its domain, name, job title, note, status (unconfirmed, open, unrouted, held, already member, duplicate, refused as a repeat, and from phase 2b approved, rejected, expired), the IP it came from, when confirmed, routed, reminded and decided, by whom and why. `organization_id` is null until the confirmed address routes to exactly one environment. One open request per address per environment |
 | `payment_event` | optional | Every Stripe event received, with its raw payload and whether it was handled |
 | `api_token` | yes | API tokens (hash only), expiry, last use. Revoked, not deleted |
 
