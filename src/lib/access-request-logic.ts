@@ -20,7 +20,39 @@ export const ACCESS_REQUEST_LIMITS = {
   perEmailPerDay: 3,
   /** A rejected person asking the same environment again within this is closed automatically. */
   recentRejectionDays: 30,
+  /** Phase 2b: new requests a day that reach one environment's admins; the rest wait for the next day. */
+  perEnvironmentPerDay: 30,
+  /** Phase 2b: the reason an admin gives for a rejection (the person reads it). */
+  reasonMax: 500,
+  /** Days an open request waits before it expires (phase 2c closes it). */
+  expiryDays: 14,
 } as const;
+
+/** Roles an admin may give when approving a request: the invite form's list. */
+export const ACCESS_REQUEST_ROLES = ["admin", "capture", "proposal", "author", "reviewer", "pricing", "viewer"] as const;
+export type AccessRequestRole = (typeof ACCESS_REQUEST_ROLES)[number];
+
+export function isAccessRequestRole(v: unknown): v is AccessRequestRole {
+  return typeof v === "string" && (ACCESS_REQUEST_ROLES as readonly string[]).includes(v);
+}
+
+/** A rejection's reason, trimmed; an error when empty or too long. */
+export function validateRejectionReason(raw: unknown): { ok: true; reason: string } | { ok: false; error: string } {
+  const reason = typeof raw === "string" ? raw.trim() : "";
+  if (!reason) return { ok: false, error: "Give a reason. The person reads it." };
+  if (reason.length > ACCESS_REQUEST_LIMITS.reasonMax) return { ok: false, error: `Keep the reason to ${ACCESS_REQUEST_LIMITS.reasonMax} characters.` };
+  return { ok: true, reason };
+}
+
+/** Start of the UTC day `now` falls in: the per-environment daily count starts here. */
+export function startOfUtcDay(now: Date): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
+
+/** When an open request expires: `expiryDays` after it reached the admins. */
+export function accessRequestExpiresAt(routedAt: Date): Date {
+  return new Date(routedAt.getTime() + ACCESS_REQUEST_LIMITS.expiryDays * 86_400_000);
+}
 
 /** The one sentence the form shows after any submission (decision 5). */
 export const ACCESS_REQUEST_SENT_MESSAGE =

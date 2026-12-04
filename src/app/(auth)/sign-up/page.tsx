@@ -201,6 +201,14 @@ export default async function SignUpPage({
                 platform, ask an admin to send you an invite — the link they
                 send will land you on this page with everything filled in.
               </p>
+              {/* BL-ACCESS-REQUEST phase 2b */}
+              <p className="mt-2 text-sm text-muted">
+                No account?{" "}
+                <Link href="/request-access" className="aur-link">
+                  Request access
+                </Link>{" "}
+                and your company&apos;s admin gets your request.
+              </p>
               <p className="mt-4 text-sm text-muted">
                 Evaluating ForgeAXI for your organization? Request a 14-day
                 trial with your company email and we&apos;ll set up a

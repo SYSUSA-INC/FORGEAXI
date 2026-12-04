@@ -35,6 +35,7 @@ This manual covers what each role can do and where to find the trail ForgeAXI le
 
 A short tour of what arrived recently; each line points to the section that explains it.
 
+- **Ask to join your company** — no invitation? Click **No account? Request access** on the sign-in page, confirm your work address from the email, and your company's admins get your request; you hear back by email, with their reason if they say no. Admins approve or reject it on the Users page's new **Requests** tab. See §1.7 (and the admin manual's §2.3a).
 - **One environment at a time** — if you belong to more than one environment, ForgeAXI now asks which one after you sign in (**Choose an environment**, the one you used last marked "Last used"), and you work only in that one. To change, use **Switch environment** next to Sign out: you sign in again, then choose. See §11.2.
 - **The Evaluate work on the opportunity's page** — under the attachments, an opportunity's Overview now shows the Evaluate work in order: **Analyze** (the latest report's PWin and call, and Run the analysis), **Capability matrix** (how many requirements are answered), **Pursuit brief**, **Documents & AI review** and **Questionnaire** (§5.4 Overview).
 - **Every attachment at the top of the opportunity** — an opportunity's Overview now opens with **Attachments**: every document downloaded with it (the SAM.gov notice's files, a GSA email's) or added to it, amendments and companion files included. Click a name: a PDF or a picture opens in a new tab, any other file downloads (§5.4 Overview).
@@ -250,13 +251,13 @@ ForgeAXI asks for a second step at every sign-in: after your password (or Google
 
 ### 1.7 Requesting access (BL-ACCESS-REQUEST)
 
-No invitation yet? Ask to join your company's ForgeAXI at **https://www.forgeaxi.com/request-access**.
+No invitation yet? Ask to join your company's ForgeAXI at **https://www.forgeaxi.com/request-access**, or click **No account? Request access** under the sign-in form (the sign-up page's "Invitation required" notice has the same link).
 
 1. Enter your **work email**, your **name**, and if you like your **job title** and a **note to your admin** (up to 500 characters). A personal mailbox (Gmail, Outlook, Yahoo and the like) can't be used: the request finds your company by your address's domain.
 2. The page then says: "Check your email. We sent a link to confirm the address. If your company uses ForgeAXI, its admin will get your request once you confirm, and you will hear back by email." It says the same whatever address you typed, so the form never reveals which companies use ForgeAXI.
 3. Open the email and click **Confirm my address**; on the page that opens, click **Confirm my address** again. The link works once, for 24 hours. Only now is your request matched to your company and sent to its admins.
 4. What follows comes by email, to you only:
-   - **Your company uses ForgeAXI:** nothing more until an admin decides; you then hear "approved" (with how to sign in) or "not approved", always with the admin's reason.
+   - **Your company uses ForgeAXI:** nothing more until an admin decides. If approved and you already have a ForgeAXI sign-in, you get "You now have access to *your company*" and simply sign in; otherwise you get the normal invitation email and set a password from it. If not approved, you get "Your request was not approved", always with the admin's reason. A request nobody decides expires after 14 days.
    - **You already have access there:** "You already have access", with a sign-in link.
    - **No company on ForgeAXI matches your address:** "We could not match your address to a company on ForgeAXI. Ask your company's ForgeAXI admin to invite you."
    - **Asked again within 30 days of a refusal:** the same "not approved" email with the admin's reason; your admin can still invite you.

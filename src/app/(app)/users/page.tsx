@@ -4,14 +4,20 @@ import { allowlist, memberships, organizations, users } from "@/db/schema";
 import { requireAuth, requireCurrentOrg, requireOrgAdmin } from "@/lib/auth-helpers";
 import { inviteAwaitsApproval, tenantAllowsEmail } from "@/lib/email-domain";
 import { getMembersSummary } from "@/lib/settings-status";
+import { listAccessRequests, releaseWaitingRequests } from "@/lib/access-request-admin";
+import { accessRequestExpiresAt } from "@/lib/access-request-logic";
 import { UsersClient } from "./UsersClient";
 
 export const dynamic = "force-dynamic";
 
-export default async function UsersPage() {
+export default async function UsersPage({ searchParams }: { searchParams?: { tab?: string } }) {
   const actor = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   await requireOrgAdmin(organizationId);
+  // BL-ACCESS-REQUEST phase 2b — requests that waited past yesterday's
+  // allowance reach the admins now (design §4.4).
+  await releaseWaitingRequests(organizationId);
+  const accessRequests = await listAccessRequests(organizationId);
 
   const [memberRows, inviteRows, summary, orgRow, tenantRows] = await Promise.all([
     db
@@ -116,6 +122,18 @@ export default async function UsersPage() {
       isSuperadmin={actor.isSuperadmin}
       currentOrganizationId={organizationId}
       tenants={tenantRows}
+      tab={searchParams?.tab === "requests" ? "requests" : "team"}
+      accessRequests={accessRequests.requests.map((r) => ({
+        id: r.id,
+        name: r.name,
+        email: r.email,
+        jobTitle: r.jobTitle,
+        note: r.note,
+        via: r.via,
+        askedAt: r.routedAt.toISOString(),
+        expiresAt: accessRequestExpiresAt(r.routedAt).toISOString(),
+      }))}
+      waitingRequests={accessRequests.waiting}
     />
   );
 }

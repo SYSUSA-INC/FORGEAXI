@@ -234,6 +234,22 @@ export async function sendAccessRequestRejectedEmail(opts: { to: string; reason:
   });
 }
 
+/** Phase 2b: an admin approved a request from someone who already has a ForgeAXI sign-in. */
+export async function sendAccessRequestApprovedEmail(opts: { to: string; organizationName: string }): Promise<void> {
+  const url = `${appBaseUrl()}/sign-in`;
+  const name = escapeHtml(opts.organizationName);
+  const body = accessRequestBody(`You now have access to ${opts.organizationName}`, [`Your request was approved. You now have access to ${name} on ForgeAXI. Sign in with this address.`], {
+    href: url,
+    label: "Sign in",
+  });
+  await sendEmail({
+    to: opts.to,
+    subject: `You now have access to ${opts.organizationName} on ForgeAXI`,
+    html: emailShell("Your request was approved", body),
+    text: `Your request was approved. You now have access to ${opts.organizationName} on ForgeAXI. Sign in: ${url}`,
+  });
+}
+
 export async function sendPasswordResetEmail(to: string, token: string): Promise<void> {
   const url = passwordResetUrl(to, token);
   const body = `

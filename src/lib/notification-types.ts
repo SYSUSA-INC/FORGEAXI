@@ -15,6 +15,7 @@ export const NOTIFICATION_KIND_LABELS: Record<NotificationKind, string> = {
   proposal_section_overdue: "Section overdue",
   ai_usage_threshold: "AI limit",
   ai_job_finished: "AI work finished",
+  access_request: "Access request",
 };
 
 export const NOTIFICATION_KIND_ICONS: Record<NotificationKind, string> = {
@@ -31,6 +32,7 @@ export const NOTIFICATION_KIND_ICONS: Record<NotificationKind, string> = {
   proposal_section_overdue: "!",
   ai_usage_threshold: "%",
   ai_job_finished: "◆",
+  access_request: "+",
 };
 
 export const NOTIFICATION_KIND_COLORS: Record<NotificationKind, string> = {
@@ -54,4 +56,6 @@ export const NOTIFICATION_KIND_COLORS: Record<NotificationKind, string> = {
   ai_usage_threshold: THEME.brass,
   // In progress until it is done: work started in the background.
   ai_job_finished: THEME.cobalt,
+  // Attention: a person waits for an admin's decision.
+  access_request: THEME.brass,
 };

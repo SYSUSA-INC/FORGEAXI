@@ -120,6 +120,21 @@ The **Pending invitations** panel lists invites not yet accepted. For each:
 
 An invite marked **Awaiting platform approval** has neither Copy link nor Resend: no link can exist until a platform admin approves it. Revoke still works if you change your mind.
 
+### 2.3a Access requests (BL-ACCESS-REQUEST)
+
+People whose work email belongs to your company can ask to join from the sign-in page (**No account? Request access**; user manual §1.7). Once they confirm their address, the request reaches every active admin of the environment that owns the address's domain:
+
+- an inbox item, **Access request: *name***, and one email saying who asked, with **Review in ForgeAXI**. The email has no approve or reject button, so a forwarded copy cannot decide anything;
+- the **Requests (N)** tab at the top of **Users**, next to **Team**. Each row shows the person's name, job title, email, their note, how they came (the Request access form), when they asked and when the request expires (14 days after it reached you).
+
+**Approve** asks for a role (the same list as the invite form) and, in an ITAR-restricted environment, the same US-person attestation as an invite. Someone who already has a ForgeAXI sign-in becomes a member at once and is emailed "You now have access to *your company*"; anyone else gets the normal invitation (it shows under Pending invitations) and sets a password from it. The seat limit applies as for an invite. If the person's access here was turned off, approval is refused: turn them back on in the Members list instead.
+
+**Reject** asks for a reason (required, up to 500 characters). The person reads it: we email "Your request was not approved" with your reason, always. If they ask again within 30 days, the request closes by itself with the same reason; you can still invite them.
+
+Two admins acting at once: the first decision wins, and the second sees "Already decided by *name*".
+
+**At most 30 new requests a day** reach you; the rest wait until the next day, and the tab says "N more waiting". Every decision is in the audit log: `access_request.approved` with the role, the ITAR attestation and who approved; `access_request.rejected` with the reason; `access_request.routed` when a request arrived.
+
 ### 2.4 Manage members
 
 The **Members** panel lists all active and disabled members of your org:
