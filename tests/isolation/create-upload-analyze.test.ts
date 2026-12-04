@@ -116,11 +116,11 @@ describe("BL-CREATE-UPLOAD part 2 — upload first, read on Analyze", () => {
     expect((await doc(id)).rawText).toContain("ServiceNow");
     const [job] = (await jobsFor(id)).filter((j) => j.kind === "solicitation_read");
     expect(job).toMatchObject({ status: "done", requestedByUserId: fx.orgA.userId });
-    expect(job!.result).toMatchObject({ href: `/pipeline/identify?tab=create&from=${id}&wait=0` });
+    expect(job!.result).toMatchObject({ href: `/pipeline/review?from=${id}&wait=0` });
     expect(String(job!.result.message)).toMatch(/Move to pipeline/);
 
     const [note] = await db.select().from(notifications).where(and(eq(notifications.organizationId, org()), eq(notifications.recipientUserId, fx.orgA.userId), eq(notifications.kind, "ai_job_finished")));
-    expect(note).toMatchObject({ linkPath: `/pipeline/identify?tab=create&from=${id}&wait=0` });
+    expect(note).toMatchObject({ linkPath: `/pipeline/review?from=${id}&wait=0` });
     expect(note!.subject).toMatch(/^The document read for .+ is ready$/);
     const started_ = await db.select().from(auditLogs).where(and(eq(auditLogs.organizationId, org()), eq(auditLogs.action, "ai_job.started"), eq(auditLogs.resourceId, id)));
     expect(started_).toHaveLength(1);

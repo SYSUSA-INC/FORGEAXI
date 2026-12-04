@@ -155,7 +155,7 @@ export function aiJobHref(kind: AiJobKind, resourceId: string, parentId?: string
       return `/solicitations/${resourceId}`;
     case "solicitation_read":
       // Ready to review: Create's form, filled from what was read.
-      return `/pipeline/identify?tab=create&from=${resourceId}&wait=0`;
+      return `/pipeline/review?from=${resourceId}&wait=0`;
     case "charter_draft":
       return `/opportunities/${resourceId}/plan`;
     case "pipeline_brief":

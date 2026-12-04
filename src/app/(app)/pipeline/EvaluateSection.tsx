@@ -165,7 +165,7 @@ export async function EvaluateSection({ rows: stageRows, page, filter: asked }: 
                   {d.title || d.fileName || "Untitled"}
                 </Link>
                 <span className="font-mono text-[11px] text-muted">{[d.agency, d.number, d.due ? `due ${d.due.toISOString().slice(0, 10)}` : "", d.status === "parsed" ? "" : d.status].filter(Boolean).join(" · ")}</span>
-                <Link href={`/pipeline/identify?tab=create&from=${d.id}&wait=0`} className="aur-btn aur-btn-ghost">
+                <Link href={`/pipeline/review?from=${d.id}&wait=0`} className="aur-btn aur-btn-ghost">
                   Create opportunity from it
                 </Link>
               </li>
