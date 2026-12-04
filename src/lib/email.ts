@@ -200,6 +200,32 @@ export async function sendAccessRequestUnroutedEmail(to: string): Promise<void> 
   });
 }
 
+/**
+ * BL-TRIAL-SAME-REPLY (owner, 2026-12-04, "Same reply always") — someone
+ * asked for a trial from an address whose company already has ForgeAXI.
+ * The screen thanked them like everyone else; only the owner of the
+ * address learns which company it is and how to join it.
+ */
+export async function sendTrialCompanyExistsEmail(opts: { to: string; organizationName: string }): Promise<void> {
+  const url = `${appBaseUrl()}/request-access`;
+  const name = escapeHtml(opts.organizationName);
+  const body = accessRequestBody(
+    "Your company already uses ForgeAXI",
+    [
+      `Thanks for asking for a trial. Your company, ${name}, already uses ForgeAXI, so there is no need for a new workspace.`,
+      "Ask your company&#39;s ForgeAXI admin to invite you, or request access and your admin will get your request.",
+      "Didn&#39;t ask? You can safely ignore this email.",
+    ],
+    { href: url, label: "Request access" },
+  );
+  await sendEmail({
+    to: opts.to,
+    subject: "Your company already uses ForgeAXI",
+    html: emailShell("Your company already uses ForgeAXI", body),
+    text: `Thanks for asking for a trial. Your company, ${opts.organizationName}, already uses ForgeAXI, so there is no need for a new workspace. Ask your company's ForgeAXI admin to invite you, or request access: ${url}\n\nDidn't ask? You can safely ignore this email.`,
+  });
+}
+
 /** BL-ACCESS-REQUEST phase 2c — nobody decided within 14 days (design §5.4). */
 export async function sendAccessRequestExpiredEmail(to: string): Promise<void> {
   const url = `${appBaseUrl()}/request-access`;

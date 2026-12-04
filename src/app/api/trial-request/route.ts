@@ -12,7 +12,14 @@ export const runtime = "nodejs";
  * BL-AUTH-ABUSE Slice 2b — the public Request-a-trial endpoint. Queues a
  * request for a platform admin; never creates an account or a workspace.
  * Company email only; same bot checks as self-service sign-up (honeypot
- * and fill time answered with a fake success); 3 requests per IP per hour.
+ * and fill time answered with a fake success); 3 requests per IP per hour
+ * and 3 per address per day.
+ *
+ * BL-TRIAL-SAME-REPLY (owner, 2026-12-04, "Same reply always"): the
+ * answer never says whether a company already uses ForgeAXI. An address
+ * at an existing customer gets the same thank-you as everyone, and an
+ * email (to that address only) naming its company and how to request
+ * access.
  */
 export async function POST(req: Request) {
   try {
@@ -48,18 +55,17 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, field: "email", error: UNDELIVERABLE_MESSAGE }, { status: 400 });
     }
 
-    const outcome = await submitTrialRequest({ value: checked.value, sourceIp: ip });
-    if (outcome.kind === "owned_domain") {
-      return NextResponse.json(
-        {
-          ok: false,
-          field: "email",
-          error: `Your organization (${outcome.organizationName}) is already on ForgeAXI. Ask its admin to invite you.`,
-        },
-        { status: 409 },
-      );
+    // The email this may send goes to the typed address: at most 3 a day,
+    // so the form cannot be used to flood someone's inbox.
+    const perEmail = await enforceRateLimit({ key: `trial-request:email:${checked.value.email}`, limit: 3, windowSeconds: 86_400 });
+    if (!perEmail.ok) {
+      log.warn("[trial-request]", "address over its daily limit", { ip });
+      return NextResponse.json({ ok: true });
     }
-    // Queued, or already waiting from an earlier request — the same answer either way.
+
+    // Queued, already waiting, or a company already on ForgeAXI (that
+    // person is emailed): the same answer every time.
+    await submitTrialRequest({ value: checked.value, sourceIp: ip });
     return NextResponse.json({ ok: true });
   } catch (err) {
     log.error("[trial-request]", "unhandled error", { error: err });
