@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { and, eq, gte } from "drizzle-orm";
 import { db } from "@/db";
-import { opportunities } from "@/db/schema";
+import { opportunities, users } from "@/db/schema";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
@@ -50,8 +50,16 @@ export default async function PipelinePage({
       pWin: opportunities.pWin,
       valueLow: opportunities.valueLow,
       valueHigh: opportunities.valueHigh,
+      // BL-PIPELINE-COLUMNS — the stage lists' Source and Issue date.
+      source: opportunities.source,
+      sourceUrl: opportunities.sourceUrl,
+      noticeId: opportunities.noticeId,
+      releaseDate: opportunities.releaseDate,
+      createdByName: users.name,
+      createdByEmail: users.email,
     })
     .from(opportunities)
+    .leftJoin(users, eq(users.id, opportunities.createdByUserId))
     .where(
       and(
         eq(opportunities.organizationId, organizationId),
@@ -69,7 +77,12 @@ export default async function PipelinePage({
   const movedId = typeof searchParams.moved === "string" && /^[0-9a-f-]{36}$/i.test(searchParams.moved) ? searchParams.moved : null;
   const lists = Object.fromEntries(
     firstPerStage(
-      rows.map((r) => ({ ...r, responseDueDate: r.responseDueDate ? r.responseDueDate.toISOString() : null })),
+      rows.map((r) => ({
+        ...r,
+        responseDueDate: r.responseDueDate ? r.responseDueDate.toISOString() : null,
+        releaseDate: r.releaseDate ? r.releaseDate.toISOString() : null,
+        createdByName: r.createdByName || r.createdByEmail || null,
+      })),
       [added?.id ?? null, movedId],
     ),
   );

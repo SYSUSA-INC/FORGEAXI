@@ -371,7 +371,13 @@ selected : submitted : won, all from `buildFunnelData` in
 `lib/pipeline-drill.ts`) and, below it, each stage's first five opportunities in the page's
 time window (soonest due first; `lib/pipeline-next.ts`
 `firstPerStage`), with **See all N** when there are more (the same
-filtered list the band opens). Each row has the step to the next stage:
+filtered list the band opens). Each row shows labelled columns
+(BL-PIPELINE-COLUMNS): Source (`pipelineSource` in `lib/pipeline-next.ts`
+from `opportunity.source`, `source_url` or the SAM.gov `notice_id`, and,
+for `manual`, the creator's `user.name` or email through
+`created_by_user_id`; a portal is named by its link's host), Customer
+(`agency`), Issue date (`release_date`) and Close date
+(`response_due_date`). Each row has the step to the next stage:
 **Move to Evaluate** (Identified → Evaluated), **Move to Qualify**,
 **Move to Capture**, **Move to Develop**, **Mark submitted**; a
 Submitted row's **Record outcome** opens the opportunity. The move is

@@ -1,7 +1,8 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type { OpportunityStage } from "@/db/schema";
 import { drillHref, type PipelineWindow } from "@/lib/pipeline-drill";
-import { movedLabel, pipelineNextStep, type PipelineListRow } from "@/lib/pipeline-next";
+import { movedLabel, pipelineNextStep, pipelineSource, type PipelineListRow } from "@/lib/pipeline-next";
 import { StageMoveButton } from "./StageMoveButton";
 import {
   formatDollars,
@@ -25,7 +26,26 @@ import {
  *
  * BL-PIPELINE-FLOW — below the funnel, each stage's first five
  * opportunities with the button to the next stage, and See all.
+ * BL-PIPELINE-COLUMNS — each row in labelled columns: Source, Customer,
+ * Issue date and Close date before the button.
  */
+/** BL-PIPELINE-COLUMNS — one grid for the labels and every row, from a tablet up. */
+const ROW_GRID = "md:grid-cols-[minmax(0,1fr)_9rem_11rem_6rem_6rem_9.5rem] md:gap-x-3";
+
+function dateOnly(iso: string | null | undefined): string {
+  return iso ? iso.slice(0, 10) : "—";
+}
+
+/** A column's value; on a phone it carries its label before it. */
+function Cell({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <span className="min-w-0 basis-full truncate font-mono text-[11px] text-muted md:basis-auto">
+      <span className="uppercase tracking-label text-subtle md:hidden">{label} </span>
+      {children}
+    </span>
+  );
+}
+
 const TOP = 100;
 const TIP = 34;
 
@@ -220,31 +240,57 @@ function StageList({
       </Link>
       {rows.length > 0 ? (
         <ul className="flex flex-col divide-y divide-layer/10 border-l border-layer/10 pl-3">
+          {/* BL-PIPELINE-COLUMNS — the columns' labels; on a phone each value carries its own. */}
+          <li aria-hidden className={`${ROW_GRID} hidden pb-1 font-mono text-[10px] uppercase tracking-label text-muted md:grid`}>
+            <span>Opportunity</span>
+            <span>Source</span>
+            <span>Customer</span>
+            <span>Issue date</span>
+            <span>Close date</span>
+            <span />
+          </li>
           {rows.map((r) => {
             const step = pipelineNextStep(r.stage);
             const added = r.id === addedId;
             const moved = r.id === movedId ? movedLabel(r.stage) : null;
+            const src = pipelineSource(r);
             return (
-              <li key={r.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 ${added || moved ? "bg-cobalt/10 px-2" : ""}`}>
-                <Link href={`/opportunities/${r.id}`} className="min-w-0 basis-full truncate font-body text-[13px] text-text hover:underline md:flex-1 md:basis-auto" title={r.title}>
-                  {r.title}
-                </Link>
-                {added ? (
-                  <span className="font-mono text-[10px] uppercase tracking-widest text-cobalt">Just added</span>
-                ) : moved ? (
-                  <span role="status" className="font-mono text-[10px] uppercase tracking-widest text-cobalt">
-                    {moved}
-                  </span>
-                ) : null}
-                <span className="hidden max-w-[12rem] truncate font-mono text-[11px] text-muted md:inline">{r.agency || "—"}</span>
-                <span className="font-mono text-[11px] text-muted">{r.responseDueDate ? `due ${r.responseDueDate.slice(0, 10)}` : "no due date"}</span>
-                {step?.kind === "move" ? (
-                  <StageMoveButton opportunityId={r.id} from={r.stage} label={step.label} />
-                ) : step?.kind === "open" ? (
-                  <Link href={`/opportunities/${r.id}`} className="aur-btn whitespace-nowrap px-2.5 py-1 text-[12px]">
-                    {step.label}
+              <li key={r.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 md:grid ${ROW_GRID} ${added || moved ? "bg-cobalt/10 px-2" : ""}`}>
+                <span className="flex min-w-0 basis-full flex-wrap items-center gap-x-3 md:basis-auto">
+                  <Link href={`/opportunities/${r.id}`} className="min-w-0 truncate font-body text-[13px] text-text hover:underline" title={r.title}>
+                    {r.title}
                   </Link>
-                ) : null}
+                  {added ? (
+                    <span className="font-mono text-[10px] uppercase tracking-widest text-cobalt">Just added</span>
+                  ) : moved ? (
+                    <span role="status" className="font-mono text-[10px] uppercase tracking-widest text-cobalt">
+                      {moved}
+                    </span>
+                  ) : null}
+                </span>
+                <Cell label="Source">
+                  {src.href ? (
+                    <a href={src.href} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline" title={src.title}>
+                      {src.label}
+                    </a>
+                  ) : (
+                    <span title={src.title}>{src.label}</span>
+                  )}
+                </Cell>
+                <Cell label="Customer">
+                  <span title={r.agency || undefined}>{r.agency || "—"}</span>
+                </Cell>
+                <Cell label="Issue date">{dateOnly(r.releaseDate)}</Cell>
+                <Cell label="Close date">{dateOnly(r.responseDueDate)}</Cell>
+                <span className="flex basis-full pt-1 md:basis-auto md:justify-end md:pt-0">
+                  {step?.kind === "move" ? (
+                    <StageMoveButton opportunityId={r.id} from={r.stage} label={step.label} />
+                  ) : step?.kind === "open" ? (
+                    <Link href={`/opportunities/${r.id}`} className="aur-btn whitespace-nowrap px-2.5 py-1 text-[12px]">
+                      {step.label}
+                    </Link>
+                  ) : null}
+                </span>
               </li>
             );
           })}
