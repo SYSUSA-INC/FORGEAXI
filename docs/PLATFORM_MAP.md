@@ -1312,7 +1312,7 @@ at the moment someone tries to use it.
 | Buy an add-on; change its quantity; remove it (company admin) | `createAddonCheckoutSessionAction`, `changeAddonQuantityAction`, `removeAddonAction` | `tenant_addon` | none | `subscription.addon_checkout_started` or `subscription.addon_added_to_plan`; `tenant.addon.quantity_change`; `tenant.addon.removed` or `tenant.addon.cancel_requested`; from Stripe `tenant.addon.purchased`, `.cancelled`, `.reactivated` |
 | Buy a pack of web searches (company admin) | `createSearchPackCheckoutAction` | on payment: `tenant_search_credit`, `search_credit_entry` | none | `billing.search_pack.checkout_start`, `.credited`, `.refunded` |
 | Read the public price list (anyone) | `/pricing` | nothing | none | none |
-| Ask for a trial (anyone) | `/request-trial` · `POST /api/trial-request` | `trial_request` | none | none |
+| Ask for a trial (anyone) | `/request-trial` · `POST /api/trial-request` · `lib/trial-requests.ts` | `trial_request` (nothing for an address whose domain a tenant owns) | 3 an hour per IP, 3 a day per address; the same answer for every address (BL-TRIAL-SAME-REPLY) | none; an address at an existing customer is emailed through Resend "Your company already uses ForgeAXI" with a Request access link |
 | (Stripe) Report a payment, a change, a failure or a refund | `POST /api/webhooks/stripe` | `payment_event` (every event, whole); `tenant_subscription`; `tenant_addon`; search credits | none | `subscription.updated`, `subscription.cancelled`, `subscription.payment_failed` |
 
 **For an engineer.**

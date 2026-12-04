@@ -2,9 +2,12 @@
  * BL-AUTH-ABUSE Slice 2b — the Request-a-trial queue.
  *
  *   submitTrialRequest   — the public form's write: one pending request
- *                          per email; a domain a tenant already owns is
- *                          sent to that tenant's admin instead; platform
- *                          admins get an email (best-effort)
+ *                          per email; for a domain a tenant already owns
+ *                          nothing is queued and the person is emailed
+ *                          which company it is and how to request access
+ *                          (BL-TRIAL-SAME-REPLY: the screen answers the
+ *                          same for everyone); platform admins get an
+ *                          email (best-effort)
  *   listTrialRequests    — the SuperAdmin portal's queue
  *   approveTrialRequest  — a platform admin's yes: the workspace and its
  *                          admin invite (shared with "New organization"),
@@ -21,7 +24,7 @@ import { db } from "@/db";
 import { trialRequests, users } from "@/db/schema";
 import { appBaseUrl } from "@/lib/app-url";
 import { recordAudit } from "@/lib/audit-log";
-import { emailConfigured, sendEmail } from "@/lib/email";
+import { emailConfigured, sendEmail, sendTrialCompanyExistsEmail } from "@/lib/email";
 import { findHomeOrganizationForEmail } from "@/lib/invite-approval";
 import { log } from "@/lib/log";
 import { provisionOrganizationWithAdminInvite } from "@/lib/org-provisioning";
@@ -36,7 +39,15 @@ export type SubmitOutcome = { kind: "queued"; id: string } | { kind: "duplicate"
 export async function submitTrialRequest(input: { value: TrialRequestInput; sourceIp: string }): Promise<SubmitOutcome> {
   const v = input.value;
   const home = await findHomeOrganizationForEmail(v.email);
-  if (home) return { kind: "owned_domain", organizationName: home.name };
+  if (home) {
+    // Only the owner of the address learns the company's name (BL-TRIAL-SAME-REPLY).
+    try {
+      await sendTrialCompanyExistsEmail({ to: v.email, organizationName: home.name });
+    } catch (err) {
+      log.warn("[trial-requests]", "company-exists email failed", { error: err instanceof Error ? err.message : String(err) });
+    }
+    return { kind: "owned_domain", organizationName: home.name };
+  }
 
   const [row] = await db
     .insert(trialRequests)
