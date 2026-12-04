@@ -78,6 +78,14 @@ export default async function SignInPage({
             </Link>
           </div>
 
+          {/* BL-ACCESS-REQUEST phase 2b — a company person asks to join. */}
+          <p className="mt-3 text-center font-mono text-[11px] text-muted">
+            No account?{" "}
+            <Link href="/request-access" className="text-teal hover:underline">
+              Request access
+            </Link>
+          </p>
+
           <p className="mt-8 text-center text-[11px] text-subtle">
             By signing in you agree to the ForgeAXI terms of service.
           </p>

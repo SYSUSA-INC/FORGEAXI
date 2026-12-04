@@ -2242,6 +2242,8 @@ export const notificationKindEnum = pgEnum("notification_kind", [
   "ai_usage_threshold",
   // BL-STAB-15 — AI work you started finished or failed (drizzle/0189).
   "ai_job_finished",
+  // BL-ACCESS-REQUEST phase 2b — a person asked to join the environment (drizzle/0199).
+  "access_request",
 ]);
 
 export const notifications = pgTable("notification", {
