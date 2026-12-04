@@ -24,7 +24,7 @@ import "server-only";
 
 import { and, asc, count, eq, gte, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { accessRequests, memberships, notifications, organizations, users } from "@/db/schema";
+import { accessRequests, memberships, notifications, organizations, users, type AccessRequestVia } from "@/db/schema";
 import { ACCESS_REQUEST_LIMITS, startOfUtcDay } from "@/lib/access-request-logic";
 import { appBaseUrl } from "@/lib/app-url";
 import { emailShell, sendEmailTracked } from "@/lib/email";
@@ -39,7 +39,7 @@ export type AccessRequestRow = {
   email: string;
   jobTitle: string;
   note: string;
-  via: "form";
+  via: AccessRequestVia;
   routedAt: Date;
 };
 

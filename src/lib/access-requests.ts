@@ -12,16 +12,21 @@
  *                           by email only what the owner of the address
  *                           may know.
  *
+ * Phase 2b part 2 adds the signed-in path (§4.2:
+ * canRequestCompanyAccess, submitSignedInAccessRequest) and the platform
+ * admins' held requests (§4.3: listHeldAccessRequests,
+ * decideHeldAccessRequest). All of them route through routeRequest.
+ *
  * Public and pre-tenant: a request belongs to no environment until it is
- * routed, so these take no session. Callers own rate limits and bot
- * checks. Phase 2b's admin side is in access-request-admin.ts; phase 2c
+ * routed, so these take no session. Callers own auth gates, rate limits
+ * and bot checks. The admin side is in access-request-admin.ts; phase 2c
  * adds reminders and expiry.
  */
 import "server-only";
 
-import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { accessRequests, memberships, organizations, users, type AccessRequestStatus } from "@/db/schema";
+import { accessRequests, memberships, organizations, users, type AccessRequestStatus, type AccessRequestVia } from "@/db/schema";
 import { releaseWaitingRequests } from "@/lib/access-request-admin";
 import { decideRoute, ACCESS_REQUEST_LIMITS, type AccessRequestInput, type RouteDecision } from "@/lib/access-request-logic";
 import { recordAudit } from "@/lib/audit-log";
@@ -31,6 +36,7 @@ import {
   sendAccessRequestRejectedEmail,
   sendAccessRequestUnroutedEmail,
 } from "@/lib/email";
+import { domainOf, isPublicEmailDomain } from "@/lib/email-domain";
 import { log } from "@/lib/log";
 import { consumeToken, issueToken } from "@/lib/tokens";
 
@@ -81,13 +87,26 @@ export async function confirmAccessRequest(input: { requestId: string; token: st
   if (!request) return { ok: false };
   if (!(await consumeToken("access-request", request.id, input.token))) return { ok: false };
   if (request.status !== "unconfirmed") return { ok: true, decision: "already_confirmed" };
+  const decision = await routeRequest({ ...request, via: "form", fromStatus: "unconfirmed" });
+  return { ok: true, decision };
+}
 
-  // Routing (design §4.3): every active environment that lists the
-  // domain, not the first one.
-  const owners = await db
-    .select({ id: organizations.id })
-    .from(organizations)
-    .where(and(sql`${organizations.emailDomains} @> ARRAY[${request.emailDomain}]::text[]`, isNull(organizations.disabledAt)));
+/**
+ * Route a confirmed request by its domain (design §4.3) and tell the
+ * person by email only what the owner of the address may know. Shared by
+ * the confirmation link, the signed-in menu item (§4.2) and a platform
+ * admin re-routing a held request once the domains are fixed. The update
+ * keys on the request id and `fromStatus`, so a request is routed once.
+ */
+async function routeRequest(request: {
+  id: string;
+  email: string;
+  emailDomain: string;
+  via: AccessRequestVia;
+  fromStatus: "unconfirmed" | "held";
+}): Promise<RouteDecision["kind"]> {
+  // Every active environment that lists the domain, not the first one.
+  const owners = await activeOwnersOf(request.emailDomain);
   const organizationId = owners.length === 1 ? owners[0]!.id : null;
 
   let activeMember = false;
@@ -125,16 +144,19 @@ export async function confirmAccessRequest(input: { requestId: string; token: st
   }
 
   let decision = decideRoute({ owners: owners.map((o) => o.id), activeMember, openRequestExists, recentRejectionReason });
+  // Still two owners: a held request stays held, untouched.
+  if (decision.kind === "held" && request.fromStatus === "held") return "held";
   const now = new Date();
   const status: AccessRequestStatus = decision.kind;
   const routedTo = "organizationId" in decision ? decision.organizationId : null;
+  const confirmedAt = request.fromStatus === "unconfirmed" ? { confirmedAt: now } : {};
   try {
     await db
       .update(accessRequests)
       .set({
         status,
         organizationId: routedTo,
-        confirmedAt: now,
+        ...confirmedAt,
         // Reaches the admins when released below: at most 30 a day per
         // environment (design §4.4).
         routedAt: null,
@@ -142,7 +164,7 @@ export async function confirmAccessRequest(input: { requestId: string; token: st
         decidedAt: decision.kind === "refused_recent" ? now : null,
         updatedAt: now,
       })
-      .where(and(eq(accessRequests.id, request.id), eq(accessRequests.status, "unconfirmed")));
+      .where(and(eq(accessRequests.id, request.id), eq(accessRequests.status, request.fromStatus)));
   } catch (err) {
     // Two confirmations racing into one environment: the unique index
     // keeps one open request; this one closes as a duplicate.
@@ -150,8 +172,8 @@ export async function confirmAccessRequest(input: { requestId: string; token: st
     decision = { kind: "duplicate", organizationId: decision.organizationId };
     await db
       .update(accessRequests)
-      .set({ status: "duplicate", organizationId: decision.organizationId, confirmedAt: now, updatedAt: now })
-      .where(and(eq(accessRequests.id, request.id), eq(accessRequests.status, "unconfirmed")));
+      .set({ status: "duplicate", organizationId: decision.organizationId, ...confirmedAt, updatedAt: now })
+      .where(and(eq(accessRequests.id, request.id), eq(accessRequests.status, request.fromStatus)));
   }
 
   if (decision.kind === "open" || decision.kind === "refused_recent") {
@@ -161,13 +183,13 @@ export async function confirmAccessRequest(input: { requestId: string; token: st
       action: decision.kind === "open" ? "access_request.routed" : "access_request.closed_recent_rejection",
       resourceType: "access_request",
       resourceId: request.id,
-      metadata: { requestId: request.id, via: "form" },
+      metadata: { requestId: request.id, via: request.via, ...(request.fromStatus === "held" ? { afterHold: true } : {}) },
     });
   }
   if (decision.kind === "open") await releaseWaitingRequests(decision.organizationId, now);
   if (decision.kind === "held") {
-    // Two environments claim one domain: a data error for the platform
-    // admins (their screen for it arrives in phase 2b).
+    // Two environments claim one domain: a data error the platform admins
+    // see under Platform admin → Organizations, held access requests.
     log.warn("[access-requests]", "request held: more than one environment owns the domain", { requestId: request.id, domain: request.emailDomain });
   }
 
@@ -178,7 +200,162 @@ export async function confirmAccessRequest(input: { requestId: string; token: st
   } catch (err) {
     log.warn("[access-requests]", "outcome email failed", { requestId: request.id, decision: decision.kind, error: err instanceof Error ? err.message : String(err) });
   }
-  return { ok: true, decision: decision.kind };
+  return decision.kind;
+}
+
+/** Active environments whose email domains include `domain`. */
+async function activeOwnersOf(domain: string): Promise<{ id: string; name: string }[]> {
+  return db
+    .select({ id: organizations.id, name: organizations.name })
+    .from(organizations)
+    .where(and(sql`${organizations.emailDomains} @> ARRAY[${domain}]::text[]`, isNull(organizations.disabledAt)));
+}
+
+/**
+ * Design §4.2 — should the signed-in account menu offer "Request access
+ * to my company"? Yes when the person's address is verified, its domain
+ * is a company domain that at least one active environment lists, and
+ * they are an active member of none of those environments.
+ */
+export async function canRequestCompanyAccess(userId: string): Promise<boolean> {
+  const [user] = await db
+    .select({ email: users.email, emailVerified: users.emailVerified, disabledAt: users.disabledAt })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  if (!user?.email || !user.emailVerified || user.disabledAt) return false;
+  const domain = domainOf(user.email.toLowerCase());
+  if (!domain || isPublicEmailDomain(domain)) return false;
+  const owners = await activeOwnersOf(domain);
+  if (owners.length === 0) return false;
+  const [member] = await db
+    .select({ organizationId: memberships.organizationId })
+    .from(memberships)
+    .where(
+      and(
+        eq(memberships.userId, userId),
+        eq(memberships.status, "active"),
+        inArray(
+          memberships.organizationId,
+          owners.map((o) => o.id),
+        ),
+      ),
+    )
+    .limit(1);
+  return !member;
+}
+
+export type SignedInRequestResult = { ok: true; decision: RouteDecision["kind"] | "not_eligible" };
+
+/**
+ * Design §4.2 — the signed-in person asks to join their company. Their
+ * address is already verified, so there is no confirmation step: the
+ * request is written and routed at once, exactly as the confirmation
+ * link routes it. The caller owns the auth gate and the rate limits; the
+ * screen shows the same sentence whatever the decision.
+ */
+export async function submitSignedInAccessRequest(input: { userId: string; sourceIp: string }): Promise<SignedInRequestResult> {
+  const [user] = await db
+    .select({ email: users.email, name: users.name, emailVerified: users.emailVerified, disabledAt: users.disabledAt })
+    .from(users)
+    .where(eq(users.id, input.userId))
+    .limit(1);
+  if (!user?.email || !user.emailVerified || user.disabledAt) return { ok: true, decision: "not_eligible" };
+  const email = user.email.trim().toLowerCase();
+  const emailDomain = domainOf(email);
+  if (!emailDomain || isPublicEmailDomain(emailDomain)) return { ok: true, decision: "not_eligible" };
+  const now = new Date();
+  const [row] = await db
+    .insert(accessRequests)
+    .values({
+      email,
+      emailDomain,
+      name: (user.name ?? "").trim().slice(0, 120) || email,
+      status: "unconfirmed",
+      via: "signed_in",
+      sourceIp: input.sourceIp.slice(0, 64),
+      confirmedAt: now,
+    })
+    .returning({ id: accessRequests.id });
+  const decision = await routeRequest({ id: row!.id, email, emailDomain, via: "signed_in", fromStatus: "unconfirmed" });
+  return { ok: true, decision };
+}
+
+export type HeldRequestRow = {
+  id: string;
+  name: string;
+  email: string;
+  emailDomain: string;
+  jobTitle: string;
+  note: string;
+  confirmedAt: Date | null;
+  /** The active environments that list the domain today. */
+  claimants: { id: string; name: string }[];
+};
+
+/**
+ * Design §4.3 — requests held because more than one active environment
+ * lists the domain. Platform admins only: the caller gates with
+ * requireSuperadmin. A held request belongs to no environment, so the
+ * rows carry no organization id.
+ */
+export async function listHeldAccessRequests(): Promise<HeldRequestRow[]> {
+  const rows = await db
+    .select({
+      id: accessRequests.id,
+      name: accessRequests.name,
+      email: accessRequests.email,
+      emailDomain: accessRequests.emailDomain,
+      jobTitle: accessRequests.jobTitle,
+      note: accessRequests.note,
+      confirmedAt: accessRequests.confirmedAt,
+    })
+    .from(accessRequests)
+    .where(and(eq(accessRequests.status, "held"), isNull(accessRequests.organizationId)))
+    .orderBy(asc(accessRequests.confirmedAt))
+    .limit(200);
+  const byDomain = new Map<string, { id: string; name: string }[]>();
+  for (const d of new Set(rows.map((r) => r.emailDomain))) byDomain.set(d, await activeOwnersOf(d));
+  return rows.map((r) => ({ ...r, claimants: byDomain.get(r.emailDomain) ?? [] }));
+}
+
+export type HeldDecision = { ok: true; decision: RouteDecision["kind"] | "closed" } | { ok: false; error: string };
+
+/**
+ * A platform admin acts on a held request: `route` runs the routing again
+ * (after the domains were fixed, it reaches the one owner's admins);
+ * `close` ends it as unrouted and sends the person the "could not match"
+ * email. The caller gates with requireSuperadmin and writes the
+ * platform-level audit entry.
+ */
+export async function decideHeldAccessRequest(input: { requestId: string; action: "route" | "close" }): Promise<HeldDecision> {
+  if (!/^[0-9a-f-]{36}$/i.test(input.requestId)) return { ok: false, error: "Request not found." };
+  const [request] = await db
+    .select({ id: accessRequests.id, email: accessRequests.email, emailDomain: accessRequests.emailDomain, via: accessRequests.via })
+    .from(accessRequests)
+    .where(and(eq(accessRequests.id, input.requestId), eq(accessRequests.status, "held"), isNull(accessRequests.organizationId)))
+    .limit(1);
+  if (!request) return { ok: false, error: "This request is no longer held. Refresh the page." };
+  if (input.action === "route") {
+    const decision = await routeRequest({ ...request, fromStatus: "held" });
+    if (decision === "held") {
+      return { ok: false, error: `More than one active environment still lists ${request.emailDomain}. Fix the domains on the tenant pages first.` };
+    }
+    return { ok: true, decision };
+  }
+  const now = new Date();
+  const [closed] = await db
+    .update(accessRequests)
+    .set({ status: "unrouted", decidedAt: now, updatedAt: now })
+    .where(and(eq(accessRequests.id, request.id), eq(accessRequests.status, "held"), isNull(accessRequests.organizationId)))
+    .returning({ id: accessRequests.id });
+  if (!closed) return { ok: false, error: "This request is no longer held. Refresh the page." };
+  try {
+    await sendAccessRequestUnroutedEmail(request.email);
+  } catch (err) {
+    log.warn("[access-requests]", "unrouted email failed", { requestId: request.id, error: err instanceof Error ? err.message : String(err) });
+  }
+  return { ok: true, decision: "closed" };
 }
 
 function isUniqueViolation(err: unknown): boolean {

@@ -44,6 +44,38 @@ export async function findHomeOrganization(
   return row ?? null;
 }
 
+/**
+ * BL-ACCESS-REQUEST phase 2b (design §4.3) — which of `domains` another
+ * active environment already lists, and which one. The tenant page
+ * refuses to save those, so one domain has one owner and access requests
+ * route to one place.
+ */
+export async function domainsOwnedElsewhere(
+  domains: string[],
+  organizationId: string,
+): Promise<{ domain: string; organizationName: string }[]> {
+  if (domains.length === 0) return [];
+  const rows = await db
+    .select({ name: organizations.name, emailDomains: organizations.emailDomains })
+    .from(organizations)
+    .where(
+      and(
+        sql`${organizations.emailDomains} && ARRAY[${sql.join(
+          domains.map((d) => sql`${d}`),
+          sql`, `,
+        )}]::text[]`,
+        isNull(organizations.disabledAt),
+        sql`${organizations.id} <> ${organizationId}`,
+      ),
+    );
+  const found: { domain: string; organizationName: string }[] = [];
+  for (const d of domains) {
+    const owner = rows.find((r) => r.emailDomains.includes(d));
+    if (owner) found.push({ domain: d, organizationName: owner.name });
+  }
+  return found;
+}
+
 /** Same as findHomeOrganization but from an address. */
 export async function findHomeOrganizationForEmail(
   email: string,

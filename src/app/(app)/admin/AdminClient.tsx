@@ -7,6 +7,7 @@ import { InviteLinkNotice } from "@/components/auth/InviteLinkNotice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { isPublicEmailDomain } from "@/lib/email-domain";
+import { HeldAccessRequestsPanel, type HeldAccessRequestView } from "./HeldAccessRequestsPanel";
 import type { InviteResult, ResetLinkResult } from "@/lib/invite-types";
 import {
   superadminApproveCrossDomainInviteAction,
@@ -106,6 +107,7 @@ export function AdminClient({
   orgs,
   users,
   approvals = [],
+  heldRequests = [],
   stats,
   initialTab = "overview",
 }: {
@@ -113,6 +115,8 @@ export function AdminClient({
   orgs: OrgRow[];
   users: UserRow[];
   approvals?: ApprovalRow[];
+  /** BL-ACCESS-REQUEST phase 2b part 2 — access requests held for a domain two environments list. */
+  heldRequests?: HeldAccessRequestView[];
   stats: Stats;
   /** BL-NAV-WORKSPACES — `/admin?tab=<overview|organizations|users>` opens that tab. */
   initialTab?: Tab;
@@ -251,7 +255,7 @@ export function AdminClient({
 
       {tab === "overview" && <OverviewTab stats={stats} />}
       {tab === "organizations" && (
-        <OrganizationsTab orgs={orgs} approvals={approvals} currentUserId={currentUserId} />
+        <OrganizationsTab orgs={orgs} approvals={approvals} heldRequests={heldRequests} currentUserId={currentUserId} />
       )}
       {tab === "users" && <UsersTab users={users} currentUserId={currentUserId} />}
     </>
@@ -287,10 +291,12 @@ function StatTile({ label, value }: { label: string; value: number | string }) {
 function OrganizationsTab({
   orgs,
   approvals,
+  heldRequests,
   currentUserId,
 }: {
   orgs: OrgRow[];
   approvals: ApprovalRow[];
+  heldRequests: HeldAccessRequestView[];
   currentUserId: string;
 }) {
   const [filter, setFilter] = useState("");
@@ -311,6 +317,11 @@ function OrganizationsTab({
       <div className="xl:col-span-3">
         <CrossDomainApprovalsPanel approvals={approvals} />
       </div>
+      {heldRequests.length > 0 ? (
+        <div className="xl:col-span-3">
+          <HeldAccessRequestsPanel requests={heldRequests} />
+        </div>
+      ) : null}
       <div className="flex flex-col gap-4 xl:col-span-1">
         <InviteUserPanel orgs={orgs} />
         <CreateOrgPanel />

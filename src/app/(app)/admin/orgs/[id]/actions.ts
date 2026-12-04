@@ -12,6 +12,7 @@ import {
 import { requireSuperadmin } from "@/lib/auth-helpers";
 import { recordAudit } from "@/lib/audit-log";
 import { parseDomainList } from "@/lib/email-domain";
+import { domainsOwnedElsewhere } from "@/lib/invite-approval";
 import { log } from "@/lib/log";
 import { adjustSearchCredits } from "@/lib/search-credits";
 import { assignTenantTier, convertTenantTrial, extendTenantTrial, startTenantTrial } from "@/lib/tenant-subscription";
@@ -363,6 +364,20 @@ export async function setTenantDomainsAction(input: {
     .where(eq(organizations.id, input.organizationId))
     .limit(1);
   if (!prior) return { ok: false, error: "Organization not found." };
+
+  // BL-ACCESS-REQUEST phase 2b (design §4.3): one domain, one owner. A
+  // domain newly added here may not be one another active environment
+  // already lists; access requests route by domain.
+  const added = owned.domains.filter((d) => !prior.emailDomains.includes(d));
+  const taken = await domainsOwnedElsewhere(added, input.organizationId);
+  if (taken.length > 0) {
+    return {
+      ok: false,
+      error: `Already owned by another active environment: ${taken
+        .map((t) => `${t.domain} (${t.organizationName})`)
+        .join(", ")}. Remove it there first, or approve it here as an external domain instead.`,
+    };
+  }
 
   try {
     await db

@@ -4524,6 +4524,9 @@ export type AccessRequestStatus =
   | "rejected"
   | "expired";
 
+/** How a request came: the public form, or the signed-in account menu (§4.2). */
+export type AccessRequestVia = "form" | "signed_in";
+
 export const accessRequests = pgTable(
   "access_request",
   {
@@ -4534,7 +4537,7 @@ export const accessRequests = pgTable(
     jobTitle: text("job_title").notNull().default(""),
     note: text("note").notNull().default(""),
     status: text("status").$type<AccessRequestStatus>().notNull().default("unconfirmed"),
-    via: text("via").$type<"form">().notNull().default("form"),
+    via: text("via").$type<AccessRequestVia>().notNull().default("form"),
     organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "cascade" }),
     sourceIp: text("source_ip").notNull().default(""),
     confirmedAt: timestamp("confirmed_at"),

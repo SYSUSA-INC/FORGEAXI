@@ -35,7 +35,7 @@ This manual covers what each role can do and where to find the trail ForgeAXI le
 
 A short tour of what arrived recently; each line points to the section that explains it.
 
-- **Ask to join your company** — no invitation? Click **No account? Request access** on the sign-in page, confirm your work address from the email, and your company's admins get your request; you hear back by email, with their reason if they say no. Admins approve or reject it on the Users page's new **Requests** tab. See §1.7 (and the admin manual's §2.3a).
+- **Ask to join your company** — no invitation? Click **No account? Request access** on the sign-in page, confirm your work address from the email, and your company's admins get your request; you hear back by email, with their reason if they say no. Admins approve or reject it on the Users page's new **Requests** tab. See §1.7 (and the admin manual's §2.3a). Already signed in to another company's environment? Your account menu offers **Request access to my company** when your own company is on ForgeAXI.
 - **The opportunity's Overview, critical information first** — on a wide screen, **Opportunity details** is now at the top left. **Next action** is at the top right, with **Attachments** and the **Capability matrix** under it, then Probability of win, Documents & AI review and Contacts. Under both, the **AI pursuit brief**, **Analyze** and the **Questionnaire** sit side by side. On a phone, Next action comes first, then the details and the attachments (§5.4 Overview).
 - **One environment at a time** — if you belong to more than one environment, ForgeAXI now asks which one after you sign in (**Choose an environment**, the one you used last marked "Last used"), and you work only in that one. To change, use **Switch environment** next to Sign out: you sign in again, then choose. See §11.2.
 - **The Evaluate work on the opportunity's page** — under the attachments, an opportunity's Overview now shows the Evaluate work in order: **Analyze** (the latest report's PWin and call, and Run the analysis), **Capability matrix** (how many requirements are answered), **Pursuit brief**, **Documents & AI review** and **Questionnaire** (§5.4 Overview).
@@ -264,6 +264,8 @@ No invitation yet? Ask to join your company's ForgeAXI at **https://www.forgeaxi
    - **Asked again within 30 days of a refusal:** the same "not approved" email with the admin's reason; your admin can still invite you.
 
 You can send three requests a day from one address, and one request to your company waits at a time.
+
+**Already signed in elsewhere?** If you use ForgeAXI in another company's environment (for example as a teaming partner) and your own company has since joined, the account menu at the top right shows **Request access to my company**. Your address is already confirmed, so one click sends the request to your company's admins, and a small panel shows the same sentence as step 3's page. What follows comes by email, as in step 4. The button appears only when your confirmed work address belongs to a company environment you are not in.
 
 
 ## 2. The app layout
