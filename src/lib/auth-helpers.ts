@@ -1,10 +1,9 @@
 import { redirect } from "next/navigation";
-import { and, eq } from "drizzle-orm";
 import { auth } from "@/auth";
-import { db } from "@/db";
-import { memberships, type Role } from "@/db/schema";
+import { type Role } from "@/db/schema";
 import { recordAuthDenied } from "@/lib/audit-log";
 import { getActiveImpersonationSession } from "@/lib/impersonation";
+import { CHOOSE_ENVIRONMENT_PATH } from "@/lib/session-policy";
 
 export type SessionUser = {
   id: string;
@@ -14,6 +13,8 @@ export type SessionUser = {
   isSuperadmin: boolean;
   organizationId: string | null;
   role: Role | null;
+  /** BL-ACCESS-REQUEST phase 1 — more than one environment and none chosen yet. */
+  choose?: boolean;
 };
 
 export async function getSessionUser(): Promise<SessionUser | null> {
@@ -45,30 +46,24 @@ export async function requireAuth(): Promise<SessionUser> {
   return user;
 }
 
+/**
+ * BL-ACCESS-REQUEST phase 1 — one environment per session: a person acts
+ * only in the environment their session is in. A call for any other is
+ * refused and recorded (`other_environment`), even where they are also a
+ * member; they switch environment to work there. Super-admins (and their
+ * impersonation) keep working as before.
+ */
 export async function requireOrgMember(orgId: string): Promise<SessionUser> {
   const user = await requireAuth();
   if (user.isSuperadmin) return user;
   if (user.organizationId !== orgId) {
-    const [m] = await db
-      .select({ role: memberships.role })
-      .from(memberships)
-      .where(
-        and(
-          eq(memberships.userId, user.id),
-          eq(memberships.organizationId, orgId),
-          eq(memberships.status, "active"),
-        ),
-      )
-      .limit(1);
-    if (!m) {
-      await recordAuthDenied({
-        user,
-        organizationId: user.organizationId,
-        reason: "not_member",
-        attemptedOrgId: orgId,
-      });
-      redirect("/");
-    }
+    await recordAuthDenied({
+      user,
+      organizationId: user.organizationId,
+      reason: "other_environment",
+      attemptedOrgId: orgId,
+    });
+    redirect("/");
   }
   return user;
 }
@@ -78,39 +73,15 @@ const ORG_ADMIN_ROLES: Role[] = ["admin"];
 export async function requireOrgAdmin(orgId: string): Promise<SessionUser> {
   const user = await requireOrgMember(orgId);
   if (user.isSuperadmin) return user;
-  if (user.organizationId === orgId) {
-    if (user.role && ORG_ADMIN_ROLES.includes(user.role)) return user;
-    await recordAuthDenied({
-      user,
-      organizationId: user.organizationId,
-      reason: "not_org_admin",
-      attemptedOrgId: orgId,
-      metadata: { role: user.role ?? null },
-    });
-    redirect("/");
-  }
-  const [m] = await db
-    .select({ role: memberships.role })
-    .from(memberships)
-    .where(
-      and(
-        eq(memberships.userId, user.id),
-        eq(memberships.organizationId, orgId),
-        eq(memberships.status, "active"),
-      ),
-    )
-    .limit(1);
-  if (!m || !ORG_ADMIN_ROLES.includes(m.role)) {
-    await recordAuthDenied({
-      user,
-      organizationId: user.organizationId,
-      reason: "not_org_admin",
-      attemptedOrgId: orgId,
-      metadata: { role: m?.role ?? null },
-    });
-    redirect("/");
-  }
-  return user;
+  if (user.role && ORG_ADMIN_ROLES.includes(user.role)) return user;
+  await recordAuthDenied({
+    user,
+    organizationId: user.organizationId,
+    reason: "not_org_admin",
+    attemptedOrgId: orgId,
+    metadata: { role: user.role ?? null },
+  });
+  redirect("/");
 }
 
 export async function requireSuperadmin(): Promise<SessionUser> {
@@ -156,7 +127,7 @@ export async function requireCurrentOrg(): Promise<CurrentOrgContext> {
     }
   }
 
-  if (!user.organizationId) redirect("/onboarding");
+  if (!user.organizationId) redirect(user.choose ? CHOOSE_ENVIRONMENT_PATH : "/onboarding");
   return {
     user,
     organizationId: user.organizationId,

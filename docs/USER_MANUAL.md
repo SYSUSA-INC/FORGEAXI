@@ -35,6 +35,7 @@ This manual covers what each role can do and where to find the trail ForgeAXI le
 
 A short tour of what arrived recently; each line points to the section that explains it.
 
+- **One environment at a time** — if you belong to more than one environment, ForgeAXI now asks which one after you sign in (**Choose an environment**, the one you used last marked "Last used"), and you work only in that one. To change, use **Switch environment** next to Sign out: you sign in again, then choose. See §11.2.
 - **The Evaluate work on the opportunity's page** — under the attachments, an opportunity's Overview now shows the Evaluate work in order: **Analyze** (the latest report's PWin and call, and Run the analysis), **Capability matrix** (how many requirements are answered), **Pursuit brief**, **Documents & AI review** and **Questionnaire** (§5.4 Overview).
 - **Every attachment at the top of the opportunity** — an opportunity's Overview now opens with **Attachments**: every document downloaded with it (the SAM.gov notice's files, a GSA email's) or added to it, amendments and companion files included. Click a name: a PDF or a picture opens in a new tab, any other file downloads (§5.4 Overview).
 - **A horizontal pipeline funnel** — the Pipeline page's funnel now runs left to right across the top: what entered on the left (how many and their full value), each stage's count and value, what was won on the right, and under it the value submitted against the value that entered and the ratio selected : submitted : won. Each stage's list of opportunities sits below the funnel. See §5.
@@ -1406,9 +1407,14 @@ A `[Test send]` prefix on the subject means an admin fired a test from the rule 
 
 Click your avatar at the top-right → **Sign out**.
 
-### 11.2 Switching organizations
+### 11.2 Choosing and switching environments
 
-If you belong to multiple organizations, your active org is the first one you joined. (Multi-org switching ships in a future release.) If you need to change orgs right now, ask your admin to adjust your membership directly.
+If you belong to more than one environment (organization), you work in one at a time:
+
+- **After signing in** (password, then the second step), **Choose an environment** lists each one with your role there; the one you used last is marked **Last used**. Click one to open it. Until you choose, only this page, sign-out and your own security page (**Settings → Security**) are open to you. If you belong to one environment only, you go straight in.
+- **To switch**, click **Switch environment** next to **Sign out** at the top-right. You are signed out, asked for your password and second step again, and then choose. Nothing carries across: search, notifications, recent items, AI chats and background jobs belong to the environment they were made in. Your theme and side-menu layout stay.
+- **Other tabs:** a tab of the same browser still showing the old environment reloads when the new one opens.
+- **If an admin removes or disables you** in the environment you are in (or the environment is disabled), you are signed out at your next click and can choose from what is left.
 
 ---
 

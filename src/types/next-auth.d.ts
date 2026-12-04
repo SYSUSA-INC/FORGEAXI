@@ -13,6 +13,8 @@ declare module "next-auth" {
       isSuperadmin: boolean;
       organizationId: string | null;
       role: Role | null;
+      /** BL-ACCESS-REQUEST phase 1 — more than one environment and none chosen yet: the picker comes first. */
+      choose?: boolean;
       /** BL-STAB-8a-2 — the second step's state; nothing in the app opens until "ok". */
       mfa: MfaState;
       /** The pending id the pass marker is keyed by; null once ok. */
@@ -34,6 +36,8 @@ declare module "next-auth/jwt" {
     isSuperadmin?: boolean;
     organizationId?: string | null;
     role?: Role | null;
+    /** BL-ACCESS-REQUEST phase 1 — see src/lib/session-environment.ts. */
+    choose?: boolean;
     /** BL-STAB-8a-2 — see src/lib/session-policy.ts. */
     iatMs?: number;
     lastActive?: number;

@@ -81,6 +81,8 @@ export async function recordRead(input: AuditInput): Promise<void> {
 
 export type AuthDenyReason =
   | "not_member"
+  /** BL-ACCESS-REQUEST phase 1 — a member of that environment too, but the session is in another. */
+  | "other_environment"
   | "not_org_admin"
   | "not_superadmin";
 

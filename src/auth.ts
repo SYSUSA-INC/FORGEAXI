@@ -5,7 +5,7 @@ import MicrosoftEntraID from "next-auth/providers/microsoft-entra-id";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { accounts, allowlist, memberships, organizations, users, type Role } from "@/db/schema";
+import { accounts, allowlist, memberships, organizations, users } from "@/db/schema";
 import { authConfig } from "@/auth.config";
 import { verifyPassword } from "@/lib/passwords";
 import { defaultOrgName, defaultOrgSlug } from "@/lib/org-defaults";
@@ -20,45 +20,7 @@ import { evaluateSession, mfaEnforcementNow, needsRecheck, SESSION_POLICY, touch
 import { recordAudit } from "@/lib/audit-log";
 import { enforceRateLimit, ipFromRequest } from "@/lib/rate-limit";
 import { ensureTenantSubscription } from "@/lib/tenant-subscription";
-
-async function enrichFromDb(userId: string): Promise<{
-  isSuperadmin: boolean;
-  organizationId: string | null;
-  role: Role | null;
-  disabled: boolean;
-}> {
-  const [user] = await db
-    .select({
-      isSuperadmin: users.isSuperadmin,
-      disabledAt: users.disabledAt,
-    })
-    .from(users)
-    .where(eq(users.id, userId))
-    .limit(1);
-
-  const [membership] = await db
-    .select({
-      organizationId: memberships.organizationId,
-      role: memberships.role,
-    })
-    .from(memberships)
-    .innerJoin(organizations, eq(organizations.id, memberships.organizationId))
-    .where(
-      and(
-        eq(memberships.userId, userId),
-        eq(memberships.status, "active"),
-        isNull(organizations.disabledAt),
-      ),
-    )
-    .limit(1);
-
-  return {
-    isSuperadmin: user?.isSuperadmin ?? false,
-    organizationId: membership?.organizationId ?? null,
-    role: membership?.role ?? null,
-    disabled: !!user?.disabledAt,
-  };
-}
+import { resolveSessionEnvironment, roleIn } from "@/lib/session-environment";
 
 async function provisionOrgForUser(
   userId: string,
@@ -351,7 +313,7 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
       if (row?.disabledAt) return false;
       return true;
     },
-    async jwt({ token, user, trigger }) {
+    async jwt({ token, user, trigger, session }) {
       const now = Date.now();
       if (user?.id) {
         // BL-STAB-8a-2 — sign-in: the claims the policy reads. The second
@@ -427,10 +389,25 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
         token.chk = now;
       }
 
-      const enriched = await enrichFromDb(token.id as string);
+      // BL-ACCESS-REQUEST phase 1 — the picker's choice, once, after the
+      // second step. The client can ask for an update with any id, so the
+      // membership is what authorises it, never the request.
+      const asked = (session as { environmentId?: unknown } | undefined)?.environmentId;
+      if (trigger === "update" && token.mfa === "ok" && !token.organizationId && typeof asked === "string") {
+        if (await roleIn(token.id as string, asked)) token.organizationId = asked;
+      }
+
+      // One environment per session: the refresh never chooses one, it
+      // checks the person may still enter the one in the token.
+      const enriched = await resolveSessionEnvironment(token.id as string, token.organizationId ?? null);
+      if (enriched.ended) {
+        log.warn("[auth]", "session ended: environment no longer open to this person", { userId: token.id });
+        return null;
+      }
       token.isSuperadmin = enriched.isSuperadmin;
       token.organizationId = enriched.organizationId;
       token.role = enriched.role;
+      token.choose = enriched.choose;
       if (user?.id && token.amr === "bypass" && enriched.organizationId) {
         await recordAudit({
           organizationId: enriched.organizationId,
@@ -449,6 +426,7 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
         session.user.isSuperadmin = token.isSuperadmin ?? false;
         session.user.organizationId = token.organizationId ?? null;
         session.user.role = token.role ?? null;
+        session.user.choose = !token.organizationId && token.choose === true;
         session.user.mfa = token.mfa ?? "pending";
         session.user.pid = token.mfa === "ok" ? null : (token.pid ?? null);
       }

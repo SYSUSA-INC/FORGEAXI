@@ -7,7 +7,12 @@ type UserLike = {
   image?: string | null;
 };
 
-export function UserMenu({ user }: { user: UserLike | null }) {
+/**
+ * `canSwitch` (BL-ACCESS-REQUEST phase 1): the person has more than one
+ * environment. Switch environment ends this session and asks for the
+ * password and the second step again (decision 9), then opens the picker.
+ */
+export function UserMenu({ user, canSwitch = false }: { user: UserLike | null; canSwitch?: boolean }) {
   if (!user) {
     return (
       <Link
@@ -51,6 +56,22 @@ export function UserMenu({ user }: { user: UserLike | null }) {
         </div>
         <div className="text-muted">{user.email ?? "Signed in"}</div>
       </div>
+      {canSwitch ? (
+        <form
+          action={async () => {
+            "use server";
+            await signOut({ redirectTo: "/sign-in?switch=1" });
+          }}
+        >
+          <button
+            type="submit"
+            title="Sign in again and choose another environment"
+            className="ml-1 rounded-md border border-layer/10 bg-layer/[0.02] px-2 py-1 font-mono text-[10px] uppercase tracking-label text-muted transition-colors hover:border-layer/20 hover:text-text"
+          >
+            Switch environment
+          </button>
+        </form>
+      ) : null}
       <form
         action={async () => {
           "use server";

@@ -1,5 +1,5 @@
 import type { NextAuthConfig } from "next-auth";
-import { evaluateSession, gateRedirect, SESSION_POLICY, touchSession } from "@/lib/session-policy";
+import { environmentGateRedirect, evaluateSession, gateRedirect, SESSION_POLICY, touchSession } from "@/lib/session-policy";
 
 export const authConfig = {
   pages: {
@@ -21,6 +21,14 @@ export const authConfig = {
         if (to) {
           const url = new URL(to, request.nextUrl);
           if (!pathname.startsWith("/sign-in")) url.searchParams.set("callbackUrl", pathname + request.nextUrl.search);
+          return Response.redirect(url);
+        }
+        // BL-ACCESS-REQUEST phase 1 — more than one environment and none
+        // chosen: the picker, sign-out and the account's security page only.
+        const pick = environmentGateRedirect(pathname, auth.user.mfa, auth.user.choose);
+        if (pick) {
+          const url = new URL(pick, request.nextUrl);
+          if (pathname !== "/") url.searchParams.set("callbackUrl", pathname + request.nextUrl.search);
           return Response.redirect(url);
         }
       }
@@ -89,6 +97,7 @@ export const authConfig = {
         session.user.id = token.id as string;
         session.user.mfa = token.mfa ?? "pending";
         session.user.pid = token.mfa === "ok" ? null : (token.pid ?? null);
+        session.user.choose = !token.organizationId && token.choose === true;
       }
       return session;
     },
