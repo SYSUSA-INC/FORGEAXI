@@ -83,14 +83,14 @@ export default async function OpportunityOverviewPage({
     ) : null}
     <ReportsStrip opportunityId={opp.id} />
     {/* BL-OPP-OVERVIEW-LAYOUT (owner, 2026-12-04: "I want the critical information on top,
-        easily visible to the eye, and then the underlying information"). Wide screens: left
-        (wider) the details, the pursuit brief, Analyze, the questionnaire; right the next
-        action, the attachments, the capability matrix, PWin, the document review, contacts.
-        Narrow screens: one column, the most critical first (the `order-*` classes; the two
-        columns are `contents` until xl). */}
+        easily visible to the eye, and then the underlying information"; then "the bottom 3
+        boxes be AI Pursuit Brief, Analyze, and Questionnaire ... making them horizontal").
+        Wide screens: left (wider) the details; right the next action, the attachments, the
+        capability matrix, PWin, the document review, contacts; under both, the pursuit
+        brief, Analyze and the questionnaire side by side. Narrow screens: one column, the
+        most critical first (the `order-*` classes; the wrappers are `contents` until xl). */}
     <div className="flex flex-col gap-4 xl:grid xl:grid-cols-[3fr_2fr] xl:items-start">
-      <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-4">
-        <div className="order-2 min-w-0 empty:hidden xl:order-none">
+      <div className="order-2 min-w-0 xl:order-none">
           <Panel title="Opportunity details">
             <OpportunityForm
               mode="edit"
@@ -122,48 +122,49 @@ export default async function OpportunityOverviewPage({
               }}
             />
           </Panel>
-        </div>
-        <div className="order-4 min-w-0 empty:hidden xl:order-none">
-  <OpportunityBriefPanel
-    opportunityId={opp.id}
-    initial={briefRow ? toStoredBrief(briefRow) : null}
-    track={briefTrack}
-    initialJob={briefJob}
-  />
-        </div>
-        <div className="order-7 min-w-0 empty:hidden xl:order-none">
-  <AnalyzeSection opportunityId={opp.id} />
-        </div>
-        <div className="order-8 min-w-0 empty:hidden xl:order-none">
-  <QuestionnaireSection opportunityId={opp.id} />
-        </div>
       </div>
       <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-4">
-          {/* BL-NEXT-ACTION 5a — what to do next on this pursuit, and why. */}
+        {/* BL-NEXT-ACTION 5a — what to do next on this pursuit, and why. */}
         <div className="order-1 min-w-0 empty:hidden xl:order-none">
-  <NextActionPanel opportunityId={opp.id} />
+          <NextActionPanel opportunityId={opp.id} />
         </div>
-          {/* BL-PIPELINE-FLOW part 2 — every attachment, to open and review. */}
+        {/* BL-PIPELINE-FLOW part 2 — every attachment, to open and review. */}
         <div className="order-3 min-w-0 empty:hidden xl:order-none">
-  <OpportunityAttachmentsPanel opportunityId={opp.id} />
+          <OpportunityAttachmentsPanel opportunityId={opp.id} />
         </div>
         <div className="order-5 min-w-0 empty:hidden xl:order-none">
-  <CapabilityMatrixSection opportunityId={opp.id} />
+          <CapabilityMatrixSection opportunityId={opp.id} />
         </div>
         <div className="order-6 flex min-w-0 flex-col gap-4 empty:hidden xl:order-none">
-  <PwinPanel organizationId={organizationId} opportunityId={opp.id} />
-  {/* BL-FB-WIN-RECOMPETE — have we bid this before? Renders nothing when not. */}
-  <RecompeteRadarPanel
-    organizationId={organizationId}
-    target={{ kind: "opportunity", id: opp.id }}
-  />
+          <PwinPanel organizationId={organizationId} opportunityId={opp.id} />
+          {/* BL-FB-WIN-RECOMPETE — have we bid this before? Renders nothing when not. */}
+          <RecompeteRadarPanel
+            organizationId={organizationId}
+            target={{ kind: "opportunity", id: opp.id }}
+          />
         </div>
         <div className="order-9 min-w-0 empty:hidden xl:order-none">
-  <OpportunityDocsAndAIPanel opportunityId={opp.id} />
+          <OpportunityDocsAndAIPanel opportunityId={opp.id} />
         </div>
-          {/* BL-FB-X-CRM — who we know at this agency; nothing when the agency is blank. */}
+        {/* BL-FB-X-CRM — who we know at this agency; nothing when the agency is blank. */}
         <div className="order-10 min-w-0 empty:hidden xl:order-none">
-  <CustomerContactsPanel organizationId={organizationId} opportunityId={opp.id} />
+          <CustomerContactsPanel organizationId={organizationId} opportunityId={opp.id} />
+        </div>
+      </div>
+      <div className="contents xl:col-span-2 xl:grid xl:grid-cols-3 xl:items-start xl:gap-4">
+        <div className="order-4 min-w-0 empty:hidden xl:order-none">
+          <OpportunityBriefPanel
+            opportunityId={opp.id}
+            initial={briefRow ? toStoredBrief(briefRow) : null}
+            track={briefTrack}
+            initialJob={briefJob}
+          />
+        </div>
+        <div className="order-7 min-w-0 empty:hidden xl:order-none">
+          <AnalyzeSection opportunityId={opp.id} />
+        </div>
+        <div className="order-8 min-w-0 empty:hidden xl:order-none">
+          <QuestionnaireSection opportunityId={opp.id} />
         </div>
       </div>
     </div>
