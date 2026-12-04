@@ -327,6 +327,7 @@ the log complete as it goes.
 | 2026-12-03 (47) | merged (PR #577, confirmed on GitHub) | BL-PIPELINE-FUNNEL-H | Shipped (PR #577) |
 | 2026-12-03 (48) | (none new; session 48 took up BL-PIPELINE-FLOW part 2 with the defaults told to the owner in session 47: attachments at the top of the opportunity's page, PDFs and pictures open in a new tab, files only inside an emailed bid later) | BL-PIPELINE-FLOW part 2a | Built in PR #578 |
 | 2026-12-04 (48) | "Link to pr 578" | PR #578's link | Given in chat |
+| 2026-12-04 (48) | "Always provide link to pr" | Process rule: every message that names a pull request gives its link (https://github.com/SYSUSA-INC/FORGEAXI/pull/N) | Followed from session 48; to be carried in every session handoff |
 | 2026-12-04 (48) | merged (PR #578, confirmed on GitHub) | BL-PIPELINE-FLOW part 2a | Shipped (PR #578); part 2b built in PR #579 |
 | 2026-12-02 (31) | "change the Description of the Acronym … to 'ForgeAXI — Framework for Optimized Response Generation & Execution'" | The line under the name | Shipped (PR #539) |
 
