@@ -80,6 +80,8 @@ export type FrontPassExcerpt = {
   sectionMAt: number | null;
   /** True when the excerpt leaves part of the document out. */
   partial: boolean;
+  /** BL-EXTRACT-FIELDS — the character ranges of the document the excerpt holds. */
+  covered: [number, number][];
 };
 
 const HEAD_CHARS = 40_000;
@@ -95,13 +97,14 @@ const M_CHARS = 20_000;
  */
 export function frontPassExcerpt(rawText: string, budget = 90_000): FrontPassExcerpt {
   const text = rawText ?? "";
-  if (text.length <= budget) return { text, sectionLAt: null, sectionMAt: null, partial: false };
+  if (text.length <= budget) return { text, sectionLAt: null, sectionMAt: null, partial: false, covered: [[0, text.length]] };
   const lAt = locateSection(text, "L");
   const mAt = locateSection(text, "M");
   if (lAt === null && mAt === null) {
-    return { text: text.slice(0, budget), sectionLAt: null, sectionMAt: null, partial: true };
+    return { text: text.slice(0, budget), sectionLAt: null, sectionMAt: null, partial: true, covered: [[0, budget]] };
   }
 
+  const covered: [number, number][] = [[0, HEAD_CHARS]];
   const parts: string[] = [`[Beginning of the document — characters 0 to ${HEAD_CHARS.toLocaleString("en-US")}]`, text.slice(0, HEAD_CHARS)];
   const take = (label: string, at: number | null, size: number, stopAt: number | null) => {
     if (at === null) return;
@@ -110,8 +113,9 @@ export function frontPassExcerpt(rawText: string, budget = 90_000): FrontPassExc
     const end = stopAt !== null && stopAt > at ? Math.min(at + size, stopAt) : at + size;
     if (end <= start) return;
     parts.push(`[${label} — from character ${start.toLocaleString("en-US")}]`, text.slice(start, end));
+    covered.push([start, end]);
   };
   take("Section L, instructions to offerors", lAt, L_CHARS, mAt);
   take("Section M, evaluation factors", mAt, M_CHARS, null);
-  return { text: parts.join("\n\n"), sectionLAt: lAt, sectionMAt: mAt, partial: true };
+  return { text: parts.join("\n\n"), sectionLAt: lAt, sectionMAt: mAt, partial: true, covered };
 }

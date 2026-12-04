@@ -3022,6 +3022,12 @@ export const solicitations = pgTable("solicitation", {
     .$type<import("@/lib/solicitation-lm").LmStructure>()
     .notNull()
     .default(sql`'{}'::jsonb`),
+  // BL-EXTRACT-FIELDS — the rest of the opportunity form's fields as the
+  // document states them (drizzle/0201); `detailsFrom()` reads it.
+  extractedDetails: jsonb("extracted_details")
+    .$type<Partial<import("@/lib/solicitation-details").SolicitationDetails>>()
+    .notNull()
+    .default(sql`'{}'::jsonb`),
 
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -5088,7 +5094,7 @@ export const backgroundJobKindEnum = pgEnum("background_job_kind", [
   // BL-STAB-15 part 4a — the Scout's searches and "Read the bids" (drizzle/0196).
   "scout_run",
   "inbound_email_read",
-  // BL-CREATE-UPLOAD part 2 — Create's "Analyze / Add to pipeline" (drizzle/0200).
+  // BL-CREATE-UPLOAD part 2 — Create's "Analyze" (drizzle/0200).
   "solicitation_read",
 ]);
 

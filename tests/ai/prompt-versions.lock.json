@@ -150,8 +150,8 @@
       "sha256": "43728d0b826e70f964b364f2ef60c382d536a51b8d9094a51134383a8bfeaf46"
     },
     "solicitation_extract": {
-      "version": "2026-12-01.1",
-      "sha256": "05ab7289250136da1bc0750ff342babc2ca7410ced0f77a31b9e01f58388a3ba"
+      "version": "2026-12-04.1",
+      "sha256": "54c7f673a52ab6a6201429b97b06d337f8471021b58abc78cc7085007838acce"
     },
     "solicitation_review": {
       "version": "2026-12-01.1",

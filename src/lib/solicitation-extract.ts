@@ -25,7 +25,9 @@ import {
   completeStructuredForTenant,
   getAIProviderStatus,
   type AIDocumentMedia,
+  type AIStructuredResult,
 } from "@/lib/ai";
+import { backfillDetails, EMPTY_DETAILS, isoDayOf, normalizeDetails, setAsideOf } from "@/lib/solicitation-details";
 import { isTruncatedStop } from "@/lib/ai-stop";
 import { coverageFromSweep, type ExtractionCoverage } from "@/lib/extraction-coverage";
 import {
@@ -310,6 +312,45 @@ export async function extractRequirementsFullText(
   };
 }
 
+/**
+ * BL-EXTRACT-FIELDS — the front matter of a text solicitation: every
+ * opportunity field it states, its Section L and M summaries and key
+ * dates, cleaned, with the fixed-shape fields filled from the text where
+ * the AI left them empty. One AI call; the requirement sweep is separate.
+ * The live accuracy run (tests/live/extract-fields.live.ts) calls this.
+ */
+export async function readSolicitationFrontMatter(
+  organizationId: string,
+  rawText: string,
+): Promise<
+  | { ok: true; data: SolicitationExtractionResult; ai: AIStructuredResult<unknown> }
+  | { ok: false; error: string }
+> {
+  const prompt = buildSolicitationExtractPrompt(rawText);
+  const ai = await completeStructuredForTenant({
+    organizationId,
+    feature: "solicitation_extract",
+    variant: "text",
+    schema: solicitationFrontMatterSchema,
+    toolName: "record_solicitation",
+    system: prompt.system,
+    messages: prompt.messages,
+    maxTokens: FRONT_MATTER_MAX_TOKENS,
+    temperature: 0.1,
+    cacheSystem: true,
+    // BL-STAB-9 — every front-matter field falls back on its own, so a
+    // cut-off answer still yields the fields that arrived (logged).
+    acceptTruncated: true,
+  });
+  if (ai.stubbed) return { ok: true, ai, data: normalizeExtraction(solicitationFrontMatterSchema.parse({})) };
+  if (!ai.data) return { ok: false, error: ai.parseError ?? "AI response did not match the expected shape." };
+  if (ai.truncated) log.warn("[aiExtractSolicitation]", "front matter cut off at the output limit", { variant: "text" });
+  return { ok: true, ai, data: normalizeExtraction(ai.data, rawText) };
+}
+
+/** Room for every field plus the L/M summaries and up to 20 key dates. */
+export const FRONT_MATTER_MAX_TOKENS = 3200;
+
 export async function aiExtractSolicitation(
   organizationId: string,
   rawText: string,
@@ -336,22 +377,9 @@ export async function aiExtractSolicitation(
 > {
   if (!rawText.trim()) return { ok: false, error: "No text extracted from the file." };
   try {
-    const prompt = buildSolicitationExtractPrompt(rawText);
-    const ai = await completeStructuredForTenant({
-      organizationId,
-      feature: "solicitation_extract",
-      variant: "text",
-      schema: solicitationFrontMatterSchema,
-      toolName: "record_solicitation",
-      system: prompt.system,
-      messages: prompt.messages,
-      maxTokens: 2400,
-      temperature: 0.1,
-      cacheSystem: true,
-      // BL-STAB-9 — every front-matter field falls back on its own, so a
-      // cut-off answer still yields the fields that arrived (logged).
-      acceptTruncated: true,
-    });
+    const front = await readSolicitationFrontMatter(organizationId, rawText);
+    if (!front.ok) return { ok: false, error: front.error };
+    const ai = front.ai;
 
     if (ai.stubbed) {
       // Stub-mode: return a deterministic empty payload so the UI shows
@@ -376,19 +404,11 @@ export async function aiExtractSolicitation(
           sectionMSummary: "",
           requirements: [],
           keyDates: [],
+          details: { ...EMPTY_DETAILS },
         },
       };
     }
-
-    if (!ai.data) {
-      return {
-        ok: false,
-        error: ai.parseError ?? "AI response did not match the expected shape.",
-      };
-    }
-
-    if (ai.truncated) log.warn("[aiExtractSolicitation]", "front matter cut off at the output limit", { variant: "text" });
-    const data = normalizeExtraction(ai.data);
+    const data = front.data;
 
     // BL-AIP-5 / BL-STAB-1 — the requirements come from the sweep alone:
     // it reads every window of the document (the front matter above sees
@@ -515,7 +535,7 @@ export async function aiExtractSolicitationFromPdf(
       toolName: "record_solicitation",
       system: prompt.system,
       messages: prompt.messages,
-      maxTokens: 2400,
+      maxTokens: FRONT_MATTER_MAX_TOKENS,
       temperature: 0.1,
       cacheSystem: true,
       // BL-STAB-9 — every front-matter field falls back on its own, so a
@@ -595,7 +615,7 @@ export async function aiExtractSolicitationFromImage(
       toolName: "record_solicitation",
       system: prompt.system,
       messages: prompt.messages,
-      maxTokens: 2400,
+      maxTokens: FRONT_MATTER_MAX_TOKENS,
       temperature: 0.1,
       cacheSystem: true,
       // BL-STAB-9 — every front-matter field falls back on its own, so a
@@ -634,7 +654,10 @@ export async function aiExtractSolicitationFromImage(
  * dates that are real YYYY-MM-DD dates, and drop the entries the schema
  * could not read (null) or that came back empty.
  */
-function normalizeExtraction(raw: SolicitationExtractionAnswer | Omit<SolicitationExtractionAnswer, "requirements">): SolicitationExtractionResult {
+function normalizeExtraction(
+  raw: SolicitationExtractionAnswer | Omit<SolicitationExtractionAnswer, "requirements">,
+  rawText?: string,
+): SolicitationExtractionResult {
   const isoDay = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
   const requirements = ("requirements" in raw ? raw.requirements : [])
     .filter((r) => r !== null)
@@ -646,6 +669,9 @@ function normalizeExtraction(raw: SolicitationExtractionAnswer | Omit<Solicitati
     .map((kd) => ({ label: kd.label.slice(0, 128), isoDate: isoDay(kd.isoDate), type: choiceOf(KEY_DATE_TYPES, kd.type, "other") }))
     .filter((kd) => kd.label.trim().length > 0)
     .slice(0, 20);
+  // BL-EXTRACT-FIELDS — the rest of the form's fields, cleaned, and the
+  // fixed-shape ones filled from the text where the AI left them empty.
+  const filled = backfillDetails(normalizeDetails(raw), { rawText, keyDates, naicsCode: raw.naicsCode });
 
   return {
     title: raw.title.slice(0, 256),
@@ -653,12 +679,13 @@ function normalizeExtraction(raw: SolicitationExtractionAnswer | Omit<Solicitati
     office: raw.office.slice(0, 256),
     solicitationNumber: raw.solicitationNumber.slice(0, 128),
     type: choiceOf(SOLICITATION_TYPES, raw.type, "other"),
-    naicsCode: raw.naicsCode.slice(0, 16),
-    setAside: raw.setAside.slice(0, 64),
-    responseDueDate: isoDay(raw.responseDueDate),
+    naicsCode: filled.naicsCode || raw.naicsCode.trim().slice(0, 16),
+    setAside: setAsideOf(raw.setAside),
+    responseDueDate: isoDay(raw.responseDueDate) ?? (isoDayOf(raw.responseDueDate) || null),
     sectionLSummary: raw.sectionLSummary.slice(0, 2000),
     sectionMSummary: raw.sectionMSummary.slice(0, 2000),
     requirements,
     keyDates,
+    details: filled.details,
   };
 }

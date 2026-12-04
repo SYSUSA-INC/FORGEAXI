@@ -578,7 +578,7 @@ async function handleSolicitationParse(job: BackgroundJob, ctx: JobContext): Pro
 }
 
 /**
- * BL-CREATE-UPLOAD part 2 — Create's "Analyze / Add to pipeline": the same
+ * BL-CREATE-UPLOAD part 2 — Create's "Analyze": the same
  * read as a parse, started by a person, so it is AI work with the ribbon
  * and the inbox (BL-STAB-15). Its link opens Create's check form.
  */
@@ -591,8 +591,8 @@ async function handleSolicitationRead(job: BackgroundJob, ctx: JobContext): Prom
     .limit(1);
   return {
     message: after?.parseError
-      ? "Its details were read but not its requirements. Check the fields, then Add to pipeline."
-      : "Ready to check: correct anything that is off, then Add to pipeline.",
+      ? "Its details were read but not its requirements. Check the fields, then Move to pipeline."
+      : "Ready to review: correct anything that is off, then Move to pipeline.",
     href: aiJobHref("solicitation_read", job.resourceId),
   };
 }

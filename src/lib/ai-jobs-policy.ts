@@ -35,7 +35,7 @@ export const AI_JOB_KINDS = [
   // BL-STAB-15 part 4a (drizzle/0196): the Scout's searches and "Read the bids".
   "scout_run",
   "inbound_email_read",
-  // BL-CREATE-UPLOAD part 2 (drizzle/0200): Create's "Analyze / Add to pipeline".
+  // BL-CREATE-UPLOAD part 2 (drizzle/0200): Create's "Analyze".
   "solicitation_read",
 ] as const;
 export type AiJobKind = (typeof AI_JOB_KINDS)[number];
@@ -154,7 +154,7 @@ export function aiJobHref(kind: AiJobKind, resourceId: string, parentId?: string
     case "solicitation_questions":
       return `/solicitations/${resourceId}`;
     case "solicitation_read":
-      // Ready to check: Create's form, filled from what was read.
+      // Ready to review: Create's form, filled from what was read.
       return `/pipeline/identify?tab=create&from=${resourceId}&wait=0`;
     case "charter_draft":
       return `/opportunities/${resourceId}/plan`;

@@ -72,7 +72,7 @@ describe("frontPassExcerpt", () => {
   it("returns short documents whole", () => {
     const text = rfp(5_000);
     expect(text.length).toBeLessThan(90_000);
-    expect(frontPassExcerpt(text)).toEqual({ text, sectionLAt: null, sectionMAt: null, partial: false });
+    expect(frontPassExcerpt(text)).toEqual({ text, sectionLAt: null, sectionMAt: null, partial: false, covered: [[0, text.length]] });
   });
 
   it("carries Sections L and M from the end of a long document within budget", () => {

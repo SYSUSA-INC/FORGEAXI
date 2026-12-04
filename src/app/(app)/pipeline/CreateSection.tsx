@@ -5,6 +5,7 @@ import { solicitations, users } from "@/db/schema";
 import { Panel } from "@/components/ui/Panel";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { resolvePolicy } from "@/lib/upload-policy";
+import { detailsFrom } from "@/lib/solicitation-details";
 import { listOpportunityOwners } from "@/app/(app)/opportunities/actions";
 import { OpportunityForm, type InitialOpportunity } from "@/app/(app)/opportunities/OpportunityForm";
 import { UploadSolicitationForm } from "@/app/(app)/solicitations/new/UploadSolicitationForm";
@@ -27,9 +28,9 @@ function day(d: Date | null): string | null {
  * pipeline.
  *
  * BL-CREATE-UPLOAD part 2 (owner, 2026-12-04) — an upload is stored, not
- * read: it is listed under "Uploaded documents" with "Analyze / Add to
- * pipeline", which reads it in the background (the person may leave);
- * the row then says Ready to check and opens the form filled from it.
+ * read: it is listed under "Uploaded documents" with "Analyze", which
+ * reads it in the background (the person may leave); the row then says
+ * Ready to review and "Review" opens the form filled from it.
  */
 export async function CreateSection({
   from,
@@ -64,6 +65,7 @@ export async function CreateSection({
         setAside: solicitations.setAside,
         responseDueDate: solicitations.responseDueDate,
         postedDate: solicitations.postedDate,
+        extractedDetails: solicitations.extractedDetails,
       })
       .from(solicitations)
       .where(and(eq(solicitations.organizationId, organizationId), eq(solicitations.id, from)))
@@ -101,7 +103,7 @@ export async function CreateSection({
         <Panel title="Reading the document…" eyebrow={doc.fileName || "Document"}>
           <ParseWaiter />
           <p className="font-body text-[13px] leading-[1.5] text-muted">
-            ForgeAXI is reading it for the title, agency, solicitation number, NAICS, set-aside and due date, and for its requirements and Sections L and M. The form opens filled in when it is done; a large document can take a few minutes.
+            ForgeAXI is reading it for every field of the opportunity (title, agency, numbers, codes, set-aside, value, dates, contract type, place of performance, incumbent and scope), and for its requirements and Sections L and M. The form opens filled in when it is done; a large document can take a few minutes.
           </p>
           <Link href={`/pipeline/identify?tab=create&from=${doc.id}&wait=0`} className="aur-link mt-3">
             Don&apos;t wait: fill in the rest by hand
@@ -110,30 +112,41 @@ export async function CreateSection({
       );
     }
 
+    // BL-EXTRACT-FIELDS — every field the document states fills the form.
+    const read = detailsFrom(doc.extractedDetails);
     const initial: InitialOpportunity = {
       title: doc.title || doc.fileName.replace(/\.[^.]+$/, ""),
       agency: doc.agency,
       office: doc.office,
       solicitationNumber: doc.solicitationNumber,
-      noticeId: doc.noticeId,
+      noticeId: doc.noticeId || read.noticeId,
+      sourceUrl: read.sourceUrl,
+      valueLow: read.valueLow,
+      valueHigh: read.valueHigh,
       naicsCode: doc.naicsCode,
+      pscCode: read.pscCode,
       setAside: doc.setAside,
+      contractType: read.contractType,
+      placeOfPerformance: read.placeOfPerformance,
+      incumbent: read.incumbent,
+      description: read.description,
       responseDueDate: day(doc.responseDueDate),
-      releaseDate: day(doc.postedDate),
+      releaseDate: day(doc.postedDate) || read.releaseDate,
+      awardDate: read.awardDate,
       stage: "identified",
     };
     return (
-      <Panel title="Check what ForgeAXI read, then add it" eyebrow={doc.fileName || "Document"}>
+      <Panel title="Review what ForgeAXI read" eyebrow={doc.fileName || "Document"}>
         <p className="mb-4 font-body text-[13px] leading-[1.5] text-muted">
           {doc.parseStatus === "parsed" && doc.parseError
-            ? "Filled in from the document's details, but its requirements could not be read. Check the fields; saving adds the opportunity with the document linked, and Re-parse on the document reads the requirements again."
+            ? "Filled in from the document's details, but its requirements could not be read. Check the fields; Move to pipeline adds the opportunity with the document linked, and Re-parse on the document reads the requirements again."
             : doc.parseStatus === "parsed"
-            ? "Filled in from the document. Correct anything that is off; saving adds the opportunity to the pipeline with the document linked, so its requirements and Sections L and M are already there for Evaluate."
+            ? "Filled in from the document. Correct anything that is off, then press Move to pipeline: the opportunity is added with the document linked, so its requirements and Sections L and M are already there for Evaluate."
             : doc.parseStatus === "failed"
               ? `ForgeAXI could not read the document${doc.parseError ? ` (${doc.parseError})` : ""}. Fill in the fields; the document is still linked when you save.`
               : reading
                 ? "Still reading the document. Fill in what you know; the document is linked when you save, and its reading finishes on the opportunity."
-                : "ForgeAXI has not read this document. Fill in the fields by hand (the document is linked when you save), or go back to Uploaded documents and press Analyze / Add to pipeline."}
+                : "ForgeAXI has not read this document. Fill in the fields by hand (the document is linked when you save), or go back to Uploaded documents and press Analyze."}
         </p>
         <OpportunityForm mode="create" owners={owners} defaultOwnerUserId={userId} afterCreate={afterCreate} initial={initial} solicitationId={doc.id} />
       </Panel>
@@ -176,7 +189,7 @@ export async function CreateSection({
     <>
       <Panel title="Start from a document" eyebrow="RFP · RFI · RFQ · Sources Sought">
         <p className="mb-3 font-body text-[13px] leading-[1.5] text-muted">
-          Drop the solicitation. It is stored and listed below; nothing is read until you press Analyze / Add to pipeline. ForgeAXI then reads it in the background (you can leave the page), fills in the opportunity for you to check, and keeps the document on it, with its requirements and Sections L and M.
+          Drop the solicitation. It is stored and listed below; nothing is read until you press Analyze. ForgeAXI then reads it in the background (you can leave the page), fills in the opportunity for you to check, and keeps the document on it, with its requirements and Sections L and M.
         </p>
         <UploadSolicitationForm maxBytes={maxBytes} then="create" />
         <div className="mt-5 border-t border-layer/10 pt-4">

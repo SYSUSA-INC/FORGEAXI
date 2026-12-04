@@ -13,6 +13,7 @@ import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { recordAudit } from "@/lib/audit-log";
 import { getStorageProvider } from "@/lib/storage";
 import { stripExt } from "@/lib/solicitation-parse";
+import { dayOrNull, detailsFrom } from "@/lib/solicitation-details";
 import { hasAnyJob, runDurable } from "@/lib/jobs";
 import { claimUpload, finishClaim, inlineBytesForMemoryMode, releaseClaim, releaseOrphanedClaims, releaseStoredFiles } from "@/lib/uploads";
 import { log } from "@/lib/log";
@@ -42,7 +43,7 @@ export async function createSolicitationFromUploadAction(input: {
   /**
    * BL-CREATE-UPLOAD part 2 — false: store the document only. Create lists
    * it under "Uploaded documents" and reads it when the person presses
-   * Analyze / Add to pipeline. Applies to a new solicitation only.
+   * Analyze. Applies to a new solicitation only.
    */
   read?: boolean;
 }): Promise<UploadResult> {
@@ -147,9 +148,9 @@ export async function createSolicitationFromUploadAction(input: {
 }
 
 /**
- * BL-CREATE-UPLOAD part 2 — Create's "Analyze / Add to pipeline" (and Re-try):
+ * BL-CREATE-UPLOAD part 2 — Create's "Analyze" (and Re-try):
  * read an uploaded document in the background. Returns as soon as the job
- * is queued; the row says Reading…, then Ready to check, and the ribbon
+ * is queued; the row says Reading…, then Ready to review, and the ribbon
  * tells the person wherever they are. Audited `ai_job.started`.
  */
 export async function startSolicitationReadAction(id: string): Promise<StartAiJobResult> {
@@ -318,6 +319,8 @@ export async function convertToOpportunityAction(
     return { ok: true, opportunityId: row.opportunityId };
   }
 
+  // BL-EXTRACT-FIELDS — the rest of the fields the document states.
+  const read = detailsFrom(row.extractedDetails);
   try {
     const [opp] = await db
       .insert(opportunities)
@@ -327,11 +330,20 @@ export async function convertToOpportunityAction(
         agency: row.agency,
         office: row.office,
         solicitationNumber: row.solicitationNumber,
-        noticeId: row.noticeId,
+        noticeId: row.noticeId || read.noticeId,
         source: "document",
-        sourceUrl: samNoticeUrl(row.noticeId),
+        sourceUrl: samNoticeUrl(row.noticeId) || read.sourceUrl || samNoticeUrl(read.noticeId),
         naicsCode: row.naicsCode,
+        pscCode: read.pscCode,
         setAside: row.setAside,
+        contractType: read.contractType,
+        placeOfPerformance: read.placeOfPerformance,
+        incumbent: read.incumbent,
+        description: read.description,
+        valueLow: read.valueLow,
+        valueHigh: read.valueHigh,
+        releaseDate: row.postedDate ?? dayOrNull(read.releaseDate),
+        awardDate: dayOrNull(read.awardDate),
         responseDueDate: row.responseDueDate,
         ownerUserId: user.id,
         createdByUserId: user.id,

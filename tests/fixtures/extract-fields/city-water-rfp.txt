@@ -1,0 +1,35 @@
+CLEARWATER VALLEY WATER AUTHORITY
+Procurement and Contracts Division
+1600 West 12th Avenue, Riverton, Colorado 80204
+
+REQUEST FOR PROPOSALS
+RFP No. CVWA-2026-114
+Asset Management Program and Computerized Maintenance Management System (CMMS) Implementation Services
+
+Issue Date: December 1, 2026
+Pre-Proposal Meeting (optional, virtual): December 9, 2026, 10:00 a.m. Mountain Time
+Deadline for Written Questions: December 18, 2026, 5:00 p.m. Mountain Time
+Proposal Due Date: January 15, 2027, 3:00 p.m. Mountain Time
+Anticipated Contract Award (Board of Directors meeting): March 3, 2027
+
+1. INTRODUCTION
+The Clearwater Valley Water Authority ("the Authority") is a public water utility serving approximately 1.4 million customers. The Authority invites proposals from qualified firms to develop an enterprise asset management program and to configure and implement a cloud-hosted computerized maintenance management system (CMMS) for its treatment plants, pump stations and distribution system.
+
+2. BACKGROUND
+The Authority currently tracks work orders in a legacy in-house system and paper forms. This is a new program; the Authority has no existing contract for these services.
+
+3. SCOPE OF SERVICES
+3.1 The Consultant shall assess current asset management practices and deliver an Asset Management Plan.
+3.2 The Consultant shall configure, integrate and deploy the CMMS, including integration with the Authority's GIS and its financial system.
+3.3 The Consultant shall train approximately 300 operations and maintenance staff.
+3.4 Work will be performed at the Authority's headquarters at 1600 West 12th Avenue, Riverton, Colorado, and at its facilities across the service area, with remote work permitted for configuration tasks.
+
+4. CONTRACT TERMS
+4.1 The Authority intends to award a Professional Services Agreement on a time-and-materials basis with a not-to-exceed amount of $1,200,000 over a term of three years.
+4.2 The Authority's Minority and Women Business Enterprise (MWBE) program applies; the participation goal for this contract is 15%.
+
+5. SUBMITTAL REQUIREMENTS
+Proposals shall be submitted through the Authority's e-procurement portal. The technical proposal shall not exceed 25 pages, excluding resumes. The fee proposal shall be uploaded separately.
+
+6. EVALUATION
+Proposals will be scored on qualifications and experience (30 points), approach and work plan (35 points), key personnel (15 points) and cost (20 points).

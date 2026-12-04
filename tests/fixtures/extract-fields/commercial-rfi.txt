@@ -1,0 +1,18 @@
+Northwind Logistics, Inc.
+Request for Information (RFI) No. RFI-NW-0427
+Transportation Management System (TMS) Replacement
+
+Date issued: October 5, 2026
+Responses due: October 24, 2026
+
+Purpose
+Northwind Logistics, Inc. is gathering information on cloud-based transportation management systems to replace its current on-premises TMS across its 40 North American distribution centers. This RFI is for planning purposes only. It is not a request for proposal, and Northwind will not award a contract based on responses to it.
+
+What we would like to learn
+1. Your platform's carrier management, load planning, freight audit and pay capabilities.
+2. Integration options with SAP S/4HANA and with our warehouse management system.
+3. Typical implementation timelines and your approach to data migration.
+4. Your pricing model (subscription tiers, transaction fees, implementation services).
+
+How to respond
+Please email a response of no more than 15 pages to procurement@northwind.example by the due date. Northwind may invite selected respondents to give a product demonstration.

@@ -23,6 +23,7 @@
     "check:migrations": "node scripts/check-migrations-fresh.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
+    "eval:extract-fields": "vitest run --config vitest.live.config.ts tests/live/extract-fields.live.ts",
     "check:all": "npm run typecheck && npm run check:rsc && npm run check:isolation && npm run check:firewall && npm run check:drift && npm run check:links && npm run test && npm run build"
   },
   "dependencies": {

@@ -128,6 +128,7 @@ export async function parseSolicitationFromBytes(
         extractedRequirements: d.requirements,
         lmStructure: {},
         keyDates: (d.keyDates ?? []) as SolicitationKeyDate[],
+        extractedDetails: d.details,
         updatedAt: new Date(),
       })
       .where(
@@ -190,6 +191,7 @@ export async function parseSolicitationFromBytes(
         extractionCoverage: { vision: true },
         lmStructure: {},
         keyDates: (d.keyDates ?? []) as SolicitationKeyDate[],
+        extractedDetails: d.details,
         updatedAt: new Date(),
       })
       .where(
@@ -273,6 +275,7 @@ export async function parseSolicitationFromBytes(
       extractionCoverage: aiRes.coverage ?? {},
       lmStructure: aiRes.lm ?? {},
       keyDates: (d.keyDates ?? []) as SolicitationKeyDate[],
+      extractedDetails: d.details,
       updatedAt: new Date(),
     })
     .where(

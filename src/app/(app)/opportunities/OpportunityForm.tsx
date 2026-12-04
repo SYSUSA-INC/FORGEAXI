@@ -268,7 +268,7 @@ export function OpportunityForm({
             value={contractType}
             onChange={(e) => setContractType(e.target.value)}
           >
-            {CONTRACT_TYPES.map((t) => (
+            {withCurrent(CONTRACT_TYPES, contractType).map((t) => (
               <option key={t || "_empty"} value={t}>
                 {t || "— Select —"}
               </option>
@@ -327,7 +327,7 @@ export function OpportunityForm({
             value={setAside}
             onChange={(e) => setSetAside(e.target.value)}
           >
-            {SET_ASIDES.map((s) => (
+            {withCurrent(SET_ASIDES, setAside).map((s) => (
               <option key={s || "_empty"} value={s}>
                 {s || "— Select —"}
               </option>
@@ -374,17 +374,29 @@ export function OpportunityForm({
         <button
           type="submit"
           disabled={pending || !title.trim()}
-          className="aur-btn aur-btn-primary.5 text-sm disabled:opacity-60"
+          className="aur-btn aur-btn-primary text-sm disabled:opacity-60"
         >
           {pending
             ? "Saving…"
             : mode === "create"
-              ? "Create opportunity"
+              ? solicitationId
+                ? "Move to pipeline"
+                : "Create opportunity"
               : "Save changes"}
         </button>
       </div>
     </form>
   );
+}
+
+/**
+ * BL-EXTRACT-FIELDS — the choices, plus the current value when it is not
+ * one of them (a state's "MWBE participation goal 15%" read from a
+ * document, or an older record's free text), so it shows and is kept
+ * instead of the select falling back to "— Select —".
+ */
+function withCurrent(choices: readonly string[], current: string): string[] {
+  return current && !choices.includes(current) ? [...choices, current] : [...choices];
 }
 
 function Field({
