@@ -5,11 +5,8 @@
  *
  *   ANTHROPIC_API_KEY=… DATABASE_URL=<test db> npm run eval:extract-fields
  *
- * It runs exactly the production front-matter read
- * (`readSolicitationFrontMatter`: the prompt, the AI call, the cleaning
- * and the fill-in from the text), prints each field's score across the
- * documents, what went wrong where, and the tokens and cost per
- * document, and writes the same as JSON to EXTRACT_EVAL_OUT when set.
+ * It runs the production read (`readSolicitationFrontMatter`), prints each
+ * field's score, the misses and the cost per document (JSON to EXTRACT_EVAL_OUT).
  */
 import { writeFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

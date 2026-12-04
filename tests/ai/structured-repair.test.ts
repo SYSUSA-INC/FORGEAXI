@@ -169,6 +169,9 @@ describe("solicitation answers degrade field by field", () => {
       naicsCode: "",
       setAside: "",
       responseDueDate: null,
+      // BL-EXTRACT-FIELDS — the rest of the form's fields fall back the same way.
+      noticeId: "", sourceUrl: "", valueLow: "", valueHigh: "", releaseDate: null, awardDate: null,
+      pscCode: "", contractType: "", placeOfPerformance: "", incumbent: "", description: "",
       sectionLSummary: "",
       sectionMSummary: "",
       // The caller maps the type with choiceOf; here it is kept as written.
