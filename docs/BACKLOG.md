@@ -73,7 +73,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | BL-EVAL-AUTO | The qualification scorecard filled from the capability matrix's answers, still editable, a manual change asking why (owner, 2026-12-02). Not started | The owner's answer on how answers map to the five scores (Open owner decisions, 21) |
 | BL-STAB-17 | The Partners tab, "buttons don't work" (owner, 2026-12-02): the circled items are panel headings. Nothing changed | The owner's answer: restyle the headings or leave them |
 | BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | Design written (`docs/design/BL-STAB-15_BACKGROUND_AI.md`, PR #560); design approved by the owner 2026-12-03 with decisions A to D (PR #560); part 1, Analyze and the capability matrix Build in the background with the ribbon, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, partner search and rating, the palette, A/B Compare, Suggest graphics, Brain Suggest, loss patterns and the auto-draft poll as plain requests, shipped (PR #564, merged 2026-12-03); part 3a, Build outline, Scan now, Mine into Brain and the round debrief in the background, shipped (PR #565, merged 2026-12-03); part 3b, the PDF, Word and crosswalk exports and a new proposal's outline in the background, shipped (PR #566, merged 2026-12-03); part 3c, the Outcome tab's protest check, competitor analysis and Draft lessons in the background, shipped (PR #568, merged 2026-12-03); part 3d, the compliance pre-flight in the background and auto-map as a plain request, shipped (PR #569, merged 2026-12-03); part 4a, the Scout's Search and "Search every open notice", Getting started's first scout run and the Bid inbox's "Read the bids" in the background, shipped (PR #571, merged 2026-12-03; migration 0196 applied, owner 2026-12-03); parts 4b to 6 next, after BL-ACCESS-REQUEST phase 1 |
-| BL-ACCESS-REQUEST | People ask for access instead of waiting for an invitation (owner, 2026-12-03): company people approved by their company's admin by email domain; partner people as limited partner users approved by the customer they choose; one sign-in, one environment per session. Eight choices answered 2026-12-03. Design written and merged (`docs/design/BL-ACCESS-REQUEST.md`, PR #570, merged 2026-12-03); approved by the owner 2026-12-03 with two changes (sign in again on switching; the rejection reason always shown), recorded in PR #572 | Phase 1, one environment per session, built in PR #580 (migration 0197); phases 2 to 4 next |
+| BL-ACCESS-REQUEST | People ask for access instead of waiting for an invitation (owner, 2026-12-03): company people approved by their company's admin by email domain; partner people as limited partner users approved by the customer they choose; one sign-in, one environment per session. Eight choices answered 2026-12-03. Design written and merged (`docs/design/BL-ACCESS-REQUEST.md`, PR #570, merged 2026-12-03); approved by the owner 2026-12-03 with two changes (sign in again on switching; the rejection reason always shown), recorded in PR #572 | Phase 1, one environment per session, shipped (PR #580, merged 2026-12-04; migration 0197 applied automatically at deploy); phase 2a, the Request access form, confirmation and routing, built in PR for `claude/access-request-2a`; 2b, 2c, 3 and 4 next |
 | BL-STAB-14 | A sweep for older functionality that conflicts with the new (owner, 2026-12-01): the inventory first, for the owner to mark keep, merge or remove | The inventory, then the owner's marks |
 | BL-SCOUT-SOURCES | ForgeAXI reads state, local, education and commercial procurement sites itself, with no aggregator in between (owner, 2026-12-01). Planned (PR #527): research R1 to R6, a design S1 to S10, then one PR per piece. Nothing built | The research (the owner runs it in Claude Chat from `docs/design/SCOUT_SOURCES_RESEARCH_PROMPT.md`), then the owner's approval of the design; four open questions in the entry |
 | BL-STAB-12 | "Sync from SAM.gov" leaves fields empty (owner, 2026-11-30). 12a, a sync never erases what the company has and says what SAM.gov did not send, shipped (PR #523). 12b: read NAICS codes, designations and contacts from where SAM.gov really puts them | SAM.gov's documentation or one real answer for a UEI (the session's network blocks both) |
@@ -331,6 +331,8 @@ the log complete as it goes.
 | 2026-12-04 (48) | merged (PR #578, confirmed on GitHub) | BL-PIPELINE-FLOW part 2a | Shipped (PR #578); part 2b built in PR #579 |
 | 2026-12-04 (48) | merged (PR #579, confirmed on GitHub) | BL-PIPELINE-FLOW part 2b; BL-PIPELINE-FLOW complete | Shipped (PR #579) |
 | 2026-12-04 (49) | (none new; session 49 took up BL-ACCESS-REQUEST phase 1 as approved 2026-12-03 with decision 9, "Sign in again") | BL-ACCESS-REQUEST phase 1 | Built in PR #580 |
+| 2026-12-04 (49) | merged (PR #580, confirmed on GitHub) | BL-ACCESS-REQUEST phase 1 | Shipped (PR #580) |
+| 2026-12-04 (50) | "Doesn't the database get automatically updated" (asked: has migration 0197 been applied on production?) | Migration 0197 on production | Answered in chat: yes, the app applies every pending non-destructive migration itself at its first start after a deploy (unless auto-apply is switched off); 0197 only adds a column, so it was applied when PR #580 deployed; Admin → Migrations shows it. Recorded in PR for `claude/access-request-2a` |
 | 2026-12-02 (31) | "change the Description of the Acronym … to 'ForgeAXI — Framework for Optimized Response Generation & Execution'" | The line under the name | Shipped (PR #539) |
 
 ### Owner and operator steps outstanding
@@ -5553,9 +5555,15 @@ caps; the manuals; and the phases.
 
 ### BL-ACCESS-REQUEST — asking for access, routed to the right admin
 
-**Status:** 🚧 phase 1, one environment per session, built in PR for
-`claude/one-environment-per-session` (session FORGE AXI 49, 2026-12-04):
-see "Phase 1 as built" below. Phases 2 to 4 next. Earlier: 📋 design
+**Status:** 🚧 phase 2a, company access requests (the
+`access_request` table, the Request access form, the confirmation link
+and the routing), built in PR for `claude/access-request-2a` (session
+FORGE AXI 50, 2026-12-04): see "Phase 2a as built" below; 2b (the
+Requests tab, approve and reject, notifications) and 2c (reminders and
+expiry) next, then phases 3 and 4. Phase 1, one environment per session,
+✅ shipped (PR #580, merged 2026-12-04, session FORGE AXI 49; migration
+0197 applied by the app itself at its first start after the deploy, as
+every non-destructive migration is): see "Phase 1 as built" below. Earlier: 📋 design
 written and merged (PR #570, merged 2026-12-03,
 session FORGE AXI 45): `docs/design/BL-ACCESS-REQUEST.md`. The merge is
 not an approval. Asked in session FORGE AXI 46 (2026-12-03) whether to
