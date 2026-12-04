@@ -81,6 +81,7 @@ const FEATURE: Record<AiJobKind, AiFeature | null> = {
   // A search still runs, without its AI review, when the AI is out: no check at the click.
   scout_run: null,
   inbound_email_read: "inbound_bids",
+  solicitation_read: "solicitation_extract",
 };
 
 /** The record the job acts on, in this organization: its title, or why it cannot start. */
@@ -131,11 +132,24 @@ async function loadSubject(
     return opp ?? { error: "Opportunity not found." };
   }
   const [doc] = await db
-    .select({ id: solicitations.id, title: solicitations.title, parseStatus: solicitations.parseStatus, rawText: solicitations.rawText })
+    .select({
+      id: solicitations.id,
+      title: solicitations.title,
+      parseStatus: solicitations.parseStatus,
+      rawText: solicitations.rawText,
+      opportunityId: solicitations.opportunityId,
+      parentSolicitationId: solicitations.parentSolicitationId,
+    })
     .from(solicitations)
     .where(and(eq(solicitations.id, resourceId), eq(solicitations.organizationId, organizationId)))
     .limit(1);
   if (!doc) return { error: "Solicitation not found." };
+  // BL-CREATE-UPLOAD part 2 — Create reads only a document not yet on an opportunity.
+  if (kind === "solicitation_read") {
+    if (doc.opportunityId) return { error: "This document is already on an opportunity. Open it from there." };
+    if (doc.parentSolicitationId) return { error: "This is an amendment; it is read with its solicitation." };
+    if (doc.parseStatus === "parsing") return { error: "This document is being read already. It shows Ready to check when it is done." };
+  }
   // What the run would refuse, said at the click rather than in the ribbon.
   if (kind === "solicitation_review" && (doc.parseStatus !== "parsed" || !doc.rawText.trim())) {
     return {

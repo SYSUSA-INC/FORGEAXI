@@ -33,7 +33,12 @@ export function UploadSolicitationForm({ maxBytes, then = "solicitation", opport
     concurrency: 1,
     maxBytes,
     claim: async ({ uploadId }) => {
-      const res = await createSolicitationFromUploadAction({ uploadId, opportunityId: then === "opportunity" ? opportunityId : null });
+      const res = await createSolicitationFromUploadAction({
+        uploadId,
+        opportunityId: then === "opportunity" ? opportunityId : null,
+        // BL-CREATE-UPLOAD part 2 — Create stores the document; Analyze reads it.
+        ...(then === "create" ? { read: false } : {}),
+      });
       return res.ok ? { ok: true, result: res.id } : { ok: false, error: res.error };
     },
     onItemDone: (item) => {
@@ -48,7 +53,12 @@ export function UploadSolicitationForm({ maxBytes, then = "solicitation", opport
           router.refresh();
           return;
         }
-        router.push(then === "create" ? `/pipeline/identify?tab=create&from=${item.result}` : `/solicitations/${item.result}`);
+        if (then === "create") {
+          setNotice("Uploaded. It is listed under Uploaded documents: press Analyze / Add to pipeline when you want ForgeAXI to read it.");
+          router.refresh();
+          return;
+        }
+        router.push(`/solicitations/${item.result}`);
       }
     },
   });
@@ -139,7 +149,9 @@ export function UploadSolicitationForm({ maxBytes, then = "solicitation", opport
         <UploadQueue items={queue.items} onRetry={queue.retry} onCancel={queue.cancel} onRemove={queue.remove} />
 
         <div className="font-mono text-[10px] uppercase tracking-label text-subtle">
-          {many ? "Each file goes" : "The file goes"} straight to secure storage, then text extraction and the AI parse run in the background.
+          {then === "create"
+            ? "The file goes straight to secure storage and waits in the list below; nothing is read until you press Analyze / Add to pipeline."
+            : `${many ? "Each file goes" : "The file goes"} straight to secure storage, then text extraction and the AI parse run in the background.`}
           {many ? "" : " Several files at once: ForgeAXI labels each one (solicitation, amendment, Q&A, attachment, pricing sheet, form) and you confirm before anything is filed."}
         </div>
       </div>

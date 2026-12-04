@@ -22,7 +22,7 @@ Effort key:
 
 ## State of the backlog
 
-**As of 2026-12-04, `main` at `e40478d`, through PR #588: BL-TRIAL-SAME-REPLY (the Request-a-trial form answers every address the same; an address at an existing customer is emailed instead), shipped (PR #588, merged 2026-12-04). BL-CREATE-UPLOAD part 1 (the reading: long requirement lists read, the details kept when the requirements cannot be, form hints that cannot be taken for values) built in PR #589; part 2 (the upload list and Analyze in the background) next. Before that, through PR #587: BL-UPLOAD-CORS (uploads on www.forgeaxi.com failed: the R2 bucket's CORS rule refused the site; fixed by the owner in Cloudflare, "upload works"; the message now names Operations → Background jobs → File storage), shipped (PR #587, merged 2026-12-04). Before that, through PR #586: BL-ACCESS-REQUEST phase 2c (reminders at 3 days, expiry at 14, the 90-day prune), shipped (PR #586, merged 2026-12-04). Before that, through PR #585: BL-ACCESS-REQUEST phase 2b part 2 (held requests for the platform admins, one owner per domain, "Request access to my company" signed in), shipped (PR #585, merged 2026-12-04); Before that, through PR #584: BL-OPP-OVERVIEW-LAYOUT, a new owner request (the opportunity Overview with the critical information on top: Opportunity details top left; Next action, Attachments and the capability matrix top right; the pursuit brief, Analyze and the questionnaire side by side under both columns), shipped (PR #583 and PR #584, merged 2026-12-04). Before that, through PR #582: BL-ACCESS-REQUEST phase 2b part 1 (the Users page's Requests tab, Approve with a role and Reject with a reason, the admins' inbox item and email, 30 requests a day per environment, and the "No account? Request access" links on sign-in and sign-up; migration 0199, the `access_request` notification kind, applied automatically at deploy), shipped (PR #582, merged 2026-12-04). Next: BL-CREATE-UPLOAD (owner, 2026-12-04), then BL-ACCESS-REQUEST phases 3 and 4, then BL-STAB-15 parts 4b to 6. Before that, through PR #581: BL-ACCESS-REQUEST phase 2a, company access requests (the public Request access form, the confirmation link and the routing by email domain; migration 0198, `access_request`, applied automatically at deploy), shipped (PR #581, merged 2026-12-04). Before that, through PR #580: BL-ACCESS-REQUEST phase 1, one environment per session (a person in more than one environment chooses one after signing in, works only there, and switches by signing in again; the session ends when they are removed from it), shipped (PR #580, merged 2026-12-04), with migration 0197 (`user.last_organization_id`). Migration 0197 applied on production, owner 2026-12-04 ("database in sync"). Before that, through PR #579: BL-PIPELINE-FLOW is complete (PRs #574 to #579). Before that, through PR #578: BL-PIPELINE-FLOW part 2a, every document attachment of an opportunity at the top of its page (a PDF or a picture opens in a new tab, any other file downloads, each open audited), shipped (PR #578); part 2b, below the attachments the Evaluate work in the owner's order (Analyze, the capability matrix, the pursuit brief, the document review, the questionnaire), built in PR #579; with it BL-PIPELINE-FLOW is complete. A new owner request, BL-PIPELINE-FUNNEL-H (the Pipeline page's funnel horizontal and slim: entered on the left with its count and full value, each stage's count and value, won on the right, the value submitted against the value entered, and selected : submitted : won), shipped (PR #577). BL-PIPELINE-FLOW part 1 (Add to pipeline lands on the Pipeline page and the find leaves Scout; each stage lists its first five opportunities with the button to the next stage and See all) shipped (PR #575); after a move the opportunity stays on the Pipeline page under its new stage, marked "Moved to Evaluate", and no-bids are under Canceled pursuit (PR #576); part 2a, every attachment at the top of the opportunity, built (above). Migration 0196 applied on production (owner, 2026-12-03, session 47). The owner's request BL-PIPELINE-FLOW was recorded in PR #574. Earlier, through PR #572 (BL-ACCESS-REQUEST's design approved by the owner with two changes: switching environments asks for the password and the second step again; a rejected person always sees the reason; and BL-SCOUT-PORTAL-LOGIN's design, approved by the owner 2026-12-03, its answers recorded in PR #573). PR #571 (BL-STAB-15 part 4a) merged; migration 0196 applied.  Migrations 0192 to 0195 applied on production (owner, 2026-12-03). BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests, shipped (PR #564); part 3a, a proposal's Build outline, Scan now and Mine into Brain and a round's debrief in the background, shipped (PR #565); part 3b, the exports and a new proposal's outline in the background, shipped (PR #566); BL-SCOUT-REJECTED shipped (PR #567); part 3c, the Outcome tab's AI in the background, shipped (PR #568); part 3d shipped (PR #569).** Checked
+**As of 2026-12-04, `main` at `dfcaa20`, through PR #589: BL-CREATE-UPLOAD part 1 (the reading: long requirement lists read, the details kept when the requirements cannot be, form hints that cannot be taken for values), shipped (PR #589, merged 2026-12-04); part 2 (an upload on Create is stored, not read, and listed under Uploaded documents with Analyze / Add to pipeline, which reads it in the background with the ribbon, then Ready to check; migration 0200, the `solicitation_read` job kind, applied automatically at deploy) built in PR #590 (session FORGE AXI 54). Next: BL-ACCESS-REQUEST phases 3 and 4. Before that, through PR #588: BL-TRIAL-SAME-REPLY (the Request-a-trial form answers every address the same; an address at an existing customer is emailed instead), shipped (PR #588, merged 2026-12-04). BL-CREATE-UPLOAD part 1 (the reading: long requirement lists read, the details kept when the requirements cannot be, form hints that cannot be taken for values) built in PR #589; part 2 (the upload list and Analyze in the background) next. Before that, through PR #587: BL-UPLOAD-CORS (uploads on www.forgeaxi.com failed: the R2 bucket's CORS rule refused the site; fixed by the owner in Cloudflare, "upload works"; the message now names Operations → Background jobs → File storage), shipped (PR #587, merged 2026-12-04). Before that, through PR #586: BL-ACCESS-REQUEST phase 2c (reminders at 3 days, expiry at 14, the 90-day prune), shipped (PR #586, merged 2026-12-04). Before that, through PR #585: BL-ACCESS-REQUEST phase 2b part 2 (held requests for the platform admins, one owner per domain, "Request access to my company" signed in), shipped (PR #585, merged 2026-12-04); Before that, through PR #584: BL-OPP-OVERVIEW-LAYOUT, a new owner request (the opportunity Overview with the critical information on top: Opportunity details top left; Next action, Attachments and the capability matrix top right; the pursuit brief, Analyze and the questionnaire side by side under both columns), shipped (PR #583 and PR #584, merged 2026-12-04). Before that, through PR #582: BL-ACCESS-REQUEST phase 2b part 1 (the Users page's Requests tab, Approve with a role and Reject with a reason, the admins' inbox item and email, 30 requests a day per environment, and the "No account? Request access" links on sign-in and sign-up; migration 0199, the `access_request` notification kind, applied automatically at deploy), shipped (PR #582, merged 2026-12-04). Next: BL-CREATE-UPLOAD (owner, 2026-12-04), then BL-ACCESS-REQUEST phases 3 and 4, then BL-STAB-15 parts 4b to 6. Before that, through PR #581: BL-ACCESS-REQUEST phase 2a, company access requests (the public Request access form, the confirmation link and the routing by email domain; migration 0198, `access_request`, applied automatically at deploy), shipped (PR #581, merged 2026-12-04). Before that, through PR #580: BL-ACCESS-REQUEST phase 1, one environment per session (a person in more than one environment chooses one after signing in, works only there, and switches by signing in again; the session ends when they are removed from it), shipped (PR #580, merged 2026-12-04), with migration 0197 (`user.last_organization_id`). Migration 0197 applied on production, owner 2026-12-04 ("database in sync"). Before that, through PR #579: BL-PIPELINE-FLOW is complete (PRs #574 to #579). Before that, through PR #578: BL-PIPELINE-FLOW part 2a, every document attachment of an opportunity at the top of its page (a PDF or a picture opens in a new tab, any other file downloads, each open audited), shipped (PR #578); part 2b, below the attachments the Evaluate work in the owner's order (Analyze, the capability matrix, the pursuit brief, the document review, the questionnaire), built in PR #579; with it BL-PIPELINE-FLOW is complete. A new owner request, BL-PIPELINE-FUNNEL-H (the Pipeline page's funnel horizontal and slim: entered on the left with its count and full value, each stage's count and value, won on the right, the value submitted against the value entered, and selected : submitted : won), shipped (PR #577). BL-PIPELINE-FLOW part 1 (Add to pipeline lands on the Pipeline page and the find leaves Scout; each stage lists its first five opportunities with the button to the next stage and See all) shipped (PR #575); after a move the opportunity stays on the Pipeline page under its new stage, marked "Moved to Evaluate", and no-bids are under Canceled pursuit (PR #576); part 2a, every attachment at the top of the opportunity, built (above). Migration 0196 applied on production (owner, 2026-12-03, session 47). The owner's request BL-PIPELINE-FLOW was recorded in PR #574. Earlier, through PR #572 (BL-ACCESS-REQUEST's design approved by the owner with two changes: switching environments asks for the password and the second step again; a rejected person always sees the reason; and BL-SCOUT-PORTAL-LOGIN's design, approved by the owner 2026-12-03, its answers recorded in PR #573). PR #571 (BL-STAB-15 part 4a) merged; migration 0196 applied.  Migrations 0192 to 0195 applied on production (owner, 2026-12-03). BL-AI-COST is complete (PR #559). BL-STAB-15's design, `docs/design/BL-STAB-15_BACKGROUND_AI.md`, approved by the owner 2026-12-03 (PR #560); part 1, Analyze and the capability matrix Build in the background, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, the answers shown in place as plain requests, shipped (PR #564); part 3a, a proposal's Build outline, Scan now and Mine into Brain and a round's debrief in the background, shipped (PR #565); part 3b, the exports and a new proposal's outline in the background, shipped (PR #566); BL-SCOUT-REJECTED shipped (PR #567); part 3c, the Outcome tab's AI in the background, shipped (PR #568); part 3d shipped (PR #569).** Checked
 against the merged pull requests and the code, not against the entries'
 own wording. If the date or the sha here is old, check `git log` before
 trusting a status below, and correct this section in the same PR.
@@ -76,7 +76,8 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | BL-OPP-OVERVIEW-LAYOUT | The opportunity's Overview with the critical information on top (owner, 2026-12-04, session 49): Opportunity details top left with the AI pursuit brief under it; Attachments top right with the capability matrix under it; Next action up too, the rest ordered by what is most critical | ✅ shipped (PR #583 and PR #584, merged 2026-12-04, session FORGE AXI 51) |
 | BL-ACCESS-REQUEST | People ask for access instead of waiting for an invitation (owner, 2026-12-03): company people approved by their company's admin by email domain; partner people as limited partner users approved by the customer they choose; one sign-in, one environment per session. Eight choices answered 2026-12-03. Design written and merged (`docs/design/BL-ACCESS-REQUEST.md`, PR #570, merged 2026-12-03); approved by the owner 2026-12-03 with two changes (sign in again on switching; the rejection reason always shown), recorded in PR #572 | Phase 1, one environment per session, shipped (PR #580, merged 2026-12-04; migration 0197 applied automatically at deploy); phase 2a, the Request access form, confirmation and routing, shipped (PR #581, merged 2026-12-04; migration 0198 applied automatically at deploy); phase 2b part 1, the Requests tab, approve and reject, notifications and the sign-in links, shipped (PR #582, merged 2026-12-04; migration 0199 applied automatically at deploy); 2b part 2, held requests for the platform admins, the tenant page's domain check and "Request access to my company" signed in, shipped (PR #585, merged 2026-12-04); 2c, reminders at 3 days, expiry at 14 and the 90-day prune, shipped (PR #586, merged 2026-12-04); 3 and 4 next |
 | BL-UPLOAD-CORS | Uploads fail on the live site (owner, 2026-12-04, session 52): every file added on Create → Start from a document says "The file did not reach storage… an administrator can check Admin → Jobs → File storage", and that menu does not exist | ✅ Uploads fixed 2026-12-04: the live R2 bucket's CORS rule now lists www.forgeaxi.com and forgeaxi.com (set by the owner in Cloudflare, "upload works"); the message's path corrected to Operations → Background jobs → File storage, shipped (PR #587, merged 2026-12-04) |
-| BL-CREATE-UPLOAD | Create → Start from a document (owner, 2026-12-04, session 52): no reading on upload; uploaded documents listed, each with "Analyze / Add to pipeline"; the reading survives leaving the page; and the reading itself fixed (it returned nothing for a real RFP) | 🚧 Part 1, the reading (long requirement lists read; the details kept when the requirements are not; hints that can't be taken for values), built in PR #589 (session FORGE AXI 53, 2026-12-04); part 2, the upload list and Analyze in the background, next |
+| BL-CREATE-UPLOAD | Create → Start from a document (owner, 2026-12-04, session 52): no reading on upload; uploaded documents listed, each with "Analyze / Add to pipeline"; the reading survives leaving the page; and the reading itself fixed (it returned nothing for a real RFP) | 🚧 Part 1 ✅ shipped (PR #589, merged 2026-12-04); part 2, the upload list and Analyze in the background (migration 0200), built in PR #590 (session FORGE AXI 54, 2026-12-04) |
+| BL-EXTRACT-FIELDS | Read every field the opportunity form has from any solicitation format (owner, 2026-12-04, session 53: "This is critical") | 📋 Recorded 2026-12-04 (session FORGE AXI 54); next after PR #590 |
 | BL-TRIAL-SAME-REPLY | The Request-a-trial form gives the same reply to every address (owner, 2026-12-04, "Same reply always"): today an address at an existing customer is told "Your organization (*name*) is already on ForgeAXI", which reveals who the customers are; instead everyone sees the thank-you, and that person is emailed that their company is on ForgeAXI and how to request access | ✅ Shipped (PR #588, merged 2026-12-04): see the entry below |
 | BL-STAB-14 | A sweep for older functionality that conflicts with the new (owner, 2026-12-01): the inventory first, for the owner to mark keep, merge or remove | The inventory, then the owner's marks |
 | BL-SCOUT-SOURCES | ForgeAXI reads state, local, education and commercial procurement sites itself, with no aggregator in between (owner, 2026-12-01). Planned (PR #527): research R1 to R6, a design S1 to S10, then one PR per piece. Nothing built | The research (the owner runs it in Claude Chat from `docs/design/SCOUT_SOURCES_RESEARCH_PROMPT.md`), then the owner's approval of the design; four open questions in the entry |
@@ -362,6 +363,10 @@ the log complete as it goes.
 | 2026-12-04 (52) | merged (PR #586, GitHub event) | BL-ACCESS-REQUEST phase 2c | Shipped (PR #586) |
 | 2026-12-04 (53) | merged (PR #588, confirmed on GitHub) | BL-TRIAL-SAME-REPLY | Shipped (PR #588); its last commit (the BL-CREATE-UPLOAD entry) landed after the merge and was carried into PR #589 |
 | 2026-12-04 (53) | (none new; session 53 took up BL-CREATE-UPLOAD as decided 2026-12-04, "Read, then check", the reading first) | BL-CREATE-UPLOAD part 1 | Built in PR #589 |
+| 2026-12-04 (53) | merged (PR #589, GitHub event) | BL-CREATE-UPLOAD part 1 | Shipped (PR #589) |
+| 2026-12-04 (53) | "uploaded the Denver Water RFP, it works" | BL-CREATE-UPLOAD part 1 | Post-merge check passed on the live site (PR #589) |
+| 2026-12-04 (53) | "It is not about Denver water, we will have RFP/RFI/etc. coming in all different formats, so we need to have an ability to extract maximum information to populate the fields we have. This is critical, we need this capability working well" | Reading a document into the opportunity's fields | BL-EXTRACT-FIELDS: recorded (relayed by session 53); next after PR #590 |
+| 2026-12-04 (54) | (none new; session 54 took up BL-CREATE-UPLOAD part 2 as decided 2026-12-04, "Read, then check") | BL-CREATE-UPLOAD part 2 | Built in PR #590 |
 | 2026-12-02 (31) | "change the Description of the Acronym … to 'ForgeAXI — Framework for Optimized Response Generation & Execution'" | The line under the name | Shipped (PR #539) |
 
 ### Owner and operator steps outstanding
@@ -5584,10 +5589,52 @@ caps; the manuals; and the phases.
 
 ### BL-CREATE-UPLOAD — upload first, read on request, in the background, and read correctly
 
-**Status:** 🚧 part 1 (the reading, findings 1 and 2) built in PR for
-`claude/create-upload-reading` (session FORGE AXI 53, 2026-12-04; no
-migration). Part 2 (plan a to c: the upload list, Analyze in the
-background, Ready to check) next, before BL-ACCESS-REQUEST phase 3.
+**Status:** 🚧 part 1 (the reading, findings 1 and 2) ✅ shipped
+(PR #589, merged 2026-12-04; session FORGE AXI 53; no migration). Part 2
+(plan a to c: the upload list, Analyze in the background, Ready to
+check) built in PR #590 (session FORGE
+AXI 54, 2026-12-04; migration 0200). Part 1's post-merge check is
+done: the owner, 2026-12-04, "uploaded the Denver Water RFP, it works".
+The owner's follow-on request, every field read from any format, is
+BL-EXTRACT-FIELDS.
+
+**Part 2, what the platform now does** (session 54):
+- **Screens changed.** Create → Start from a document: an upload is
+  stored, not read (the page no longer jumps to "Reading the
+  document…"). Below the drop area, **Uploaded documents** lists every
+  solicitation of the company that is not on an opportunity and is not
+  an amendment (newest 25; Evaluate's "Documents not yet on an
+  opportunity" lists up to 50), with its status, uploader and
+  date: **Not read yet** → **Analyze / Add to pipeline**; **Reading…**
+  (the BL-STAB-15 status line: "you can leave this page"); **Ready to
+  check** (or "details read, requirements not") → **Check and add to
+  pipeline**, today's check form (`?from=<id>&wait=0`); **Could not be
+  read** with the reason → **Re-try** and **Fill in by hand**; and
+  **Remove** with an inline confirmation (`deleteSolicitationAction`,
+  audited `solicitation.delete`). Several files at once: the base is
+  stored unread and the review closes back to the list (amendments and
+  companion documents are read as before). The check form for a document
+  never read says so instead of waiting forever.
+  (`src/app/(app)/pipeline/CreateSection.tsx`, `UploadedDocumentRow.tsx`;
+  `UploadSolicitationForm.tsx`, `SolicitationBatchReview.tsx`.)
+- **The read.** `startSolicitationReadAction` (audited `ai_job.started`)
+  queues a new AI job kind, `solicitation_read` (migration 0200,
+  `ALTER TYPE background_job_kind ADD VALUE`), through `startAiJob`: the
+  plan and AI limits are checked at the click (feature
+  `solicitation_extract`), a second click joins the open job, two runs at
+  most, the ribbon and an inbox note (`ai_job_finished`) when it settles,
+  linking to the check form. Refused for another company's document, an
+  amendment, one already on an opportunity, or one being read. The
+  handler (`handleSolicitationRead`, `src/lib/jobs.ts`) is the same read
+  as `solicitation_parse`. `createSolicitationFromUploadAction` and
+  `fileSolicitationBatchAction` take `read: false` (Create only; an
+  amendment is always read); the upload audit says `readLater: true`.
+- **Data.** No new table or column; one enum value. **Outside services
+  and cost:** unchanged per read (the same AI reading as before); a
+  document nobody analyzes now costs nothing.
+- **Retired:** the automatic read on Create's upload and the
+  `ParseWaiter` jump after it (the waiter stays for a read under way).
+- Tests: `tests/isolation/create-upload-analyze.test.ts`.
 
 **Part 1, what the platform now does** (session 53):
 - **The sweep reads long requirement lists.** A window's answer may now
@@ -5671,6 +5718,37 @@ Ready to check or the failure; (c) Ready to check opens today's check
 form filled with what was read; Add to pipeline files it as today;
 (d) the extraction fixes in findings 1 and 2. Manuals, PLATFORM_MAP and
 tests in the same PRs; likely two PRs (the flow; the reading).
+
+### BL-EXTRACT-FIELDS — read every form field, from any format
+
+**Status:** 📋 recorded 2026-12-04 (session FORGE AXI 54); next, after
+PR #590 (BL-CREATE-UPLOAD part 2).
+
+**Asked** by the owner in session FORGE AXI 53 on 2026-12-04, right
+after "uploaded the Denver Water RFP, it works": "It is not about Denver
+water, we will have RFP/RFI/etc. coming in all different formats, so we
+need to have an ability to extract maximum information to populate the
+fields we have. This is critical, we need this capability working
+well".
+
+**Starting point (session 53's reading, to be checked against the
+code).** The document's front matter is read for title, agency, office,
+solicitation number, type, NAICS, set-aside, due date, the L and M
+summaries and key dates only. The opportunity form also has the notice
+id, source link, estimated value low/high, release (issue) date, award
+date, PSC, contract type, place of performance, incumbent and a scope
+description; none of these is read today, so each shows "Not found in
+the document".
+
+**Plan (to confirm).** (1) Read every form field the document states,
+for federal (SF-33, SF-1449, SAM notices) and state, local and
+commercial layouts (RFP, RFI, RFQ, Sources Sought; PDF, Word, Excel),
+dates normalised; keep them and fill the form from them. (2) Read the
+details from wherever they are (cover letter, Section B / schedule, the
+instructions), not only the opening pages, at little extra cost.
+(3) A per-field accuracy check: fixtures of different shapes with the
+expected value of each field, as a regression test and a per-field
+accuracy report; the cost per document recorded.
 
 ### BL-TRIAL-SAME-REPLY — the trial form answers every address the same
 

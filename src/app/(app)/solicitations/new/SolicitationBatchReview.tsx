@@ -99,7 +99,8 @@ export function SolicitationBatchReview({ initialFiles, maxBytes, then, onStartO
   const problem = reviewProblem(files.map((f) => ({ label: f.row.label, state: f.state })));
   const partlyFiled = outcome.solicitationId !== null;
   const notFiled = files.filter((f) => f.state !== "filed").length;
-  const where = (id: string) => (then === "create" ? `/pipeline/identify?tab=create&from=${id}` : `/solicitations/${id}`);
+  // BL-CREATE-UPLOAD part 2 — on Create the set is stored, not read: back to its Uploaded documents list.
+  const where = (id: string) => (then === "create" ? "/pipeline/identify?tab=create" : `/solicitations/${id}`);
   const destination = outcome.solicitationId ? where(outcome.solicitationId) : null;
 
   function choose(itemId: string, change: ReviewChoice) {
@@ -127,12 +128,19 @@ export function SolicitationBatchReview({ initialFiles, maxBytes, then, onStartO
     try {
       const res = await fileSolicitationBatchAction({
         files: files.map((f) => ({ uploadId: f.item.uploadId!, label: f.row.label!, amendmentNumber: f.row.amendmentNumber })),
+        ...(then === "create" ? { read: false } : {}),
       });
       if (!res.ok) {
         setOutcome((o) => ({ ...o, error: res.error }));
       } else {
         setOutcome({ solicitationId: res.solicitationId, filed: res.filed.map((x) => x.uploadId), failed: Object.fromEntries(res.failed.map((x) => [x.uploadId, x.error])), error: null });
         if (res.failed.length === 0) {
+          if (then === "create") {
+            // Create's list shows the new document; this review closes.
+            onStartOver();
+            router.refresh();
+            return;
+          }
           // Stay locked while the next page loads.
           router.push(where(res.solicitationId));
           return;
@@ -265,7 +273,16 @@ export function SolicitationBatchReview({ initialFiles, maxBytes, then, onStartO
             </button>
           ) : null}
           {destination && !filing ? (
-            <button type="button" className={`aur-btn ${notFiled > 0 ? "aur-btn-ghost" : "aur-btn-primary"}`} onClick={() => router.push(destination)}>
+            <button
+              type="button"
+              className={`aur-btn ${notFiled > 0 ? "aur-btn-ghost" : "aur-btn-primary"}`}
+              onClick={() => {
+                if (then === "create") {
+                  onStartOver();
+                  router.refresh();
+                } else router.push(destination);
+              }}
+            >
               {notFiled > 0 ? "Continue without them" : "Continue"}
             </button>
           ) : null}

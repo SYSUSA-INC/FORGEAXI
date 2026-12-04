@@ -46,7 +46,11 @@ export type FileBatchResult =
  * partial failure files only what is missing. If the base cannot be
  * filed, nothing else is.
  */
-export async function fileSolicitationBatchAction(input: { files: BatchFile[] }): Promise<FileBatchResult> {
+export async function fileSolicitationBatchAction(input: {
+  files: BatchFile[];
+  /** BL-CREATE-UPLOAD part 2 — false: the base is stored only and read on Create's Analyze. */
+  read?: boolean;
+}): Promise<FileBatchResult> {
   const user = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
 
@@ -63,7 +67,7 @@ export async function fileSolicitationBatchAction(input: { files: BatchFile[] })
   if (problem) return { ok: false, error: problem };
 
   const base = files.find((f) => f.label === "base")!;
-  const baseRes = await createSolicitationFromUploadAction({ uploadId: base.uploadId });
+  const baseRes = await createSolicitationFromUploadAction({ uploadId: base.uploadId, read: input?.read === false ? false : undefined });
   if (!baseRes.ok) return { ok: false, error: `The base solicitation could not be filed: ${baseRes.error}` };
   // A retry returns the id the upload was filed under: make sure that is
   // a base solicitation of this organization before filing under it.

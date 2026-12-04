@@ -5088,6 +5088,8 @@ export const backgroundJobKindEnum = pgEnum("background_job_kind", [
   // BL-STAB-15 part 4a — the Scout's searches and "Read the bids" (drizzle/0196).
   "scout_run",
   "inbound_email_read",
+  // BL-CREATE-UPLOAD part 2 — Create's "Analyze / Add to pipeline" (drizzle/0200).
+  "solicitation_read",
 ]);
 
 export const backgroundJobStatusEnum = pgEnum("background_job_status", [

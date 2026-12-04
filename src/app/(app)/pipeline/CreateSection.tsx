@@ -1,14 +1,19 @@
 import Link from "next/link";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { solicitations } from "@/db/schema";
+import { solicitations, users } from "@/db/schema";
 import { Panel } from "@/components/ui/Panel";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { resolvePolicy } from "@/lib/upload-policy";
 import { listOpportunityOwners } from "@/app/(app)/opportunities/actions";
 import { OpportunityForm, type InitialOpportunity } from "@/app/(app)/opportunities/OpportunityForm";
 import { UploadSolicitationForm } from "@/app/(app)/solicitations/new/UploadSolicitationForm";
+import { loadResourceJob, loadResourceJobs } from "@/lib/ai-jobs";
 import { ParseWaiter } from "./ParseWaiter";
+import { UploadedDocumentRow, type UploadedDocument } from "./UploadedDocumentRow";
+
+/** The newest documents listed; older ones are on Evaluate's "Documents not yet on an opportunity". */
+const UPLOADED_LIST_LIMIT = 25;
 
 function day(d: Date | null): string | null {
   return d ? d.toISOString().slice(0, 10) : null;
@@ -20,6 +25,11 @@ function day(d: Date | null): string | null {
  * form is filled from it, and saving creates the opportunity with the
  * document linked) or fill in by hand. Either way it lands in the
  * pipeline.
+ *
+ * BL-CREATE-UPLOAD part 2 (owner, 2026-12-04) — an upload is stored, not
+ * read: it is listed under "Uploaded documents" with "Analyze / Add to
+ * pipeline", which reads it in the background (the person may leave);
+ * the row then says Ready to check and opens the form filled from it.
  */
 export async function CreateSection({
   from,
@@ -83,7 +93,9 @@ export async function CreateSection({
       );
     }
 
-    const reading = doc.parseStatus === "uploaded" || doc.parseStatus === "parsing";
+    // An upload is read only on Analyze: "uploaded" with no read under way is not being read.
+    const readJob = doc.parseStatus === "uploaded" ? await loadResourceJob({ organizationId, userId, kind: "solicitation_read", resourceId: doc.id }) : null;
+    const reading = doc.parseStatus === "parsing" || Boolean(readJob?.open);
     if (reading && wait) {
       return (
         <Panel title="Reading the document…" eyebrow={doc.fileName || "Document"}>
@@ -119,21 +131,72 @@ export async function CreateSection({
             ? "Filled in from the document. Correct anything that is off; saving adds the opportunity to the pipeline with the document linked, so its requirements and Sections L and M are already there for Evaluate."
             : doc.parseStatus === "failed"
               ? `ForgeAXI could not read the document${doc.parseError ? ` (${doc.parseError})` : ""}. Fill in the fields; the document is still linked when you save.`
-              : "Still reading the document. Fill in what you know; the document is linked when you save, and its reading finishes on the opportunity."}
+              : reading
+                ? "Still reading the document. Fill in what you know; the document is linked when you save, and its reading finishes on the opportunity."
+                : "ForgeAXI has not read this document. Fill in the fields by hand (the document is linked when you save), or go back to Uploaded documents and press Analyze / Add to pipeline."}
         </p>
         <OpportunityForm mode="create" owners={owners} defaultOwnerUserId={userId} afterCreate={afterCreate} initial={initial} solicitationId={doc.id} />
       </Panel>
     );
   }
 
+  // ── The documents uploaded here and not yet on an opportunity.
+  const rows = await db
+    .select({
+      id: solicitations.id,
+      title: solicitations.title,
+      fileName: solicitations.fileName,
+      parseStatus: solicitations.parseStatus,
+      parseError: solicitations.parseError,
+      createdAt: solicitations.createdAt,
+      uploadedByUserId: solicitations.uploadedByUserId,
+      uploaderName: users.name,
+      uploaderEmail: users.email,
+    })
+    .from(solicitations)
+    .leftJoin(users, eq(users.id, solicitations.uploadedByUserId))
+    .where(and(eq(solicitations.organizationId, organizationId), isNull(solicitations.opportunityId), isNull(solicitations.parentSolicitationId)))
+    .orderBy(desc(solicitations.createdAt))
+    .limit(UPLOADED_LIST_LIMIT);
+  const jobs = await loadResourceJobs({ organizationId, userId, kind: "solicitation_read", resourceIds: rows.map((r) => r.id) });
+  const uploaded: UploadedDocument[] = rows.map((r) => ({
+    id: r.id,
+    name: r.title || r.fileName.replace(/\.[^.]+$/, "") || "Untitled document",
+    fileName: r.fileName,
+    parseStatus: r.parseStatus,
+    parseError: r.parseError,
+    uploadedAt: r.createdAt.toISOString().slice(0, 10),
+    uploadedBy: r.uploadedByUserId === userId ? "You" : r.uploaderName || r.uploaderEmail || "",
+  }));
+  // A read started elsewhere (Re-parse on the document) refreshes the list too.
+  const parsingElsewhere = rows.some((r) => r.parseStatus === "parsing" && !jobs[r.id]?.open);
+
   // ── The two ways in.
   return (
     <>
       <Panel title="Start from a document" eyebrow="RFP · RFI · RFQ · Sources Sought">
         <p className="mb-3 font-body text-[13px] leading-[1.5] text-muted">
-          Drop the solicitation. ForgeAXI reads it, fills in the opportunity for you to check, and keeps the document on it, with its requirements and Sections L and M.
+          Drop the solicitation. It is stored and listed below; nothing is read until you press Analyze / Add to pipeline. ForgeAXI then reads it in the background (you can leave the page), fills in the opportunity for you to check, and keeps the document on it, with its requirements and Sections L and M.
         </p>
         <UploadSolicitationForm maxBytes={maxBytes} then="create" />
+        <div className="mt-5 border-t border-layer/10 pt-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <h3 className="font-display text-[15px] font-semibold text-text">Uploaded documents</h3>
+            <span className="font-mono text-[10px] uppercase tracking-label text-subtle">
+              {uploaded.length} not yet on an opportunity
+            </span>
+          </div>
+          {parsingElsewhere ? <ParseWaiter everyMs={6000} /> : null}
+          {uploaded.length === 0 ? (
+            <p className="mt-2 font-body text-[13px] text-muted">Nothing waiting. A document you upload here is listed until it is added to the pipeline or removed.</p>
+          ) : (
+            <ul className="mt-1 flex flex-col divide-y divide-layer/10">
+              {uploaded.map((d) => (
+                <UploadedDocumentRow key={d.id} doc={d} initialJob={jobs[d.id] ?? null} />
+              ))}
+            </ul>
+          )}
+        </div>
       </Panel>
       <div className="mt-6">
         <Panel title="Or fill in by hand" eyebrow="A lead, an RFI, a pre-RFP notice">

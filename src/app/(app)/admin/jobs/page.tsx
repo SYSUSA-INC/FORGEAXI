@@ -25,6 +25,7 @@ type Filter = "open" | "failed" | "done" | "all";
 
 const KIND_LABEL: Record<string, string> = {
   solicitation_parse: "Solicitation parse",
+  solicitation_read: "Document read (Create)",
   solicitation_document_parse: "Companion document parse",
   proposal_harvest: "Proposal harvest",
   section_auto_draft: "Section auto-draft",
