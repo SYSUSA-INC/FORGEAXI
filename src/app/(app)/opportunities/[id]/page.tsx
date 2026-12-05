@@ -115,6 +115,8 @@ export default async function OpportunityOverviewPage({
                 setAside: opp.setAside,
                 contractType: opp.contractType,
                 placeOfPerformance: opp.placeOfPerformance,
+                market: opp.market,
+                marketState: opp.marketState,
                 incumbent: opp.incumbent,
                 description: opp.description,
                 pWin: opp.pWin,

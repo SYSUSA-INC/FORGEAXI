@@ -4,7 +4,7 @@
  * and the value by stage. Pure functions, a fixed clock.
  */
 import { describe, expect, it } from "vitest";
-import { dashboardHeadline, daysFrom, deadlineDots, monthlyAdded, outcomes, valueByStage } from "@/lib/dashboard-charts";
+import { dashboardHeadline, daysFrom, deadlineDots, monthlyAdded, outcomes, valueByStage, winsByMarket } from "@/lib/dashboard-charts";
 
 const now = new Date("2026-12-05T15:00:00Z");
 const day = (n: number) => new Date(now.getTime() + n * 86_400_000);
@@ -70,5 +70,33 @@ describe("BL-DASHBOARD-VISUAL — the Dashboard's numbers", () => {
       { key: "pre_proposal", value: 4e6, count: 1 },
       { key: "qualification", value: 1e6, count: 1 },
     ]);
+  });
+});
+
+describe("BL-WIN-MAP — where you win", () => {
+  const m = (id: string, stage: string, agency: string, extra: Record<string, string> = {}, low = "1M") => ({ ...row(id, stage, 30, low, low), agency, ...extra });
+  const rows2 = [
+    m("a", "won", "Department of Energy", { source: "samgov" }, "4M"),
+    m("b", "lost", "Department of Energy", { source: "samgov" }),
+    m("c", "submitted", "Dept of Veterans Affairs", { source: "samgov" }),
+    m("d", "won", "Texas Department of Transportation", {}, "2M"),
+    m("e", "capture", "Texas Department of Health"),
+    m("f", "lost", "City of Phoenix", { placeOfPerformance: "Phoenix, AZ" }),
+    m("g", "won", "Anything", { market: "higher_ed", marketState: "OH" }),
+    m("h", "no_bid", "Department of Energy", { source: "samgov" }),
+  ];
+
+  it("tallies by market in a fixed order, with buyers ranked and states for non-federal markets", () => {
+    const out = winsByMarket(rows2, now);
+    expect(out.map((x) => x.market)).toEqual(["federal", "state", "local", "higher_ed"]);
+    const fed = out[0]!;
+    expect(fed).toMatchObject({ bids: 3, won: 1, lost: 1, pursuing: 0, wonValue: 4e6, winRate: 50 });
+    expect(fed.buyers.map((b) => [b.name, b.bids])).toEqual([["Department of Energy", 2], ["Dept of Veterans Affairs", 1]]);
+    expect(fed.states).toEqual({});
+    const st = out[1]!;
+    expect(st).toMatchObject({ bids: 1, won: 1, pursuing: 1, winRate: 100 });
+    expect(st.states.TX).toMatchObject({ bids: 1, won: 1, pursuing: 1 });
+    expect(out[2]!.states.AZ).toMatchObject({ lost: 1, winRate: 0 });
+    expect(out[3]!.states.OH).toMatchObject({ won: 1 });
   });
 });

@@ -456,6 +456,10 @@ export const opportunities = pgTable("opportunity", {
   incumbent: text("incumbent").notNull().default(""),
   description: text("description").notNull().default(""),
   pWin: integer("p_win").notNull().default(0),
+  // BL-WIN-MAP (drizzle/0204) — the market (src/lib/opportunity-market.ts MARKETS) and US
+  // state; '' until set, and then the screens show the guess.
+  market: text("market").notNull().default(""),
+  marketState: text("market_state").notNull().default(""),
   // BL-NAV-LIFECYCLE 6b (drizzle/0178) — the opportunity's own address on the inbound domain
   // ("sub-" and ten random characters), made the first time a submission is sent from FORGE.
   deliveryLocalPart: text("delivery_local_part"),

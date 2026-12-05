@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
-import { dashboardHeadline, deadlineDots, monthlyAdded, outcomes, valueByStage } from "@/lib/dashboard-charts";
+import { dashboardHeadline, deadlineDots, monthlyAdded, outcomes, valueByStage, winsByMarket } from "@/lib/dashboard-charts";
 import { formatDollars } from "@/lib/money";
 import { getOrganizationSnapshot } from "@/lib/org-snapshot";
 import { STAGE_LABELS as PROP_STAGE_LABELS } from "@/lib/proposal-types";
@@ -14,6 +14,7 @@ import { LessonsNudgePanel } from "./LessonsNudgePanel";
 import { NextActionsPanel } from "./NextActionsPanel";
 import { PwinMoversPanel } from "./PwinMoversPanel";
 import { RecompeteAttentionPanel } from "./RecompeteAttentionPanel";
+import { WhereYouWinPanel } from "./WhereYouWinPanel";
 
 export const dynamic = "force-dynamic";
 // BL-STAB-15 part 4a — Getting started's first scout search runs after the save returns.
@@ -30,7 +31,8 @@ export const maxDuration = 300;
  * "bar charts and pie charts, trends") — the headline numbers, then the
  * pictures: the pipeline by stage (bars), its value by stage (a donut),
  * the deadlines ahead (a timeline), the outcomes (win rate and a split
- * bar), new opportunities by month (a trend), proposals by stage. All
+ * bar), where you win by market, buyer and state (BL-WIN-MAP), new
+ * opportunities by month (a trend), proposals by stage. All
  * from `getOrganizationSnapshot()`, so they match the Pipeline page.
  */
 export default async function DashboardPage() {
@@ -54,7 +56,6 @@ export default async function DashboardPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Opportunity Management"
         title="Dashboard"
         subtitle="Where your pursuits stand, what is due, and how the pipeline is converting."
         actions={
@@ -89,6 +90,9 @@ export default async function DashboardPage() {
         <DeadlinesPanel dots={deadlineDots(snap.oppRows, now)} />
         <OutcomesPanel o={outcomes(snap.oppRows)} />
       </section>
+
+      {/* BL-WIN-MAP — by market, buyer and state. */}
+      <WhereYouWinPanel markets={winsByMarket(snap.oppRows, now)} />
 
       <NextActionsPanel />
 

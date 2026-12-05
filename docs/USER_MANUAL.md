@@ -35,6 +35,7 @@ This manual covers what each role can do and where to find the trail ForgeAXI le
 
 A short tour of what arrived recently; each line points to the section that explains it.
 
+- **Where you win** — the Dashboard now shows where you bid and win, by market (Federal, State, Local, K-12 education, Higher education, Commercial, Other): bids, wins, win rate and value won, the federal agencies or other buyers ranked, and a map of the states shaded by win rate. Each opportunity has a **Market** and a **State**, which ForgeAXI guesses from where it came from, the agency and the place of performance; correct them on the opportunity. See §2.2 and §5.1.
 - **A Dashboard you can read at a glance** — the Command Center is now called **Dashboard** and sits at the top of the menu, with **Pipeline** first under **Opportunity Management**. It shows four headline numbers and charts: the pipeline by stage, its value by stage, the deadlines of the next 90 days, the win rate and outcomes, new opportunities by month, and proposals by stage; each opens the opportunities behind it. The full list of opportunities is no longer a menu item (open it from the Pipeline page's **See all** or a chart) and is laid out in columns: Owner, Status, Value, Due, Next step. See §2.2.
 - **Partner users can answer, read and see their team** — each opportunity in the Partner workspace now opens a page of its own: their company's capability questions to answer, the documents you tick **Shared with partners** on the opportunity's **Attachments** (off until you tick it), and their own colleagues on it. See §5.3.2 and §11.3.
 - **Partner users** — a partner's people can now sign in to ForgeAXI and see only the opportunities you share with them. On an opportunity's **Partners** tab, **Make partner user** (admins) or **Ask for a partner user** (everyone else; an admin approves before the partner hears anything). See §5.3.2 and §11.3.
@@ -361,6 +362,7 @@ The default landing page after sign-in is the **Dashboard** (`/`, the top line o
 - **Pipeline value by stage:** a donut of the live pipeline's value split by stage, the total in its middle, and each stage's value and share beside it.
 - **Deadlines ahead:** a timeline of the next 90 days, one dot per pursuit at its response date, coloured by stage, with overdue ones in red to the left of "Today". Point at a dot to see its title, stage and date, or click it to open the opportunity. The five nearest are listed under the timeline, red when within a week.
 - **Outcomes:** the win rate in large type (won out of won plus lost; no-bids are not losses), a bar split into won, lost and no bid, and the value won and lost.
+- **Where you win** (BL-WIN-MAP): your bids, wins, win rate, value won and work still being pursued, for all markets and for each one: Federal, State, Local (city, county, municipality), K-12 education, Higher education, Commercial and Other. **All markets** shows the value won in each market as bars; click one to open it. A market shows its buyers ranked (federal agencies for Federal), and for every market but Federal a map of the states, each shaded darker the higher its win rate and outlined when you have bid there but nothing is decided yet. Point at a state for its numbers. A bid is a proposal submitted, won or lost; the win rate is won out of won plus lost.
 - **New opportunities by month:** a column for each of the last 12 months, this month in the darker colour. Point at a column for its count and value.
 - **Proposals by stage:** a bar per proposal stage, how many are in review, and the five most recently updated proposals.
 
@@ -511,6 +513,9 @@ Changes only persist when you click **Save changes** at the top-right. **Reset**
 | `GET /api/v1/me` | The workspace and token you are calling with |
 | `GET /api/v1/opportunities` | Pipeline opportunities, newest change first |
 | `GET /api/v1/opportunities/{id}` | One opportunity, with its description |
+
+Each opportunity carries `market` (federal, state, local, k12, higher_ed, commercial or other) and `marketState` (a two-letter code, or empty): what is set on the opportunity, else ForgeAXI's guess (BL-WIN-MAP).
+
 | `GET /api/v1/proposals` | Proposals, newest change first |
 | `GET /api/v1/proposals/{id}` | One proposal with its section outline (titles, status, word counts — not the text) |
 | `GET /api/v1/proposals/{id}/sections/{sectionId}` | One section with its text as plain text (`text`) and HTML (`html`), plus its Section L brief (`instructions`). The text is the final view your PDF and Word exports show: suggested insertions kept, suggested deletions dropped. `hasPendingChanges` is `true` while suggestions are still open |
@@ -686,6 +691,7 @@ Fill in:
 - **Contract type** — FFP / T&M / CPFF / etc.
 - **Release date / Response due / Award date**
 - **NAICS / PSC / Set-aside**
+- **Market / State** (BL-WIN-MAP) — Federal, State, Local, K-12 education, Higher education, Commercial or Other, and the US state. The first choice reads "Guessed: …": ForgeAXI's guess from where the opportunity came from (SAM.gov is Federal), the agency's name and the place of performance. Leave it to keep the guess, or pick one to set it. The Dashboard's **Where you win** counts by these.
 - **Place of performance / Incumbent**
 - **Description**
 

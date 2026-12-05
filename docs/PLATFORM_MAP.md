@@ -1237,6 +1237,13 @@ company's record of who did what.
   - deadlines ahead: live pursuits due from 14 days ago to 90 ahead;
   - outcomes: won, lost and no-bid counts, won and lost value, the win
     rate as won over won plus lost;
+  - where you win (BL-WIN-MAP, `winsByMarket`): per market (stored
+    `opportunity.market`, else `guessMarket` in
+    `lib/opportunity-market.ts` from the source, agency and place of
+    performance), bids (submitted, won, lost), won, lost, pursuing (live,
+    not submitted), value won and win rate; per buyer (`buyerName`) and,
+    outside federal, per state (`market_state`, else the guess); no-bids
+    and expired work are left out;
   - new opportunities by month: the last 12 calendar months by
     `created_at`;
   - proposals by stage and in review, the 5 most recent proposals, up
@@ -1768,7 +1775,7 @@ and `organization` itself).
 
 | Table | Company? | What it holds |
 |---|---|---|
-| `opportunity` | yes | A pursuit: agency, stage, dates, value, codes, set-aside, win probability, where it came from, its SAM.gov watch state, its own inbound email address |
+| `opportunity` | yes | A pursuit: agency, stage, dates, value, codes, set-aside, win probability, where it came from, its SAM.gov watch state, its own inbound email address, its market and US state (`market`, `market_state`, '' = ForgeAXI's guess; BL-WIN-MAP, drizzle/0204) |
 | `opportunity_activity` | via opportunity | The timeline: notes, meetings, stage changes, decisions, submissions, correspondence |
 | `opportunity_evaluation` | via opportunity | The five-factor bid/no-bid score and its reasoning (one per opportunity) |
 | `opportunity_competitor` | via opportunity | Known competitors |

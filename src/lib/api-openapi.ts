@@ -97,6 +97,8 @@ export function buildOpenApiDocument(input: OpenApiInput) {
     setAside: str(),
     contractType: str(),
     placeOfPerformance: str(),
+    market: { type: "string", enum: ["federal", "state", "local", "k12", "higher_ed", "commercial", "other"], description: "The market: as set on the opportunity, else ForgeAXI's guess from its source, agency and place of performance." },
+    marketState: str("A two-letter US state code (DC and PR included), or empty."),
     incumbent: str(),
     valueLow: str("Free text as entered, e.g. \"$2.5M\"."),
     valueHigh: str("Free text as entered."),

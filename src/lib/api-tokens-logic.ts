@@ -6,6 +6,8 @@
  * `api-tokens.ts`.
  */
 
+import { marketOf } from "@/lib/opportunity-market";
+
 export const API_TOKEN_PREFIX = "forge_";
 /** "forge_" + the first six characters — enough to tell tokens apart. */
 export const TOKEN_DISPLAY_LENGTH = 12;
@@ -150,6 +152,10 @@ export type OpportunityRow = {
   setAside: string;
   contractType: string;
   placeOfPerformance: string;
+  /** BL-WIN-MAP — stored market and state ('' = guess) and the source the guess reads. */
+  market?: string;
+  marketState?: string;
+  source?: string;
   incumbent: string;
   valueLow: string;
   valueHigh: string;
@@ -160,6 +166,12 @@ export type OpportunityRow = {
   createdAt: Date;
   updatedAt: Date;
 };
+
+/** BL-WIN-MAP — the market and state the Dashboard counts under: stored, else ForgeAXI's guess. */
+function marketFieldsOf(r: OpportunityRow): { market: string; marketState: string } {
+  const m = marketOf(r);
+  return { market: m.market, marketState: m.state };
+}
 
 export function apiOpportunity(r: OpportunityRow) {
   return {
@@ -175,6 +187,7 @@ export function apiOpportunity(r: OpportunityRow) {
     setAside: r.setAside,
     contractType: r.contractType,
     placeOfPerformance: r.placeOfPerformance,
+    ...marketFieldsOf(r),
     incumbent: r.incumbent,
     valueLow: r.valueLow,
     valueHigh: r.valueHigh,

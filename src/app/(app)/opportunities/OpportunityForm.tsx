@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { MARKETS, MARKET_LABELS, US_STATES, guessMarket, type Market } from "@/lib/opportunity-market";
 import type { OpportunityStage } from "@/db/schema";
 import {
   CONTRACT_TYPES,
@@ -73,6 +74,9 @@ export function OpportunityForm({
   const [pscCode, setPscCode] = useState(initial?.pscCode ?? "");
   const [setAside, setSetAside] = useState(initial?.setAside ?? "");
   const [contractType, setContractType] = useState(initial?.contractType ?? "");
+  // BL-WIN-MAP — '' shows (and keeps) ForgeAXI's guess; a pick is stored.
+  const [market, setMarket] = useState(initial?.market ?? "");
+  const [marketState, setMarketState] = useState(initial?.marketState ?? "");
   const [placeOfPerformance, setPlaceOfPerformance] = useState(
     initial?.placeOfPerformance ?? "",
   );
@@ -103,6 +107,8 @@ export function OpportunityForm({
       setAside,
       contractType,
       placeOfPerformance,
+      market,
+      marketState,
       incumbent,
       description,
       pWin,
@@ -357,6 +363,14 @@ export function OpportunityForm({
         </Field>
       </div>
 
+      <MarketFields
+        guess={guessMarket({ source: initial?.source ?? "", agency, placeOfPerformance })}
+        market={market}
+        marketState={marketState}
+        onMarket={setMarket}
+        onState={setMarketState}
+      />
+
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <Field label="Place of performance">
           <input
@@ -423,5 +437,51 @@ function Field({
       </span>
       {children}
     </label>
+  );
+}
+
+/**
+ * BL-WIN-MAP — the market and state, for the Dashboard's "Where you win".
+ * The first choice of each is ForgeAXI's guess, shown as such and kept
+ * until someone picks; a pick is stored.
+ */
+function MarketFields({
+  guess,
+  market,
+  marketState,
+  onMarket,
+  onState,
+}: {
+  guess: { market: Market; state: string };
+  market: string;
+  marketState: string;
+  onMarket: (v: string) => void;
+  onState: (v: string) => void;
+}) {
+  return (
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      <Field label="Market">
+        <select className="aur-input" value={market} onChange={(e) => onMarket(e.target.value)}>
+          <option value="">{`Guessed: ${MARKET_LABELS[guess.market]}`}</option>
+          {MARKETS.map((m) => (
+            <option key={m} value={m}>
+              {MARKET_LABELS[m]}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="State">
+        <select className="aur-input" value={marketState} onChange={(e) => onState(e.target.value)}>
+          <option value="">{guess.state ? `Guessed: ${US_STATES[guess.state]}` : "None"}</option>
+          {Object.entries(US_STATES)
+            .sort((a, b) => a[1].localeCompare(b[1]))
+            .map(([code, name]) => (
+              <option key={code} value={code}>
+                {name}
+              </option>
+            ))}
+        </select>
+      </Field>
+    </div>
   );
 }

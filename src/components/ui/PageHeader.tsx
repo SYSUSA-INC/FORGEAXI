@@ -9,7 +9,8 @@ export function PageHeader({
   meta,
   below,
 }: {
-  eyebrow: string;
+  /** The section the page belongs to; left out on a page that stands alone (the Dashboard). */
+  eyebrow?: string;
   title: string;
   subtitle?: string;
   actions?: ReactNode;
@@ -27,10 +28,12 @@ export function PageHeader({
     <section className="mb-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-[16rem] flex-1">
-          <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-label text-accent">
-            <span className="aur-diamond" />
-            {eyebrow}
-          </div>
+          {eyebrow ? (
+            <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-label text-accent">
+              <span className="aur-diamond" />
+              {eyebrow}
+            </div>
+          ) : null}
           {/* One line at any width (owner, 2026-11-07): a long title ends in … and shows in full on hover. */}
           <h1 title={title} className="mt-2 truncate font-display text-2xl font-normal leading-tight tracking-title text-text md:text-[28px]">
             {title}
