@@ -181,7 +181,8 @@ export default async function AdminUsagePage() {
   );
   let featureRows: Awaited<ReturnType<typeof getAiFeatureBreakdown>> = [];
   try {
-    featureRows = await getAiFeatureBreakdown(featureSince);
+    // Every tenant, on purpose: this is the superadmin's platform view (requireSuperadmin above).
+    featureRows = await getAiFeatureBreakdown(featureSince, null);
   } catch {
     featureRows = [];
   }

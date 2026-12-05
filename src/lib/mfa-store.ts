@@ -151,9 +151,18 @@ export async function removeFactor(input: { userId: string; factorId: string }):
   return { ok: true, remaining };
 }
 
-/** The workspace an audit row about this person goes to when the session has none yet: their first membership. */
+/**
+ * The workspace an audit row about this person goes to when the session has none yet: their first membership.
+ * BL-TENANT-AUDIT 2026-12 part 2b (L-1): an active membership only (a removed or suspended person's old
+ * environment gets nothing about them), and the oldest first, so the choice is the same every time.
+ */
 export async function firstWorkspaceOf(userId: string): Promise<string | null> {
-  const [m] = await db.select({ organizationId: memberships.organizationId }).from(memberships).where(eq(memberships.userId, userId)).limit(1);
+  const [m] = await db
+    .select({ organizationId: memberships.organizationId })
+    .from(memberships)
+    .where(and(eq(memberships.userId, userId), eq(memberships.status, "active")))
+    .orderBy(asc(memberships.createdAt), asc(memberships.organizationId))
+    .limit(1);
   return m?.organizationId ?? null;
 }
 

@@ -90,6 +90,7 @@ async function loadDecisions(input: {
       bulk: sectionChangeDecisions.bulk,
       wordCount: sectionChangeDecisions.wordCount,
     })
+    // isolation: `where` is built on `scope`, which starts with sectionChangeDecisions.organizationId
     .from(sectionChangeDecisions)
     .where(where)
     .orderBy(desc(sectionChangeDecisions.createdAt))

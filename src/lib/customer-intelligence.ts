@@ -145,6 +145,7 @@ export async function getCustomerIntelligence(input: {
       responseDueDate: solicitations.responseDueDate,
       createdAt: solicitations.createdAt,
     })
+    // isolation: `solWhere` starts with solicitations.organizationId
     .from(solicitations)
     .where(solWhere)
     .orderBy(desc(solicitations.createdAt))

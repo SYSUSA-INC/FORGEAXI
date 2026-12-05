@@ -204,6 +204,7 @@ export async function creditSearchPackPurchase(input: {
 
   const [seen] = await db
     .select({ id: searchCreditEntries.id })
+    // isolation: Stripe checkout session ids are unique across Stripe, so a pack is credited once whichever tenant asks (webhook idempotency)
     .from(searchCreditEntries)
     .where(eq(searchCreditEntries.stripeCheckoutSessionId, input.checkoutSessionId))
     .limit(1);

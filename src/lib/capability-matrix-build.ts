@@ -204,6 +204,8 @@ export async function buildCapabilityQuestions(input: {
     .onConflictDoUpdate({
       target: opportunityCapabilityMatrices.opportunityId,
       set: { parseVersion, questions, answers, rowComments, suggestions: {}, builtByUserId: actor.userId, builtAt: now, updatedAt: now },
+      // BL-TENANT-AUDIT 2026-12 part 2b (L-5): never overwrite another organization's row.
+      setWhere: eq(opportunityCapabilityMatrices.organizationId, organizationId),
     });
 
   // BL-STAB-13d — a rebuild re-numbers the rows, and each partner's

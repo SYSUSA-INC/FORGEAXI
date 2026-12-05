@@ -106,7 +106,7 @@ export async function runCompliancePreflight(input: {
   // per section group). 10 runs/hour per proposal is generous for
   // legitimate iteration but stops a stuck client retry loop.
   const limit = await enforceRateLimit({
-    key: `preflight:proposal:${proposalId}`,
+    key: `preflight:${organizationId}:${proposalId}`,
     limit: 10,
     windowSeconds: 3600,
   });

@@ -90,29 +90,9 @@ export async function runProtestCheck(input: {
 }): Promise<RunProtestCheckResult> {
   const { organizationId, proposalId, actor } = input;
 
-  try {
-    await ensureFeature(organizationId, "winnerAnalysis");
-    await enforceQuota(organizationId, "aiRequestsPerMonth");
-  } catch (err) {
-    if (err instanceof FeatureGateError || err instanceof QuotaExceededError) {
-      return { ok: false, error: err.message };
-    }
-    throw err;
-  }
-
-  const limit = await enforceRateLimit({
-    key: `protest-check:proposal:${proposalId}`,
-    limit: 5,
-    windowSeconds: 3600,
-  });
-  if (!limit.ok) {
-    await refundQuota(organizationId, "aiRequestsPerMonth");
-    return {
-      ok: false,
-      error: `Protest check limit (5/hour) reached for this proposal. Retry in ${Math.ceil(limit.retryAfter / 60)} min.`,
-    };
-  }
-
+  // BL-TENANT-AUDIT 2026-12 part 2b (L-104): the proposal is checked to be
+  // this organization's before any gate, quota or limit is spent, and the
+  // limit is keyed by the organization as well as the proposal.
   // Load proposal + opportunity for solicitation context.
   const [propRow] = await db
     .select({
@@ -136,6 +116,29 @@ export async function runProtestCheck(input: {
     )
     .limit(1);
   if (!propRow) return { ok: false, error: "Proposal not found." };
+
+  try {
+    await ensureFeature(organizationId, "winnerAnalysis");
+    await enforceQuota(organizationId, "aiRequestsPerMonth");
+  } catch (err) {
+    if (err instanceof FeatureGateError || err instanceof QuotaExceededError) {
+      return { ok: false, error: err.message };
+    }
+    throw err;
+  }
+
+  const limit = await enforceRateLimit({
+    key: `protest-check:${organizationId}:${proposalId}`,
+    limit: 5,
+    windowSeconds: 3600,
+  });
+  if (!limit.ok) {
+    await refundQuota(organizationId, "aiRequestsPerMonth");
+    return {
+      ok: false,
+      error: `Protest check limit (5/hour) reached for this proposal. Retry in ${Math.ceil(limit.retryAfter / 60)} min.`,
+    };
+  }
 
   const [outcome] = await db
     .select()

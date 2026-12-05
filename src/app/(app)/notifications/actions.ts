@@ -94,6 +94,7 @@ export async function listMyNotificationsAction(
       actorName: users.name,
       actorEmail: users.email,
     })
+    // isolation: `filters` holds notifications.organizationId and the recipient
     .from(notifications)
     .leftJoin(users, eq(users.id, notifications.actorUserId))
     .where(and(...filters))

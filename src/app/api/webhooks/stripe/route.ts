@@ -457,12 +457,17 @@ async function addonPriceSlugs(): Promise<Map<string, string>> {
  * The tenant whose plan this Stripe subscription is, if it is one. Since
  * add-ons can ride on the plan's subscription (Slice 2a) and share its
  * id, the plan is recognised first and never mistaken for an add-on's.
+ *
+ * BL-TENANT-AUDIT 2026-12 part 2b (L-6): the subscription id is not unique,
+ * so the plan is matched only within the tenant bound to the event's
+ * customer; an unbound customer owns no plan here.
  */
-async function planOwnerOf(subscriptionId: string): Promise<string | null> {
+async function planOwnerOf(subscriptionId: string, organizationId: string | null): Promise<string | null> {
+  if (!organizationId) return null;
   const [row] = await db
     .select({ organizationId: tenantSubscriptions.organizationId })
     .from(tenantSubscriptions)
-    .where(eq(tenantSubscriptions.stripeSubscriptionId, subscriptionId))
+    .where(and(eq(tenantSubscriptions.organizationId, organizationId), eq(tenantSubscriptions.stripeSubscriptionId, subscriptionId)))
     .limit(1);
   return row?.organizationId ?? null;
 }
@@ -484,7 +489,7 @@ async function handleSubscriptionUpdated(
   organizationId: string | null,
 ): Promise<void> {
   const prices = await addonPriceSlugs();
-  const planOrg = await planOwnerOf(sub.id);
+  const planOrg = await planOwnerOf(sub.id, organizationId);
   if (!planOrg) {
     // BL-PACKAGES add-ons — an add-on's own subscription keeps its grant
     // in step and leaves the plan row alone. Stripe can deliver this
@@ -494,6 +499,7 @@ async function handleSubscriptionUpdated(
     // event will.
     const firstItem = sub.items?.data?.[0];
     const synced = await syncStripeAddonSubscription({
+      organizationId,
       stripeSubscriptionId: sub.id,
       stripeStatus: sub.status,
       quantity: firstItem?.quantity ?? null,
@@ -586,12 +592,13 @@ async function handleSubscriptionDeleted(
   sub: Stripe.Subscription,
   organizationId: string | null,
 ): Promise<void> {
-  const planOrg = await planOwnerOf(sub.id);
+  const planOrg = await planOwnerOf(sub.id, organizationId);
   if (!planOrg) {
     // BL-PACKAGES add-ons — cancelling an add-on's own subscription ends
     // its grant (it serves until the paid period ends) and must never
     // cancel the plan.
     const synced = await syncStripeAddonSubscription({
+      organizationId,
       stripeSubscriptionId: sub.id,
       stripeStatus: "canceled",
       currentPeriodEnd: sub.current_period_end ? new Date(sub.current_period_end * 1000) : null,

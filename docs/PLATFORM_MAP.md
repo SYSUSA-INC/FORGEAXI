@@ -163,7 +163,12 @@ such a query being merged.
     in any action, route, library or component file, must check that
     table's own `organizationId` in the join condition or the same
     statement, with no exception list (rule F, BL-TENANT-AUDIT part 2b,
-    PR #603). Exceptions are listed, each
+    PR #603); every single-table read (`.from(t)`) of a tenant table in
+    an action, route or library file must check `t`'s own organization
+    in the same statement, or say why not in an `// isolation:` comment
+    above it (rule G, part 2b-2, PR #604: 747
+    reads, 20 with a written reason; comments never count as the check).
+    Exceptions are listed, each
     with a reason, in `.isolation-allow.json` (14 entries: the two
     public token links, the Stripe webhook, the superadmin screens
     under `/admin`, the invite landing page, the platform approval
