@@ -6,6 +6,7 @@ import { emailConfigured, sendPasswordResetEmail } from "@/lib/email";
 import { issueToken, markTokenSent } from "@/lib/tokens";
 import { log } from "@/lib/log";
 import { enforceRateLimit, ipFromRequest } from "@/lib/rate-limit";
+import { runInBackground } from "@/lib/background";
 
 export const runtime = "nodejs";
 
@@ -18,6 +19,7 @@ export async function POST(req: Request) {
     key: `forgot-password:ip:${ipFromRequest(req)}`,
     limit: 5,
     windowSeconds: 3600,
+    failClosed: true,
   });
   if (!limit.ok) {
     return NextResponse.json(
@@ -43,6 +45,32 @@ export async function POST(req: Request) {
     );
   }
 
+  // BL-TENANT-AUDIT part 2a (R-4): three an hour per address, whatever the
+  // IP, so a victim's inbox cannot be flooded from many addresses.
+  const byEmail = await enforceRateLimit({
+    key: `forgot-password:email:${email}`,
+    limit: 3,
+    windowSeconds: 3600,
+    failClosed: true,
+  });
+  if (!byEmail.ok) {
+    return NextResponse.json(
+      { ok: false, error: "Too many reset requests. Try again later." },
+      { status: 429, headers: { "Retry-After": String(byEmail.retryAfter) } },
+    );
+  }
+
+  // BL-TENANT-AUDIT part 2a (R-4): the lookup and the email run after the
+  // response, so its timing is the same whether or not the address has
+  // an account.
+  runInBackground("[forgot-password]", () => sendResetIfAccount(email));
+
+  // Always neutral: the response must not reveal whether the address
+  // has an account.
+  return NextResponse.json({ ok: true });
+}
+
+async function sendResetIfAccount(email: string): Promise<void> {
   const [user] = await db
     .select({ id: users.id, disabledAt: users.disabledAt })
     .from(users)
@@ -70,8 +98,4 @@ export async function POST(req: Request) {
       }
     }
   }
-
-  // Always neutral: the response must not reveal whether the address
-  // has an account.
-  return NextResponse.json({ ok: true });
 }

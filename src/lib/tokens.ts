@@ -101,38 +101,25 @@ export async function consumeTokenDetailed(
   const identifier = prefix(purpose, subject);
   const hashed = hashToken(rawToken);
 
+  // BL-TENANT-AUDIT part 2a (R-6): one statement finds and spends the
+  // token, so two racing requests cannot both succeed. An expired match is
+  // deleted too, as before.
   const [row] = await db
-    .select()
-    .from(verificationTokens)
-    .where(
-      and(
-        eq(verificationTokens.identifier, identifier),
-        eq(verificationTokens.token, hashed),
-      ),
-    )
-    .limit(1);
-
-  if (!row) return { ok: false, sentByEmail: false };
-  if (row.expires.getTime() < Date.now()) {
-    await db
-      .delete(verificationTokens)
-      .where(
-        and(
-          eq(verificationTokens.identifier, identifier),
-          eq(verificationTokens.token, hashed),
-        ),
-      );
-    return { ok: false, sentByEmail: false };
-  }
-
-  await db
     .delete(verificationTokens)
     .where(
       and(
         eq(verificationTokens.identifier, identifier),
         eq(verificationTokens.token, hashed),
       ),
-    );
+    )
+    .returning({
+      expires: verificationTokens.expires,
+      sentByEmail: verificationTokens.sentByEmail,
+    });
+
+  if (!row || row.expires.getTime() < Date.now()) {
+    return { ok: false, sentByEmail: false };
+  }
 
   return { ok: true, sentByEmail: row.sentByEmail };
 }

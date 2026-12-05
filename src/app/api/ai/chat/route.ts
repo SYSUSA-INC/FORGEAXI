@@ -178,7 +178,8 @@ export async function POST(req: NextRequest) {
         log.error("[api/ai/chat]", "stream failed", { error: err });
         send({
           type: "error",
-          error: err instanceof Error ? err.message : "Chat request failed.",
+          // BL-TENANT-AUDIT part 2a (R-2): the detail is in the log above.
+          error: "Chat request failed. Try again in a moment.",
         });
       } finally {
         try {

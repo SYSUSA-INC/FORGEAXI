@@ -185,12 +185,12 @@ such a query being merged.
 
 | Way in | How it proves itself | What it can do |
 |---|---|---|
-| Scheduled jobs `/api/cron/*` | `Authorization: Bearer` + `CRON_SECRET`; refuses to run at all if the secret is not set | Section 4 |
+| Scheduled jobs `/api/cron/*` | `Authorization: Bearer` + `CRON_SECRET`, compared in constant time by `verifyCronAuth` (`lib/cron-auth.ts`); refuses to run at all if the secret is not set; a failed run answers "Cron run failed; see logs.", the detail only in the log | Section 4 |
 | Stripe webhook `/api/webhooks/stripe` | Stripe's signature (`STRIPE_WEBHOOK_SECRET`); the company is found from the stored Stripe customer id, never from the payload | Billing state |
 | REST API `/api/v1/*` | A company's API token (`forge_` + 32 random bytes; only its SHA-256 is stored) | Read-only: `me`, opportunities, proposals, one proposal section, the OpenAPI description. 120 requests a minute per token; up to 20 live tokens per company; needs the plan feature `apiAccess`; every successful read is audited (`api.v1.read`). No per-token scopes |
 | Bid/no-bid review link `/review/[token]` | A random token (24 bytes), valid 72 hours, **stored as plain text** in `opportunity_review_request.token` | Read one opportunity's review request and submit a recommendation; each load is audited |
 | Partner link `/partner/[token]` | A random token (24 bytes), valid 14 days; only its SHA-256 is stored | Read and answer that partner's own capability questions; opening and saving are audited |
-| Public forms | Rate limits per address (register 5/hour, trial request 3/hour, access request 5/hour per address and 3/day per email, forgot password 5/hour, error report 60/hour) | Create an account, a trial request or an access request, start a reset, report a browser error |
+| Public forms | Rate limits per address (register 5/hour, trial request 3/hour, access request 5/hour per address and 3/day per email, forgot password 5/hour per IP and 3/hour per address, reset password 10/hour per IP and per address, error report 60/hour) | Create an account, a trial request or an access request, start a reset, report a browser error |
 | Access request confirmation `/request-access/confirm` | A one-time token (32 bytes), valid 24 hours; only its SHA-256 is stored | Confirm one request's address, which routes it (BL-ACCESS-REQUEST phase 2a) |
 | `/api/samgov/health` | Nothing | Reports whether SAM.gov answers; at most one live call per 30 minutes |
 
@@ -1630,8 +1630,8 @@ log.
 | Pass the second step: a 6-digit code, a recovery code or a passkey | `/sign-in/verify` · `app/(auth)/sign-in/verify/actions.ts` | `user_mfa_factor`, `user_recovery_code.used_at` | 5 wrong in 15 minutes | `auth.mfa.verified` (with the method) |
 | Be emailed a recovery link, and use it | the same file · `lib/mfa-recovery.ts` | a hash of the link on `user` | 3 a day; good for 15 minutes | `auth.mfa.recovery_link_sent`, then `auth.mfa.verified` |
 | Register, where registering is open, or accept an invitation | `/sign-up` · `POST /api/register` | `user`; for self-service also `organization`, `membership`, the plan | 5 an hour per IP address | none |
-| Verify the email address; ask for the email again | `/verify-email` · `POST /api/resend-verification` | `user.email_verified` | resend: 10 an hour per IP address, 3 per address | none |
-| Ask for a password reset; set the new password | `/forgot-password`, `/reset-password` and their two API routes | `user.password_hash`; every session ended | request: 5 an hour per IP address; setting it: none | none |
+| Verify the email address; ask for the email again | `/verify-email` · `POST /api/resend-verification` | `user.email_verified` | resend: 10 an hour per IP address, 3 per address; the lookup and the email run after the response, so its timing says nothing about the account | none |
+| Ask for a password reset; set the new password | `/forgot-password`, `/reset-password` and their two API routes | `user.password_hash`; every session ended | request: 5 an hour per IP address and 3 per address, refused when the counter store is down; the account lookup and the email run after the response (`runInBackground`), so its timing says nothing about the account; setting it: 10 an hour per IP and per address; the token is spent by one `DELETE … RETURNING`, so two racing requests cannot both use it | none |
 | Add an authenticator app or a passkey | `/settings/security`, `/sign-in/enrol` · `app/settings/security/actions.ts` | `user_mfa_factor`; 10 recovery codes with the first | 3 methods a person | `user.mfa.enrol` |
 | Remove a method; make new recovery codes (needs a current code) | the same file | hard-deletes the factor; replaces the codes | the 5-wrong limit | `user.mfa.remove`, `user.mfa.recovery_regenerate` |
 | Change the email address (needs a current code), confirm from the new address, or cancel | the same file · `/confirm-email` · `lib/email-change-store.ts` | `user.pending_email`, then `user.email`; every session ended | the link is good for 24 hours | `user.email.change_requested`, `.change_cancelled`, `user.email.change` |
@@ -1975,8 +1975,10 @@ writing each row under its own company.
 
 **For an engineer.**
 
-- The secret is compared as a plain string (`auth !== expected`), not
-  in constant time (for example `src/app/api/cron/scout/route.ts:22-38`).
+- Every route calls `verifyCronAuth(req, tag)` (`src/lib/cron-auth.ts`),
+  which hashes both sides and compares them with `timingSafeEqual`
+  (BL-TENANT-AUDIT part 2a, R-1). A run that throws answers with a fixed
+  message; the error is logged (R-2).
 - Jobs 1 to 4, 6 and 16 allow 60 seconds; the rest allow 300.
 - Job 5 backs off a failing proposal from 5 minutes, doubling to 6
   hours, and drops it after 5 tries

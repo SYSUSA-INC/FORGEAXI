@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { log } from "@/lib/log";
+import { verifyCronAuth } from "@/lib/cron-auth";
 import { runSamNoticeLoad } from "@/lib/sam-notice-load";
 
 export const runtime = "nodejs";
@@ -16,21 +17,14 @@ export const maxDuration = 300;
  * Auth: Bearer ${CRON_SECRET} — same pattern as all other cron routes.
  */
 export async function GET(req: NextRequest) {
-  const cronSecret = (process.env.CRON_SECRET || "").trim();
-  if (!cronSecret) {
-    return NextResponse.json({ ok: false, error: "CRON_SECRET not set. Cron auth is required — refusing to run open-bar." }, { status: 500 });
-  }
-  const auth = req.headers.get("authorization") ?? "";
-  if (auth !== `Bearer ${cronSecret}`) {
-    log.warn("[sam-notices-cron]", "unauthorized call", { hasAuth: auth.length > 0 });
-    return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
-  }
+  const denied = verifyCronAuth(req, "[sam-notices-cron]");
+  if (denied) return denied;
   try {
     const result = await runSamNoticeLoad();
     log.info("[sam-notices-cron]", "run complete", result);
     return NextResponse.json({ ok: result.status !== "failed" && result.status !== "rejected", ...result });
   } catch (err) {
     log.error("[sam-notices-cron]", "run failed", { error: err });
-    return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : String(err) }, { status: 500 });
+    return NextResponse.json({ ok: false, error: "Cron run failed; see logs." }, { status: 500 });
   }
 }

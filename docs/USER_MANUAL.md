@@ -35,6 +35,7 @@ This manual covers what each role can do and where to find the trail ForgeAXI le
 
 A short tour of what arrived recently; each line points to the section that explains it.
 
+- **Password reset limits** (December security review, part 2a) — three reset emails an hour per address and ten tries an hour at setting the new password. See §1.4.
 - **Partner users stay apart from your team** (December security review) — partner users are no longer offered when you choose an owner, a lead, a reviewer, someone to mention or a notification recipient, and an owner, lead or reviewer must be on your team ("Choose a person on your team."). Removing a partner user from **Users** now also ends their access to every opportunity they had. In an ITAR-restricted environment, **Make partner user** and **Approve** ask you to confirm the person is a US person, as an invitation does. **Resend verification** on the sign-in page works again for someone not signed in. See §5.3.2.
 - **Partner users can invite a colleague** — on an opportunity's page in the Partner workspace, **Invite a colleague** makes a link to send to a colleague at your company. They fill in their name, email and a note, confirm the address from the email, and the customer's admins approve or reject it (with a reason). Each link works once, for 14 days; you can have 10 unused links on an opportunity at a time. Admins see these requests on the Users page's **Requests** tab, marked with the partner, the opportunity and whose link it was. See §5.3.2 and §11.3.
 - **Where you win** — the Dashboard now shows where you bid and win, by market (Federal, State, Local, K-12 education, Higher education, Commercial, Other): bids, wins, win rate and value won, the federal agencies or other buyers ranked, and a map of the states shaded by win rate. Each opportunity has a **Market** and a **State**, which ForgeAXI guesses from where it came from, the agency and the place of performance; correct them on the opportunity. See §2.2 and §5.1.
@@ -216,6 +217,8 @@ After you sign in, ForgeAXI returns you to the page you were trying to open, but
 ### 1.4 Forgot your password
 
 Click **Forgot password?** below the sign-in form. Enter your email — you'll get a reset link (valid for 1 hour). This works for every account, including one you created with **Continue with Google / Microsoft** (it simply sets a password on it) and one where you were invited but never finished creating a password. If no email arrives, contact your administrator: they can issue the reset link from the admin portal and send it to you directly.
+
+**Limits.** Three reset emails an hour can be asked for one address, and five an hour from one network; after that the page says "Too many reset requests. Try again later." Setting the new password allows ten tries an hour per address ("Too many attempts. Try again later."). The email may take a few seconds longer to arrive than before: it is now sent just after the page answers, so the answer looks the same whether or not the address has an account.
 
 ### 1.5 Accepting an invitation
 
