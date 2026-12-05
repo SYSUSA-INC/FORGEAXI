@@ -225,7 +225,7 @@ export function ValueDonutPanel({ slices }: { slices: ValueSlice[] }) {
               <text x="70" y="68" textAnchor="middle" className="fill-text font-display text-[18px] font-semibold">
                 {formatDollars(total)}
               </text>
-              <text x="70" y="86" textAnchor="middle" className="fill-muted font-mono text-[9px] uppercase tracking-widest">
+              <text x="70" y="86" textAnchor="middle" className="fill-muted font-mono text-[10px] uppercase tracking-widest">
                 live value
               </text>
             </g>
@@ -275,7 +275,7 @@ export function MonthlyTrendPanel({ months }: { months: MonthBar[] }) {
       </div>
       <div className="mt-1 flex gap-1.5 sm:gap-2">
         {months.map((m) => (
-          <span key={m.key} className="flex-1 text-center font-mono text-[9px] uppercase text-subtle">
+          <span key={m.key} className="flex-1 text-center font-mono text-[10px] uppercase text-subtle">
             {m.label}
           </span>
         ))}
