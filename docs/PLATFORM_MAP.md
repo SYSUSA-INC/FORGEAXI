@@ -653,6 +653,10 @@ compare the answers, choose, and move to Plan.
 | (Admin) Make a partner's person a partner user; (anyone else) ask an admin to (BL-ACCESS-REQUEST 3a) | the Partners tab · `makePartnerUserAction` → `lib/partner-users.ts` | `opportunity_partner_member` (requested or active); a new person: an `allowlist` invitation with the Partner role (never held for platform approval); an existing sign-in: a `membership` with the Partner role. Counted against the plan's `partnerUsersIncluded`, not seats | none | `partner_user.request`, `.grant` |
 | (Admin) Approve, reject (a reason, sent to the asker) or remove a partner user's access | `decidePartnerUserAction`, `revokePartnerUserAction` | `opportunity_partner_member` status | none | `partner_user.approve`, `.reject`, `.revoke` |
 | (Partner user) See the opportunities shared with them | `/partner-work` (outside the app shell) · `requirePartnerUser` → `listPartnerWork` | nothing | none | none |
+| (Partner user) Open one shared opportunity: title, agency, solicitation number, due date; their own company's capability questions; the files ticked "Shared with partners"; their own people (BL-ACCESS-REQUEST 3b) | `/partner-work/[opportunityId]` · `requirePartnerOpportunity` → `loadPartnerOpportunity`, `loadPartnerMatrixForPartner`, `listOpportunityAttachments({ sharedOnly })`, `listPartnerPeople` (`lib/partner-workspace.ts`) | nothing | none | `partner.opportunity.view` (read) |
+| (Partner user) Answer their own company's capability questions (save or submit; the granting admin is told on submit) | `savePartnerWorkAnswersAction` → `savePartnerAnswersForPartner` (`lib/partner-invite-store.ts`, shared with the emailed link) | `opportunity_partner.partner_answers`, `certifications`, `answered_at`, status `answered` on submit; a `partner_answered` inbox line | none | `opportunity.partner.answers.save`, `.submit` |
+| (Partner user) Open a shared file (anything not ticked, or not on that opportunity, is a 404) | `GET /api/partner-work/[opportunityId]/files/[kind]/[fileId]` · `readOpportunityAttachment({ sharedOnly: true })` | nothing | none | `partner.file.read` (read) |
+| (Anyone on the team) Tick or untick **Shared with partners** on one of the opportunity's attachments | the Overview's Attachments panel · `setAttachmentSharedAction` → `setAttachmentShared` (`lib/opportunity-attachments.ts`) | `solicitation.shared_with_partners` or `solicitation_document.shared_with_partners` | none | `opportunity.attachment.share`, `.unshare` |
 
 **For an engineer.**
 
@@ -676,6 +680,9 @@ compare the answers, choose, and move to Plan.
   `requirePartnerOpportunity(id)`, which reads an active
   `opportunity_partner_member` row matched by the session's email on
   every call. The admins' and the asker's notices are in-app only.
+  Phase 3b: the grant, not the address, names the partner company whose
+  questions, answers and people a partner user sees; partner users get
+  no AI.
 - **Move to Plan** is refused unless the opportunity is in
   `qualification`, was not No-Go, and, on a Partner decision, has at
   least one chosen partner.
@@ -1792,8 +1799,8 @@ and `organization` itself).
 
 | Table | Company? | What it holds |
 |---|---|---|
-| `solicitation` | yes | An uploaded or fetched RFP, RFI or RFQ: the file, its text, the Section L and M summaries, the extracted requirements and key dates, and the other opportunity details it states (`extracted_details`, BL-EXTRACT-FIELDS). Amendments hang under their parent |
-| `solicitation_document` | yes | Companion files (PWS, SOW, CDRL, attachments) with their own text and requirements |
+| `solicitation` | yes | An uploaded or fetched RFP, RFI or RFQ: the file, its text, the Section L and M summaries, the extracted requirements and key dates, and the other opportunity details it states (`extracted_details`, BL-EXTRACT-FIELDS). Amendments hang under their parent. `shared_with_partners` (default off) opens the file to the opportunity's partner users (BL-ACCESS-REQUEST 3b) |
+| `solicitation_document` | yes | Companion files (PWS, SOW, CDRL, attachments) with their own text and requirements; `shared_with_partners` as on `solicitation` |
 | `solicitation_qa` | yes | Government questions and answers, and which requirements they touch |
 | `solicitation_assignment` | yes | Who holds which role on a solicitation |
 | `solicitation_review` | yes | The AI review of a solicitation (one per solicitation) |

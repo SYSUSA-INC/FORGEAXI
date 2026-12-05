@@ -2997,6 +2997,8 @@ export const solicitations = pgTable("solicitation", {
   opportunityId: uuid("opportunity_id").references(() => opportunities.id, {
     onDelete: "set null",
   }),
+  // BL-ACCESS-REQUEST phase 3b — the file is open to the opportunity's partner users (drizzle/0203).
+  sharedWithPartners: boolean("shared_with_partners").notNull().default(false),
 
   uploadedByUserId: text("uploaded_by_user_id").references(() => users.id, {
     onDelete: "set null",
@@ -3166,6 +3168,8 @@ export const solicitationDocuments = pgTable(
       .notNull()
       .default(sql`'{}'::jsonb`),
     sortOrder: integer("sort_order").notNull().default(0),
+    // BL-ACCESS-REQUEST phase 3b — open to the opportunity's partner users (drizzle/0203).
+    sharedWithPartners: boolean("shared_with_partners").notNull().default(false),
     uploadedByUserId: text("uploaded_by_user_id").references(() => users.id, {
       onDelete: "set null",
     }),

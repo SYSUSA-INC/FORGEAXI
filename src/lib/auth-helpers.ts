@@ -77,14 +77,14 @@ export async function requirePartnerUser(): Promise<PartnerContext> {
  * session's environment. Anything else is recorded and refused; a revoked
  * grant closes at once because it is read on every call.
  */
-export async function requirePartnerOpportunity(opportunityId: string): Promise<PartnerContext & { partnerId: string }> {
+export async function requirePartnerOpportunity(opportunityId: string): Promise<PartnerContext & { partnerId: string; grantId: string }> {
   const ctx = await requirePartnerUser();
   const grant = await findPartnerGrant(ctx.organizationId, opportunityId, ctx.email);
   if (!grant) {
     await recordAuthDenied({ user: ctx.user, organizationId: ctx.organizationId, reason: "no_partner_grant", metadata: { opportunityId } });
     redirect(PARTNER_WORKSPACE_PATH);
   }
-  return { ...ctx, partnerId: grant.partnerId };
+  return { ...ctx, partnerId: grant.partnerId, grantId: grant.id };
 }
 
 /**

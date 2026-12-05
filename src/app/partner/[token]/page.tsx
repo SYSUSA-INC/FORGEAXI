@@ -19,7 +19,7 @@ export default async function PartnerMatrixPage({ params }: { params: { token: s
           <div className="font-mono text-[10px] uppercase tracking-label text-muted">Capability matrix</div>
         </div>
         {res.ok ? (
-          <PartnerMatrixClient token={params.token} view={res.view} />
+          <PartnerMatrixClient target={{ kind: "token", token: params.token }} view={res.view} />
         ) : (
           <div className="mt-8 rounded-xl border border-red/30 bg-red/5 p-6">
             <div className="font-display text-xl font-semibold text-red">This link can&rsquo;t be opened</div>

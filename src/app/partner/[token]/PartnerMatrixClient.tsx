@@ -15,6 +15,7 @@ import {
 import { CAPABILITY_EVIDENCE_MAX, PARTIAL_PERCENT, clampPartialPercent } from "@/lib/capability-matrix-types";
 import type { PartnerMatrixView } from "@/lib/partner-invite-store";
 import { savePartnerAnswersAction } from "./actions";
+import { savePartnerWorkAnswersAction } from "@/app/partner-work/[opportunityId]/actions";
 
 const KIND_LABEL: Record<string, string> = { shall: "Required", should: "Expected", may: "Desirable", standing: "Standing" };
 const TONE: Record<PartnerAnswerValue, string> = {
@@ -25,7 +26,16 @@ const TONE: Record<PartnerAnswerValue, string> = {
 
 type Draft = Record<string, { answer: PartnerAnswerValue | null; percent: number; evidence: string }>;
 
-export function PartnerMatrixClient({ token, view }: { token: string; view: PartnerMatrixView }) {
+/**
+ * The partner's side of the capability matrix. Reached two ways: the
+ * emailed link (`token`, no account, it expires), or the Partner workspace
+ * (`opportunityId`, a signed-in partner user; BL-ACCESS-REQUEST phase 3b),
+ * where there is no expiry and the header is the page's own.
+ */
+export type PartnerMatrixTarget = { kind: "token"; token: string } | { kind: "workspace"; opportunityId: string };
+
+export function PartnerMatrixClient({ target, view }: { target: PartnerMatrixTarget; view: Omit<PartnerMatrixView, "expiresAt"> & { expiresAt: string | null } }) {
+  const expires = view.expiresAt ? view.expiresAt.slice(0, 10) : null;
   const [draft, setDraft] = useState<Draft>(() => {
     const d: Draft = {};
     for (const q of view.questions) {
@@ -58,22 +68,27 @@ export function PartnerMatrixClient({ token, view }: { token: string; view: Part
     setError(null);
     setNotice(null);
     start(async () => {
-      const res = await savePartnerAnswersAction({ token, answers: payload(), certifications: certs, submit });
+      const body = { answers: payload(), certifications: certs, submit };
+      const res =
+        target.kind === "token"
+          ? await savePartnerAnswersAction({ token: target.token, ...body })
+          : await savePartnerWorkAnswersAction({ opportunityId: target.opportunityId, ...body });
       if (!res.ok) {
         setError(res.error);
         return;
       }
-      setState(res.state);
-      setNotice(submit ? `Submitted. ${view.organizationName} can see your answers now; you can still change them until ${view.expiresAt.slice(0, 10)}.` : "Saved. Come back any time before the link expires.");
+      setState("state" in res ? res.state : res.submitted || state === "submitted" ? "submitted" : "open");
+      const until = expires ? `; you can still change them until ${expires}` : "; you can still change them";
+      setNotice(submit ? `Submitted. ${view.organizationName} can see your answers now${until}.` : expires ? "Saved. Come back any time before the link expires." : "Saved. Come back any time.");
     });
   }
 
   return (
     <div className="mt-8 flex flex-col gap-6">
       <div>
-        <h1 className="font-display text-2xl font-semibold text-text">{view.opportunityTitle}</h1>
+        {target.kind === "token" ? <h1 className="font-display text-2xl font-semibold text-text">{view.opportunityTitle}</h1> : null}
         <p className="mt-2 font-body text-[14px] leading-[1.55] text-muted">
-          {view.organizationName} is considering <span className="text-text">{view.companyName}</span> as a teaming partner and asks how it covers each capability the work needs. Answer for {view.companyName}: Yes, Partial (with the share you cover) or No, with a line of evidence each. Only {view.organizationName} sees your answers. This link expires on {view.expiresAt.slice(0, 10)}.
+          {view.organizationName} is considering <span className="text-text">{view.companyName}</span> as a teaming partner and asks how it covers each capability the work needs. Answer for {view.companyName}: Yes, Partial (with the share you cover) or No, with a line of evidence each. Only {view.organizationName} sees your answers.{expires ? ` This link expires on ${expires}.` : ""}
         </p>
         <p className="mt-2 font-mono text-[11px] uppercase tracking-label text-subtle">
           {answered} of {view.questions.length} answered{state === "submitted" ? " · submitted" : ""}
@@ -195,7 +210,9 @@ export function PartnerMatrixClient({ token, view }: { token: string; view: Part
         <button type="button" className="aur-btn aur-btn-primary" disabled={pending || answered === 0} onClick={() => save(true)}>
           {state === "submitted" ? "Submit again" : "Submit answers"}
         </button>
-        <span className="font-mono text-[10px] uppercase tracking-label text-subtle">No account needed · nothing here shows {view.organizationName}&rsquo;s own answers</span>
+        <span className="font-mono text-[10px] uppercase tracking-label text-subtle">
+          {target.kind === "token" ? "No account needed · " : ""}nothing here shows {view.organizationName}&rsquo;s own answers
+        </span>
       </div>
     </div>
   );
