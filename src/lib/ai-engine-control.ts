@@ -33,6 +33,7 @@ import { isModelClass, routingEnabled, type AiModelClass } from "@/lib/ai-routin
 import { getAiFeatureBreakdown, type AiFeatureBreakdownRow } from "@/lib/ai-telemetry";
 import { recordAudit } from "@/lib/audit-log";
 import { getCurrentTier, getCurrentUsage } from "@/lib/subscription-gates";
+import { teamMemberWhere } from "@/lib/team-members";
 
 type Actor = { userId: string | null; email?: string | null };
 
@@ -257,7 +258,7 @@ export async function listAiCapMembers(input: { organizationId: string }): Promi
     .select({ userId: users.id, name: users.name, email: users.email })
     .from(memberships)
     .innerJoin(users, eq(users.id, memberships.userId))
-    .where(and(eq(memberships.organizationId, input.organizationId), eq(memberships.status, "active")))
+    .where(teamMemberWhere(input.organizationId))
     .orderBy(users.name, users.email);
   return rows.map((r) => ({ userId: r.userId, name: r.name ?? "", email: r.email ?? "" }));
 }

@@ -1,6 +1,6 @@
 "use server";
 
-import { and, desc, eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { memberships, opportunities, users } from "@/db/schema";
@@ -10,6 +10,7 @@ import { deleteContact, logTouch, saveContact, type ContactInput, type TouchInpu
 import { agencyProcurementHistory, cachedAgencyHistory, type AgencyProcurementHistory } from "@/lib/crm-history";
 import { commitContactImport, findImportDuplicates, type DuplicateCheck, type ImportBatch, type ImportCommit } from "@/lib/crm-import";
 import type { ImportPerson, ImportRow } from "@/lib/crm-import-logic";
+import { teamMemberWhere } from "@/lib/team-members";
 
 function revalidateCrm(contactId?: string | null) {
   revalidatePath("/contacts");
@@ -108,7 +109,7 @@ export async function listContactOwners() {
     .select({ id: users.id, name: users.name, email: users.email })
     .from(memberships)
     .innerJoin(users, eq(users.id, memberships.userId))
-    .where(and(eq(memberships.organizationId, organizationId), eq(memberships.status, "active")));
+    .where(teamMemberWhere(organizationId));
 }
 
 /** Recent opportunities, for tying a touch to the pursuit it served. */

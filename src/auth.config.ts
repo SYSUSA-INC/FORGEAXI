@@ -53,6 +53,8 @@ export const authConfig = {
       if (pathname.startsWith("/request-access/partner/") || pathname === "/api/access-request/partner") return true;
       if (pathname.startsWith("/api/forgot-password")) return true;
       if (pathname.startsWith("/api/reset-password")) return true;
+      // BL-TENANT-AUDIT 2026-12 (R-9): "Resend verification" on the signed-out sign-in and verify-email pages.
+      if (pathname === "/api/resend-verification") return true;
       if (pathname.startsWith("/api/samgov/health")) return true;
       // Client-side error boundary posts to /api/error-report when
       // the global error catches anything. Errors fired before auth

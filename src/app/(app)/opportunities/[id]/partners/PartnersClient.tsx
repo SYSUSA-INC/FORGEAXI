@@ -66,6 +66,7 @@ export function PartnersClient(props: {
   /** BL-ACCESS-REQUEST phase 3a — admins make partner users; others ask. */
   isAdmin: boolean;
   partnerAllowanceLine: string;
+  itarRestricted: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -196,6 +197,7 @@ export function PartnersClient(props: {
                       allowanceLine={props.partnerAllowanceLine}
                       defaultEmail={p.invite?.email || p.contactEmail}
                       defaultName={p.invite?.contactName || p.contactName}
+                      itarRestricted={props.itarRestricted}
                     />
                   ) : null}
                   {issued?.partnerId === p.id ? (

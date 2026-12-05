@@ -175,7 +175,7 @@ export async function refreshCompanyFromSamGovAction(
   const [row] = await db
     .select({ uei: companies.uei })
     .from(companies)
-    .where(eq(companies.id, id))
+    .where(and(eq(companies.id, id), eq(companies.organizationId, organizationId)))
     .limit(1);
   if (!row || !row.uei) {
     return { ok: false, error: "Company has no UEI to sync." };

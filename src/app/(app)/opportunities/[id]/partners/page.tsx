@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
-import { opportunities } from "@/db/schema";
+import { opportunities, organizations } from "@/db/schema";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { planBlocker } from "@/lib/capture-logic";
 import { companiesToConsider, listOpportunityPartners } from "@/lib/capture-store";
@@ -30,7 +30,7 @@ export default async function OpportunityPartnersPage({ params }: { params: { id
     .where(and(eq(opportunities.id, params.id), eq(opportunities.organizationId, organizationId)))
     .limit(1);
   if (!opp) notFound();
-  const [partners, decisions, suggestions, companies, invites, matrix, partnerUsers, allowance] = await Promise.all([
+  const [partners, decisions, suggestions, companies, invites, matrix, partnerUsers, allowance, [env]] = await Promise.all([
     listOpportunityPartners(organizationId, params.id),
     latestDecisions(organizationId, [params.id]),
     partnerSuggestions(organizationId, params.id),
@@ -39,6 +39,7 @@ export default async function OpportunityPartnersPage({ params }: { params: { id
     loadCapabilityMatrix(params.id, organizationId),
     listPartnerMembers(organizationId, params.id),
     partnerAllowance(organizationId),
+    db.select({ itarRestricted: organizations.itarRestricted }).from(organizations).where(eq(organizations.id, organizationId)).limit(1),
   ]);
   const decision = decisions.get(params.id)?.decision ?? null;
   const considered = new Set(partners.map((p) => p.companyId));
@@ -51,6 +52,7 @@ export default async function OpportunityPartnersPage({ params }: { params: { id
         partners={partners.map((p) => ({ ...p, invite: invites.get(p.id) ?? null, partnerUsers: partnerUsers.get(p.id) ?? [] }))}
         isAdmin={isAdmin}
         partnerAllowanceLine={partnerAllowanceMessage(allowance)}
+        itarRestricted={!!env?.itarRestricted}
         questionCount={matrix?.questions?.length ?? 0}
         suggestions={suggestions.filter((s) => !considered.has(s.id)).map((s) => ({ id: s.id, name: s.name, why: s.why }))}
         companies={companies}

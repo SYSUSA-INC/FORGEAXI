@@ -30,6 +30,7 @@ import { carryOpenComments, setChecklistItem, setReviewerSections } from "@/lib/
 import { CHECKLIST_LIMITS, REVIEW_CHECKLIST_TEMPLATES, sanitizeChecklist, sanitizeReminderCadence } from "@/lib/review-workflow-logic";
 import { setReviewCommentResolved } from "@/lib/section-review-comments";
 import { log } from "@/lib/log";
+import { notTeamMembers, teamMemberWhere } from "@/lib/team-members";
 
 const COLOR_LABELS: Record<ReviewColor, string> = {
   pink: "Pink Team",
@@ -102,12 +103,15 @@ export async function startReviewAction(input: {
   // reviewers stays possible because anything passed in wins.
   const plannedAll = await plannedRoundsForProposal(organizationId, input.proposalId);
   const planned = isPlanColorTeam(input.color) ? plannedAll[input.color] : { reviewerUserIds: [], dueDate: null };
-  let reviewerUserIds = input.reviewerUserIds;
+  // BL-TENANT-AUDIT 2026-12 (S-2): only team members of this environment can be reviewers.
+  const outsider = await notTeamMembers(organizationId, input.reviewerUserIds ?? []);
+  if (outsider) return { ok: false, error: outsider };
+  let reviewerUserIds = input.reviewerUserIds ?? [];
   if (reviewerUserIds.length === 0 && planned.reviewerUserIds.length > 0) {
     const active = await db
       .select({ userId: memberships.userId })
       .from(memberships)
-      .where(and(eq(memberships.organizationId, organizationId), eq(memberships.status, "active"), inArray(memberships.userId, planned.reviewerUserIds)));
+      .where(and(teamMemberWhere(organizationId), inArray(memberships.userId, planned.reviewerUserIds)));
     reviewerUserIds = active.map((m) => m.userId);
   }
   const dueDate = input.dueDate || planned.dueDate;
@@ -474,8 +478,7 @@ export async function assignReviewerAction(input: {
     .where(
       and(
         eq(memberships.userId, input.userId),
-        eq(memberships.organizationId, organizationId),
-        eq(memberships.status, "active"),
+        teamMemberWhere(organizationId),
       ),
     )
     .limit(1);
@@ -697,8 +700,7 @@ export async function addReviewCommentAction(input: {
         .from(memberships)
         .where(
           and(
-            eq(memberships.organizationId, organizationId),
-            eq(memberships.status, "active"),
+            teamMemberWhere(organizationId),
             inArray(memberships.userId, mentionedIds),
           ),
         );
@@ -818,8 +820,7 @@ export async function listOrgReviewers() {
     .innerJoin(users, eq(users.id, memberships.userId))
     .where(
       and(
-        eq(memberships.organizationId, organizationId),
-        eq(memberships.status, "active"),
+        teamMemberWhere(organizationId),
       ),
     );
 }

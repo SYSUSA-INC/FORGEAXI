@@ -17,6 +17,7 @@ import {
   FORMULA_KINDS,
   type FormulaKind,
 } from "@/lib/notification-rules-types";
+import { teamMemberIds, teamMemberWhere } from "@/lib/team-members";
 
 export type { NotificationRecipientStrategy };
 
@@ -59,8 +60,7 @@ export async function resolveRecipients(input: {
         .from(memberships)
         .where(
           and(
-            eq(memberships.organizationId, organizationId),
-            eq(memberships.status, "active"),
+            teamMemberWhere(organizationId),
             inArray(memberships.userId, ids),
           ),
         );
@@ -77,8 +77,7 @@ export async function resolveRecipients(input: {
         .from(memberships)
         .where(
           and(
-            eq(memberships.organizationId, organizationId),
-            eq(memberships.status, "active"),
+            teamMemberWhere(organizationId),
             inArray(memberships.role, roles),
           ),
         );
@@ -88,7 +87,10 @@ export async function resolveRecipients(input: {
     if (strategy === "formula") {
       const kind = config.kind;
       if (typeof kind !== "string" || !isFormulaKind(kind)) return [];
-      return resolveFormula({ organizationId, kind, payload });
+      // BL-TENANT-AUDIT 2026-12 (C-4): an owner or lead stored on a row is told only while they are on this team.
+      const ids = await resolveFormula({ organizationId, kind, payload });
+      const onTeam = await teamMemberIds(organizationId, ids);
+      return ids.filter((id) => onTeam.has(id));
     }
 
     if (strategy === "mentioned_in_payload") {
@@ -106,8 +108,7 @@ export async function resolveRecipients(input: {
         .from(memberships)
         .where(
           and(
-            eq(memberships.organizationId, organizationId),
-            eq(memberships.status, "active"),
+            teamMemberWhere(organizationId),
             inArray(memberships.userId, ids),
           ),
         );

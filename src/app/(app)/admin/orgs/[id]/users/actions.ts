@@ -30,6 +30,7 @@ import {
 import { issueToken } from "@/lib/tokens";
 import { validateEmail } from "@/lib/validators";
 import { log } from "@/lib/log";
+import { revokeAllPartnerGrants } from "@/lib/partner-users";
 
 /**
  * BL-15 Phase B-3a — SuperAdmin per-tenant user management.
@@ -368,6 +369,8 @@ export async function superadminRemoveMemberAction(
         eq(memberships.organizationId, organizationId),
       ),
     );
+  // BL-TENANT-AUDIT 2026-12 (C-1): the person's partner grants here close with the membership.
+  await revokeAllPartnerGrants({ organizationId, userId: memberUserId, actor: { userId: actor.id, email: actor.email }, reason: "member_removed" });
 
   await recordAudit({
     organizationId,

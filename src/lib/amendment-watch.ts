@@ -54,6 +54,7 @@ import { resolveSamCredential, type SamCredential } from "@/lib/samgov-key";
 import { solicitationKey } from "@/lib/scout-logic";
 import { getStorageProvider } from "@/lib/storage";
 import { enforceStorageQuota, QuotaExceededError } from "@/lib/subscription-gates";
+import { teamMemberWhere } from "@/lib/team-members";
 
 type Actor = { userId: string | null; email?: string | null };
 
@@ -352,7 +353,7 @@ export async function amendmentRecipients(organizationId: string, opportunityId:
   const active = await db
     .select({ u: memberships.userId })
     .from(memberships)
-    .where(and(eq(memberships.organizationId, organizationId), eq(memberships.status, "active"), inArray(memberships.userId, [...ids])));
+    .where(and(teamMemberWhere(organizationId), inArray(memberships.userId, [...ids])));
   return [...new Set(active.map((m) => m.u))];
 }
 

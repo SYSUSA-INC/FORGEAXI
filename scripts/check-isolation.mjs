@@ -233,6 +233,9 @@ function extractExportedFunctions(src) {
 
 // ── step 4: violations ──────────────────────────────────────────────
 
+/** Allow-list keys that still excuse a finding this run; any other key is stale (T-1). */
+const USED_ALLOW_KEYS = new Set();
+
 function loadAllowList() {
   try {
     const raw = readFileSync(ALLOW_LIST_FILE, "utf-8");
@@ -338,10 +341,28 @@ function checkSurface(files, scopedConsts, allowList, mode) {
     for (const fn of extractExportedFunctions(src)) {
       if (fn.exported) fnCount++;
       const allowKey = `${relativeFile}:${fn.name}`;
-      if (allowList[allowKey]) continue;
+      if (allowList[allowKey]) {
+        // An entry counts as used only while it still excuses something (BL-TENANT-AUDIT 2026-12, T-1).
+        const would = checkFunction(fn, relativeFile, scopedConsts, mode);
+        if (would.violations.length > 0) USED_ALLOW_KEYS.add(allowKey);
+        continue;
+      }
+      const res = checkFunction(fn, relativeFile, scopedConsts, mode);
+      violations.push(...res.violations);
+      if (res.touching) touching++;
+      if (res.cronExempt) cronExempt++;
+    }
+  }
+  return { violations, fnCount, touching, cronExempt };
+}
 
+/** Every rule for one function; returns what it would report, without the allow-list. */
+function checkFunction(fn, relativeFile, scopedConsts, mode) {
+  const violations = [];
+  {
+    {
       const tables = touchedScopedTables(fn.body, scopedConsts);
-      if (tables.length === 0) continue;
+      if (tables.length === 0) return { violations, touching: false, cronExempt: false };
 
       if (!fn.exported) {
         // Helper: write rule only.
@@ -354,16 +375,11 @@ function checkSurface(files, scopedConsts, allowList, mode) {
             missing: `organizationId in the WHERE of the write — ${problem.text}`,
           });
         }
-        continue;
+        return { violations, touching: false, cronExempt: false };
       }
-
-      touching++;
 
       const isCron = mode === "route" && /\bCRON_SECRET\b/.test(fn.body);
-      if (isCron) {
-        cronExempt++;
-        continue;
-      }
+      if (isCron) return { violations, touching: true, cronExempt: true };
 
       if (mode !== "lib" && !hasAuthGate(fn.body)) {
         violations.push({
@@ -398,7 +414,7 @@ function checkSurface(files, scopedConsts, allowList, mode) {
       }
     }
   }
-  return { violations, fnCount, touching, cronExempt };
+  return { violations, touching: true, cronExempt: false };
 }
 
 /**
@@ -458,8 +474,13 @@ function checkVectorStatements(allowList) {
       if (!isVector && !touchesEmbedding) continue;
       statements++;
       const lineNo = lineAt(src, at);
-      if (allowList[`${relativeFile}:${lineNo}`]) continue;
-      if (!/\borganization_id\b|\borganizationId\b/.test(stmt)) {
+      const lineKey = `${relativeFile}:${lineNo}`;
+      const unscoped = !/\borganization_id\b|\borganizationId\b/.test(stmt);
+      if (allowList[lineKey]) {
+        if (unscoped) USED_ALLOW_KEYS.add(lineKey);
+        continue;
+      }
+      if (unscoped) {
         violations.push({
           file: relativeFile,
           line: lineNo,
@@ -498,10 +519,14 @@ function listComponentFiles() {
 }
 
 function fileAllowed(allowList, relativeFile) {
-  if (allowList[`${relativeFile}:*`]) return true;
-  return Object.keys(allowList).some(
-    (k) => k.endsWith("/**") && relativeFile.startsWith(k.slice(0, -2)),
-  );
+  const exact = `${relativeFile}:*`;
+  if (allowList[exact]) {
+    USED_ALLOW_KEYS.add(exact);
+    return true;
+  }
+  const glob = Object.keys(allowList).find((k) => k.endsWith("/**") && relativeFile.startsWith(k.slice(0, -2)));
+  if (glob) USED_ALLOW_KEYS.add(glob);
+  return !!glob;
 }
 
 function checkComponents(files, scopedConsts, allowList) {
@@ -574,6 +599,17 @@ function check() {
   const vectors = checkVectorStatements(allowList);
   const components = checkComponents(listComponentFiles(), scopedConsts, allowList);
 
+  // T-1: an entry that excuses nothing any more is itself a failure, so the list cannot go stale.
+  const stale = Object.keys(allowList)
+    .filter((k) => !USED_ALLOW_KEYS.has(k))
+    .map((k) => ({
+      file: ".isolation-allow.json",
+      line: 1,
+      name: k,
+      tables: ["-"],
+      missing: "nothing: this allow-list entry no longer excuses any finding; remove it",
+    }));
+
   return {
     scopedSqlTables,
     scopedConsts,
@@ -588,6 +624,7 @@ function check() {
       ...libs.violations,
       ...vectors.violations,
       ...components.violations,
+      ...stale,
     ],
   };
 }

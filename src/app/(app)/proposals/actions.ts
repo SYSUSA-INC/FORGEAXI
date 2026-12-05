@@ -42,6 +42,7 @@ import { getDefaultTemplate } from "@/lib/template-defaults";
 import { noteFrozenChange } from "@/lib/plan-freeze-store";
 import { runInBackground } from "@/lib/background";
 import { log } from "@/lib/log";
+import { notTeamMembers, teamMemberWhere } from "@/lib/team-members";
 
 async function ownsProposal(id: string, organizationId: string) {
   const [row] = await db
@@ -112,8 +113,7 @@ export async function listProposalTeamCandidates() {
     .innerJoin(users, eq(users.id, memberships.userId))
     .where(
       and(
-        eq(memberships.organizationId, organizationId),
-        eq(memberships.status, "active"),
+        teamMemberWhere(organizationId),
       ),
     )
     .orderBy(asc(users.name), asc(users.email));
@@ -147,6 +147,9 @@ export async function createProposalAction(input: {
   if (!(await ownsOpportunity(input.opportunityId, organizationId))) {
     return { ok: false, error: "Opportunity not found." };
   }
+  // BL-TENANT-AUDIT 2026-12 (C-4): the people named must be on this environment's team.
+  const outsider = await notTeamMembers(organizationId, [input.proposalManagerUserId, input.captureManagerUserId, input.pricingLeadUserId]);
+  if (outsider) return { ok: false, error: outsider };
 
   // BL-16 Phase B-3b — bump the monthly proposal counter. Throws
   // QuotaExceededError when over limit; surfaced via the existing
@@ -163,7 +166,7 @@ export async function createProposalAction(input: {
   const [opp] = await db
     .select({ title: opportunities.title })
     .from(opportunities)
-    .where(eq(opportunities.id, input.opportunityId))
+    .where(and(eq(opportunities.id, input.opportunityId), eq(opportunities.organizationId, organizationId)))
     .limit(1);
 
   const title = (input.title?.trim() || opp?.title || "Untitled proposal").slice(
@@ -355,6 +358,9 @@ export async function updateProposalAction(
   if (!(await ownsProposal(id, organizationId))) {
     return { ok: false, error: "Proposal not found." };
   }
+  // BL-TENANT-AUDIT 2026-12 (C-4): the people named must be on this environment's team.
+  const outsider = await notTeamMembers(organizationId, [input.proposalManagerUserId, input.captureManagerUserId, input.pricingLeadUserId]);
+  if (outsider) return { ok: false, error: outsider };
 
   try {
     await db

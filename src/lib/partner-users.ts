@@ -220,6 +220,7 @@ export async function requestPartnerUser(input: {
   name: unknown;
   actor: Actor;
   isAdmin: boolean;
+  attestUsPerson?: boolean;
 }): Promise<Result> {
   const { organizationId, opportunityId, partnerId, actor } = input;
   const email = norm(input.email);
@@ -268,11 +269,11 @@ export async function requestPartnerUser(input: {
     await notifyAdmins(organizationId, opportunityId, `${actor.name || actor.email || "A teammate"} asked to make ${name || email} (${target.partnerName}) a partner user on ${target.opportunityTitle}. Approve or reject it on the opportunity's Partners tab.`);
     return { ok: true, message: "Asked. An admin approves it before the partner hears anything." };
   }
-  return grant({ organizationId, opportunityId, memberId, email, actor, target, wasRequested: !!live });
+  return grant({ organizationId, opportunityId, memberId, email, actor, target, wasRequested: !!live, attestUsPerson: input.attestUsPerson === true });
 }
 
 /** An admin approves or rejects a teammate's request. A rejection's reason is audited (convention 16). */
-export async function decidePartnerRequest(input: { organizationId: string; memberId: string; approve: boolean; reason?: string; actor: Actor }): Promise<Result> {
+export async function decidePartnerRequest(input: { organizationId: string; memberId: string; approve: boolean; reason?: string; actor: Actor; attestUsPerson?: boolean }): Promise<Result> {
   const { organizationId, actor } = input;
   const [row] = await db
     .select({ id: opportunityPartnerMembers.id, opportunityId: opportunityPartnerMembers.opportunityId, partnerId: opportunityPartnerMembers.partnerId, email: opportunityPartnerMembers.email, status: opportunityPartnerMembers.status, requestedByUserId: opportunityPartnerMembers.requestedByUserId })
@@ -304,7 +305,7 @@ export async function decidePartnerRequest(input: { organizationId: string; memb
   if (!target) return { ok: false, error: "That partner is no longer on this opportunity." };
   const refusal = await teamConflict(organizationId, row.email);
   if (refusal) return { ok: false, error: refusal };
-  return grant({ organizationId, opportunityId: row.opportunityId, memberId: row.id, email: row.email, actor, target, wasRequested: true });
+  return grant({ organizationId, opportunityId: row.opportunityId, memberId: row.id, email: row.email, actor, target, wasRequested: true, attestUsPerson: input.attestUsPerson === true });
 }
 
 /** Take a partner user's access to this opportunity away; it closes on their next click. */
@@ -325,6 +326,42 @@ export async function revokePartnerUser(input: { organizationId: string; memberI
     metadata: { opportunityId: row.opportunityId, email: row.email },
   });
   return { ok: true, message: "Access removed." };
+}
+
+/**
+ * BL-TENANT-AUDIT 2026-12 (C-1): a person removed from the environment
+ * loses every partner grant they held here, active or asked for. Grants
+ * are matched by address, so without this a person made a partner user
+ * again later would find every old opportunity open again with no admin
+ * deciding it. Returns how many grants were closed; audits when any were.
+ */
+export async function revokeAllPartnerGrants(input: { organizationId: string; userId: string; actor: Actor; reason: string }): Promise<number> {
+  const { organizationId, actor } = input;
+  const [person] = await db.select({ email: users.email }).from(users).where(eq(users.id, input.userId)).limit(1);
+  const email = norm(person?.email);
+  if (!email) return 0;
+  const closed = await db
+    .update(opportunityPartnerMembers)
+    .set({ status: "revoked", revokedAt: new Date(), revokedByUserId: actor.userId, updatedAt: new Date() })
+    .where(
+      and(
+        eq(opportunityPartnerMembers.organizationId, organizationId),
+        eq(opportunityPartnerMembers.email, email),
+        inArray(opportunityPartnerMembers.status, ["active", "requested"]),
+      ),
+    )
+    .returning({ id: opportunityPartnerMembers.id, opportunityId: opportunityPartnerMembers.opportunityId });
+  if (closed.length > 0) {
+    await recordAudit({
+      organizationId,
+      actor,
+      action: "partner_user.revoke_all",
+      resourceType: "user",
+      resourceId: input.userId,
+      metadata: { email, reason: input.reason, grants: closed.length, opportunityIds: closed.map((c) => c.opportunityId) },
+    });
+  }
+  return closed.length;
 }
 
 /** A team member (or an open team invitation) cannot also be a partner user here. */
@@ -353,12 +390,14 @@ async function grant(input: {
   actor: Actor;
   target: { opportunityTitle: string; partnerName: string; orgName: string };
   wasRequested: boolean;
+  /** The admin's "this person is a US person" tick, required in an ITAR-restricted environment. */
+  attestUsPerson: boolean;
 }): Promise<Result> {
   const { organizationId, email, actor, target } = input;
   const [existingUser] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
   const [membership] = existingUser
     ? await db
-        .select({ role: memberships.role })
+        .select({ role: memberships.role, usPersonAttested: memberships.usPersonAttested })
         .from(memberships)
         .where(and(eq(memberships.organizationId, organizationId), eq(memberships.userId, existingUser.id)))
         .limit(1)
@@ -368,6 +407,15 @@ async function grant(input: {
     .from(allowlist)
     .where(and(eq(allowlist.organizationId, organizationId), eq(allowlist.email, email), eq(allowlist.role, "partner"), eq(allowlist.revoked, false), isNull(allowlist.consumedAt)))
     .limit(1);
+
+  // BL-TENANT-AUDIT 2026-12 (C-2): an ITAR-restricted environment admits a partner user only with the
+  // same US-person attestation as any invitation (BL-ITAR-TAG), unless their membership already carries it.
+  const [env] = await db.select({ itarRestricted: organizations.itarRestricted }).from(organizations).where(eq(organizations.id, organizationId)).limit(1);
+  const attested = input.attestUsPerson || !!membership?.usPersonAttested;
+  if (env?.itarRestricted && !attested) {
+    return { ok: false, error: "This environment is ITAR-restricted. Confirm the person is a US person before giving them access." };
+  }
+  const attestation = input.attestUsPerson ? { usPersonAttested: true, usPersonAttestedAt: new Date() } : {};
 
   // A new person takes one of the plan's partner users; a further opportunity for the same person does not.
   if (!membership && !openInvite) {
@@ -381,14 +429,14 @@ async function grant(input: {
   let emailSent = false;
   if (!membership && existingUser) {
     // Already has a ForgeAXI sign-in (for example their own company's): add the membership; their own environment learns nothing.
-    await db.insert(memberships).values({ userId: existingUser.id, organizationId, role: "partner", status: "active" }).onConflictDoNothing();
+    await db.insert(memberships).values({ userId: existingUser.id, organizationId, role: "partner", status: "active", ...attestation }).onConflictDoNothing();
     how = "existing_account";
   } else if (!membership) {
     let inviteId = openInvite?.id;
     if (!inviteId) {
       const [row] = await db
         .insert(allowlist)
-        .values({ email, organizationId, role: "partner", invitedByUserId: actor.userId, crossDomain: false })
+        .values({ email, organizationId, role: "partner", invitedByUserId: actor.userId, crossDomain: false, ...attestation })
         .returning({ id: allowlist.id });
       if (!row) return { ok: false, error: "Could not create the invitation." };
       inviteId = row.id;
@@ -418,7 +466,7 @@ async function grant(input: {
     action: input.wasRequested ? "partner_user.approve" : "partner_user.grant",
     resourceType: "opportunity_partner_member",
     resourceId: input.memberId,
-    metadata: { opportunityId: input.opportunityId, email, how },
+    metadata: { opportunityId: input.opportunityId, email, how, itarRestricted: !!env?.itarRestricted, usPersonAttested: attested },
   });
   const message =
     how === "invited"
@@ -445,6 +493,7 @@ export async function grantColleagueRequest(input: {
   name: string;
   requestedByUserId: string | null;
   actor: Actor;
+  attestUsPerson?: boolean;
 }): Promise<Result> {
   const { organizationId, opportunityId, partnerId, actor } = input;
   const email = norm(input.email);
@@ -474,7 +523,7 @@ export async function grantColleagueRequest(input: {
     if (!row) return { ok: false, error: "Could not save the request." };
     memberId = row.id;
   }
-  return grant({ organizationId, opportunityId, memberId, email, actor, target, wasRequested: true });
+  return grant({ organizationId, opportunityId, memberId, email, actor, target, wasRequested: true, attestUsPerson: input.attestUsPerson === true });
 }
 
 async function notifyAdmins(organizationId: string, opportunityId: string, body: string): Promise<void> {

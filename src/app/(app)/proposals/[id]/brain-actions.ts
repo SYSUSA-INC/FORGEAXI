@@ -108,7 +108,7 @@ export async function getBrainMineStatusAction(
       promoted: knowledgeExtractionCandidates.promotedEntryId,
     })
     .from(knowledgeExtractionCandidates)
-    .where(eq(knowledgeExtractionCandidates.artifactId, artifactRow.id));
+    .where(and(eq(knowledgeExtractionCandidates.artifactId, artifactRow.id), eq(knowledgeExtractionCandidates.organizationId, organizationId)));
 
   const candidateCount = candidateRows.length;
   const promotedCount = candidateRows.filter((r) => !!r.promoted).length;

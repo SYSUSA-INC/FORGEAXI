@@ -17,6 +17,7 @@ import { recordAudit } from "@/lib/audit-log";
 import { dispatchTriggerEvent } from "@/lib/notification-dispatcher";
 import { log } from "@/lib/log";
 import { isOpportunitySource, normalizeSourceUrl, samNoticeUrl, sourceUrlProblem } from "@/lib/opportunity-source";
+import { notTeamMembers, teamMemberWhere } from "@/lib/team-members";
 
 export type OpportunityInput = {
   title: string;
@@ -111,6 +112,9 @@ export async function createOpportunityAction(
   }
   const linkProblem = sourceUrlProblem(input.sourceUrl ?? "");
   if (linkProblem) return { ok: false, error: linkProblem };
+  // BL-TENANT-AUDIT 2026-12 (C-4): the owner must be on this environment's team.
+  const outsider = await notTeamMembers(organizationId, [input.ownerUserId]);
+  if (outsider) return { ok: false, error: outsider };
 
   // The document must be this organization's, and not already an opportunity's.
   let source: { id: string; fileName: string } | null = null;
@@ -192,6 +196,9 @@ export async function updateOpportunityAction(
   }
   const linkProblem = sourceUrlProblem(input.sourceUrl ?? "");
   if (linkProblem) return { ok: false, error: linkProblem };
+  // BL-TENANT-AUDIT 2026-12 (C-4): the owner must be on this environment's team.
+  const outsider = await notTeamMembers(organizationId, [input.ownerUserId]);
+  if (outsider) return { ok: false, error: outsider };
 
   try {
     await db
@@ -333,8 +340,7 @@ export async function listOpportunityOwners(): Promise<
     .innerJoin(users, eq(users.id, memberships.userId))
     .where(
       and(
-        eq(memberships.organizationId, organizationId),
-        eq(memberships.status, "active"),
+        teamMemberWhere(organizationId),
       ),
     )
     .orderBy(asc(users.name), asc(users.email));

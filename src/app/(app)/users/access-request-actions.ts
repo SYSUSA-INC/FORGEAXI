@@ -79,6 +79,7 @@ export async function approveAccessRequestAction(input: { requestId: string; rol
       name: request.name,
       requestedByUserId: request.linkByUserId,
       actor: { userId: actor.id, email: actor.email, name: actor.name },
+      attestUsPerson,
     });
     if (!granted.ok) {
       await undo();

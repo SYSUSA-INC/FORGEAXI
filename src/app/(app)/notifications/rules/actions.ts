@@ -21,6 +21,7 @@ import {
   RuleInputSchema,
   type RuleInput,
 } from "@/lib/notification-rules-validation";
+import { teamMemberWhere } from "@/lib/team-members";
 
 // ─────────────────────────────────────────────────────────────────────
 // Shared types
@@ -150,8 +151,7 @@ export async function listOrgUsersForRecipientPickerAction(): Promise<
     .innerJoin(memberships, eq(memberships.userId, users.id))
     .where(
       and(
-        eq(memberships.organizationId, organizationId),
-        eq(memberships.status, "active"),
+        teamMemberWhere(organizationId),
       ),
     )
     .orderBy(asc(users.name), asc(users.email));
