@@ -10,7 +10,7 @@
  */
 import "server-only";
 
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
   knowledgeArtifacts,
@@ -270,7 +270,12 @@ export async function attachChatUpload(input: {
   return res;
 }
 
-function selectViews() {
+/**
+ * BL-TENANT-AUDIT 2026-12 part 2b (L-105): the shared read applies the
+ * organization and section itself, so no caller can forget them; callers
+ * add only their own extra conditions.
+ */
+function selectViews(input: { organizationId: string; sectionId: string }, ...extra: SQL[]) {
   return db
     .select({
       id: sectionChatAttachments.id,
@@ -284,7 +289,14 @@ function selectViews() {
       authorEmail: users.email,
     })
     .from(sectionChatAttachments)
-    .leftJoin(users, eq(users.id, sectionChatAttachments.userId));
+    .leftJoin(users, eq(users.id, sectionChatAttachments.userId))
+    .where(
+      and(
+        eq(sectionChatAttachments.organizationId, input.organizationId),
+        eq(sectionChatAttachments.sectionId, input.sectionId),
+        ...extra,
+      ),
+    );
 }
 
 function toView(r: Awaited<ReturnType<typeof selectViews>>[number]): ChatAttachmentView {
@@ -301,23 +313,12 @@ function toView(r: Awaited<ReturnType<typeof selectViews>>[number]): ChatAttachm
 }
 
 async function attachmentView(input: { organizationId: string; sectionId: string; id: string }): Promise<ChatAttachmentView | null> {
-  const { organizationId } = input;
-  const [row] = await selectViews()
-    .where(
-      and(
-        eq(sectionChatAttachments.organizationId, organizationId),
-        eq(sectionChatAttachments.sectionId, input.sectionId),
-        eq(sectionChatAttachments.id, input.id),
-      ),
-    )
-    .limit(1);
+  const [row] = await selectViews(input, eq(sectionChatAttachments.id, input.id)).limit(1);
   return row ? toView(row) : null;
 }
 
 export async function listChatAttachments(input: { organizationId: string; sectionId: string }): Promise<ChatAttachmentView[]> {
-  const { organizationId } = input;
-  const rows = await selectViews()
-    .where(and(eq(sectionChatAttachments.organizationId, organizationId), eq(sectionChatAttachments.sectionId, input.sectionId)))
+  const rows = await selectViews(input)
     .orderBy(asc(sectionChatAttachments.createdAt), asc(sectionChatAttachments.id));
   return rows.map(toView);
 }

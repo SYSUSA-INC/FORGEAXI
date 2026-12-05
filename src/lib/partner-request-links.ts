@@ -189,6 +189,7 @@ export async function loadPartnerLink(token: string): Promise<PartnerLinkView> {
   if (!token || token.length > 128) return { ok: false, refusal: "unknown" };
   const [row] = await db
     .select(LINK_COLUMNS)
+    // isolation: public partner link: the hashed token is the credential, and the organization comes from the row
     .from(accessRequests)
     .where(and(eq(accessRequests.linkTokenHash, hashLinkToken(token)), eq(accessRequests.via, "partner_link")))
     .limit(1);

@@ -150,6 +150,7 @@ export async function acceptInvite(opts: {
 > {
   const [inv] = await db
     .select()
+    // isolation: public invite link: the invite id and its hashed token are the credential, and the organization comes from the invite row
     .from(allowlist)
     .where(
       and(eq(allowlist.id, opts.inviteId), eq(allowlist.revoked, false)),

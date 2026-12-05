@@ -107,6 +107,7 @@ export async function listAuditEventsAction(
     () =>
       db
         .select({ count: sql<number>`count(*)::int` })
+        // isolation: the WHERE is `conditions`, which starts with auditLogs.organizationId
         .from(auditLogs)
         .where(where),
     [{ count: 0 }],
@@ -143,6 +144,7 @@ export async function listAuditEventsAction(
           userAgent: auditLogs.userAgent,
           createdAt: auditLogs.createdAt,
         })
+        // isolation: the WHERE is `conditions`, which starts with auditLogs.organizationId
         .from(auditLogs)
         .leftJoin(users, eq(users.id, auditLogs.actorUserId))
         .where(where)
@@ -270,6 +272,7 @@ export async function exportAuditLogCsvAction(
       userAgent: auditLogs.userAgent,
       metadata: auditLogs.metadata,
     })
+    // isolation: `conditions` starts with auditLogs.organizationId
     .from(auditLogs)
     .where(and(...conditions))
     .orderBy(desc(auditLogs.createdAt))

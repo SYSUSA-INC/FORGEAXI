@@ -43,6 +43,8 @@ export async function rateGoldenDraft(input: {
     .onConflictDoUpdate({
       target: [aiEvalRatings.runId, aiEvalRatings.sectionId, aiEvalRatings.raterUserId],
       set: { scores: dims, overall, note: input.note.trim().slice(0, 1_000), updatedAt: now },
+      // BL-TENANT-AUDIT 2026-12 part 2b (L-5): never overwrite another organization's row.
+      setWhere: eq(aiEvalRatings.organizationId, organizationId),
     });
   return { ok: true };
 }

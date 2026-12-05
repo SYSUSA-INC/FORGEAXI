@@ -528,7 +528,7 @@ export async function runComplianceAutoMapAction(
   }
 
   const limit = await enforceRateLimit({
-    key: `automap:proposal:${proposalId}`,
+    key: `automap:${organizationId}:${proposalId}`,
     limit: 5,
     windowSeconds: 3600,
   });

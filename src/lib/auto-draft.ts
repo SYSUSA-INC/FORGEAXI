@@ -133,6 +133,7 @@ export async function pumpAutoDraft(input: {
   while (Date.now() - startedAt < budget) {
     const [next] = await db
       .select({ id: backgroundJobs.id })
+      // isolation: pumpableForProposal() applies backgroundJobs.organizationId
       .from(backgroundJobs)
       .where(
         and(
@@ -163,6 +164,7 @@ export async function autoDraftProgress(input: {
       payload: backgroundJobs.payload,
       createdAt: backgroundJobs.createdAt,
     })
+    // isolation: forProposal() applies backgroundJobs.organizationId
     .from(backgroundJobs)
     .where(forProposal(input.organizationId, input.proposalId))
     .orderBy(asc(backgroundJobs.createdAt))
@@ -234,6 +236,7 @@ export async function researchPending(organizationId: string, proposalId: string
 export async function continueAutoDraft(input: { organizationId: string; proposalId: string }): Promise<void> {
   const [busy] = await db
     .select({ id: backgroundJobs.id })
+    // isolation: forProposal() applies backgroundJobs.organizationId
     .from(backgroundJobs)
     .where(and(forProposal(input.organizationId, input.proposalId), eq(backgroundJobs.status, "running")))
     .limit(1);

@@ -121,12 +121,15 @@ export type AiFeatureBreakdownRow = {
 
 /**
  * Aggregate calls by feature since `since`. Ordered by total tokens
- * descending so the most expensive surfaces surface first. Pass
- * `organizationId` to scope to one tenant.
+ * descending so the most expensive surfaces surface first.
+ *
+ * BL-TENANT-AUDIT 2026-12 part 2b (L-2): the tenant is a required argument.
+ * `null` means every tenant and is for the superadmin usage page only; a
+ * caller can no longer get the platform-wide figures by leaving it out.
  */
 export async function getAiFeatureBreakdown(
   since: Date,
-  organizationId?: string,
+  organizationId: string | null,
 ): Promise<AiFeatureBreakdownRow[]> {
   const where = organizationId
     ? and(gte(aiCallLogs.createdAt, since), eq(aiCallLogs.organizationId, organizationId))
@@ -226,6 +229,7 @@ export async function getAiCostBreakdown(
       cacheReadTokens: sql<string>`coalesce(sum(${aiCallLogs.cacheReadTokens}), 0)`,
       cacheWriteTokens: sql<string>`coalesce(sum(${aiCallLogs.cacheWriteTokens}), 0)`,
     })
+    // isolation: superadmin usage page only (every tenant on purpose); grouped by organization or feature
     .from(aiCallLogs)
     .where(gte(aiCallLogs.createdAt, since))
     .groupBy(key, aiCallLogs.model, aiCallLogs.batched);

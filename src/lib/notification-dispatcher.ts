@@ -117,6 +117,7 @@ export async function dispatchTriggerEvent(input: DispatchInput): Promise<Dispat
         channels: notificationRules.channels,
         frequency: notificationRules.frequency,
       })
+      // isolation: `conditions` starts with notificationRules.organizationId
       .from(notificationRules)
       .where(and(...conditions));
 

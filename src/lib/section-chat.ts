@@ -453,7 +453,12 @@ export async function markSectionChatRead(input: {
   await db
     .insert(sectionChatReads)
     .values({ organizationId, sectionId: input.sectionId, userId: input.userId, lastReadAt: now, updatedAt: now })
-    .onConflictDoUpdate({ target: [sectionChatReads.sectionId, sectionChatReads.userId], set: { lastReadAt: now, updatedAt: now } });
+    .onConflictDoUpdate({
+      target: [sectionChatReads.sectionId, sectionChatReads.userId],
+      set: { lastReadAt: now, updatedAt: now },
+      // BL-TENANT-AUDIT 2026-12 part 2b (L-5): never overwrite another organization's row.
+      setWhere: eq(sectionChatReads.organizationId, organizationId),
+    });
   return { ok: true, lastReadAt: now.toISOString() };
 }
 

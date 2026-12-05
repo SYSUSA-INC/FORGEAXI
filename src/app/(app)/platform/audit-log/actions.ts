@@ -76,6 +76,7 @@ export async function listPlatformAuditEventsAction(
     () =>
       db
         .select({ count: sql<number>`count(*)::int` })
+        // isolation: superadmin platform audit log (requireSuperadmin); every tenant on purpose, narrowed by the chosen filter
         .from(auditLogs)
         .where(where),
     [{ count: 0 }],
@@ -243,6 +244,7 @@ export async function listPlatformAuditActorsAction(): Promise<
     () =>
       db
         .selectDistinct({ id: auditLogs.actorUserId })
+        // isolation: superadmin platform audit log (requireSuperadmin); actors across every tenant on purpose
         .from(auditLogs)
         .where(sql`${auditLogs.actorUserId} IS NOT NULL`),
     [],

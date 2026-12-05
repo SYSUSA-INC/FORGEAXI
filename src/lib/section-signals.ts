@@ -158,7 +158,7 @@ export async function getSectionSignals(
     .selectDistinct({ id: proposalOutcomes.proposalId })
     .from(proposalOutcomes)
     .innerJoin(proposals, eq(proposals.id, proposalOutcomes.proposalId))
-    .where(eq(proposals.organizationId, organizationId));
+    .where(and(eq(proposals.organizationId, organizationId), eq(proposalOutcomes.organizationId, organizationId)));
 
   const reviewedSectionsRows = await db
     .selectDistinct({ id: proposalSections.id })

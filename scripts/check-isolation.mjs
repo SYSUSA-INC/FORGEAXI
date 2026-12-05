@@ -511,6 +511,15 @@ function statementStart(src, idx) {
   return 0;
 }
 
+/**
+ * The source with every line comment blanked to spaces (same length, so
+ * indices and line numbers still match): a comment's words never satisfy
+ * a rule, and a ";" or bracket inside one never cuts a statement short.
+ */
+function blankComments(src) {
+  return src.replace(/(^|[^:"'`])\/\/[^\n]*/g, (m, lead) => lead + " ".repeat(m.length - lead.length));
+}
+
 /** Helpers whose WHERE carries a table's organization filter (BL-TENANT-AUDIT 2026-12, C-3). */
 const ORG_SCOPING_HELPERS = { memberships: /\bteamMemberWhere\s*\(/ };
 
@@ -529,7 +538,7 @@ function checkJoins(files, scopedConsts) {
   const violations = [];
   let joins = 0;
   for (const file of files) {
-    const src = readFileSync(file, "utf-8");
+    const src = blankComments(readFileSync(file, "utf-8"));
     const relativeFile = file.slice(REPO_ROOT.length + 1);
     for (const c of scopedConsts) {
       const re = new RegExp(`\\.(innerJoin|leftJoin|rightJoin|fullJoin)\\(\\s*${c}\\b`, "g");
@@ -553,6 +562,76 @@ function checkJoins(files, scopedConsts) {
     }
   }
   return { violations, joins };
+}
+
+/**
+ * Rule G (BL-TENANT-AUDIT 2026-12 part 2b, T-3) — the per-statement read
+ * rule. Every `.from(t)` of a tenant-scoped table in an action, route or
+ * library file must check `t`'s own organization in the same statement
+ * (`t.organizationId` / `organization_id`, or a helper that applies it),
+ * whatever the rest of the function does: "parent checked first, child
+ * read by the parent's id" is one reorder away from a leak. A statement
+ * that is correct without it (a cron sweep, a superadmin view, a public
+ * token, the caller's own rows) says why in a comment that starts with
+ * `isolation:` on the line above the statement or inside it. Functions
+ * and files excused in `.isolation-allow.json` are excused here too.
+ * Components have their own, equivalent rule (surface E).
+ */
+function functionRanges(src) {
+  return extractExportedFunctions(src).map((fn) => ({
+    name: fn.name,
+    start: fn.line,
+    end: fn.bodyStartLine + fn.body.split("\n").length - 1,
+  }));
+}
+
+function checkReads(files, scopedConsts, allowList) {
+  const violations = [];
+  let reads = 0;
+  let explained = 0;
+  for (const file of files) {
+    const relativeFile = file.slice(REPO_ROOT.length + 1);
+    if (fileAllowed(allowList, relativeFile)) continue;
+    const raw = readFileSync(file, "utf-8");
+    const src = blankComments(raw);
+    const lines = raw.split("\n");
+    const ranges = functionRanges(src);
+    for (const c of scopedConsts) {
+      const re = new RegExp(`\\.from\\(\\s*${c}\\s*\\)`, "g");
+      let m;
+      while ((m = re.exec(src)) !== null) {
+        reads++;
+        const startIdx = statementStart(src, m.index);
+        const stmt = src.slice(startIdx, statementEnd(src, m.index));
+        if (new RegExp(`\\b${c}\\.organizationId\\b`).test(stmt) || /\borganization_id\b/.test(stmt)) continue;
+        if (ORG_SCOPING_HELPERS[c]?.test(stmt)) continue;
+        const firstLine = lineAt(src, startIdx + (src.slice(startIdx).match(/^\s*/)?.[0].length ?? 0));
+        const above = lines[firstLine - 2] ?? "";
+        const rawStmt = raw.slice(startIdx, statementEnd(src, m.index));
+        if (/\/\/\s*isolation:/.test(rawStmt) || /\/\/\s*isolation:/.test(above)) {
+          explained++;
+          continue;
+        }
+        const line = lineAt(src, m.index);
+        const fn = ranges.find((r) => line >= r.start && line <= r.end);
+        if (fn) {
+          const key = `${relativeFile}:${fn.name}`;
+          if (allowList[key]) {
+            USED_ALLOW_KEYS.add(key);
+            continue;
+          }
+        }
+        violations.push({
+          file: relativeFile,
+          line,
+          name: fn?.name ?? "<read>",
+          tables: [c],
+          missing: `${c}.organizationId in the same statement as .from(${c}), or an "// isolation: <reason>" comment above it`,
+        });
+      }
+    }
+  }
+  return { violations, reads, explained };
 }
 
 /**
@@ -658,6 +737,11 @@ function check() {
   const libs = checkSurface(listDbLibFiles(), scopedConsts, allowList, "lib");
   const vectors = checkVectorStatements(allowList);
   const components = checkComponents(listComponentFiles(), scopedConsts, allowList);
+  const reads = checkReads(
+    [...new Set([...listServerActionFiles(), ...listRouteFiles(), ...listDbLibFiles()])],
+    scopedConsts,
+    allowList,
+  );
   const joins = checkJoins(
     [...new Set([...listServerActionFiles(), ...listRouteFiles(), ...listDbLibFiles(), ...listComponentFiles()])],
     scopedConsts,
@@ -683,6 +767,7 @@ function check() {
     vectors,
     components,
     joins,
+    reads,
     violations: [
       ...actions.violations,
       ...routes.violations,
@@ -690,6 +775,7 @@ function check() {
       ...vectors.violations,
       ...components.violations,
       ...joins.violations,
+      ...reads.violations,
       ...stale,
     ],
   };
@@ -697,7 +783,7 @@ function check() {
 
 // ── main ────────────────────────────────────────────────────────────
 
-const { scopedSqlTables, scopedConsts, actions, routes, libs, vectors, components, joins, violations } =
+const { scopedSqlTables, scopedConsts, actions, routes, libs, vectors, components, joins, reads, violations } =
   check();
 
 console.log(
@@ -709,7 +795,8 @@ console.log(
     `libs: ${libs.fnCount} fns (${libs.touching} touch); ` +
     `components: ${components.count} files (${components.touching} touch); ` +
     `embedding/vector statements: ${vectors.statements}; ` +
-    `joins of tenant tables: ${joins.joins}.`,
+    `joins of tenant tables: ${joins.joins}; ` +
+    `reads of tenant tables: ${reads.reads} (${reads.explained} explained).`,
 );
 
 if (violations.length === 0) {

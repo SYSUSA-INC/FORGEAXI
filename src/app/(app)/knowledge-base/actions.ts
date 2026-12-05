@@ -75,6 +75,7 @@ export async function listKnowledgeEntriesAction(options: {
       archivedAt: knowledgeEntries.archivedAt,
       updatedAt: knowledgeEntries.updatedAt,
     })
+    // isolation: `filters` starts with knowledgeEntries.organizationId
     .from(knowledgeEntries)
     .where(and(...filters))
     .orderBy(desc(knowledgeEntries.updatedAt))
