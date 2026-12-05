@@ -279,8 +279,20 @@ export async function superadminChangeMemberRoleAction(
   if (!isAssignableRole(role)) {
     return { ok: false, error: "Pick a valid role." };
   }
+  // C-10 (BL-TENANT-AUDIT part 2c): the same guard as the tenant
+  // admin's role change. A partner user keeps the Partner role; making
+  // them a team member is remove, then invite to the team.
+  const [current] = await db
+    .select({ role: memberships.role })
+    .from(memberships)
+    .where(and(eq(memberships.userId, memberUserId), eq(memberships.organizationId, organizationId)))
+    .limit(1);
+  if (!current) return { ok: false, error: "That person is not a member of this environment." };
+  if (current.role === "partner") {
+    return { ok: false, error: "A partner user keeps the Partner role. To make them a team member, remove them and invite them to the team." };
+  }
 
-  await db
+  const [hit] = await db
     .update(memberships)
     .set({ role, updatedAt: new Date() })
     .where(
@@ -288,7 +300,9 @@ export async function superadminChangeMemberRoleAction(
         eq(memberships.userId, memberUserId),
         eq(memberships.organizationId, organizationId),
       ),
-    );
+    )
+    .returning({ userId: memberships.userId });
+  if (!hit) return { ok: false, error: "That person is not a member of this environment." };
 
   await recordAudit({
     organizationId,
@@ -310,7 +324,7 @@ export async function superadminSetMembershipStatusAction(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const actor = await requireSuperadmin();
 
-  await db
+  const [hit] = await db
     .update(memberships)
     .set({ status, updatedAt: new Date() })
     .where(
@@ -318,7 +332,9 @@ export async function superadminSetMembershipStatusAction(
         eq(memberships.userId, memberUserId),
         eq(memberships.organizationId, organizationId),
       ),
-    );
+    )
+    .returning({ userId: memberships.userId });
+  if (!hit) return { ok: false, error: "That person is not a member of this environment." };
 
   await recordAudit({
     organizationId,
@@ -361,14 +377,16 @@ export async function superadminRemoveMemberAction(
     };
   }
 
-  await db
+  const [hit] = await db
     .delete(memberships)
     .where(
       and(
         eq(memberships.userId, memberUserId),
         eq(memberships.organizationId, organizationId),
       ),
-    );
+    )
+    .returning({ userId: memberships.userId });
+  if (!hit) return { ok: false, error: "That person is not a member of this environment." };
   // BL-TENANT-AUDIT 2026-12 (C-1): the person's partner grants here close with the membership.
   await revokeAllPartnerGrants({ organizationId, userId: memberUserId, actor: { userId: actor.id, email: actor.email }, reason: "member_removed" });
 
@@ -391,7 +409,7 @@ export async function superadminRevokeInviteAction(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const actor = await requireSuperadmin();
 
-  await db
+  const [hit] = await db
     .update(allowlist)
     .set({ revoked: true })
     .where(
@@ -399,7 +417,9 @@ export async function superadminRevokeInviteAction(
         eq(allowlist.id, inviteId),
         eq(allowlist.organizationId, organizationId),
       ),
-    );
+    )
+    .returning({ id: allowlist.id });
+  if (!hit) return { ok: false, error: "That invitation was not found." };
 
   await recordAudit({
     organizationId,

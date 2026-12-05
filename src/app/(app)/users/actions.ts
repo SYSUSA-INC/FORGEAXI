@@ -358,7 +358,7 @@ export async function revokeInviteAction(
   const { organizationId } = await requireCurrentOrg();
   await requireOrgAdmin(organizationId);
 
-  await db
+  const [hit] = await db
     .update(allowlist)
     .set({ revoked: true })
     .where(
@@ -366,7 +366,9 @@ export async function revokeInviteAction(
         eq(allowlist.id, inviteId),
         eq(allowlist.organizationId, organizationId),
       ),
-    );
+    )
+    .returning({ id: allowlist.id });
+  if (!hit) return { ok: false, error: "That invitation was not found." };
 
   await recordAudit({
     organizationId,
@@ -468,7 +470,7 @@ export async function changeMemberRoleAction(
     return { ok: false, error: "A partner user keeps the Partner role. To make them a team member, remove them and invite them to the team." };
   }
 
-  await db
+  const [hit] = await db
     .update(memberships)
     .set({ role, updatedAt: new Date() })
     .where(
@@ -476,7 +478,9 @@ export async function changeMemberRoleAction(
         eq(memberships.userId, memberUserId),
         eq(memberships.organizationId, organizationId),
       ),
-    );
+    )
+    .returning({ userId: memberships.userId });
+  if (!hit) return { ok: false, error: "That person is not a member of this environment." };
 
   await recordAudit({
     organizationId,
@@ -503,7 +507,7 @@ export async function setMemberStatusAction(
     return { ok: false, error: "You cannot change your own status." };
   }
 
-  await db
+  const [hit] = await db
     .update(memberships)
     .set({ status, updatedAt: new Date() })
     .where(
@@ -511,7 +515,9 @@ export async function setMemberStatusAction(
         eq(memberships.userId, memberUserId),
         eq(memberships.organizationId, organizationId),
       ),
-    );
+    )
+    .returning({ userId: memberships.userId });
+  if (!hit) return { ok: false, error: "That person is not a member of this environment." };
 
   await recordAudit({
     organizationId,
@@ -557,27 +563,16 @@ export async function removeMemberAction(
     return { ok: false, error: "You cannot remove yourself." };
   }
 
-  const [other] = await db
-    .select({ count: memberships.userId })
-    .from(memberships)
-    .where(
-      and(
-        eq(memberships.organizationId, organizationId),
-        eq(memberships.role, "admin"),
-        eq(memberships.status, "active"),
-      ),
-    );
-  // Keeping simple — not counting admins strictly; allow remove if not self.
-  void other;
-
-  await db
+  const [hit] = await db
     .delete(memberships)
     .where(
       and(
         eq(memberships.userId, memberUserId),
         eq(memberships.organizationId, organizationId),
       ),
-    );
+    )
+    .returning({ userId: memberships.userId });
+  if (!hit) return { ok: false, error: "That person is not a member of this environment." };
   // BL-TENANT-AUDIT 2026-12 (C-1): the person's partner grants here close with the membership.
   await revokeAllPartnerGrants({ organizationId, userId: memberUserId, actor: { userId: actor.id, email: actor.email }, reason: "member_removed" });
 

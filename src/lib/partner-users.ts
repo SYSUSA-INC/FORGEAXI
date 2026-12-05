@@ -290,10 +290,13 @@ export async function decidePartnerRequest(input: { organizationId: string; memb
   if (!input.approve) {
     const reason = String(input.reason ?? "").trim().slice(0, 500);
     if (!reason) return { ok: false, error: "Say why, so the teammate who asked knows." };
-    await db
+    // C-17 (BL-TENANT-AUDIT part 2c): audit only a rejection that landed; a racing decision wins once.
+    const [hit] = await db
       .update(opportunityPartnerMembers)
       .set({ status: "rejected", decidedReason: reason, grantedByUserId: actor.userId, updatedAt: new Date() })
-      .where(and(eq(opportunityPartnerMembers.organizationId, organizationId), eq(opportunityPartnerMembers.id, row.id), eq(opportunityPartnerMembers.status, "requested")));
+      .where(and(eq(opportunityPartnerMembers.organizationId, organizationId), eq(opportunityPartnerMembers.id, row.id), eq(opportunityPartnerMembers.status, "requested")))
+      .returning({ id: opportunityPartnerMembers.id });
+    if (!hit) return { ok: false, error: "That request is no longer waiting." };
     await recordAudit({
       organizationId,
       actor,
