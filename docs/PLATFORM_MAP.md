@@ -1214,7 +1214,7 @@ company's record of who did what.
 
 | What a person can do | Where | Stores | AI | Audit |
 |---|---|---|---|---|
-| See the Dashboard (any member; the Dashboard until BL-NAV-DASHBOARD renamed it and put it at the top of the menu, 2026-12-05), with an Expired tile since PR #553 (2.0). The full list (`/opportunities`) is no longer in the menu: Pipeline's "See all" and the tiles open it | `/` · `app/page.tsx` · `lib/org-snapshot.ts` | nothing | none | none |
+| See the Dashboard (any member; the Command Center until BL-NAV-DASHBOARD renamed it and put it at the top of the menu, 2026-12-05): headline numbers and charts (BL-DASHBOARD-VISUAL: stage bars with Expired, value donut, 90-day deadline timeline, outcomes, monthly trend, proposals by stage). The full list (`/opportunities`) is no longer in the menu: Pipeline's "See all" and the tiles open it | `/` · `app/page.tsx` · `lib/org-snapshot.ts` | nothing | none | none |
 | Getting started: pull the SAM.gov registration, have a setup proposed, save it and run Scout once (company admin) | `/` · `app/getting-started-actions.ts` · `lib/onboarding.ts`; calls SAM.gov; the Scout run is the `scout_run` background job, started after the save (BL-STAB-15 part 4a) | `organization`; the Scout profile; one `knowledge_entry` | `onboarding_assist` **charged**; the Scout run charges `opportunity_triage`, one a find | `settings.samgov_sync`, `onboarding.assist.generate`, `onboarding.apply`, `scout.run` |
 | Find a page or a record with Ctrl or ⌘ K (any member) | the palette · `GET /api/palette?q=` (part 2c) → `app/palette/actions.ts` `paletteSearchAction` · `lib/palette-search.ts` | nothing | none (asking the Brain is in 2.10) | none |
 | Read the user guide and the FAQ (anyone signed in); the admin guide (company admin) | `/help/user`, `/help/faq`, `/help/admin` | nothing | none | none |
@@ -1226,16 +1226,23 @@ company's record of who did what.
 
 **For an engineer.**
 
-- **The Dashboard's numbers**, all for the whole company:
-  - active opportunities: every opportunity whose stage is not closed;
-  - active proposals: those in draft, a colour-team stage, white gloves
-    or submitted;
-  - in review: review rounds in progress;
-  - next deadline: the nearest future response date of an opportunity
-    not won, lost or no-bid;
-  - the stage grid (count, value, soonest due, past due per stage),
-    the recompete list, the win-probability movers of the last 7 days,
-    up to 8 next actions, the 5 most recent proposals.
+- **The Dashboard's numbers** (BL-DASHBOARD-VISUAL, `lib/dashboard-charts.ts`, pure functions over the snapshot's rows), all for the whole company:
+  - live pursuits: not won, lost, no-bid or expired; pipeline value: the
+    sum of their value-range midpoints; due in 30 days and overdue: by
+    UTC calendar day;
+  - pipeline by stage: the stage stats (count, value, past due) for
+    Identified to Submitted and Expired;
+  - value by stage: the live pursuits' midpoints by stage (writing
+    counted as Developed);
+  - deadlines ahead: live pursuits due from 14 days ago to 90 ahead;
+  - outcomes: won, lost and no-bid counts, won and lost value, the win
+    rate as won over won plus lost;
+  - new opportunities by month: the last 12 calendar months by
+    `created_at`;
+  - proposals by stage and in review, the 5 most recent proposals, up
+    to 8 next actions, the recompete list, the win-probability movers.
+  The Command Center's stage grid (`CommandCenterStageGrid`), Next
+  deadline and Quick links panels were retired with the redesign.
 - **Who sees what on it.** Every member, viewers included, sees every
   number. Three panels are narrower: Getting started and the company
   model nudge (company admin), and Lessons waiting (admin or Capture).

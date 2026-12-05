@@ -75,7 +75,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | BL-STAB-15 | AI work runs in the background (owner, 2026-12-01): while Analyze or a Build runs, a click on another link does nothing until it finishes. Each long action becomes a job, the page stays free, and a ribbon says when it is done | Design written (`docs/design/BL-STAB-15_BACKGROUND_AI.md`, PR #560); design approved by the owner 2026-12-03 with decisions A to D (PR #560); part 1, Analyze and the capability matrix Build in the background with the ribbon, shipped (PR #561); part 2a, the pursuit brief, Suggest answers, the document review and the questionnaire, shipped (PR #562); part 2b, the charter draft and the pipeline brief, shipped (PR #563); part 2c, partner search and rating, the palette, A/B Compare, Suggest graphics, Brain Suggest, loss patterns and the auto-draft poll as plain requests, shipped (PR #564, merged 2026-12-03); part 3a, Build outline, Scan now, Mine into Brain and the round debrief in the background, shipped (PR #565, merged 2026-12-03); part 3b, the PDF, Word and crosswalk exports and a new proposal's outline in the background, shipped (PR #566, merged 2026-12-03); part 3c, the Outcome tab's protest check, competitor analysis and Draft lessons in the background, shipped (PR #568, merged 2026-12-03); part 3d, the compliance pre-flight in the background and auto-map as a plain request, shipped (PR #569, merged 2026-12-03); part 4a, the Scout's Search and "Search every open notice", Getting started's first scout run and the Bid inbox's "Read the bids" in the background, shipped (PR #571, merged 2026-12-03; migration 0196 applied, owner 2026-12-03); parts 4b to 6 next, after BL-ACCESS-REQUEST phase 1 |
 | BL-OPP-OVERVIEW-LAYOUT | The opportunity's Overview with the critical information on top (owner, 2026-12-04, session 49): Opportunity details top left with the AI pursuit brief under it; Attachments top right with the capability matrix under it; Next action up too, the rest ordered by what is most critical | ✅ shipped (PR #583 and PR #584, merged 2026-12-04, session FORGE AXI 51) |
 | BL-ACCESS-REQUEST | People ask for access instead of waiting for an invitation (owner, 2026-12-03): company people approved by their company's admin by email domain; partner people as limited partner users approved by the customer they choose; one sign-in, one environment per session. Eight choices answered 2026-12-03. Design written and merged (`docs/design/BL-ACCESS-REQUEST.md`, PR #570, merged 2026-12-03); approved by the owner 2026-12-03 with two changes (sign in again on switching; the rejection reason always shown), recorded in PR #572 | Phase 1, one environment per session, shipped (PR #580, merged 2026-12-04; migration 0197 applied automatically at deploy); phase 2a, the Request access form, confirmation and routing, shipped (PR #581, merged 2026-12-04; migration 0198 applied automatically at deploy); phase 2b part 1, the Requests tab, approve and reject, notifications and the sign-in links, shipped (PR #582, merged 2026-12-04; migration 0199 applied automatically at deploy); 2b part 2, held requests for the platform admins, the tenant page's domain check and "Request access to my company" signed in, shipped (PR #585, merged 2026-12-04); 2c, reminders at 3 days, expiry at 14 and the 90-day prune, shipped (PR #586, merged 2026-12-04); phase 3 split in two: 3a, the Partner role, its deny-by-default gate, per-opportunity grants, Make partner user (admins; teammates ask an admin), the plan allowance and the Partner workspace list, ✅ shipped (PR #594, merged 2026-12-05; migration 0202 applied automatically at deploy); 3b, the workspace's page per opportunity (own capability questions, files "Shared with partners", own people) and the tick box on Attachments, ✅ shipped (PR #595, merged 2026-12-05; migration 0203 applied automatically at deploy); 4 next |
-| BL-DASHBOARD-VISUAL | The Dashboard more visually appealing, "something that visualizes things in a much better way" (owner, 2026-12-05) | Asked which pictures; the owner answered that the Pipeline page is not to change and the list is not repeated on the Dashboard (PR #596). Which charts the Dashboard itself shows is still open |
+| BL-DASHBOARD-VISUAL | The Dashboard more visually appealing, "something that visualizes things in a much better way"; "bar charts and pie charts, trends"; the list in columns headed Owner, Status, Value, Due, Next Step (owner, 2026-12-05) | Built in PR #596 with BL-NAV-DASHBOARD (session FORGE AXI 58; no migration) |
 | BL-NAV-DASHBOARD | Get rid of the Command Center, put the Dashboard at the top in its place and Pipeline first under Opportunity Management, without duplicating what other pages show (owner, 2026-12-05) | Built in PR #596 (session FORGE AXI 58; no migration) |
 | BL-UPLOAD-CORS | Uploads fail on the live site (owner, 2026-12-04, session 52): every file added on Create → Start from a document says "The file did not reach storage… an administrator can check Admin → Jobs → File storage", and that menu does not exist | ✅ Uploads fixed 2026-12-04: the live R2 bucket's CORS rule now lists www.forgeaxi.com and forgeaxi.com (set by the owner in Cloudflare, "upload works"); the message's path corrected to Operations → Background jobs → File storage, shipped (PR #587, merged 2026-12-04) |
 | BL-CREATE-UPLOAD | Create → Start from a document (owner, 2026-12-04, session 52): no reading on upload; uploaded documents listed, each with "Analyze / Add to pipeline"; the reading survives leaving the page; and the reading itself fixed (it returned nothing for a real RFP) | ✅ complete: part 1 (PR #589) and part 2 (PR #590), merged 2026-12-04 |
@@ -401,7 +401,8 @@ the log complete as it goes.
 | 2026-12-05 (58) | "We actually have most of the stuff that is in Command Center under dfashboard and Pipeline, so we dont need to duplicate things" | BL-NAV-DASHBOARD | The merged page keeps only the Command Center panels no other page shows. Built in PR #596 |
 | 2026-12-05 (58) | "Can we make the dashboard more visually appealing, something that visualizes things in a much better way" | BL-DASHBOARD-VISUAL | Asked which charts the owner wants before building; follows PR #596 |
 | 2026-12-05 (58) | "I am not asking you to change anything on the pipeline page; just merge the dashboard and Command Center. What I said is that some items in Pipeline are in Command Center (the list of opportunities). We don't need to show that list again on the dashboard, as it already lives in Pipeline" (sent twice; the answer to the charts question) | BL-NAV-DASHBOARD, BL-DASHBOARD-VISUAL | PR #596 reworked: the Dashboard is the Command Center's page, renamed, without the list; the Pipeline page untouched |
-| 2026-12-05 (58) | "Also arrange the dashboard; make it really visually pleasing and something that attracts the eye and conveys the message", with a marked-up screenshot of the opportunities list asking for aligned columns headed Owner, Status, Value, Due, Next Step | BL-DASHBOARD-VISUAL | Next, after PR #596: the Dashboard redesigned with charts, and the list as a table with those column headers |
+| 2026-12-05 (58) | "Also arrange the dashboard; make it really visually pleasing and something that attracts the eye and conveys the message", with a marked-up screenshot of the opportunities list asking for aligned columns headed Owner, Status, Value, Due, Next Step | BL-DASHBOARD-VISUAL | Built in PR #596 (folded into it: the same screen): the Dashboard's charts, and the list in those columns |
+| 2026-12-05 (58) | "There are so many great dashboard examples; I am sure you can do an amazing job with bar charts and pie charts, trends, etc." | BL-DASHBOARD-VISUAL | Bars (pipeline by stage, proposals by stage), a donut (value by stage), a 12-month trend, a 90-day deadline timeline and the win rate. Built in PR #596 |
 | 2026-12-02 (31) | "change the Description of the Acronym … to 'ForgeAXI — Framework for Optimized Response Generation & Execution'" | The line under the name | Shipped (PR #539) |
 
 ### Owner and operator steps outstanding
@@ -8170,6 +8171,55 @@ dashboard, as it already lives in Pipeline".
 - **Tests.** `tests/ai/nav-workspaces.test.ts`: the new menu order,
   Dashboard opening `/`, and an opportunity's pages staying in the
   everyday workspace.
+
+### BL-DASHBOARD-VISUAL — The Dashboard in pictures; the list in columns
+
+**Status:** 🚧 built in PR #596 with BL-NAV-DASHBOARD (session FORGE AXI
+58, 2026-12-05; no migration).
+
+**Owner's words (2026-12-05).** "Can we make the dashboard more
+visually appealing, something that visualizes things in a much better
+way"; "Also arrange the dashboard; make it really visually pleasing and
+something that attracts the eye and conveys the message", with a
+marked-up screenshot of the opportunities list asking for aligned
+columns headed Owner, Status, Value, Due, Next Step; "There are so many
+great dashboard examples; I am sure you can do an amazing job with bar
+charts and pie charts, trends, etc." Asked which pictures (multiple
+choice), the owner answered with the Pipeline clarification instead
+(recorded under BL-NAV-DASHBOARD), so the set was chosen as recommended
+plus the owner's "pie charts, trends".
+
+**As built:**
+
+- **Screens.** The Dashboard (`/`): four headline numbers (live
+  pursuits, pipeline value, due in 30 days, overdue); **Pipeline by
+  stage** (a bar per stage, Identified to Submitted, and Expired, count
+  at the tip, value range and past due beside it; a bar opens the list
+  filtered); **Pipeline value by stage** (a donut, total in the middle,
+  share per stage); **Deadlines ahead** (a 90-day timeline, a dot per
+  pursuit coloured by stage, overdue in red, hover for title and date,
+  the five nearest listed); **Outcomes** (win rate, a won / lost / no
+  bid split bar, value won and lost); **New opportunities by month** (12
+  columns, the peak and this month labelled, hover for the rest);
+  **Proposals by stage** (bars, in review, the five latest proposals).
+  The nudges, Next actions, Needs attention and PWin movers stay. The
+  Opportunities list (`/opportunities`) is laid out in columns under a
+  header row: Opportunity, Owner, Status, Value (formatted, e.g. $6.0M –
+  $9.0M), Due, Next step; each cell labels itself on a phone.
+- **Retired.** The twelve-box stage grid (`CommandCenterStageGrid`,
+  deleted), the Next deadline panel (the timeline replaces it), Quick
+  links (the menu has them), and Active proposals / In review from the
+  header (now on the proposals panel).
+- **Data, outside services, cost.** None; no AI. Every figure comes
+  from `getOrganizationSnapshot()`.
+- **Code.** `src/lib/dashboard-charts.ts` (pure: headline, deadline
+  dots, outcomes, monthly added, value by stage);
+  `src/app/(app)/DashboardCharts.tsx` (the panels, plain HTML and SVG
+  marks in the stage colours, theme tokens only, each with a text twin
+  and a link); `src/app/(app)/page.tsx`;
+  `src/app/(app)/opportunities/OpportunitiesClient.tsx` (the columns).
+- **Tests.** `tests/ai/dashboard-charts.test.ts` (UTC days, the
+  headline, the dots' window, the win rate, the 12 months, the slices).
 
 ### BL-NAV-RESTORE — Put the full menu back in the everyday sidebar; admin items for admins only
 **Priority:** P1  ·  **Effort:** S  ·  **Status:** ✅ shipped (PR #290)

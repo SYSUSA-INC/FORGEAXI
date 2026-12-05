@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import type { OpportunityStage } from "@/db/schema";
 import { SendForReviewButton } from "./[id]/review/SendForReviewButton";
-import { formatDollarRange, formatDollars } from "@/lib/money";
+import { formatDollarRange, formatDollars, parseDollars } from "@/lib/money";
 import { StageWidget, spellOutStageCode } from "./StageWidget";
 import { formatDueProximity, type StageStat } from "./stage-stats";
 import { THEME, withAlpha } from "@/lib/theme-colors";
@@ -256,33 +256,48 @@ export function OpportunitiesClient({
             No opportunities match.
           </div>
         ) : (
-          <ul className="flex flex-col divide-y divide-layer/10">
-            {filtered.map((o) => (
-              <OppRow key={o.id} o={o} />
-            ))}
-          </ul>
+          <div role="table" aria-label="Opportunities">
+            {/* BL-DASHBOARD-VISUAL (owner, 2026-12-05) — one column per field, headed Owner, Status, Value, Due, Next step. */}
+            <div role="row" className={`hidden gap-3 border-b border-layer/15 px-1 pb-2 font-mono text-[10px] uppercase tracking-label text-muted md:grid ${columnsFor(filtered[0]!)}`}>
+              <span role="columnheader">Opportunity</span>
+              <span role="columnheader">Owner</span>
+              <span role="columnheader">Status</span>
+              <span role="columnheader">{filtered[0]!.weightedValue != null ? "Weighted" : "Value"}</span>
+              {filtered[0]!.capability !== undefined ? <span role="columnheader">Coverage</span> : null}
+              <span role="columnheader">Due</span>
+              <span role="columnheader">Next step</span>
+            </div>
+            <div className="flex flex-col divide-y divide-layer/10">
+              {filtered.map((o) => (
+                <OppRow key={o.id} o={o} />
+              ))}
+            </div>
+          </div>
         )}
       </Panel>
     </>
   );
 }
 
+/** The list's column template: the same for the header and every row, so the fields line up. */
+function columnsFor(o: Opp): string {
+  return o.capability === undefined
+    ? "md:grid-cols-[minmax(0,1fr)_9rem_8.5rem_9rem_7.5rem_9rem]"
+    : "md:grid-cols-[minmax(0,1fr)_9rem_8.5rem_9rem_6rem_7.5rem_9rem]";
+}
+
+/** A cell's own label, shown only on a phone where there is no header row. */
+function CellLabel({ children }: { children: React.ReactNode }) {
+  return <div className="text-muted md:hidden">{children}</div>;
+}
+
 function OppRow({ o }: { o: Opp }) {
-  const valueRange =
-    o.valueLow || o.valueHigh
-      ? `${o.valueLow || "—"} – ${o.valueHigh || "—"}`
-      : "—";
-  const due = o.responseDueDate
-    ? new Date(o.responseDueDate).toLocaleDateString()
-    : null;
+  const valueRange = formatDollarRange(parseDollars(o.valueLow), parseDollars(o.valueHigh)) ?? "—";
+  const due = o.responseDueDate ? new Date(o.responseDueDate).toLocaleDateString() : null;
 
   return (
-    <div
-      className={`grid grid-cols-1 items-center gap-3 px-1 py-3 transition-colors hover:bg-cobalt-400/[0.06] ${
-        o.capability === undefined ? "md:grid-cols-[1fr_auto_auto_auto_auto_auto]" : "md:grid-cols-[1fr_auto_auto_auto_auto_auto_auto]"
-      }`}
-    >
-      <div className="min-w-0">
+    <div role="row" className={`grid grid-cols-2 items-center gap-3 px-1 py-3 transition-colors hover:bg-cobalt-400/[0.06] ${columnsFor(o)}`}>
+      <div role="cell" className="col-span-2 min-w-0 md:col-span-1">
         <Link href={`/opportunities/${o.id}`} className="block truncate font-display text-[14px] font-semibold text-text hover:underline">
           {o.title}
         </Link>
@@ -295,34 +310,39 @@ function OppRow({ o }: { o: Opp }) {
           <SourceLink source={o.source} url={o.sourceUrl} className="shrink-0" />
         </div>
       </div>
-      <span
-        className="rounded-md px-2 py-1 font-mono text-[10px] uppercase tracking-label"
-        style={{
-          color: o.stageColor,
-          backgroundColor: withAlpha(o.stageColor, 0.1),
-          border: `1px solid ${withAlpha(o.stageColor, 0.25)}`,
-        }}
-      >
-        {o.stageLabel}
-      </span>
-      <div className="font-mono text-[11px] text-muted">
-        <div className="text-muted">{o.weightedValue != null ? "Weighted" : "Value"}</div>
+      <div role="cell" className="min-w-0 font-mono text-[11px]">
+        <CellLabel>Owner</CellLabel>
+        <div className="truncate text-text">{o.owner ? (o.owner.name ?? o.owner.email) : <span className="text-muted">Unassigned</span>}</div>
+      </div>
+      <div role="cell">
+        <span
+          className="inline-block max-w-full truncate rounded-md px-2 py-1 font-mono text-[10px] uppercase tracking-label"
+          style={{
+            color: o.stageColor,
+            backgroundColor: withAlpha(o.stageColor, 0.1),
+            border: `1px solid ${withAlpha(o.stageColor, 0.25)}`,
+          }}
+        >
+          {o.stageLabel}
+        </span>
+      </div>
+      <div role="cell" className="font-mono text-[11px] tabular-nums">
+        <CellLabel>{o.weightedValue != null ? "Weighted" : "Value"}</CellLabel>
         <div className="text-text" title={o.weightedValue != null ? `PWin ${o.pWin}% × the middle of ${valueRange}` : undefined}>
           {o.weightedValue != null ? formatDollars(o.weightedValue) : valueRange}
         </div>
       </div>
       {o.capability !== undefined ? <CoverageCell c={o.capability} /> : null}
-      <div className="font-mono text-[11px] text-muted">
-        <div className="text-muted">Due</div>
-        <div className={o.expired ? "text-red" : due ? "text-text" : "text-muted"}>{due ?? "—"}{o.expired ? " · expired" : ""}</div>
-      </div>
-      <div className="font-mono text-[11px] text-muted">
-        <div className="text-muted">Owner</div>
-        <div className="text-text">
-          {o.owner ? (o.owner.name ?? o.owner.email) : "Unassigned"}
+      <div role="cell" className="font-mono text-[11px] tabular-nums">
+        <CellLabel>Due</CellLabel>
+        <div className={o.expired ? "text-red" : due ? "text-text" : "text-muted"}>
+          {due ?? "—"}
+          {o.expired ? " · expired" : ""}
         </div>
       </div>
-      <SendForReviewButton opportunityId={o.id} />
+      <div role="cell" className="col-span-2 md:col-span-1">
+        <SendForReviewButton opportunityId={o.id} />
+      </div>
     </div>
   );
 }
@@ -331,15 +351,15 @@ function OppRow({ o }: { o: Opp }) {
 function CoverageCell({ c }: { c: NonNullable<Opp["capability"]> | null }) {
   if (!c || c.coverage === null) {
     return (
-      <div className="font-mono text-[11px] text-muted" title={c ? "Capability matrix built, nothing answered yet" : "No capability matrix yet"}>
-        <div className="text-muted">Coverage</div>
+      <div role="cell" className="font-mono text-[11px] text-muted" title={c ? "Capability matrix built, nothing answered yet" : "No capability matrix yet"}>
+        <CellLabel>Coverage</CellLabel>
         <div className="text-muted">—</div>
       </div>
     );
   }
   return (
-    <div className="font-mono text-[11px] text-muted" title={`${c.answered} of ${c.total} required capabilities answered`}>
-      <div className="text-muted">Coverage</div>
+    <div role="cell" className="font-mono text-[11px] text-muted" title={`${c.answered} of ${c.total} required capabilities answered`}>
+      <CellLabel>Coverage</CellLabel>
       <div className={c.partnerNeeded ? "text-brass" : "text-text"}>
         {Math.round(c.coverage * 100)}%{c.partnerNeeded ? " · partner" : ""}
       </div>
