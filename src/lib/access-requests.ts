@@ -28,7 +28,7 @@ import { and, asc, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { accessRequests, memberships, organizations, users, type AccessRequestStatus, type AccessRequestVia } from "@/db/schema";
 import { releaseWaitingRequests } from "@/lib/access-request-admin";
-import { decideRoute, ACCESS_REQUEST_LIMITS, type AccessRequestInput, type RouteDecision } from "@/lib/access-request-logic";
+import { decideRoute, ACCESS_REQUEST_LIMITS, PARTNER_LINK_REFUSAL_TEXT, type AccessRequestInput, type RouteDecision } from "@/lib/access-request-logic";
 import { recordAudit } from "@/lib/audit-log";
 import {
   sendAccessRequestAlreadyMemberEmail,
@@ -38,6 +38,8 @@ import {
 } from "@/lib/email";
 import { domainOf, isPublicEmailDomain } from "@/lib/email-domain";
 import { log } from "@/lib/log";
+import { partnerRequestRefusal } from "@/lib/partner-request-links";
+import { findPartnerGrant } from "@/lib/partner-users";
 import { consumeToken, issueToken } from "@/lib/tokens";
 
 const DAY_MS = 86_400_000;
@@ -80,15 +82,66 @@ export type ConfirmResult = { ok: true; decision: RouteDecision["kind"] | "alrea
 export async function confirmAccessRequest(input: { requestId: string; token: string }): Promise<ConfirmResult> {
   if (!/^[0-9a-f-]{36}$/i.test(input.requestId) || !input.token) return { ok: false };
   const [request] = await db
-    .select({ id: accessRequests.id, email: accessRequests.email, emailDomain: accessRequests.emailDomain, status: accessRequests.status })
+    .select({
+      id: accessRequests.id,
+      email: accessRequests.email,
+      emailDomain: accessRequests.emailDomain,
+      status: accessRequests.status,
+      via: accessRequests.via,
+      organizationId: accessRequests.organizationId,
+      opportunityId: accessRequests.opportunityId,
+      partnerId: accessRequests.partnerId,
+    })
     .from(accessRequests)
     .where(eq(accessRequests.id, input.requestId))
     .limit(1);
   if (!request) return { ok: false };
   if (!(await consumeToken("access-request", request.id, input.token))) return { ok: false };
   if (request.status !== "unconfirmed") return { ok: true, decision: "already_confirmed" };
+  if (request.via === "partner_link" && request.organizationId && request.opportunityId) {
+    const decision = await routePartnerRequest({ ...request, organizationId: request.organizationId, opportunityId: request.opportunityId });
+    return { ok: true, decision };
+  }
   const decision = await routeRequest({ ...request, via: "form", fromStatus: "unconfirmed" });
   return { ok: true, decision };
+}
+
+/**
+ * Phase 4 (design §7.4) — a partner colleague's confirmed request goes to
+ * the customer the link named, not by the address's domain. Refused (and
+ * the person told why) if the opportunity closed, the partner was removed
+ * or the link's maker lost access since the link was made.
+ */
+async function routePartnerRequest(request: {
+  id: string;
+  email: string;
+  emailDomain: string;
+  organizationId: string;
+  opportunityId: string;
+  partnerId: string | null;
+}): Promise<RouteDecision["kind"]> {
+  const refusal = await partnerRequestRefusal(request.id, request.organizationId);
+  const [org] = await db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, request.organizationId)).limit(1);
+  if (refusal) {
+    const now = new Date();
+    const reason = refusal === "unknown" ? "The link this request came from no longer works." : PARTNER_LINK_REFUSAL_TEXT[refusal];
+    await db
+      .update(accessRequests)
+      .set({ status: "unrouted", confirmedAt: now, decidedAt: now, decisionReason: reason, updatedAt: now })
+      .where(and(eq(accessRequests.id, request.id), eq(accessRequests.organizationId, request.organizationId), eq(accessRequests.status, "unconfirmed")));
+    try {
+      await sendAccessRequestRejectedEmail({ to: request.email, reason, organizationName: org?.name });
+    } catch (err) {
+      log.warn("[access-requests]", "refusal email failed", { requestId: request.id, error: err instanceof Error ? err.message : String(err) });
+    }
+    return "unrouted";
+  }
+  return routeRequest({
+    ...request,
+    via: "partner_link",
+    fromStatus: "unconfirmed",
+    link: { organizationId: request.organizationId, opportunityId: request.opportunityId, partnerId: request.partnerId, organizationName: org?.name ?? "" },
+  });
 }
 
 /**
@@ -104,22 +157,30 @@ async function routeRequest(request: {
   emailDomain: string;
   via: AccessRequestVia;
   fromStatus: "unconfirmed" | "held";
+  /** Phase 4: routed by a partner colleague link to this one environment. */
+  link?: { organizationId: string; opportunityId: string; partnerId: string | null; organizationName: string };
 }): Promise<RouteDecision["kind"]> {
+  const { link } = request;
   // Every active environment that lists the domain, not the first one.
-  const owners = await activeOwnersOf(request.emailDomain);
+  const owners = link ? [{ id: link.organizationId }] : await activeOwnersOf(request.emailDomain);
   const organizationId = owners.length === 1 ? owners[0]!.id : null;
 
   let activeMember = false;
   let openRequestExists = false;
   let recentRejectionReason: string | null = null;
   if (organizationId) {
-    const [member] = await db
-      .select({ userId: memberships.userId })
-      .from(memberships)
-      .innerJoin(users, eq(users.id, memberships.userId))
-      .where(and(eq(memberships.organizationId, organizationId), eq(users.email, request.email), eq(memberships.status, "active")))
-      .limit(1);
-    activeMember = !!member;
+    if (link) {
+      // Phase 4: "already a member" means already working on this opportunity as a partner user.
+      activeMember = !!(await findPartnerGrant(organizationId, link.opportunityId, request.email));
+    } else {
+      const [member] = await db
+        .select({ userId: memberships.userId })
+        .from(memberships)
+        .innerJoin(users, eq(users.id, memberships.userId))
+        .where(and(eq(memberships.organizationId, organizationId), eq(users.email, request.email), eq(memberships.status, "active")))
+        .limit(1);
+      activeMember = !!member;
+    }
     const [open] = await db
       .select({ id: accessRequests.id })
       .from(accessRequests)
@@ -183,7 +244,12 @@ async function routeRequest(request: {
       action: decision.kind === "open" ? "access_request.routed" : "access_request.closed_recent_rejection",
       resourceType: "access_request",
       resourceId: request.id,
-      metadata: { requestId: request.id, via: request.via, ...(request.fromStatus === "held" ? { afterHold: true } : {}) },
+      metadata: {
+        requestId: request.id,
+        via: request.via,
+        ...(request.fromStatus === "held" ? { afterHold: true } : {}),
+        ...(link ? { opportunityId: link.opportunityId, partnerId: link.partnerId } : {}),
+      },
     });
   }
   if (decision.kind === "open") await releaseWaitingRequests(decision.organizationId, now);
@@ -195,8 +261,8 @@ async function routeRequest(request: {
 
   try {
     if (decision.kind === "unrouted") await sendAccessRequestUnroutedEmail(request.email);
-    else if (decision.kind === "already_member") await sendAccessRequestAlreadyMemberEmail(request.email);
-    else if (decision.kind === "refused_recent") await sendAccessRequestRejectedEmail({ to: request.email, reason: decision.reason });
+    else if (decision.kind === "already_member") await sendAccessRequestAlreadyMemberEmail(request.email, link?.organizationName);
+    else if (decision.kind === "refused_recent") await sendAccessRequestRejectedEmail({ to: request.email, reason: decision.reason, organizationName: link?.organizationName });
   } catch (err) {
     log.warn("[access-requests]", "outcome email failed", { requestId: request.id, decision: decision.kind, error: err instanceof Error ? err.message : String(err) });
   }

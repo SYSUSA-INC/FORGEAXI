@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PartnerMatrixClient } from "@/app/partner/[token]/PartnerMatrixClient";
+import { PARTNER_LINK_LIMITS } from "@/lib/access-request-logic";
 import { requirePartnerOpportunity } from "@/lib/auth-helpers";
 import { recordRead } from "@/lib/audit-log";
 import { listOpportunityAttachments } from "@/lib/opportunity-attachments";
 import { loadPartnerMatrixForPartner } from "@/lib/partner-invite-store";
+import { countOpenPartnerLinks } from "@/lib/partner-request-links";
 import { listPartnerPeople, loadPartnerOpportunity } from "@/lib/partner-workspace";
 import { formatBytes } from "@/lib/upload-client-logic";
+import { InviteColleague } from "./InviteColleague";
 
 export const dynamic = "force-dynamic";
 
@@ -23,11 +26,12 @@ const OPENS = /\.(pdf|png|jpe?g|gif|webp)$/i;
 export default async function PartnerOpportunityPage({ params }: { params: { opportunityId: string } }) {
   const { user, organizationId, partnerId } = await requirePartnerOpportunity(params.opportunityId);
   const scope = { organizationId, opportunityId: params.opportunityId, partnerId };
-  const [header, matrix, files, people] = await Promise.all([
+  const [header, matrix, files, people, openLinks] = await Promise.all([
     loadPartnerOpportunity(scope),
     loadPartnerMatrixForPartner(scope),
     listOpportunityAttachments({ organizationId, opportunityId: params.opportunityId, sharedOnly: true }),
     listPartnerPeople(scope),
+    countOpenPartnerLinks({ ...scope, userId: user.id }),
   ]);
   if (!header) notFound();
   await recordRead({
@@ -103,7 +107,7 @@ export default async function PartnerOpportunityPage({ params }: { params: { opp
             </li>
           ))}
         </ul>
-        <p className="mt-2 font-body text-[13px] text-muted">To add a colleague, ask your contact at {header.organizationName}.</p>
+        <InviteColleague opportunityId={params.opportunityId} customerName={header.organizationName} open={openLinks} max={PARTNER_LINK_LIMITS.openPerOpportunity} />
       </section>
     </div>
   );

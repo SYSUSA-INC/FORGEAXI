@@ -1,15 +1,18 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { ACCESS_REQUEST_LIMITS, ACCESS_REQUEST_SENT_MESSAGE } from "@/lib/access-request-logic";
+import { ACCESS_REQUEST_LIMITS, ACCESS_REQUEST_SENT_MESSAGE, partnerRequestSentMessage } from "@/lib/access-request-logic";
 
 /**
  * BL-ACCESS-REQUEST phase 2a — the Request access form. Like the trial
  * form it sends how long it was open and a hidden field people never
  * see. After any accepted submission it shows one sentence, whatever
  * the address (decision 5).
+ *
+ * Phase 4: with `partnerLink`, the same form serves a partner colleague's
+ * request link; it is sent with the link and goes to the customer it names.
  */
-export function RequestAccessForm() {
+export function RequestAccessForm({ partnerLink }: { partnerLink?: { token: string; customerName: string } } = {}) {
   const openedAt = useRef(0);
   useEffect(() => {
     openedAt.current = Date.now();
@@ -28,7 +31,7 @@ export function RequestAccessForm() {
     setError(null);
     setLoading(true);
     try {
-      const res = await fetch("/api/access-request", {
+      const res = await fetch(partnerLink ? "/api/access-request/partner" : "/api/access-request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -37,6 +40,7 @@ export function RequestAccessForm() {
           jobTitle,
           note,
           companyUrl,
+          ...(partnerLink ? { token: partnerLink.token } : {}),
           elapsedMs: openedAt.current ? Date.now() - openedAt.current : null,
         }),
       });
@@ -56,7 +60,7 @@ export function RequestAccessForm() {
   if (sent) {
     return (
       <div role="status" className="mt-6 rounded-md border border-green/40 bg-green/10 px-4 py-3 text-sm text-text">
-        {ACCESS_REQUEST_SENT_MESSAGE}
+        {partnerLink ? partnerRequestSentMessage(partnerLink.customerName) : ACCESS_REQUEST_SENT_MESSAGE}
       </div>
     );
   }
@@ -65,10 +69,12 @@ export function RequestAccessForm() {
     <form className="mt-6 flex flex-col gap-3" onSubmit={onSubmit}>
       <div>
         <label className="aur-label" htmlFor="ar-email">
-          Work email
+          {partnerLink ? "Email" : "Work email"}
         </label>
         <input id="ar-email" className="aur-input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <div className="mt-1 font-mono text-[10px] text-muted">Your company address: it decides whose admin gets the request.</div>
+        <div className="mt-1 font-mono text-[10px] text-muted">
+          {partnerLink ? "We send a link to this address to confirm it is yours." : "Your company address: it decides whose admin gets the request."}
+        </div>
       </div>
       <div>
         <label className="aur-label" htmlFor="ar-name">
@@ -92,7 +98,7 @@ export function RequestAccessForm() {
       </div>
       <div>
         <label className="aur-label" htmlFor="ar-note">
-          A note to your admin (optional)
+          {partnerLink ? `A note to ${partnerLink.customerName}'s admins (optional)` : "A note to your admin (optional)"}
         </label>
         <textarea id="ar-note" className="aur-input min-h-[90px]" value={note} onChange={(e) => setNote(e.target.value)} maxLength={ACCESS_REQUEST_LIMITS.noteMax} />
         <div className="mt-1 text-right font-mono text-[10px] text-muted">

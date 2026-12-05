@@ -23,14 +23,16 @@
 import "server-only";
 
 import { and, asc, count, eq, gte, inArray, isNotNull, isNull, lt, lte } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { accessRequests, memberships, notifications, organizations, users, type AccessRequestVia } from "@/db/schema";
+import { accessRequests, companies, memberships, notifications, opportunities, opportunityPartners, organizations, users, type AccessRequestVia } from "@/db/schema";
 import { ACCESS_REQUEST_LIMITS, startOfUtcDay } from "@/lib/access-request-logic";
 import { recordAudit } from "@/lib/audit-log";
 import { appBaseUrl } from "@/lib/app-url";
 import { emailShell, sendAccessRequestExpiredEmail, sendEmailTracked } from "@/lib/email";
 import { log } from "@/lib/log";
 import { escapeHtml } from "@/lib/notification-email";
+import { expireUnusedPartnerLinks } from "@/lib/partner-request-links";
 
 export const ACCESS_REQUESTS_LINK = "/users?tab=requests";
 
@@ -42,7 +44,11 @@ export type AccessRequestRow = {
   note: string;
   via: AccessRequestVia;
   routedAt: Date;
+  /** Phase 4: a partner colleague's request — the company, the opportunity and whose link. */
+  partner: { company: string; opportunity: string; linkBy: string } | null;
 };
+
+const linkMaker = alias(users, "link_maker");
 
 /**
  * Release waiting requests up to today's allowance and notify the
@@ -148,8 +154,16 @@ export async function listAccessRequests(organizationId: string): Promise<{ requ
         note: accessRequests.note,
         via: accessRequests.via,
         routedAt: accessRequests.routedAt,
+        opportunityTitle: opportunities.title,
+        companyName: companies.name,
+        linkByName: linkMaker.name,
+        linkByEmail: linkMaker.email,
       })
       .from(accessRequests)
+      .leftJoin(opportunities, and(eq(opportunities.id, accessRequests.opportunityId), eq(opportunities.organizationId, organizationId)))
+      .leftJoin(opportunityPartners, and(eq(opportunityPartners.id, accessRequests.partnerId), eq(opportunityPartners.organizationId, organizationId)))
+      .leftJoin(companies, eq(companies.id, opportunityPartners.companyId))
+      .leftJoin(linkMaker, eq(linkMaker.id, accessRequests.linkByUserId))
       .where(and(eq(accessRequests.organizationId, organizationId), eq(accessRequests.status, "open"), isNotNull(accessRequests.routedAt)))
       .orderBy(asc(accessRequests.routedAt)),
     db
@@ -158,12 +172,28 @@ export async function listAccessRequests(organizationId: string): Promise<{ requ
       .where(and(eq(accessRequests.organizationId, organizationId), eq(accessRequests.status, "open"), isNull(accessRequests.routedAt))),
   ]);
   return {
-    requests: rows.map((r) => ({ ...r, routedAt: r.routedAt! })),
+    requests: rows.map(({ opportunityTitle, companyName, linkByName, linkByEmail, ...r }) => ({
+      ...r,
+      routedAt: r.routedAt!,
+      partner:
+        r.via === "partner_link"
+          ? { company: companyName ?? "a partner no longer on the opportunity", opportunity: opportunityTitle ?? "", linkBy: linkByName || linkByEmail || "a former partner user" }
+          : null,
+    })),
     waiting: Number(waiting?.n ?? 0),
   };
 }
 
-export type ClaimedRequest = { id: string; name: string; email: string; jobTitle: string };
+export type ClaimedRequest = {
+  id: string;
+  name: string;
+  email: string;
+  jobTitle: string;
+  via: AccessRequestVia;
+  opportunityId: string | null;
+  partnerId: string | null;
+  linkByUserId: string | null;
+};
 export type ClaimResult = { ok: true; request: ClaimedRequest } | { ok: false; error: string };
 
 /**
@@ -195,7 +225,16 @@ export async function claimAccessRequest(input: {
         isNotNull(accessRequests.routedAt),
       ),
     )
-    .returning({ id: accessRequests.id, name: accessRequests.name, email: accessRequests.email, jobTitle: accessRequests.jobTitle });
+    .returning({
+      id: accessRequests.id,
+      name: accessRequests.name,
+      email: accessRequests.email,
+      jobTitle: accessRequests.jobTitle,
+      via: accessRequests.via,
+      opportunityId: accessRequests.opportunityId,
+      partnerId: accessRequests.partnerId,
+      linkByUserId: accessRequests.linkByUserId,
+    });
   if (row) return { ok: true, request: row };
 
   const [current] = await db
@@ -225,7 +264,7 @@ export async function releaseClaim(input: { organizationId: string; requestId: s
     );
 }
 
-export type AccessRequestSweep = { released: number; reminded: number; expired: number; pruned: number };
+export type AccessRequestSweep = { released: number; reminded: number; expired: number; pruned: number; linksExpired: number };
 
 /**
  * BL-ACCESS-REQUEST phase 2c (design §5.4), run by the jobs cron:
@@ -240,7 +279,8 @@ export type AccessRequestSweep = { released: number; reminded: number; expired: 
  *    ask again." and `access_request.expired` is audited in the
  *    environment;
  *  - prunes: unconfirmed and unrouted requests (no environment) older
- *    than 90 days are deleted.
+ *    than 90 days are deleted;
+ *  - closes partner colleague links (phase 4) unused after 14 days.
  * Cross-environment by design (a cron has no session): every write is
  * keyed on the request id and its status, and carries the request's own
  * environment.
@@ -248,7 +288,7 @@ export type AccessRequestSweep = { released: number; reminded: number; expired: 
 export async function sweepAccessRequests(now: Date = new Date()): Promise<AccessRequestSweep> {
   const DAY = 86_400_000;
   const L = ACCESS_REQUEST_LIMITS;
-  const result: AccessRequestSweep = { released: 0, reminded: 0, expired: 0, pruned: 0 };
+  const result: AccessRequestSweep = { released: 0, reminded: 0, expired: 0, pruned: 0, linksExpired: 0 };
 
   const waitingIn = await db
     .selectDistinct({ organizationId: accessRequests.organizationId })
@@ -261,8 +301,9 @@ export async function sweepAccessRequests(now: Date = new Date()): Promise<Acces
 
   // Expire first: a request past 14 days gets no reminder on the way out.
   const due = await db
-    .select({ id: accessRequests.id, organizationId: accessRequests.organizationId, email: accessRequests.email })
+    .select({ id: accessRequests.id, organizationId: accessRequests.organizationId, email: accessRequests.email, via: accessRequests.via, orgName: organizations.name })
     .from(accessRequests)
+    .leftJoin(organizations, eq(organizations.id, accessRequests.organizationId))
     .where(and(eq(accessRequests.status, "open"), lte(accessRequests.routedAt, new Date(now.getTime() - L.expiryDays * DAY))))
     .orderBy(asc(accessRequests.routedAt))
     .limit(L.sweepBatch);
@@ -284,7 +325,7 @@ export async function sweepAccessRequests(now: Date = new Date()): Promise<Acces
       metadata: { requestId: r.id, requester: r.email, afterDays: L.expiryDays },
     });
     try {
-      await sendAccessRequestExpiredEmail(r.email);
+      await sendAccessRequestExpiredEmail(r.email, r.via === "partner_link" ? (r.orgName ?? undefined) : undefined);
     } catch (err) {
       log.warn("[access-request-admin]", "expiry email failed", { requestId: r.id, error: err instanceof Error ? err.message : String(err) });
     }
@@ -332,5 +373,7 @@ export async function sweepAccessRequests(now: Date = new Date()): Promise<Acces
     )
     .returning({ id: accessRequests.id });
   result.pruned = stale.length;
+  // Phase 4: partner colleague links nobody used within 14 days.
+  result.linksExpired = await expireUnusedPartnerLinks(now);
   return result;
 }

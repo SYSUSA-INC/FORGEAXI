@@ -4547,10 +4547,14 @@ export type AccessRequestStatus =
   | "refused_recent" // rejected there within 30 days: closed automatically
   | "approved"
   | "rejected"
-  | "expired";
+  | "expired"
+  | "link"; // phase 4: a partner user's colleague link, not used yet
 
-/** How a request came: the public form, or the signed-in account menu (§4.2). */
-export type AccessRequestVia = "form" | "signed_in";
+/**
+ * How a request came: the public form, the signed-in account menu (§4.2),
+ * or a partner user's colleague link (phase 4, §7.4).
+ */
+export type AccessRequestVia = "form" | "signed_in" | "partner_link";
 
 export const accessRequests = pgTable(
   "access_request",
@@ -4571,10 +4575,21 @@ export const accessRequests = pgTable(
     decidedAt: timestamp("decided_at"),
     decidedByUserId: text("decided_by_user_id").references(() => users.id, { onDelete: "set null" }),
     decisionReason: text("decision_reason").notNull().default(""),
+    // Phase 4 (drizzle/0205): a partner colleague's request link. The
+    // request is routed by the link (this opportunity, this partner
+    // company), not by the address's domain.
+    opportunityId: uuid("opportunity_id").references(() => opportunities.id, { onDelete: "cascade" }),
+    partnerId: uuid("partner_id").references(() => opportunityPartners.id, { onDelete: "set null" }),
+    linkByUserId: text("link_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    linkTokenHash: text("link_token_hash"),
+    linkExpiresAt: timestamp("link_expires_at"),
+    linkUsedAt: timestamp("link_used_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => ({
+    linkTokenUq: uniqueIndex("access_request_link_token_uq").on(t.linkTokenHash).where(sql`${t.linkTokenHash} IS NOT NULL`),
+    linkByIdx: index("access_request_link_by_idx").on(t.organizationId, t.opportunityId, t.linkByUserId, t.status),
     orgStatusIdx: index("access_request_org_status_idx").on(t.organizationId, t.status, t.createdAt),
     emailCreatedIdx: index("access_request_email_created_idx").on(t.email, t.createdAt),
     statusCreatedIdx: index("access_request_status_created_idx").on(t.status, t.createdAt),

@@ -21,10 +21,12 @@ export type AccessRequestView = {
   via: AccessRequestVia;
   askedAt: string;
   expiresAt: string;
+  /** Phase 4: a partner colleague's request. */
+  partner: { company: string; opportunity: string; linkBy: string } | null;
 };
 
 const REASON_MAX = 500;
-const VIA_LABEL: Record<AccessRequestView["via"], string> = { form: "Request access form", signed_in: "Asked while signed in" };
+const VIA_LABEL: Record<AccessRequestView["via"], string> = { form: "Request access form", signed_in: "Asked while signed in", partner_link: "Partner link" };
 
 export function AccessRequestsPanel({
   requests,
@@ -41,8 +43,9 @@ export function AccessRequestsPanel({
   return (
     <Panel title="Access requests" eyebrow="People who asked to join">
       <p className="mb-3 text-sm text-muted">
-        People whose work email belongs to your company asked for access. Approve with a role, or reject with a reason. A request
-        expires after 14 days.
+        People whose work email belongs to your company asked for access, and partners&apos; colleagues asked through a partner
+        user&apos;s link. Approve with a role (a partner request is always the Partner role, for its opportunity only), or reject with
+        a reason. A request expires after 14 days.
       </p>
       {waiting > 0 ? (
         <div className="mb-3 rounded-md border border-brass/40 bg-brass/10 px-3 py-2 font-mono text-[11px] text-brass">
@@ -114,6 +117,11 @@ function RequestRow({
             {r.jobTitle ? <span className="font-normal text-muted"> · {r.jobTitle}</span> : null}
           </div>
           <div className="truncate font-mono text-[12px] text-text">{r.email}</div>
+          {r.partner ? (
+            <div className="mt-1 text-sm text-text">
+              Partner: {r.partner.company}, for {r.partner.opportunity}, asked via {r.partner.linkBy}&apos;s link
+            </div>
+          ) : null}
           {r.note ? <p className="mt-1 whitespace-pre-wrap text-sm text-muted">&ldquo;{r.note}&rdquo;</p> : null}
           <div className="mt-1 font-mono text-[10px] uppercase tracking-label text-muted">
             {VIA_LABEL[r.via]} · asked {new Date(r.askedAt).toLocaleDateString()} · expires {new Date(r.expiresAt).toLocaleDateString()}
@@ -133,16 +141,25 @@ function RequestRow({
 
       {mode === "approve" ? (
         <div className="mt-3 flex flex-col gap-2 border-t border-layer/10 pt-3">
-          <label className="aur-label" htmlFor={`role-${r.id}`}>
-            Role
-          </label>
-          <select id={`role-${r.id}`} className="aur-input" value={role} onChange={(e) => setRole(e.target.value as Role)}>
-            {roles.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+          {r.partner ? (
+            <p className="text-sm text-muted">
+              They get the Partner role and see only {r.partner.opportunity}, as {r.partner.company}: its capability questions, the
+              documents you share with partners and their own people. A new partner user takes one of your plan&apos;s partner users.
+            </p>
+          ) : (
+            <>
+              <label className="aur-label" htmlFor={`role-${r.id}`}>
+                Role
+              </label>
+              <select id={`role-${r.id}`} className="aur-input" value={role} onChange={(e) => setRole(e.target.value as Role)}>
+                {roles.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
           {itarRestricted ? (
             <label className="flex items-start gap-2 rounded-md border border-red/30 bg-red/[0.04] px-3 py-2 font-mono text-[11px] text-text">
               <input type="checkbox" checked={attest} onChange={(e) => setAttest(e.target.checked)} className="mt-0.5" />
