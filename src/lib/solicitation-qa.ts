@@ -679,6 +679,7 @@ export async function dispatchSolicitationQaPolls(): Promise<QaCronSummary> {
   }
 
   if (stopped) {
+    // isolation: cron sweep across every tenant (dueQaWhere); counts what is left, reads no content
     const [left] = await db.select({ n: sql<number>`count(*)::int` }).from(solicitations).where(dueQaWhere(filter));
     summary.deferred = left?.n ?? 0;
   }

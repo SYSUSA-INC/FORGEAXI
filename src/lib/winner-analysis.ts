@@ -110,41 +110,9 @@ export async function runWinnerAnalysis(input: {
 }): Promise<RunWinnerAnalysisResult> {
   const { organizationId, proposalId, actor } = input;
 
-  // BL-16 Phase B-1 — tier feature gate. Throws FeatureGateError when
-  // the tenant's effective `winnerAnalysis` flag is false. Existing
-  // tenants are on Platinum (all features on) per the Phase A backfill,
-  // so this is preserved-behavior for current users; new tenants on
-  // Bronze (winnerAnalysis: false) get a clean error message.
-  //
-  // BL-16 Phase B-3b — also bump the AI-request counter for this
-  // month. Counts every attempt (failed AI calls still bump);
-  // refunds are a future enhancement if needed.
-  try {
-    await ensureFeature(organizationId, "winnerAnalysis");
-    await enforceQuota(organizationId, "aiRequestsPerMonth");
-  } catch (err) {
-    if (err instanceof FeatureGateError || err instanceof QuotaExceededError) {
-      return { ok: false, error: err.message };
-    }
-    throw err;
-  }
-
-  // Rate limit: winner analysis is expensive (USAspending fetch + AI).
-  // 5 runs/hour per proposal is plenty for normal iteration.
-  const limit = await enforceRateLimit({
-    key: `winner-analysis:proposal:${proposalId}`,
-    limit: 5,
-    windowSeconds: 3600,
-  });
-  if (!limit.ok) {
-    // BL-16 Phase B-3d — rate-limited before any AI work; refund the slot.
-    await refundQuota(organizationId, "aiRequestsPerMonth");
-    return {
-      ok: false,
-      error: `Winner analysis limit (5/hour) reached for this proposal. Retry in ${Math.ceil(limit.retryAfter / 60)} min.`,
-    };
-  }
-
+  // BL-TENANT-AUDIT 2026-12 part 2b (L-104): the proposal is checked to be
+  // this organization's before any gate, quota or limit is spent, and the
+  // limit is keyed by the organization as well as the proposal.
   // Verify ownership + load proposal + opportunity context.
   const [propRow] = await db
     .select({
@@ -167,6 +135,41 @@ export async function runWinnerAnalysis(input: {
     )
     .limit(1);
   if (!propRow) return { ok: false, error: "Proposal not found." };
+
+  // BL-16 Phase B-1 — tier feature gate. Throws FeatureGateError when
+  // the tenant's effective `winnerAnalysis` flag is false. Existing
+  // tenants are on Platinum (all features on) per the Phase A backfill,
+  // so this is preserved-behavior for current users; new tenants on
+  // Bronze (winnerAnalysis: false) get a clean error message.
+  //
+  // BL-16 Phase B-3b — also bump the AI-request counter for this
+  // month. Counts every attempt (failed AI calls still bump);
+  // refunds are a future enhancement if needed.
+  try {
+    await ensureFeature(organizationId, "winnerAnalysis");
+    await enforceQuota(organizationId, "aiRequestsPerMonth");
+  } catch (err) {
+    if (err instanceof FeatureGateError || err instanceof QuotaExceededError) {
+      return { ok: false, error: err.message };
+    }
+    throw err;
+  }
+
+  // Rate limit: winner analysis is expensive (USAspending fetch + AI).
+  // 5 runs/hour per proposal is plenty for normal iteration.
+  const limit = await enforceRateLimit({
+    key: `winner-analysis:${organizationId}:${proposalId}`,
+    limit: 5,
+    windowSeconds: 3600,
+  });
+  if (!limit.ok) {
+    // BL-16 Phase B-3d — rate-limited before any AI work; refund the slot.
+    await refundQuota(organizationId, "aiRequestsPerMonth");
+    return {
+      ok: false,
+      error: `Winner analysis limit (5/hour) reached for this proposal. Retry in ${Math.ceil(limit.retryAfter / 60)} min.`,
+    };
+  }
 
   const [outcome] = await db
     .select()

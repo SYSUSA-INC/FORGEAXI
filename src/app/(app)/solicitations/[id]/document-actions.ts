@@ -379,7 +379,7 @@ export async function mergeSolicitationDocumentsAction(
   const [updated] = await db
     .select({ extractedRequirements: solicitations.extractedRequirements })
     .from(solicitations)
-    .where(eq(solicitations.id, solicitationId))
+    .where(and(eq(solicitations.id, solicitationId), eq(solicitations.organizationId, organizationId)))
     .limit(1);
 
   revalidatePath(`/solicitations/${solicitationId}`);

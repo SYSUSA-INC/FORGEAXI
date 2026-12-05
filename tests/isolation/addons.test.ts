@@ -126,11 +126,17 @@ describe("BL-PACKAGES add-ons — grants on top of the tier", () => {
     expect((await listTenantAddons({ organizationId: fx.orgA.organizationId })).map((r) => [r.source, r.quantity, r.live])).toEqual([["stripe", 4, true]]);
 
     // An unknown subscription is not ours (the webhook then treats it as the plan).
-    expect(await syncStripeAddonSubscription({ stripeSubscriptionId: "sub_unknown", stripeStatus: "canceled" })).toEqual({ matched: false, organizationId: null, status: null });
+    expect(await syncStripeAddonSubscription({ organizationId: fx.orgA.organizationId, stripeSubscriptionId: "sub_unknown", stripeStatus: "canceled" })).toEqual({ matched: false, organizationId: null, status: null });
+
+    // BL-TENANT-AUDIT 2026-12 part 2b (L-6): the grant is found only within the tenant the webhook
+    // resolved from the customer binding; another tenant, or no tenant, matches nothing and changes nothing.
+    expect(await syncStripeAddonSubscription({ organizationId: fx.orgB.organizationId, stripeSubscriptionId: subId, stripeStatus: "canceled" })).toEqual({ matched: false, organizationId: null, status: null });
+    expect(await syncStripeAddonSubscription({ organizationId: null, stripeSubscriptionId: subId, stripeStatus: "canceled" })).toEqual({ matched: false, organizationId: null, status: null });
+    expect((await listTenantAddons({ organizationId: fx.orgA.organizationId }))[0]!.status).toBe("active");
 
     // Cancelled with a paid period left: serves until then, then ends.
     const periodEnd = new Date(Date.now() + 86_400_000);
-    expect(await syncStripeAddonSubscription({ stripeSubscriptionId: subId, stripeStatus: "canceled", currentPeriodEnd: periodEnd })).toEqual({ matched: true, organizationId: fx.orgA.organizationId, status: "canceled" });
+    expect(await syncStripeAddonSubscription({ organizationId: fx.orgA.organizationId, stripeSubscriptionId: subId, stripeStatus: "canceled", currentPeriodEnd: periodEnd })).toEqual({ matched: true, organizationId: fx.orgA.organizationId, status: "canceled" });
     const [row] = await listTenantAddons({ organizationId: fx.orgA.organizationId });
     expect(row!.status).toBe("canceled");
     expect(row!.endsAt).toBe(periodEnd.toISOString());

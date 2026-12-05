@@ -338,18 +338,26 @@ export async function provisionStripeAddon(input: {
  * Keep a Stripe-sourced grant in step with its subscription. Returns
  * `matched: false` when the subscription is not an add-on's — the
  * webhook then treats it as the tenant's main plan.
+ *
+ * BL-TENANT-AUDIT 2026-12 part 2b (L-6): `stripe_subscription_id` is not
+ * unique (add-ons billed on the plan's subscription share its id), so the
+ * grant is looked up only within the tenant the webhook resolved from the
+ * customer binding, never taken from whichever row matched first. With no
+ * bound tenant nothing matches.
  */
 export async function syncStripeAddonSubscription(input: {
+  organizationId: string | null;
   stripeSubscriptionId: string;
   stripeStatus: string;
   quantity?: number | null;
   currentPeriodEnd?: Date | null;
 }): Promise<{ matched: boolean; organizationId: string | null; status: "active" | "canceled" | null }> {
+  if (!input.organizationId) return { matched: false, organizationId: null, status: null };
   const [row] = await db
     .select({ id: tenantAddons.id, organizationId: tenantAddons.organizationId, status: tenantAddons.status, slug: tierAddons.slug })
     .from(tenantAddons)
     .innerJoin(tierAddons, eq(tierAddons.id, tenantAddons.addonId))
-    .where(eq(tenantAddons.stripeSubscriptionId, input.stripeSubscriptionId))
+    .where(and(eq(tenantAddons.organizationId, input.organizationId), eq(tenantAddons.stripeSubscriptionId, input.stripeSubscriptionId)))
     .limit(1);
   if (!row) return { matched: false, organizationId: null, status: null };
   const { organizationId } = row;

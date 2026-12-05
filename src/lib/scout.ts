@@ -1765,6 +1765,7 @@ export async function listScoutCandidates(input: {
   );
   const isWeak = and(eq(scoutCandidates.capabilityBand, "weak"), isNull(scoutCandidates.recommendation));
   // BL-SCOUT-FIT — weak-fit finds are loaded apart (their own best 50), so the cap on the list never crowds them out or lets them crowd it.
+  // isolation: `base` starts with scoutCandidates.organizationId
   const q = db.select().from(scoutCandidates).where(input.status === "new" ? and(base, sql`not coalesce(${isWeak}, false)`) : base);
   const rows =
     input.status === "new"
@@ -1778,6 +1779,7 @@ export async function listScoutCandidates(input: {
       : await q.orderBy(desc(scoutCandidates.decidedAt)).limit(input.limit ?? 20);
   const weakRows =
     input.status === "new"
+      // isolation: `base` starts with scoutCandidates.organizationId
       ? await db.select().from(scoutCandidates).where(and(base, isWeak)).orderBy(desc(scoutCandidates.fitScore), desc(scoutCandidates.createdAt)).limit(50)
       : [];
   return [...rows, ...weakRows].map((r) => toView(r, now));
