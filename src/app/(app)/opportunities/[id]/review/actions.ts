@@ -19,6 +19,7 @@ import { sendOpportunityReviewRequestEmail } from "@/lib/email";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { dispatchTriggerEvent } from "@/lib/notification-dispatcher";
 import { log } from "@/lib/log";
+import { teamMemberWhere } from "@/lib/team-members";
 
 export type SendReviewRequestInput = {
   opportunityId: string;
@@ -77,9 +78,8 @@ export async function sendOpportunityReviewRequestAction(
       .innerJoin(users, eq(memberships.userId, users.id))
       .where(
         and(
-          eq(memberships.organizationId, organizationId),
+          teamMemberWhere(organizationId),
           eq(memberships.userId, input.reviewerUserId),
-          eq(memberships.status, "active"),
         ),
       )
       .limit(1);
@@ -502,8 +502,7 @@ export async function listOrgReviewerCandidatesAction(): Promise<
     .innerJoin(users, eq(memberships.userId, users.id))
     .where(
       and(
-        eq(memberships.organizationId, organizationId),
-        eq(memberships.status, "active"),
+        teamMemberWhere(organizationId),
       ),
     );
 

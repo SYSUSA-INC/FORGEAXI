@@ -16,6 +16,7 @@ import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { dispatchTriggerEvent } from "@/lib/notification-dispatcher";
 import { SOLICITATION_ROLE_LABELS } from "@/lib/solicitation-roles";
 import { log } from "@/lib/log";
+import { teamMemberWhere } from "@/lib/team-members";
 
 export type AssignmentRow = {
   userId: string;
@@ -111,9 +112,8 @@ export async function assignSolicitationRoleAction(input: {
     .innerJoin(users, eq(users.id, memberships.userId))
     .where(
       and(
-        eq(memberships.organizationId, organizationId),
+        teamMemberWhere(organizationId),
         eq(memberships.userId, input.userId),
-        eq(memberships.status, "active"),
       ),
     )
     .limit(1);
@@ -265,8 +265,7 @@ export async function listAssignableMembersAction(): Promise<
     .innerJoin(users, eq(users.id, memberships.userId))
     .where(
       and(
-        eq(memberships.organizationId, organizationId),
-        eq(memberships.status, "active"),
+        teamMemberWhere(organizationId),
       ),
     )
     .orderBy(asc(users.name), asc(users.email));

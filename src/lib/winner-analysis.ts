@@ -168,7 +168,7 @@ export async function runWinnerAnalysis(input: {
   const [outcome] = await db
     .select()
     .from(proposalOutcomes)
-    .where(eq(proposalOutcomes.proposalId, proposalId))
+    .where(and(eq(proposalOutcomes.proposalId, proposalId), eq(proposalOutcomes.organizationId, organizationId)))
     .limit(1);
   if (!outcome) {
     return {
@@ -196,7 +196,7 @@ export async function runWinnerAnalysis(input: {
   const [debrief] = await db
     .select()
     .from(proposalDebriefs)
-    .where(eq(proposalDebriefs.proposalId, proposalId))
+    .where(and(eq(proposalDebriefs.proposalId, proposalId), eq(proposalDebriefs.organizationId, organizationId)))
     .limit(1);
 
   // Our submission summary — section title + first 800 chars of plain
@@ -343,7 +343,7 @@ export async function runWinnerAnalysis(input: {
   const [existing] = await db
     .select({ id: proposalWinnerAnalyses.id })
     .from(proposalWinnerAnalyses)
-    .where(eq(proposalWinnerAnalyses.proposalId, proposalId))
+    .where(and(eq(proposalWinnerAnalyses.proposalId, proposalId), eq(proposalWinnerAnalyses.organizationId, organizationId)))
     .limit(1);
 
   if (existing) {

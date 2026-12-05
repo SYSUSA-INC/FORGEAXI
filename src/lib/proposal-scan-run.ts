@@ -231,7 +231,7 @@ export async function runProposalScan(
     const [existing] = await db
       .select({ id: proposalScanResults.id })
       .from(proposalScanResults)
-      .where(eq(proposalScanResults.proposalId, proposalId))
+      .where(and(eq(proposalScanResults.proposalId, proposalId), eq(proposalScanResults.organizationId, organizationId)))
       .limit(1);
 
     if (existing) {

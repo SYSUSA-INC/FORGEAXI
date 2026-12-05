@@ -116,7 +116,7 @@ export async function saveOutcomeAction(
     const [existing] = await db
       .select({ id: proposalOutcomes.id })
       .from(proposalOutcomes)
-      .where(eq(proposalOutcomes.proposalId, proposalId))
+      .where(and(eq(proposalOutcomes.proposalId, proposalId), eq(proposalOutcomes.organizationId, organizationId)))
       .limit(1);
 
     if (existing) {
@@ -275,7 +275,7 @@ export async function saveDebriefAction(
   const [outcome] = await db
     .select({ id: proposalOutcomes.id })
     .from(proposalOutcomes)
-    .where(eq(proposalOutcomes.proposalId, proposalId))
+    .where(and(eq(proposalOutcomes.proposalId, proposalId), eq(proposalOutcomes.organizationId, organizationId)))
     .limit(1);
 
   const payload = {
@@ -302,7 +302,7 @@ export async function saveDebriefAction(
     const [existing] = await db
       .select({ id: proposalDebriefs.id, status: proposalDebriefs.status })
       .from(proposalDebriefs)
-      .where(eq(proposalDebriefs.proposalId, proposalId))
+      .where(and(eq(proposalDebriefs.proposalId, proposalId), eq(proposalDebriefs.organizationId, organizationId)))
       .limit(1);
 
     if (existing) {
@@ -447,7 +447,7 @@ export async function generateDebriefRequestLetterAction(
       submittedAt: proposals.submittedAt,
     })
     .from(proposals)
-    .where(eq(proposals.id, proposalId))
+    .where(and(eq(proposals.id, proposalId), eq(proposals.organizationId, organizationId)))
     .limit(1);
   if (!prop) return { ok: false, error: "Proposal not found." };
 

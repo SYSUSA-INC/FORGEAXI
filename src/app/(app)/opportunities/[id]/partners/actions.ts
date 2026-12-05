@@ -127,7 +127,7 @@ type PartnerUserResult = { ok: true; message: string; inviteUrl?: string | null 
  * BL-ACCESS-REQUEST phase 3a — Make partner user (design §7.3). An admin's
  * is granted at once; anyone else's waits for an admin (owner, 2026-12-04).
  */
-export async function makePartnerUserAction(input: { opportunityId: string; partnerId: string; email: string; name?: string }): Promise<PartnerUserResult> {
+export async function makePartnerUserAction(input: { opportunityId: string; partnerId: string; email: string; name?: string; attestUsPerson?: boolean }): Promise<PartnerUserResult> {
   const actor = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   const res = await requestPartnerUser({
@@ -138,17 +138,18 @@ export async function makePartnerUserAction(input: { opportunityId: string; part
     name: input?.name,
     actor: { userId: actor.id, email: actor.email, name: actor.name },
     isAdmin: actor.role === "admin" || actor.isSuperadmin,
+    attestUsPerson: input?.attestUsPerson === true,
   });
   if (res.ok) refresh(String(input.opportunityId));
   return res;
 }
 
 /** An admin approves or rejects a teammate's request; a rejection needs a reason, which is audited. */
-export async function decidePartnerUserAction(input: { opportunityId: string; memberId: string; approve: boolean; reason?: string }): Promise<PartnerUserResult> {
+export async function decidePartnerUserAction(input: { opportunityId: string; memberId: string; approve: boolean; reason?: string; attestUsPerson?: boolean }): Promise<PartnerUserResult> {
   const actor = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   await requireOrgAdmin(organizationId);
-  const res = await decidePartnerRequest({ organizationId, memberId: String(input?.memberId ?? ""), approve: input?.approve === true, reason: input?.reason, actor: { userId: actor.id, email: actor.email, name: actor.name } });
+  const res = await decidePartnerRequest({ organizationId, memberId: String(input?.memberId ?? ""), approve: input?.approve === true, reason: input?.reason, actor: { userId: actor.id, email: actor.email, name: actor.name }, attestUsPerson: input?.attestUsPerson === true });
   if (res.ok) refresh(String(input.opportunityId));
   return res;
 }

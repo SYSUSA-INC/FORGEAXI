@@ -38,6 +38,7 @@ import { messageForModel } from "@/lib/chat-commands";
 import { deleteChatAttachmentsForSection, loadChatAttachmentTexts } from "@/lib/section-chat-attachments";
 import { voiceGuidanceForSection } from "@/lib/voice";
 import { gatherWritingSignals, renderWritingSignals } from "@/lib/writing-signals";
+import { teamMemberWhere } from "@/lib/team-members";
 
 /** BL-AIP-5 — how many general requirements the chat sees (mapped rows always go in full). */
 const CHAT_GENERAL_REQUIREMENTS = 40;
@@ -593,7 +594,7 @@ async function memberNames(organizationId: string): Promise<Map<string, string>>
     .select({ id: users.id, name: users.name, email: users.email })
     .from(memberships)
     .innerJoin(users, eq(users.id, memberships.userId))
-    .where(and(eq(memberships.organizationId, organizationId), eq(memberships.status, "active")));
+    .where(teamMemberWhere(organizationId));
   return new Map(rows.map((r) => [r.id, memberLabel(r)] as const));
 }
 
@@ -672,7 +673,7 @@ export async function notifySectionChatMentions(input: {
     db
       .select({ userId: memberships.userId })
       .from(memberships)
-      .where(and(eq(memberships.organizationId, organizationId), eq(memberships.status, "active"), inArray(memberships.userId, ids))),
+      .where(and(teamMemberWhere(organizationId), inArray(memberships.userId, ids))),
     db
       .select({ title: proposalSections.title })
       .from(proposalSections)

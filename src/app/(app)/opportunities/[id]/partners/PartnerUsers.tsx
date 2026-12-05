@@ -21,6 +21,8 @@ export function PartnerUsers(props: {
   allowanceLine: string;
   defaultEmail: string;
   defaultName: string;
+  /** BL-TENANT-AUDIT 2026-12 (C-2): the environment is ITAR-restricted, so giving access asks for the US-person tick. */
+  itarRestricted: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -28,6 +30,9 @@ export function PartnerUsers(props: {
   const [notice, setNotice] = useState<{ message: string; inviteUrl?: string | null } | null>(null);
   const [form, setForm] = useState<{ email: string; name: string } | null>(null);
   const [rejecting, setRejecting] = useState<{ id: string; reason: string } | null>(null);
+  const [approving, setApproving] = useState<{ id: string; attest: boolean } | null>(null);
+  const [attest, setAttest] = useState(false);
+  const attestLabel = "I confirm this person is a US person. This environment is ITAR-restricted; the confirmation is recorded with my name.";
 
   function run(fn: () => Promise<{ ok: true; message: string; inviteUrl?: string | null } | { ok: false; error: string }>, after?: () => void) {
     setError(null);
@@ -56,7 +61,16 @@ export function PartnerUsers(props: {
               )}
               {props.isAdmin && m.status === "requested" ? (
                 <>
-                  <button type="button" className="text-accent hover:underline" disabled={pending} onClick={() => run(() => decidePartnerUserAction({ opportunityId: props.opportunityId, memberId: m.id, approve: true }))}>
+                  <button
+                    type="button"
+                    className="text-accent hover:underline"
+                    disabled={pending}
+                    onClick={() =>
+                      props.itarRestricted
+                        ? setApproving(approving?.id === m.id ? null : { id: m.id, attest: false })
+                        : run(() => decidePartnerUserAction({ opportunityId: props.opportunityId, memberId: m.id, approve: true }))
+                    }
+                  >
                     Approve
                   </button>
                   <button type="button" className="text-accent hover:underline" disabled={pending} onClick={() => setRejecting(rejecting?.id === m.id ? null : { id: m.id, reason: "" })}>
@@ -68,6 +82,25 @@ export function PartnerUsers(props: {
                 <button type="button" className="text-accent hover:underline" disabled={pending} onClick={() => run(() => revokePartnerUserAction({ opportunityId: props.opportunityId, memberId: m.id }))}>
                   Remove access
                 </button>
+              ) : null}
+              {approving?.id === m.id ? (
+                <div className="mt-1 flex w-full flex-wrap items-center gap-2 border-t border-layer/10 pt-2">
+                  <label className="flex flex-1 items-start gap-2 font-body text-[12px] text-text">
+                    <input type="checkbox" className="mt-0.5" checked={approving.attest} onChange={(e) => setApproving({ ...approving, attest: e.target.checked })} />
+                    <span>{attestLabel}</span>
+                  </label>
+                  <button
+                    type="button"
+                    className="aur-btn aur-btn-primary"
+                    disabled={pending || !approving.attest}
+                    onClick={() => run(() => decidePartnerUserAction({ opportunityId: props.opportunityId, memberId: m.id, approve: true, attestUsPerson: true }), () => setApproving(null))}
+                  >
+                    Approve
+                  </button>
+                  <button type="button" className="aur-link" onClick={() => setApproving(null)}>
+                    Cancel
+                  </button>
+                </div>
               ) : null}
               {rejecting?.id === m.id ? (
                 <div className="mt-1 flex w-full flex-wrap items-end gap-2 border-t border-layer/10 pt-2">
@@ -105,14 +138,28 @@ export function PartnerUsers(props: {
           <button
             type="button"
             className="aur-btn aur-btn-primary"
-            disabled={pending || !form.email}
-            onClick={() => run(() => makePartnerUserAction({ opportunityId: props.opportunityId, partnerId: props.partnerId, email: form.email, name: form.name }), () => setForm(null))}
+            disabled={pending || !form.email || (props.isAdmin && props.itarRestricted && !attest)}
+            onClick={() =>
+              run(
+                () => makePartnerUserAction({ opportunityId: props.opportunityId, partnerId: props.partnerId, email: form.email, name: form.name, attestUsPerson: props.isAdmin && attest }),
+                () => {
+                  setForm(null);
+                  setAttest(false);
+                },
+              )
+            }
           >
             {props.isAdmin ? "Make partner user" : "Ask an admin"}
           </button>
           <button type="button" className="aur-link" onClick={() => setForm(null)}>
             Cancel
           </button>
+          {props.isAdmin && props.itarRestricted ? (
+            <label className="flex w-full items-start gap-2 font-body text-[12px] text-text">
+              <input type="checkbox" className="mt-0.5" checked={attest} onChange={(e) => setAttest(e.target.checked)} />
+              <span>{attestLabel}</span>
+            </label>
+          ) : null}
           <p className="w-full font-body text-[12px] text-muted">
             {props.isAdmin
               ? `They sign in to ForgeAXI and see only this opportunity: its title, agency and dates, and ${props.partnerName}'s capability questions. ${props.allowanceLine}`

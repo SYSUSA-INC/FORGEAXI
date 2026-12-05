@@ -36,6 +36,7 @@ import {
 import { charterStatus } from "@/lib/plan-charter-logic";
 import { frozenState, type FrozenState } from "@/lib/plan-freeze-logic";
 import { partsCount, type PartsCount } from "@/lib/section-plan-logic";
+import { teamMemberWhere } from "@/lib/team-members";
 
 /**
  * BL-NAV-LIFECYCLE 4a — the Plan's store: one plan per opportunity, its
@@ -214,7 +215,7 @@ export async function listPlanMembers(organizationId: string): Promise<PlanMembe
     .select({ id: users.id, name: users.name, email: users.email })
     .from(memberships)
     .innerJoin(users, eq(users.id, memberships.userId))
-    .where(and(eq(memberships.organizationId, organizationId), eq(memberships.status, "active")))
+    .where(teamMemberWhere(organizationId))
     .orderBy(asc(users.name), asc(users.email));
   return rows.map((r) => ({ id: r.id, name: r.name ?? "", email: r.email ?? "" }));
 }

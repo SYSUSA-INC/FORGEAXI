@@ -683,7 +683,14 @@ compare the answers, choose, and move to Plan.
   every call. The admins' and the asker's notices are in-app only.
   Phase 3b: the grant, not the address, names the partner company whose
   questions, answers and people a partner user sees; partner users get
-  no AI.
+  no AI. BL-TENANT-AUDIT 2026-12: "the team" is `teamMemberWhere()` in
+  `lib/team-members.ts` (an active membership whose role is not
+  `partner`), used by every person picker, team check and notification
+  recipient; `notTeamMembers()` refuses an owner, lead or reviewer id
+  outside it before the write. Removing a membership calls
+  `revokeAllPartnerGrants` (`partner_user.revoke_all`). In an ITAR
+  environment a grant needs the US-person attestation, stored on the
+  membership or the invitation.
 - **Move to Plan** is refused unless the opportunity is in
   `qualification`, was not No-Go, and, on a Partner decision, has at
   least one chosen partner.

@@ -137,7 +137,7 @@ export async function runProtestCheck(input: {
   const [outcome] = await db
     .select()
     .from(proposalOutcomes)
-    .where(eq(proposalOutcomes.proposalId, proposalId))
+    .where(and(eq(proposalOutcomes.proposalId, proposalId), eq(proposalOutcomes.organizationId, organizationId)))
     .limit(1);
   if (!outcome) {
     return {
@@ -152,7 +152,7 @@ export async function runProtestCheck(input: {
   const [debrief] = await db
     .select()
     .from(proposalDebriefs)
-    .where(eq(proposalDebriefs.proposalId, proposalId))
+    .where(and(eq(proposalDebriefs.proposalId, proposalId), eq(proposalDebriefs.organizationId, organizationId)))
     .limit(1);
 
   // Pull solicitation eval criteria from the linked opportunity's solicitation.
@@ -262,7 +262,7 @@ export async function runProtestCheck(input: {
   const [existing] = await db
     .select({ id: proposalProtestChecks.id })
     .from(proposalProtestChecks)
-    .where(eq(proposalProtestChecks.proposalId, proposalId))
+    .where(and(eq(proposalProtestChecks.proposalId, proposalId), eq(proposalProtestChecks.organizationId, organizationId)))
     .limit(1);
 
   let createdAt = now;
@@ -276,7 +276,7 @@ export async function runProtestCheck(input: {
     const [refreshed] = await db
       .select({ createdAt: proposalProtestChecks.createdAt })
       .from(proposalProtestChecks)
-      .where(eq(proposalProtestChecks.id, existing.id))
+      .where(and(eq(proposalProtestChecks.id, existing.id), eq(proposalProtestChecks.organizationId, organizationId)))
       .limit(1);
     if (refreshed) createdAt = refreshed.createdAt;
   } else {
