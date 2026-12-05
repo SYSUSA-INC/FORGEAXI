@@ -2475,8 +2475,8 @@ to the section that has the detail.
    `verifyCronAuth`.
 7. **Separation rests on the code and its checks**; the database has no
    row-level security as a second line. The probe staff can run (2.15)
-   samples three tables. Since BL-TENANT-AUDIT part 2b (PR for
-   `claude/tenant-audit-2b-joins`) every join also checks the joined
+   samples three tables. Since BL-TENANT-AUDIT part 2b (PR #603)
+   every join also checks the joined
    table's organization, so a foreign key that points into another
    company matches nothing.
 47. **Public pages without a rate limit:** the partner link (load and
