@@ -56,7 +56,6 @@ export default async function DashboardPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Opportunity Management"
         title="Dashboard"
         subtitle="Where your pursuits stand, what is due, and how the pipeline is converting."
         actions={
