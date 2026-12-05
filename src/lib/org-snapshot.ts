@@ -43,6 +43,10 @@ export type SnapshotOpportunityRow = {
   valueHigh: string;
   responseDueDate: Date | null;
   pWin: number;
+  /** BL-WIN-MAP — the stored market and state ('' = guess), and the place the guess reads. */
+  placeOfPerformance: string;
+  market: string;
+  marketState: string;
   ownerUserId: string | null;
   ownerName: string | null;
   ownerEmail: string | null;
@@ -116,6 +120,9 @@ export async function getOrganizationSnapshot(
         valueHigh: opportunities.valueHigh,
         responseDueDate: opportunities.responseDueDate,
         pWin: opportunities.pWin,
+        placeOfPerformance: opportunities.placeOfPerformance,
+        market: opportunities.market,
+        marketState: opportunities.marketState,
         ownerUserId: opportunities.ownerUserId,
         ownerName: users.name,
         ownerEmail: users.email,

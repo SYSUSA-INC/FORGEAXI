@@ -1,5 +1,6 @@
 import type { OpportunityStage } from "@/db/schema";
 import { EXPIRED_KEY, isExpired } from "@/lib/opportunity-expired";
+import { MARKETS, buyerName, marketOf, type Market } from "@/lib/opportunity-market";
 import { fullValueOf } from "@/lib/pipeline-drill";
 
 /**
@@ -128,4 +129,64 @@ export function valueByStage(rows: readonly Row[], now: Date): ValueSlice[] {
     m.set(key, s);
   }
   return Array.from(m.values()).filter((s) => s.value > 0).sort((a, b) => b.value - a.value);
+}
+
+export type WinTally = { bids: number; won: number; lost: number; pursuing: number; wonValue: number; winRate: number | null };
+export type BuyerTally = WinTally & { name: string; state: string };
+export type MarketTally = WinTally & { market: Market; buyers: BuyerTally[]; states: Record<string, WinTally> };
+
+type MarketedRow = Row & { source?: string | null; placeOfPerformance?: string | null; market?: string | null; marketState?: string | null };
+
+const emptyTally = (): WinTally => ({ bids: 0, won: 0, lost: 0, pursuing: 0, wonValue: 0, winRate: null });
+
+function count(t: WinTally, r: MarketedRow, live: boolean) {
+  if (r.stage === "submitted" || r.stage === "won" || r.stage === "lost") t.bids += 1;
+  if (r.stage === "won") {
+    t.won += 1;
+    t.wonValue += fullValueOf(r);
+  } else if (r.stage === "lost") t.lost += 1;
+  else if (live && r.stage !== "submitted") t.pursuing += 1;
+}
+
+const rate = (t: WinTally) => {
+  t.winRate = t.won + t.lost ? Math.round((t.won / (t.won + t.lost)) * 100) : null;
+};
+
+/**
+ * BL-WIN-MAP — where the company bids and wins, by market (the stored
+ * market or ForgeAXI's guess), then by buyer within it, and by state for
+ * every market but federal. Bids are submitted, won or lost; pursuing is
+ * live work not yet submitted; the win rate is won over won plus lost.
+ * Markets with nothing in them are left out; buyers sort by bids, then wins.
+ */
+export function winsByMarket(rows: readonly MarketedRow[], now: Date): MarketTally[] {
+  const markets = new Map<Market, MarketTally>();
+  for (const r of rows) {
+    if (r.stage === "no_bid") continue;
+    const live = !CLOSED.has(r.stage) && !isExpired(r, now);
+    if (!live && r.stage !== "won" && r.stage !== "lost") continue;
+    const { market, state } = marketOf(r);
+    const m = markets.get(market) ?? { ...emptyTally(), market, buyers: [], states: {} };
+    count(m, r, live);
+    const name = buyerName(r.agency) || "Unnamed buyer";
+    let b = m.buyers.find((x) => x.name.toLowerCase() === name.toLowerCase());
+    if (!b) {
+      b = { ...emptyTally(), name, state };
+      m.buyers.push(b);
+    }
+    count(b, r, live);
+    if (state && market !== "federal") {
+      const st = (m.states[state] ??= emptyTally());
+      count(st, r, live);
+    }
+    markets.set(market, m);
+  }
+  const out = MARKETS.map((k) => markets.get(k)).filter((m): m is MarketTally => !!m);
+  for (const m of out) {
+    rate(m);
+    m.buyers.forEach(rate);
+    Object.values(m.states).forEach(rate);
+    m.buyers.sort((a, b) => b.bids - a.bids || b.won - a.won || b.pursuing - a.pursuing || a.name.localeCompare(b.name));
+  }
+  return out;
 }

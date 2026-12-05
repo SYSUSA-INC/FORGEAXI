@@ -2,6 +2,7 @@
 
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { isMarket, isStateCode } from "@/lib/opportunity-market";
 import { db } from "@/db";
 import {
   memberships,
@@ -38,6 +39,9 @@ export type OpportunityInput = {
   description?: string;
   pWin?: number;
   ownerUserId?: string | null;
+  /** BL-WIN-MAP — left out, an update keeps what is there; '' clears it back to the guess. */
+  market?: string;
+  marketState?: string;
   /** BL-OPP-SOURCE — left out, an update keeps what is there. */
   source?: string;
   sourceUrl?: string;
@@ -52,6 +56,14 @@ function sourceFields(input: OpportunityInput): { source?: string; sourceUrl?: s
   if (input.source !== undefined && isOpportunitySource(input.source)) out.source = input.source;
   if (input.sourceUrl !== undefined) out.sourceUrl = normalizeSourceUrl(input.sourceUrl);
   if (out.source === "samgov" && out.sourceUrl === "") out.sourceUrl = samNoticeUrl(input.noticeId ?? "");
+  return out;
+}
+
+/** BL-WIN-MAP — the market fields to write: only those given, checked against the lists. */
+function marketFields(input: OpportunityInput): { market?: string; marketState?: string } {
+  const out: { market?: string; marketState?: string } = {};
+  if (input.market !== undefined) out.market = isMarket(input.market) ? input.market : "";
+  if (input.marketState !== undefined) out.marketState = isStateCode(input.marketState) ? input.marketState : "";
   return out;
 }
 
@@ -120,6 +132,7 @@ export async function createOpportunityAction(
         ...toRow(input),
         source: source ? "document" : "manual",
         ...sourceFields(input),
+        ...marketFields(input),
         organizationId,
         createdByUserId: actor.id,
       })
@@ -183,7 +196,7 @@ export async function updateOpportunityAction(
   try {
     await db
       .update(opportunities)
-      .set({ ...toRow(input), ...sourceFields(input), updatedAt: new Date() })
+      .set({ ...toRow(input), ...sourceFields(input), ...marketFields(input), updatedAt: new Date() })
       .where(
         and(
           eq(opportunities.id, id),
