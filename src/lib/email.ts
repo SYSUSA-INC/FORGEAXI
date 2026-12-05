@@ -169,12 +169,14 @@ function accessRequestBody(heading: string, paragraphs: string[], button?: { hre
 }
 
 /** The link that confirms a request's address (one use, 24 hours). */
-export async function sendAccessRequestConfirmEmail(opts: { to: string; requestId: string; token: string }): Promise<void> {
+export async function sendAccessRequestConfirmEmail(opts: { to: string; requestId: string; token: string; organizationName?: string }): Promise<void> {
   const url = `${appBaseUrl()}/request-access/confirm?id=${encodeURIComponent(opts.requestId)}&token=${encodeURIComponent(opts.token)}`;
+  // Phase 4: a partner colleague's request names the customer, whose link they were sent.
+  const whose = opts.organizationName ? `${escapeHtml(opts.organizationName)}&#39;s` : "your company&#39;s";
   const body = accessRequestBody(
     "Confirm your request for access",
     [
-      "Someone asked for access to ForgeAXI with this address. Confirm it is yours and your request goes on to your company&#39;s admin. The link expires in 24 hours.",
+      `Someone asked for access to ForgeAXI with this address. Confirm it is yours and your request goes on to ${whose} admin. The link expires in 24 hours.`,
       "Didn&#39;t ask? You can safely ignore this email; nothing is sent to anyone.",
     ],
     { href: url, label: "Confirm my address" },
@@ -227,7 +229,18 @@ export async function sendTrialCompanyExistsEmail(opts: { to: string; organizati
 }
 
 /** BL-ACCESS-REQUEST phase 2c — nobody decided within 14 days (design §5.4). */
-export async function sendAccessRequestExpiredEmail(to: string): Promise<void> {
+export async function sendAccessRequestExpiredEmail(to: string, organizationName?: string): Promise<void> {
+  if (organizationName) {
+    // Phase 4: a partner colleague asks again through a new link, not the company form.
+    const line = `Your request for access to ${organizationName}'s ForgeAXI was not decided within 14 days, so it expired. Ask the colleague who sent you the link for a new one.`;
+    await sendEmail({
+      to,
+      subject: "Your request for access to ForgeAXI expired",
+      html: emailShell("Your request expired", accessRequestBody("Your request expired", [escapeHtml(line)])),
+      text: line,
+    });
+    return;
+  }
   const url = `${appBaseUrl()}/request-access`;
   const body = accessRequestBody(
     "Your request expired",
@@ -243,9 +256,11 @@ export async function sendAccessRequestExpiredEmail(to: string): Promise<void> {
 }
 
 /** The person already has access where the request would go. */
-export async function sendAccessRequestAlreadyMemberEmail(to: string): Promise<void> {
+export async function sendAccessRequestAlreadyMemberEmail(to: string, organizationName?: string): Promise<void> {
   const url = `${appBaseUrl()}/sign-in`;
-  const body = accessRequestBody("You already have access", ["You already have access to your company&#39;s ForgeAXI. Sign in with this address."], {
+  // Phase 4: a partner colleague who already works on the opportunity.
+  const where = organizationName ? `this opportunity in ${organizationName}'s ForgeAXI` : "your company's ForgeAXI";
+  const body = accessRequestBody("You already have access", [`You already have access to ${escapeHtml(where)}. Sign in with this address.`], {
     href: url,
     label: "Sign in",
   });
@@ -253,7 +268,7 @@ export async function sendAccessRequestAlreadyMemberEmail(to: string): Promise<v
     to,
     subject: "You already have access to ForgeAXI",
     html: emailShell("You already have access", body),
-    text: `You already have access to your company's ForgeAXI. Sign in: ${url}`,
+    text: `You already have access to ${where}. Sign in: ${url}`,
   });
 }
 
@@ -262,17 +277,20 @@ export async function sendAccessRequestAlreadyMemberEmail(to: string): Promise<v
  * Phase 2a sends it when a request repeats a rejection from the last 30
  * days; phase 2b when an admin rejects.
  */
-export async function sendAccessRequestRejectedEmail(opts: { to: string; reason: string }): Promise<void> {
+export async function sendAccessRequestRejectedEmail(opts: { to: string; reason: string; organizationName?: string }): Promise<void> {
+  // Phase 4: a partner colleague's request names the customer instead of "your company".
+  const whoseHtml = opts.organizationName ? `${escapeHtml(opts.organizationName)}&#39;s` : "your company&#39;s";
+  const whose = opts.organizationName ? `${opts.organizationName}'s` : "your company's";
   const body = accessRequestBody("Your request was not approved", [
-    "Your request for access to your company&#39;s ForgeAXI was not approved. The admin&#39;s reason:",
+    `Your request for access to ${whoseHtml} ForgeAXI was not approved. ${opts.organizationName ? "The reason" : "The admin&#39;s reason"}:`,
     `<strong style="color:${EMAIL_HEX.ink};">${escapeHtml(opts.reason)}</strong>`,
-    "If you think this is a mistake, speak to your company&#39;s ForgeAXI admin.",
+    `If you think this is a mistake, speak to ${opts.organizationName ? "the colleague who sent you the link" : "your company&#39;s ForgeAXI admin"}.`,
   ]);
   await sendEmail({
     to: opts.to,
     subject: "Your request for access to ForgeAXI was not approved",
     html: emailShell("Your request was not approved", body),
-    text: `Your request for access to your company's ForgeAXI was not approved. The admin's reason: ${opts.reason}\n\nIf you think this is a mistake, speak to your company's ForgeAXI admin.`,
+    text: `Your request for access to ${whose} ForgeAXI was not approved. ${opts.organizationName ? "The reason" : "The admin's reason"}: ${opts.reason}\n\nIf you think this is a mistake, speak to ${opts.organizationName ? "the colleague who sent you the link" : "your company's ForgeAXI admin"}.`,
   });
 }
 

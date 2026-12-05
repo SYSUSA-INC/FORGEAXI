@@ -132,6 +132,7 @@ export default async function UsersPage({ searchParams }: { searchParams?: { tab
         via: r.via,
         askedAt: r.routedAt.toISOString(),
         expiresAt: accessRequestExpiresAt(r.routedAt).toISOString(),
+        partner: r.partner,
       }))}
       waitingRequests={accessRequests.waiting}
     />

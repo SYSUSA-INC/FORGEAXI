@@ -89,7 +89,10 @@ function cleanLine(raw: unknown, max: number): string {
  * no company can be matched to it, and saying so tells nobody which
  * companies use ForgeAXI.
  */
-export function validateAccessRequest(raw: unknown):
+export function validateAccessRequest(
+  raw: unknown,
+  opts: { allowPublicMailbox?: boolean } = {},
+):
   | { ok: true; value: AccessRequestInput }
   | { ok: false; field: AccessRequestField; error: string } {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -100,7 +103,8 @@ export function validateAccessRequest(raw: unknown):
   }
   const emailDomain = domainOf(email);
   if (!emailDomain) return { ok: false, field: "email", error: "Enter a valid email address." };
-  if (isPublicEmailDomain(emailDomain) || isDisposableEmailDomain(emailDomain)) {
+  // A partner colleague's request goes by the link, not the domain (phase 4): a public mailbox is fine there.
+  if (isDisposableEmailDomain(emailDomain) || (isPublicEmailDomain(emailDomain) && !opts.allowPublicMailbox)) {
     return {
       ok: false,
       field: "email",
@@ -153,4 +157,51 @@ export function decideRoute(facts: RouteFacts): RouteDecision {
   if (facts.openRequestExists) return { kind: "duplicate", organizationId };
   if (facts.recentRejectionReason !== null) return { kind: "refused_recent", organizationId, reason: facts.recentRejectionReason };
   return { kind: "open", organizationId };
+}
+
+/**
+ * BL-ACCESS-REQUEST phase 4 (design §7.4) — a partner user's colleague
+ * request link: one use, 14 days, at most 10 open per opportunity per
+ * partner user.
+ */
+export const PARTNER_LINK_LIMITS = { lifetimeDays: 14, openPerOpportunity: 10 } as const;
+
+export type PartnerLinkFacts = {
+  /** The row's status: 'link' until the colleague's form uses it. */
+  status: string;
+  linkExpiresAt: Date | null;
+  /** The opportunity is decided (won, lost or no bid). */
+  opportunityClosed: boolean;
+  /** The partner company is still on the opportunity. */
+  partnerPresent: boolean;
+  /** Whoever made the link still has an active partner grant there. */
+  makerHasAccess: boolean;
+};
+
+export type PartnerLinkRefusal = "used" | "expired" | "closed" | "partner_removed" | "maker_lost_access";
+
+/** Why a link (or a request made from one) can no longer go ahead; null when it can. */
+export function partnerLinkRefusal(f: PartnerLinkFacts, now: Date, stage: "open_link" | "request"): PartnerLinkRefusal | null {
+  if (stage === "open_link") {
+    if (f.status !== "link") return "used";
+    if (!f.linkExpiresAt || f.linkExpiresAt.getTime() <= now.getTime()) return "expired";
+  }
+  if (f.opportunityClosed) return "closed";
+  if (!f.partnerPresent) return "partner_removed";
+  if (!f.makerHasAccess) return "maker_lost_access";
+  return null;
+}
+
+/** What the person (or the admin) is told for each refusal. */
+export const PARTNER_LINK_REFUSAL_TEXT: Record<PartnerLinkRefusal, string> = {
+  used: "This link was already used. Ask the colleague who sent it for a new one.",
+  expired: "This link has expired. Ask the colleague who sent it for a new one.",
+  closed: "The opportunity this link was for is closed, so it no longer takes requests.",
+  partner_removed: "Your company is no longer a partner on this opportunity, so the link no longer works.",
+  maker_lost_access: "The colleague who sent this link no longer has access to the opportunity, so the link no longer works.",
+};
+
+/** The sentence the colleague's form shows once it is sent. */
+export function partnerRequestSentMessage(customerName: string): string {
+  return `Check your email. We sent a link to confirm the address. Once you confirm, ${customerName}'s admins get your request, and you will hear back by email.`;
 }

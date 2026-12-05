@@ -38,7 +38,8 @@ import { validateEmail } from "@/lib/validators";
  * Callers own auth and pass `organizationId` from the session.
  */
 type Actor = { userId: string; email?: string | null; name?: string | null };
-type Result = { ok: true; message: string; inviteUrl?: string | null } | { ok: false; error: string };
+type Result = { ok: true; message: string; inviteUrl?: string | null; how?: GrantHow; emailSent?: boolean } | { ok: false; error: string };
+type GrantHow = "existing_account" | "already_partner" | "invited";
 
 const norm = (e: unknown) => String(e ?? "").trim().toLowerCase();
 
@@ -376,7 +377,8 @@ async function grant(input: {
   }
 
   let inviteUrl: string | null = null;
-  let how: "existing_account" | "already_partner" | "invited" = "already_partner";
+  let how: GrantHow = "already_partner";
+  let emailSent = false;
   if (!membership && existingUser) {
     // Already has a ForgeAXI sign-in (for example their own company's): add the membership; their own environment learns nothing.
     await db.insert(memberships).values({ userId: existingUser.id, organizationId, role: "partner", status: "active" }).onConflictDoNothing();
@@ -402,6 +404,7 @@ async function grant(input: {
       tag: "[partner-users]",
     });
     inviteUrl = delivery.inviteUrl;
+    emailSent = delivery.emailSent;
     how = "invited";
   }
 
@@ -423,7 +426,55 @@ async function grant(input: {
       : how === "existing_account"
         ? `${email} already has a ForgeAXI sign-in; your environment now appears in their list.`
         : `${email} can now open this opportunity in the Partner workspace.`;
-  return { ok: true, message, inviteUrl };
+  return { ok: true, message, inviteUrl, how, emailSent };
+}
+
+/**
+ * BL-ACCESS-REQUEST phase 4 (design §7.4) — an admin approves a partner
+ * colleague's request from the Users page's Requests tab: the Partner role
+ * and the grant for the link's opportunity and partner company. The same
+ * rules as "Make partner user": not someone on the team, and a new person
+ * takes one of the plan's partner users. The caller checked the link's
+ * refusal rules and owns the admin gate.
+ */
+export async function grantColleagueRequest(input: {
+  organizationId: string;
+  opportunityId: string;
+  partnerId: string;
+  email: string;
+  name: string;
+  requestedByUserId: string | null;
+  actor: Actor;
+}): Promise<Result> {
+  const { organizationId, opportunityId, partnerId, actor } = input;
+  const email = norm(input.email);
+  const target = await loadTarget(organizationId, opportunityId, partnerId);
+  if (!target) return { ok: false, error: "That partner is no longer on this opportunity." };
+  const refusal = await teamConflict(organizationId, email);
+  if (refusal) return { ok: false, error: refusal };
+  const [live] = await db
+    .select({ id: opportunityPartnerMembers.id, status: opportunityPartnerMembers.status })
+    .from(opportunityPartnerMembers)
+    .where(
+      and(
+        eq(opportunityPartnerMembers.organizationId, organizationId),
+        eq(opportunityPartnerMembers.opportunityId, opportunityId),
+        eq(opportunityPartnerMembers.email, email),
+        inArray(opportunityPartnerMembers.status, ["requested", "active"]),
+      ),
+    )
+    .limit(1);
+  if (live?.status === "active") return { ok: false, error: "That person is already a partner user on this opportunity." };
+  let memberId = live?.id;
+  if (!memberId) {
+    const [row] = await db
+      .insert(opportunityPartnerMembers)
+      .values({ organizationId, opportunityId, partnerId, email, name: input.name.slice(0, 200), status: "requested", requestedByUserId: input.requestedByUserId })
+      .returning({ id: opportunityPartnerMembers.id });
+    if (!row) return { ok: false, error: "Could not save the request." };
+    memberId = row.id;
+  }
+  return grant({ organizationId, opportunityId, memberId, email, actor, target, wasRequested: true });
 }
 
 async function notifyAdmins(organizationId: string, opportunityId: string, body: string): Promise<void> {

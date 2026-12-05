@@ -49,6 +49,8 @@ export const authConfig = {
       // confirmation page and their two endpoints.
       if (pathname === "/request-access" || pathname === "/request-access/confirm") return true;
       if (pathname === "/api/access-request" || pathname === "/api/access-request/confirm") return true;
+      // BL-ACCESS-REQUEST phase 4: a partner colleague's request link and its form.
+      if (pathname.startsWith("/request-access/partner/") || pathname === "/api/access-request/partner") return true;
       if (pathname.startsWith("/api/forgot-password")) return true;
       if (pathname.startsWith("/api/reset-password")) return true;
       if (pathname.startsWith("/api/samgov/health")) return true;
