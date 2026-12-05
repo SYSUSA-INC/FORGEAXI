@@ -113,6 +113,7 @@ standing tracks: **BL-STAB** (problems the owner found in testing, P0),
 | BL-PIPELINE-FLOW | A find added from Scout leaves Scout and lands on the Pipeline page; beside the funnel each stage lists its first 5 opportunities with a button to the next stage (Identified: Move to Evaluate) and See all; the Evaluate tab shows every attachment at the top, then Analyze, the capability matrix, the pursuit brief, the document review and the questionnaire (owner, 2026-12-03) | Part 1 shipped (PR #575); a moved opportunity is marked "Moved to Evaluate" under its new stage, and a Canceled pursuit heading, shipped (PR #576); part 2a, the attachments at the top of the opportunity, shipped (PR #578); part 2b, the Evaluate work below them in the owner's order, shipped (PR #579). ✅ Complete (PRs #574 to #579) |
 | BL-PIPELINE-FUNNEL-H | The Pipeline page's funnel horizontal and slim: entered (count and full value) on the left, each stage's count and value, won on the right; the value submitted against the value entered; selected : submitted : won (owner, 2026-12-03) | Shipped (PR #577) |
 | BL-SCOUT-PORTAL-LOGIN | ForgeAXI signs in to the procurement portals a company holds accounts on (state, OSDBU, local, university, any portal URL) with the username and password a company admin saves under Settings, and reads their opportunities into Scout (owner, 2026-12-03). Part of BL-SCOUT-SOURCES; four decisions answered 2026-12-03 | Design approved 2026-12-03 (`docs/design/BL-SCOUT-PORTAL-LOGIN.md`, PR #572): any portal an admin adds; portals per plan, extra as a priced add-on. Built after BL-ACCESS-REQUEST and BL-STAB-15 parts 4b to 6; the owner sets each plan's allowance and the add-on price |
+| BL-FILE-ACCESS | A **Team lead** role; a proposal writer's "Shared with partners" waits for a team lead's approval; files such as pricing protected from everyone not authorised (owner, 2026-12-05, answering audit question C-13) | Recorded in PR #600; a design with the owner's choices next (who is a team lead, which files are protected and who authorises them, whether protection covers the team as well as partners) |
 | BL-SCOUT-GWAC (I-7) | Task orders from the contract vehicles a company holds | The owner: which vehicles first, API or email, how a company records its vehicles |
 | FORGE II C-8, C-9, C-10 | Agreements, templates and e-signature with partners | Phase 8 |
 | FORGE II S-5 | Submission to a portal by FORGE | The owner recorded it for later |
@@ -412,6 +413,7 @@ the log complete as it goes.
 | 2026-12-05 (59) | merged (PR #598) | BL-ACCESS-REQUEST phase 4 | Shipped (PR #598) |
 | 2026-12-05 (60) | (none new; session 60 took up the quarterly BL-TENANT-AUDIT re-run, due 2026-12, as handed over) | BL-TENANT-AUDIT 2026-12 | Part 1 built in PR #600 |
 | 2026-12-05 (60) | merged (PR #599; marked ready and merged by the owner) | The record of PR #598 and BL-ACCESS-REQUEST complete | Merged (PR #599) |
+| 2026-12-05 (60) | "We need to create a team lead role, the proposal writer should need team lead approval to share files. We also need to protect some files, such as ones that have pricing from anyone unless authorized" (asked: who may tick "Shared with partners" on a file: editors only, admins only, or anyone as today) | BL-FILE-ACCESS (new) | Recorded in PR #600; until it is built, sharing stays as it is; a design with questions next |
 | 2026-12-02 (31) | "change the Description of the Acronym … to 'ForgeAXI — Framework for Optimized Response Generation & Execution'" | The line under the name | Shipped (PR #539) |
 
 ### Owner and operator steps outstanding
@@ -729,6 +731,27 @@ Comprehensive audit of every server action, API route, server-component DB query
 - DB-level guarantees: every `organization_id` column has a NOT NULL constraint + an index covering tenant-scoped queries
 
 Deliverable: `docs/audits/06-multi-tenant-firewall-2026-06.md` with findings + a remediation PR for each hole.
+
+### BL-FILE-ACCESS — a team lead role, approval to share, protected files
+**Priority:** P1  ·  **Effort:** M–L  ·  **Status:** ⏳ recorded (PR #600); design next
+
+Asked 2026-12-05 (session FORGE AXI 60). The audit (BL-TENANT-AUDIT
+2026-12, C-13) found that any role, a viewer included, can tick "Shared
+with partners" on an opportunity's file. Asked who should be allowed,
+the owner answered: "We need to create a team lead role, the proposal writer should need team lead approval to share files. We also need to protect some files, such as ones that have pricing from anyone unless authorized".
+
+Three parts, each needing the owner's choices before it is built:
+1. **A Team lead role** beside admin, capture, proposal, author,
+   reviewer, pricing and viewer: what else a team lead may do, and
+   whether it is per environment or per opportunity.
+2. **Sharing with partners needs approval.** A proposal writer's tick
+   becomes a request a team lead approves (or rejects with a reason,
+   audited per convention 16) before the partner sees the file; who
+   may share without approval (team leads, admins).
+3. **Protected files.** A file can be marked protected (pricing first):
+   only people authorised see or open it, on the team as well as
+   partners; who marks it, who authorises, and whether pricing files
+   are protected automatically.
 
 ### BL-TENANT-DRIFT — schema.ts ↔ SQL mirror + drizzle-kit push guard
 **Priority:** P2  ·  **Effort:** S  ·  **Status:** ✅ shipped (PR #266)
