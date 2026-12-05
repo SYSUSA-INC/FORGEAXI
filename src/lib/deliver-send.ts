@@ -24,6 +24,7 @@ import { inboundDomain } from "@/lib/inbound-email-logic";
 import { runDurable } from "@/lib/jobs";
 import { JobPermanentError } from "@/lib/jobs-policy";
 import { getStorageProvider } from "@/lib/storage";
+import { isKeyInOrg } from "@/lib/upload-policy";
 import { claimUpload, finishClaim, releaseClaim } from "@/lib/uploads";
 
 /**
@@ -203,6 +204,8 @@ export async function handleSubmissionSend(job: BackgroundJob): Promise<void> {
   const attachments: { filename: string; content: Buffer; contentType: string }[] = [];
   for (const f of (row.files ?? []) as SubmissionFile[]) {
     // A retried job finds the copy it already made; an uploaded extra is already at its own key.
+    // BL-TENANT-AUDIT part 2a-2 (R-5): only this organization's keys are read or written.
+    if (!isKeyInOrg(organizationId, f.storagePath)) await fail(`“${f.fileName}” is not stored for this company.`);
     let object = await storage.get(f.storagePath);
     if (!object) {
       const [render] = f.renderId
@@ -212,7 +215,7 @@ export async function handleSubmissionSend(job: BackgroundJob): Promise<void> {
             .where(and(eq(proposalPdfRenders.id, f.renderId), eq(proposalPdfRenders.organizationId, organizationId)))
             .limit(1)
         : [];
-      object = render ? await storage.get(render.storagePath) : null;
+      object = render && isKeyInOrg(organizationId, render.storagePath) ? await storage.get(render.storagePath) : null;
       if (!object) await fail(`“${f.fileName}” is no longer in storage. Render the proposal again and send the new file.`);
       await storage.put({ key: f.storagePath, bytes: object!.bytes, contentType: object!.contentType });
     }

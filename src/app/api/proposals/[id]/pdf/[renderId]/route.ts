@@ -5,6 +5,7 @@ import { proposalPdfRenders } from "@/db/schema";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { recordRead } from "@/lib/audit-log";
 import { getStorageProvider } from "@/lib/storage";
+import { isKeyInOrg } from "@/lib/upload-policy";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,10 @@ export async function GET(
     return NextResponse.json({ error: "Render not found." }, { status: 404 });
   }
 
+  // BL-TENANT-AUDIT part 2a-2 (R-5): never read a key outside this organization.
+  if (!isKeyInOrg(organizationId, row.storagePath)) {
+    return NextResponse.json({ error: "Render not found." }, { status: 404 });
+  }
   const storage = getStorageProvider();
   const obj = await storage.get(row.storagePath);
   if (!obj) {
@@ -88,6 +93,12 @@ export async function GET(
       "content-length": String(row.byteSize),
       "content-disposition": `${disposition}; filename="${filename}"`,
       "cache-control": "private, no-store",
+      "x-content-type-options": "nosniff",
+      // BL-TENANT-AUDIT part 2a-2 (R-5): the HTML render shows inline but
+      // sandboxed: no script runs and it has no access to FORGE's origin.
+      ...(meta.ext === "html"
+        ? { "content-security-policy": "sandbox; default-src 'none'; img-src data: https:; style-src 'unsafe-inline'; font-src data: https:" }
+        : {}),
     },
   });
 }

@@ -49,6 +49,7 @@ import { dispatchTriggerEvent } from "@/lib/notification-dispatcher";
 import { applyOpportunityStage } from "@/lib/opportunity-stage";
 import { mergeLmStructures } from "@/lib/solicitation-lm";
 import { getStorageProvider } from "@/lib/storage";
+import { isKeyInOrg } from "@/lib/upload-policy";
 import { claimUpload, failClaim, finishClaim, getVerifiedObject, releaseClaim } from "@/lib/uploads";
 
 /**
@@ -462,7 +463,8 @@ export async function recordSubmission(input: RecordSubmissionInput): Promise<Re
   const render = (await rendersOf(organizationId, proposal.id)).find((r) => r.id === String(input.renderId ?? ""));
   if (!render) return { ok: false, error: "Choose the file that was submitted." };
   const storage = getStorageProvider();
-  const object = await storage.get(render.storagePath);
+  // BL-TENANT-AUDIT part 2a-2 (R-5): only this organization's keys.
+  const object = isKeyInOrg(organizationId, render.storagePath) ? await storage.get(render.storagePath) : null;
   if (!object) return { ok: false, error: "That file is no longer in storage. Render the proposal again and choose the new file." };
 
   const submissionId = randomUUID();
@@ -522,9 +524,10 @@ export async function readSubmissionFile(i: { organizationId: string; opportunit
     .where(and(eq(proposalSubmissions.id, i.submissionId), eq(proposalSubmissions.organizationId, i.organizationId), eq(proposalSubmissions.opportunityId, i.opportunityId)))
     .limit(1);
   const file = (row?.files as SubmissionFile[] | undefined)?.[i.index];
-  if (!row || !file || !file.sha256 || !file.storagePath.startsWith(`org/${i.organizationId}/`)) return null;
-  const object = await getStorageProvider().get(file.storagePath);
-  return { proposalId: row.proposalId, file, object };
+  if (!row || !file || !file.sha256 || !isKeyInOrg(i.organizationId, file.storagePath)) return null;
+  // BL-TENANT-AUDIT part 2a-2 (R-5): an uploaded receipt is checked against its upload record.
+  const read = await getVerifiedObject({ organizationId: i.organizationId, storagePath: file.storagePath });
+  return { proposalId: row.proposalId, file, object: read.ok ? read : null };
 }
 
 /**

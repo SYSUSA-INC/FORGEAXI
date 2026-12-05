@@ -188,7 +188,7 @@ such a query being merged.
 | Scheduled jobs `/api/cron/*` | `Authorization: Bearer` + `CRON_SECRET`, compared in constant time by `verifyCronAuth` (`lib/cron-auth.ts`); refuses to run at all if the secret is not set; a failed run answers "Cron run failed; see logs.", the detail only in the log | Section 4 |
 | Stripe webhook `/api/webhooks/stripe` | Stripe's signature (`STRIPE_WEBHOOK_SECRET`); the company is found from the stored Stripe customer id, never from the payload | Billing state |
 | REST API `/api/v1/*` | A company's API token (`forge_` + 32 random bytes; only its SHA-256 is stored) | Read-only: `me`, opportunities, proposals, one proposal section, the OpenAPI description. 120 requests a minute per token; up to 20 live tokens per company; needs the plan feature `apiAccess`; every successful read is audited (`api.v1.read`). No per-token scopes |
-| Bid/no-bid review link `/review/[token]` | A random token (24 bytes), valid 72 hours, **stored as plain text** in `opportunity_review_request.token` | Read one opportunity's review request and submit a recommendation; each load is audited |
+| Bid/no-bid review link `/review/[token]` | A random token (24 bytes), valid 72 hours; only its sha-256 is stored in `opportunity_review_request.token` (BL-TENANT-AUDIT part 2a-2, migration 0206 hashed the earlier ones) | Read one opportunity's review request and submit a recommendation; each load is audited |
 | Partner link `/partner/[token]` | A random token (24 bytes), valid 14 days; only its SHA-256 is stored | Read and answer that partner's own capability questions; opening and saving are audited |
 | Public forms | Rate limits per address (register 5/hour, trial request 3/hour, access request 5/hour per address and 3/day per email, forgot password 5/hour per IP and 3/hour per address, reset password 10/hour per IP and per address, error report 60/hour) | Create an account, a trial request or an access request, start a reset, report a browser error |
 | Access request confirmation `/request-access/confirm` | A one-time token (32 bytes), valid 24 hours; only its SHA-256 is stored | Confirm one request's address, which routes it (BL-ACCESS-REQUEST phase 2a) |
@@ -718,7 +718,7 @@ opportunity moves to Develop.
 | Write the charter | `app/opportunities/[id]/plan/charter-actions.ts` → `lib/plan-charter-store.ts` | `opportunity_plan` | none | `opportunity.plan.charter.save` |
 | Have AI draft the charter | `startCharterDraftAction`, a background job (BL-STAB-15 part 2b) → `lib/plan-charter-draft.ts` (10 an hour) | overwrites the charter text (refused once signed) | `plan_charter_draft` **charged** | `opportunity.plan.charter.draft_ai`, `.draft` |
 | Sign the charter; reopen it | `signCharterAction`, `reopenCharterAction` | sign-off stamp; copies up to three win themes into the proposal if it has none | none | `opportunity.plan.charter.sign`, `.reopen` |
-| Record the teaming agreement's status; attach and download the file | `setAgreementAction`, `attachAgreementFileAction`; `GET /api/opportunities/[id]/plan-agreement` | `opportunity_plan`; the file in storage (a replaced file is deleted) | none | `opportunity.plan.agreement`, `.agreement.file`, `.agreement.download` |
+| Record the teaming agreement's status; attach and download the file | `setAgreementAction`, `attachAgreementFileAction`; `GET /api/opportunities/[id]/plan-agreement` | `opportunity_plan`; the file in storage (a replaced file is deleted); the download reads it through `getVerifiedObject` (the organization's key, the object unchanged since upload) | none | `opportunity.plan.agreement`, `.agreement.file`, `.agreement.download` |
 | Budget, cut-off dates, risks | `saveBudgetAction`, `saveRisksAction` | `opportunity_plan` | none | `opportunity.plan.budget`, `.risks` |
 | Build the schedule back from the due date; add, change, remove milestones | `lib/milestone-store.ts` | `opportunity_milestone` | none | `opportunity.milestone.build`, `.add`, `.update`, `.remove` |
 | Say who writes each part and by when | `setPartOwnerAction`, `setPartDueDateAction` → `lib/section-plan-store.ts` | `proposal_section` (owner, due date) | none | `proposal.section.owner.set`, `.due_date.set` |
@@ -867,7 +867,7 @@ opportunity.
 | Render the PDF from an HTML template | Overview → Export · `app/proposals/[id]/pdf/export-actions.ts` `startProposalExportAction` (the gate is checked at the click), a background job `proposal_pdf` (BL-STAB-15 part 3b) → `renderProposalPdf` in `lib/proposal-export.ts` | `proposal_pdf_render`; the file in storage | none | `proposal.export.render`; `proposal.export.gate_override` when the gate is overridden |
 | Render Word from a Word template | job `proposal_docx` → `renderProposalDocx` | the same | none | `proposal.export.render` |
 | Render PDF from the Word template | job `proposal_pdf` through the Word template → `renderProposalDocxAsPdf` | the same | none | `proposal.export.render` |
-| Download a render | `GET /api/proposals/[id]/pdf/[renderId]` | nothing | none | `proposal.export.download` (a read) |
+| Download a render | `GET /api/proposals/[id]/pdf/[renderId]`: only a key under the organization's own prefix is read (`isKeyInOrg`); an HTML render shows inline under `Content-Security-Policy: sandbox` (no script, no access to the site), PDF inline, Word as a download | nothing | none | `proposal.export.download` (a read) |
 | Record a submission made elsewhere (own email, government portal). Admin, or the proposal's named proposal or capture manager | `/opportunities/[id]/deliver` · `recordSubmissionAction` → `lib/deliver-store.ts` | `proposal_submission`; a kept copy of the file with its SHA-256; both stages → `submitted` | none | `proposal.submission.recorded`; `proposal.submission.gate_override` with the reason |
 | Send the submission by email from the platform. Same people | `sendSubmissionAction` → job `submission_send` | the same, status sending → sent or failed | none | `proposal.submission.sent`, `.send_failed` |
 | Attach a receipt | `attachReceiptAction` (5 at most) | `proposal_submission` | none | `proposal.submission.receipt_attached` |
@@ -2457,9 +2457,9 @@ to the section that has the detail.
    repository (`next.config.mjs`, `vercel.json`, middleware). Vercel
    may add some on its own; that is not visible in the code.
 2. **Uploaded files are not virus-scanned.**
-3. **The bid/no-bid review link's token is stored as plain text**
-   (`opportunity_review_request.token`); the partner link stores only a
-   hash.
+3. ~~**The bid/no-bid review link's token is stored as plain text**~~
+   Fixed (BL-TENANT-AUDIT part 2a-2, PR #602): only its sha-256 is stored,
+   as for the partner link.
 4. **A user with two companies cannot choose between them**, and which
    one they get is not fixed by any ordering (`src/auth.ts:24-61`).
    There is no switcher (2.16).
@@ -2489,10 +2489,10 @@ to the section that has the detail.
     invitation for it, with no link (2.13).
 53. **API tokens have no scopes, may be made never to expire, and
     their limiter lets requests through if its store fails** (2.13).
-54. **Limits that are missing or fail open:** setting a new password
-    has no limit; registration and the reset request let requests
-    through if the counter store is down; the reset request has no
-    per-address limit.
+54. **Limits that are missing or fail open:** registration lets
+    requests through if the counter store is down. (Setting a new
+    password and the reset request's per-address limit, both closed on
+    failure, came with BL-TENANT-AUDIT part 2a, PR #601.)
 55. **`/verify-email` and `/confirm-email` act on a plain page load**,
     so anything that follows links in mail completes them.
 56. **Passkeys do not require the device to verify the person**

@@ -1,16 +1,12 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { eq } from "drizzle-orm";
 import { auth } from "@/auth";
-import { db } from "@/db";
-import { allowlist, organizations } from "@/db/schema";
 import { SsoButtons } from "@/components/auth/SsoButtons";
 import {
   anySignupAllowed,
   selfServiceRegistrationAllowed,
 } from "@/lib/signup-mode";
-import { inviteAwaitsApproval } from "@/lib/email-domain";
-import { peekToken } from "@/lib/tokens";
+import { inviteLanding } from "@/lib/invite-landing";
 import { SignUpForm } from "./SignUpForm";
 
 export const dynamic = "force-dynamic";
@@ -27,57 +23,8 @@ export default async function SignUpPage({
   const inviteToken = searchParams.invite;
   const inviteId = searchParams.id;
 
-  let invite: {
-    id: string;
-    email: string;
-    role: string;
-    organizationName: string;
-    expired?: boolean;
-    consumed?: boolean;
-    /** BL-AUTH-DOMAIN — held for platform approval; no details shown. */
-    awaitingApproval?: boolean;
-  } | null = null;
-
-  if (inviteToken && inviteId) {
-    const [row] = await db
-      .select({
-        id: allowlist.id,
-        email: allowlist.email,
-        role: allowlist.role,
-        consumedAt: allowlist.consumedAt,
-        revoked: allowlist.revoked,
-        crossDomain: allowlist.crossDomain,
-        platformApprovedAt: allowlist.platformApprovedAt,
-        orgName: organizations.name,
-      })
-      .from(allowlist)
-      .innerJoin(organizations, eq(organizations.id, allowlist.organizationId))
-      .where(eq(allowlist.id, inviteId))
-      .limit(1);
-
-    // BL-TENANT-AUDIT 2026-09: this page is public and the row is looked
-    // up by invite id, so nothing about the invitee or the org is shown
-    // until the token in the link actually matches a live invite token.
-    // A consumed invite has no token left to match; it gets a generic
-    // "already used" state with no details.
-    if (row && !row.revoked) {
-      if (row.consumedAt) {
-        invite = { id: row.id, email: "", role: "", organizationName: "", consumed: true };
-      } else if (inviteAwaitsApproval(row)) {
-        // No token is ever issued for a held invite, but an old link from
-        // before the tenant's domains changed could still carry one.
-        invite = { id: row.id, email: "", role: "", organizationName: "", awaitingApproval: true };
-      } else if (await peekToken("invite", row.id, inviteToken)) {
-        invite = {
-          id: row.id,
-          email: row.email,
-          role: row.role,
-          organizationName: row.orgName,
-          consumed: false,
-        };
-      }
-    }
-  }
+  // BL-TENANT-AUDIT part 2a-2 (R-8): the lookup lives in `inviteLanding`.
+  const invite = inviteToken && inviteId ? await inviteLanding(inviteId, inviteToken) : null;
 
   return (
     <div className="grid min-h-[calc(100vh-3.5rem)] place-items-center px-4 py-12">
@@ -107,7 +54,7 @@ export default async function SignUpPage({
                 Invitation not found
               </h1>
               <p className="mt-2 text-sm text-muted">
-                This invite link is invalid or has been revoked. Ask your admin to resend it.
+                This invite link is invalid, already used or revoked. If you have already accepted it, sign in; otherwise ask your admin to resend it.
               </p>
               <Link
                 href="/sign-in"

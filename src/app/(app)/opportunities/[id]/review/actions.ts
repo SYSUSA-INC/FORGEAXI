@@ -1,6 +1,6 @@
 "use server";
 
-import { randomBytes } from "crypto";
+import { createHash, randomBytes } from "crypto";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
@@ -35,6 +35,15 @@ export type SendReviewRequestResult =
   | { ok: false; error: string };
 
 const TOKEN_BYTES = 24; // ~32 chars after base64url
+
+/**
+ * BL-TENANT-AUDIT part 2a-2 (R-8): only the sha-256 of a review link's
+ * token is stored (migration 0206 hashed the earlier ones), so a copy of
+ * the table opens no review page.
+ */
+function reviewTokenHash(raw: string): string {
+  return createHash("sha256").update(raw).digest("hex");
+}
 const TOKEN_TTL_HOURS = 72;
 
 export async function sendOpportunityReviewRequestAction(
@@ -128,7 +137,7 @@ export async function sendOpportunityReviewRequestAction(
       reviewerUserId,
       reviewerEmail,
       reviewerName: reviewerName.slice(0, 256),
-      token,
+      token: reviewTokenHash(token),
       note,
       expiresAt,
     })
@@ -249,7 +258,7 @@ export async function getReviewRequestByTokenAction(
       users,
       eq(opportunityReviewRequests.senderUserId, users.id),
     )
-    .where(eq(opportunityReviewRequests.token, token))
+    .where(eq(opportunityReviewRequests.token, reviewTokenHash(token)))
     .limit(1);
 
   if (!row) return { ok: false, error: "Review link not found or already revoked." };
@@ -339,7 +348,7 @@ export async function submitOpportunityReviewAction(
   const [row] = await db
     .select()
     .from(opportunityReviewRequests)
-    .where(eq(opportunityReviewRequests.token, input.token))
+    .where(eq(opportunityReviewRequests.token, reviewTokenHash(input.token)))
     .limit(1);
   if (!row) return { ok: false, error: "Review link not found." };
   if (row.completedAt) {

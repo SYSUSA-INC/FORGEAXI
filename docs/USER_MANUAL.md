@@ -35,6 +35,7 @@ This manual covers what each role can do and where to find the trail ForgeAXI le
 
 A short tour of what arrived recently; each line points to the section that explains it.
 
+- **Safer links and files** (December security review, part 2a-2) — an invite link that was already used now says "Invitation not found" and tells you to sign in if you already accepted it. A proposal's HTML render opens in a protected view that runs no scripts; PDF and Word are unchanged. Bid/no-bid review links already sent keep working. See §1.5.
 - **Password reset limits** (December security review, part 2a) — three reset emails an hour per address and ten tries an hour at setting the new password. See §1.4.
 - **Partner users stay apart from your team** (December security review) — partner users are no longer offered when you choose an owner, a lead, a reviewer, someone to mention or a notification recipient, and an owner, lead or reviewer must be on your team ("Choose a person on your team."). Removing a partner user from **Users** now also ends their access to every opportunity they had. In an ITAR-restricted environment, **Make partner user** and **Approve** ask you to confirm the person is a US person, as an invitation does. **Resend verification** on the sign-in page works again for someone not signed in. See §5.3.2.
 - **Partner users can invite a colleague** — on an opportunity's page in the Partner workspace, **Invite a colleague** makes a link to send to a colleague at your company. They fill in their name, email and a note, confirm the address from the email, and the customer's admins approve or reject it (with a reason). Each link works once, for 14 days; you can have 10 unused links on an opportunity at a time. Admins see these requests on the Users page's **Requests** tab, marked with the partner, the opportunity and whose link it was. See §5.3.2 and §11.3.
@@ -232,6 +233,8 @@ Clicking it lands you on a sign-up page pre-filled with your email (you can't ch
 If that email already has a ForgeAXI account, the form says so and changes nothing about it: the link proves the inbox, not the account, so it never sets a password or a name on an account that exists. Sign in with your existing password (or use **Forgot password?**, which also proves the inbox and verifies the address) and the invitation is accepted at that sign-in; the link stays valid meanwhile.
 
 If your organization uses SSO, you can instead go to the sign-in page and use **Continue with Google / Microsoft** with the invited email address: the invitation is matched to that address and accepted automatically. Your admin may also hand you the invite link directly (for example in chat) — it is the same link the email carries.
+
+**"Invitation not found".** The link is wrong, was revoked, or was already used: a used link says the same as a wrong one, so the page tells nobody whether an invitation exists. If you already accepted it, sign in; otherwise ask your admin to resend it.
 
 By default you can only join the organization that owns your email domain. If you were invited to an organization from a different domain, the invitation is held until a platform administrator approves it: you will not receive the email until then, and a link that lands on **Invitation awaiting approval** means exactly that. Once approved, the invitation arrives as described above.
 
