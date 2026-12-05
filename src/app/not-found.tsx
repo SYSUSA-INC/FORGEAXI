@@ -17,7 +17,7 @@ export default function NotFound() {
         </p>
         <div className="mt-6 flex flex-wrap gap-2">
           <Link href="/" className="aur-btn-primary">
-            Command Center
+            Dashboard
           </Link>
           <Link href="/pipeline/evaluate" className="aur-btn">
             Evaluate

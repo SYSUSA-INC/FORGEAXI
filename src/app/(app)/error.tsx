@@ -63,7 +63,7 @@ export default function AppError({
           Try again
         </button>
         <Link href="/" className="aur-btn aur-btn-ghost">
-          Command Center
+          Dashboard
         </Link>
         <Link href="/admin/errors" className="aur-btn aur-btn-ghost">
           Error log (platform admins)

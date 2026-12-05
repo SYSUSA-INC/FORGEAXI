@@ -35,11 +35,6 @@ export async function NextActionsPanel() {
         title="Next actions"
         eyebrow={eyebrow}
         accent={atRisk > 0 ? "gold" : undefined}
-        actions={
-          <Link href="/opportunities" className="font-mono text-[10px] uppercase tracking-widest text-muted hover:text-text">
-            All pursuits →
-          </Link>
-        }
       >
         <ul className="flex flex-col divide-y divide-layer/10">
           {groups.map((g) => {
