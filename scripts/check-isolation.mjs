@@ -496,6 +496,65 @@ function checkVectorStatements(allowList) {
   return { violations, statements };
 }
 
+/** Start of the statement holding `idx`: back to the ";" or block "{" that opens it, skipping nested brackets. */
+function statementStart(src, idx) {
+  let depth = 0;
+  for (let i = idx - 1; i >= 0; i--) {
+    const ch = src[i];
+    if (ch === ")" || ch === "]" || ch === "}") depth++;
+    else if (ch === "(" || ch === "[" || ch === "{") {
+      if (depth === 0) {
+        if (ch === "{") return i + 1;
+      } else depth--;
+    } else if (ch === ";" && depth === 0) return i + 1;
+  }
+  return 0;
+}
+
+/** Helpers whose WHERE carries a table's organization filter (BL-TENANT-AUDIT 2026-12, C-3). */
+const ORG_SCOPING_HELPERS = { memberships: /\bteamMemberWhere\s*\(/ };
+
+/**
+ * Rule F (BL-TENANT-AUDIT 2026-12 part 2b, L-3 / L-103 / C-7 / C-12) —
+ * every join of a tenant-scoped table must check that table's own
+ * organization: in the join condition (`eq(b.organizationId,
+ * a.organizationId)`) or in the same statement (`b.organizationId` in
+ * the WHERE). Matching on the foreign key alone trusts that the key
+ * never points into another environment. The rule runs over every
+ * line of the action, route and lib files, not only exported
+ * functions, and has no allow-list: the predicate is always correct,
+ * cross-tenant superadmin reads included, so the fix is to add it.
+ */
+function checkJoins(files, scopedConsts) {
+  const violations = [];
+  let joins = 0;
+  for (const file of files) {
+    const src = readFileSync(file, "utf-8");
+    const relativeFile = file.slice(REPO_ROOT.length + 1);
+    for (const c of scopedConsts) {
+      const re = new RegExp(`\\.(innerJoin|leftJoin|rightJoin|fullJoin)\\(\\s*${c}\\b`, "g");
+      let m;
+      while ((m = re.exec(src)) !== null) {
+        joins++;
+        const open = src.indexOf("(", m.index);
+        const on = src.slice(open, matchParen(src, open));
+        if (hasOrgRef(on)) continue;
+        const stmt = src.slice(statementStart(src, m.index), statementEnd(src, m.index));
+        if (new RegExp(`\\b${c}\\.organizationId\\b`).test(stmt)) continue;
+        if (ORG_SCOPING_HELPERS[c]?.test(stmt)) continue;
+        violations.push({
+          file: relativeFile,
+          line: lineAt(src, m.index),
+          name: "<join>",
+          tables: [c],
+          missing: `${c}.organizationId in the join condition or the statement — .${m[1]}(${c}) matches on the foreign key only`,
+        });
+      }
+    }
+  }
+  return { violations, joins };
+}
+
 /**
  * Surface E: server components — every non-"use client" .tsx under
  * src/app and src/components that imports "@/db". A component that reads
@@ -599,6 +658,10 @@ function check() {
   const libs = checkSurface(listDbLibFiles(), scopedConsts, allowList, "lib");
   const vectors = checkVectorStatements(allowList);
   const components = checkComponents(listComponentFiles(), scopedConsts, allowList);
+  const joins = checkJoins(
+    [...new Set([...listServerActionFiles(), ...listRouteFiles(), ...listDbLibFiles(), ...listComponentFiles()])],
+    scopedConsts,
+  );
 
   // T-1: an entry that excuses nothing any more is itself a failure, so the list cannot go stale.
   const stale = Object.keys(allowList)
@@ -619,12 +682,14 @@ function check() {
     libs,
     vectors,
     components,
+    joins,
     violations: [
       ...actions.violations,
       ...routes.violations,
       ...libs.violations,
       ...vectors.violations,
       ...components.violations,
+      ...joins.violations,
       ...stale,
     ],
   };
@@ -632,7 +697,7 @@ function check() {
 
 // ── main ────────────────────────────────────────────────────────────
 
-const { scopedSqlTables, scopedConsts, actions, routes, libs, vectors, components, violations } =
+const { scopedSqlTables, scopedConsts, actions, routes, libs, vectors, components, joins, violations } =
   check();
 
 console.log(
@@ -643,7 +708,8 @@ console.log(
     `routes: ${routes.fnCount} handlers (${routes.touching} touch, ${routes.cronExempt} cron-exempt); ` +
     `libs: ${libs.fnCount} fns (${libs.touching} touch); ` +
     `components: ${components.count} files (${components.touching} touch); ` +
-    `embedding/vector statements: ${vectors.statements}.`,
+    `embedding/vector statements: ${vectors.statements}; ` +
+    `joins of tenant tables: ${joins.joins}.`,
 );
 
 if (violations.length === 0) {

@@ -84,7 +84,10 @@ export async function getCustomerIntelligence(input: {
         updatedAt: proposalOutcomes.updatedAt,
       })
       .from(proposalOutcomes)
-      .innerJoin(proposals, eq(proposals.id, proposalOutcomes.proposalId))
+      .innerJoin(
+        proposals,
+        and(eq(proposals.id, proposalOutcomes.proposalId), eq(proposals.organizationId, proposalOutcomes.organizationId)),
+      )
       .where(
         and(
           eq(proposalOutcomes.organizationId, organizationId),

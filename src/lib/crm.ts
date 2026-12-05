@@ -98,7 +98,10 @@ export async function getContact(input: { organizationId: string; contactId: str
       loggedByEmail: users.email,
     })
     .from(customerTouches)
-    .leftJoin(opportunities, eq(opportunities.id, customerTouches.opportunityId))
+    .leftJoin(
+      opportunities,
+      and(eq(opportunities.id, customerTouches.opportunityId), eq(opportunities.organizationId, customerTouches.organizationId)),
+    )
     .leftJoin(users, eq(users.id, customerTouches.loggedByUserId))
     .where(and(eq(customerTouches.organizationId, organizationId), eq(customerTouches.contactId, contact.id)))
     .orderBy(desc(customerTouches.occurredAt), desc(customerTouches.createdAt));

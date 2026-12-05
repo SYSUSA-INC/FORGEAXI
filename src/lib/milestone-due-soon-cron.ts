@@ -49,7 +49,10 @@ export async function dispatchMilestoneDueSoon(now = new Date()): Promise<Milest
       opportunityTitle: opportunities.title,
     })
     .from(opportunityMilestones)
-    .innerJoin(opportunities, eq(opportunities.id, opportunityMilestones.opportunityId))
+    .innerJoin(
+      opportunities,
+      and(eq(opportunities.id, opportunityMilestones.opportunityId), eq(opportunities.organizationId, opportunityMilestones.organizationId)),
+    )
     .where(
       and(
         eq(opportunityMilestones.status, "planned"),

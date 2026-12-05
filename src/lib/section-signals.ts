@@ -102,7 +102,10 @@ export async function getSectionSignals(
     .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
     .innerJoin(
       proposalOutcomes,
-      eq(proposalOutcomes.proposalId, proposalReviews.proposalId),
+      and(
+        eq(proposalOutcomes.proposalId, proposalReviews.proposalId),
+        eq(proposalOutcomes.organizationId, proposals.organizationId),
+      ),
     )
     .where(
       and(

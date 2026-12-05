@@ -119,8 +119,14 @@ async function loadHistory(organizationId: string): Promise<HistoryRow[]> {
       createdAt: proposalOutcomes.createdAt,
     })
     .from(proposalOutcomes)
-    .innerJoin(proposals, eq(proposals.id, proposalOutcomes.proposalId))
-    .innerJoin(opportunities, eq(opportunities.id, proposals.opportunityId))
+    .innerJoin(
+      proposals,
+      and(eq(proposals.id, proposalOutcomes.proposalId), eq(proposals.organizationId, proposalOutcomes.organizationId)),
+    )
+    .innerJoin(
+      opportunities,
+      and(eq(opportunities.id, proposals.opportunityId), eq(opportunities.organizationId, proposals.organizationId)),
+    )
     .where(
       and(
         eq(proposalOutcomes.organizationId, organizationId),

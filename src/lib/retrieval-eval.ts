@@ -87,7 +87,10 @@ async function listRetrievalCases(organizationId: string, limit: number): Promis
         eq(proposalOutcomes.outcomeType, "won"),
       ),
     )
-    .innerJoin(opportunities, eq(opportunities.id, proposals.opportunityId))
+    .innerJoin(
+      opportunities,
+      and(eq(opportunities.id, proposals.opportunityId), eq(opportunities.organizationId, proposals.organizationId)),
+    )
     .where(
       and(
         eq(proposals.organizationId, organizationId),

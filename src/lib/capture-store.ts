@@ -116,7 +116,10 @@ export async function partnerSummaries(organizationId: string, opportunityIds: s
   const rows = await db
     .select({ opportunityId: opportunityPartners.opportunityId, status: opportunityPartners.status, name: companies.name })
     .from(opportunityPartners)
-    .innerJoin(companies, eq(companies.id, opportunityPartners.companyId))
+    .innerJoin(
+      companies,
+      and(eq(companies.id, opportunityPartners.companyId), eq(companies.organizationId, opportunityPartners.organizationId)),
+    )
     .where(and(eq(opportunityPartners.organizationId, organizationId), inArray(opportunityPartners.opportunityId, opportunityIds)));
   for (const r of rows) {
     const s = out.get(r.opportunityId) ?? { counts: emptyPartnerCounts(), chosen: [] };

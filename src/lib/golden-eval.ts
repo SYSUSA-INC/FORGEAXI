@@ -83,7 +83,10 @@ export async function listGoldenCases(input: {
         eq(proposalOutcomes.outcomeType, "won"),
       ),
     )
-    .innerJoin(opportunities, eq(opportunities.id, proposals.opportunityId))
+    .innerJoin(
+      opportunities,
+      and(eq(opportunities.id, proposals.opportunityId), eq(opportunities.organizationId, proposals.organizationId)),
+    )
     .where(
       and(eq(proposals.organizationId, organizationId), gte(proposalSections.wordCount, GOLDEN_MIN_WORDS)),
     )

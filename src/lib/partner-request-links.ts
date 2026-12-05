@@ -131,7 +131,10 @@ async function linkFacts(row: LinkRow) {
     ? await db
         .select({ companyName: companies.name })
         .from(opportunityPartners)
-        .innerJoin(companies, eq(companies.id, opportunityPartners.companyId))
+        .innerJoin(
+          companies,
+          and(eq(companies.id, opportunityPartners.companyId), eq(companies.organizationId, opportunityPartners.organizationId)),
+        )
         .where(and(eq(opportunityPartners.id, partnerId), eq(opportunityPartners.organizationId, organizationId), eq(opportunityPartners.opportunityId, opportunityId)))
         .limit(1)
     : [];

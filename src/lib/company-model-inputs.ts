@@ -85,7 +85,10 @@ export async function loadCompanyModelInputs(organizationId: string): Promise<Co
   const lessonRows = await db
     .select({ id: opportunityLessons.id, kind: opportunityLessons.kind, text: opportunityLessons.text, from: opportunities.title })
     .from(opportunityLessons)
-    .innerJoin(opportunities, eq(opportunities.id, opportunityLessons.opportunityId))
+    .innerJoin(
+      opportunities,
+      and(eq(opportunities.id, opportunityLessons.opportunityId), eq(opportunities.organizationId, opportunityLessons.organizationId)),
+    )
     .where(and(eq(opportunityLessons.organizationId, organizationId), eq(opportunityLessons.status, "confirmed"), inArray(opportunityLessons.kind, ["avoid", "watch"])))
     .orderBy(desc(opportunityLessons.confirmedAt))
     .limit(COMPANY_MODEL_LESSON_LIMIT);

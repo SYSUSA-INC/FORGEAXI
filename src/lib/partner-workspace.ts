@@ -35,7 +35,10 @@ export async function loadPartnerOpportunity(i: { organizationId: string; opport
     })
     .from(opportunityPartners)
     .innerJoin(opportunities, and(eq(opportunities.id, opportunityPartners.opportunityId), eq(opportunities.organizationId, organizationId)))
-    .innerJoin(companies, eq(companies.id, opportunityPartners.companyId))
+    .innerJoin(
+      companies,
+      and(eq(companies.id, opportunityPartners.companyId), eq(companies.organizationId, opportunityPartners.organizationId)),
+    )
     .innerJoin(organizations, eq(organizations.id, organizationId))
     .where(and(eq(opportunityPartners.id, partnerId), eq(opportunityPartners.organizationId, organizationId), eq(opportunityPartners.opportunityId, opportunityId)))
     .limit(1);

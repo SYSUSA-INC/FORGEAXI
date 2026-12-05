@@ -302,7 +302,7 @@ export async function listMyAssignmentsAction(): Promise<
     .from(solicitationAssignments)
     .innerJoin(
       solicitations,
-      eq(solicitations.id, solicitationAssignments.solicitationId),
+      and(eq(solicitations.id, solicitationAssignments.solicitationId), eq(solicitations.organizationId, solicitationAssignments.organizationId)),
     )
     .where(
       and(

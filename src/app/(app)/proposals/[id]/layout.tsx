@@ -35,7 +35,10 @@ export default async function ProposalDetailLayout({
       pmEmail: users.email,
     })
     .from(proposals)
-    .innerJoin(opportunities, eq(opportunities.id, proposals.opportunityId))
+    .innerJoin(
+      opportunities,
+      and(eq(opportunities.id, proposals.opportunityId), eq(opportunities.organizationId, proposals.organizationId)),
+    )
     .leftJoin(users, eq(users.id, proposals.proposalManagerUserId))
     .where(
       and(
