@@ -287,7 +287,7 @@ function isOutcomeLabel(s: string): s is KnowledgeOutcomeLabel {
 export async function acceptKindSuggestionAction(
   artifactId: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  await requireAuth();
+  const actor = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
 
   const [row] = await db
@@ -323,6 +323,15 @@ export async function acceptKindSuggestionAction(
           eq(knowledgeArtifacts.organizationId, organizationId),
         ),
       );
+    // C-16 (BL-TENANT-AUDIT part 2c).
+    await recordAudit({
+      organizationId,
+      actor: { userId: actor.id, email: actor.email },
+      action: "knowledge_artifact.accept_kind_suggestion",
+      resourceType: "knowledge_artifact",
+      resourceId: artifactId,
+      metadata: { fromKind: row.kind, toKind: row.suggested },
+    });
     revalidatePath("/knowledge-base/import");
     return { ok: true };
   } catch (err) {
@@ -560,7 +569,7 @@ export async function countClassifyBackfillCandidatesAction(): Promise<number> {
 }
 
 export async function runKnowledgeClassificationBackfillAction(): Promise<ClassifyBackfillResult> {
-  await requireAuth();
+  const actor = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   await requireOrgAdmin(organizationId);
 
@@ -634,6 +643,15 @@ export async function runKnowledgeClassificationBackfillAction(): Promise<Classi
       skipped += 1;
     }
   }
+
+  // C-16 (BL-TENANT-AUDIT part 2c): one audit row per run, with counts.
+  await recordAudit({
+    organizationId,
+    actor: { userId: actor.id, email: actor.email },
+    action: "knowledge_artifact.classification_backfill",
+    resourceType: "knowledge_artifact",
+    metadata: { processed, autoApplied, lowConfidence, skipped },
+  });
 
   revalidatePath("/knowledge-base/import");
   return { ok: true, processed, autoApplied, lowConfidence, skipped };

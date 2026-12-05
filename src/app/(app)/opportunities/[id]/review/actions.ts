@@ -1,7 +1,7 @@
 "use server";
 
 import { createHash, randomBytes } from "crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import {
@@ -361,7 +361,10 @@ export async function submitOpportunityReviewAction(
   const comment = (input.comment ?? "").trim().slice(0, 4000);
   const now = new Date();
 
-  await db
+  // C-9 (BL-TENANT-AUDIT part 2c): every statement after the token
+  // lookup is scoped by the token row's organization, and the claim is
+  // atomic: two racing submissions of one link cannot both land.
+  const [claimed] = await db
     .update(opportunityReviewRequests)
     .set({
       recommendation: input.recommendation,
@@ -369,7 +372,17 @@ export async function submitOpportunityReviewAction(
       completedAt: now,
       updatedAt: now,
     })
-    .where(eq(opportunityReviewRequests.id, row.id));
+    .where(
+      and(
+        eq(opportunityReviewRequests.id, row.id),
+        eq(opportunityReviewRequests.organizationId, row.organizationId),
+        isNull(opportunityReviewRequests.completedAt),
+      ),
+    )
+    .returning({ id: opportunityReviewRequests.id });
+  if (!claimed) {
+    return { ok: false, error: "This review has already been submitted." };
+  }
 
   // Token-scoped submission — derive actor from the request row.
   await recordAudit({
@@ -407,13 +420,23 @@ export async function submitOpportunityReviewAction(
     const [opp] = await db
       .select({ id: opportunities.id, stage: opportunities.stage })
       .from(opportunities)
-      .where(eq(opportunities.id, row.opportunityId))
+      .where(
+        and(
+          eq(opportunities.id, row.opportunityId),
+          eq(opportunities.organizationId, row.organizationId),
+        ),
+      )
       .limit(1);
     if (opp && opp.stage === "identified") {
       await db
         .update(opportunities)
         .set({ stage: "qualification", updatedAt: now })
-        .where(eq(opportunities.id, opp.id));
+        .where(
+          and(
+            eq(opportunities.id, opp.id),
+            eq(opportunities.organizationId, row.organizationId),
+          ),
+        );
       await db.insert(opportunityActivities).values({
         opportunityId: opp.id,
         userId: row.reviewerUserId,
@@ -446,7 +469,12 @@ export async function submitOpportunityReviewAction(
     const [opp] = await db
       .select({ title: opportunities.title })
       .from(opportunities)
-      .where(eq(opportunities.id, row.opportunityId))
+      .where(
+        and(
+          eq(opportunities.id, row.opportunityId),
+          eq(opportunities.organizationId, row.organizationId),
+        ),
+      )
       .limit(1);
     const subject = `Review back — ${labelFor(input.recommendation)}: ${opp?.title ?? "an opportunity"}`;
     const body =

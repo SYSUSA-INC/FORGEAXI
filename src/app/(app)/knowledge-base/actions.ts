@@ -497,7 +497,7 @@ export type ScoreBackfillResult =
   | { ok: false; error: string };
 
 export async function backfillKnowledgeEntryQualityScoresAction(): Promise<ScoreBackfillResult> {
-  await requireAuth();
+  const actor = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   await requireOrgAdmin(organizationId);
 
@@ -563,6 +563,15 @@ export async function backfillKnowledgeEntryQualityScoresAction(): Promise<Score
           isNull(knowledgeEntries.qualityScoredAt),
         ),
       );
+
+    // C-16 (BL-TENANT-AUDIT part 2c): one audit row per run, with counts.
+    await recordAudit({
+      organizationId,
+      actor: { userId: actor.id, email: actor.email },
+      action: "knowledge_entry.quality_backfill",
+      resourceType: "knowledge_entry",
+      metadata: { processed, remaining: Number(n) },
+    });
 
     revalidatePath("/knowledge-base");
     return { ok: true, processed, remaining: Number(n) };

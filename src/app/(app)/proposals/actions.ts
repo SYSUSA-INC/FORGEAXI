@@ -827,6 +827,15 @@ export async function addCustomSectionAction(input: {
     })
     .returning({ id: proposalSections.id });
 
+  // C-16 (BL-TENANT-AUDIT part 2c).
+  await recordAudit({
+    organizationId,
+    actor: { userId: actor.id, email: actor.email },
+    action: "proposal.section.add",
+    resourceType: "proposal_section",
+    resourceId: row!.id,
+    metadata: { proposalId: input.proposalId, kind: input.kind, title: input.title.trim() },
+  });
   await noteFrozenChange({ organizationId, proposalId: input.proposalId, userId: actor.id, change: { area: "outline", action: "added", label: input.title.trim() } });
   revalidatePath(`/proposals/${input.proposalId}/sections`);
   return { ok: true, id: row!.id };
@@ -850,7 +859,18 @@ export async function removeSectionAction(
       ),
     )
     .returning({ title: proposalSections.title });
-  if (removed) await noteFrozenChange({ organizationId, proposalId, userId: actor.id, change: { area: "outline", action: "removed", label: removed.title } });
+  if (removed) {
+    // C-16 (BL-TENANT-AUDIT part 2c).
+    await recordAudit({
+      organizationId,
+      actor: { userId: actor.id, email: actor.email },
+      action: "proposal.section.remove",
+      resourceType: "proposal_section",
+      resourceId: sectionId,
+      metadata: { proposalId, title: removed.title },
+    });
+    await noteFrozenChange({ organizationId, proposalId, userId: actor.id, change: { area: "outline", action: "removed", label: removed.title } });
+  }
   revalidatePath(`/proposals/${proposalId}/sections`);
   return { ok: true };
 }
