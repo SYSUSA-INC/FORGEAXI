@@ -137,7 +137,7 @@ If two active environments list the same email domain, a request from that domai
 
 **At most 30 new requests a day** reach you; the rest wait until the next day, and the tab says "N more waiting". Requests that waited are released early the next day (UTC), each with its inbox item and email. **Three days** after a request reached you, if nobody has decided, every admin gets one reminder: a new inbox item, "Reminder: access request from *name*", at the top, and one email. **Fourteen days** after it reached you, an undecided request expires: it leaves the tab, the person is emailed "Your request expired. You can ask again.", and the audit log records `access_request.expired`. Requests that were never confirmed, or matched no company, are deleted after 90 days. Every decision is in the audit log: `access_request.approved` with the role, the ITAR attestation and who approved; `access_request.rejected` with the reason; `access_request.routed` when a request arrived.
 
-### 2.3b Partner users (BL-ACCESS-REQUEST phase 3a)
+### 2.3b Partner users (BL-ACCESS-REQUEST phases 3a and 3b)
 
 A **partner user** is a person from a partner company who signs in to your environment and sees only the opportunities you share with them. They have the **Partner** role, which no other screen admits: they cannot open your pipeline, settings, users, Brain, Scout, reports or the audit log.
 
@@ -145,7 +145,9 @@ A **partner user** is a person from a partner company who signs in to your envir
 - **Requests from your team.** Anyone else on the team sees **Ask for a partner user**. Their request waits under the partner (*Asked by … · waiting for an admin*) and every admin gets a Notifications line. **Approve** sends the invitation; **Reject** asks why, and the person who asked is told.
 - **Taking access away.** **Remove access** under the partner closes that opportunity to them at their next click. **Remove** on **Users**, where their role shows as *Partner*, takes all of it away. A partner user's role cannot be changed to a team role: remove them and invite them to the team instead.
 - **Allowance.** Your plan includes a number of partner users (people with the Partner role plus open partner invitations); they do not take team seats. When it is used up, Make partner user says so: remove one, or ask a ForgeAXI super admin to raise it.
-- **Audit.** `partner_user.request`, `.grant`, `.approve`, `.reject` (with the reason), `.revoke`; a partner user who reaches any other page is recorded as `auth_denied` (`partner_user`).
+- **What they see** (phase 3b). Per opportunity: its title, agency, solicitation number and due date; their own company's capability questions, which they answer (Save draft, Submit answers; the admin who granted them gets a Notifications line on a submit); the files ticked **Shared with partners**; and their own colleagues on it. Never your value, stage, win probability, notes, other partners or your own matrix answers, and no AI.
+- **Sharing documents.** In the opportunity's **Attachments** panel, each file has a **Shared with partners** tick box, off by default. Anyone on the team can tick or untick it; unticking closes the file at once.
+- **Audit.** `partner_user.request`, `.grant`, `.approve`, `.reject` (with the reason), `.revoke`; a partner user who reaches any other page is recorded as `auth_denied` (`partner_user`). Phase 3b: `partner.opportunity.view` and `partner.file.read` (each open, with the partner company), `opportunity.partner.answers.save` / `.submit` with the partner user as the actor, and `opportunity.attachment.share` / `.unshare`.
 
 ### 2.4 Manage members
 

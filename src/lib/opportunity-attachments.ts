@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { solicitationDocuments, solicitations } from "@/db/schema";
+import { recordAudit } from "@/lib/audit-log";
 import { getVerifiedObject } from "@/lib/uploads";
 
 /**
@@ -11,6 +12,10 @@ import { getVerifiedObject } from "@/lib/uploads";
  * from the SAM.gov notice, filed from a GSA email or an emailed reply)
  * and the companion documents stored under each. The caller owns the
  * auth gate; every statement is scoped by organization.
+ *
+ * BL-ACCESS-REQUEST phase 3b — each file carries "Shared with partners"
+ * (off by default). `sharedOnly` limits a list or a read to those files:
+ * the Partner workspace never asks for anything else.
  */
 
 export type AttachmentKind = "solicitation" | "document";
@@ -26,6 +31,8 @@ export type OpportunityAttachment = {
   /** An amendment's number ("0001"), or "" for an original. */
   amendmentNumber: string;
   addedAt: Date;
+  /** Ticked "Shared with partners": the opportunity's partner users can open it. */
+  shared: boolean;
 };
 
 /** A solicitation row's `source`, in words. */
@@ -36,8 +43,10 @@ export function attachmentOrigin(source: string): string {
   return "Uploaded";
 }
 
-export async function listOpportunityAttachments(i: { organizationId: string; opportunityId: string }): Promise<OpportunityAttachment[]> {
+export async function listOpportunityAttachments(i: { organizationId: string; opportunityId: string; sharedOnly?: boolean }): Promise<OpportunityAttachment[]> {
   const { organizationId, opportunityId } = i;
+  const solShared = i.sharedOnly ? eq(solicitations.sharedWithPartners, true) : undefined;
+  const docShared = i.sharedOnly ? eq(solicitationDocuments.sharedWithPartners, true) : undefined;
   const [sols, docs] = await Promise.all([
     db
       .select({
@@ -49,9 +58,10 @@ export async function listOpportunityAttachments(i: { organizationId: string; op
         amendmentNumber: solicitations.amendmentNumber,
         parentSolicitationId: solicitations.parentSolicitationId,
         createdAt: solicitations.createdAt,
+        shared: solicitations.sharedWithPartners,
       })
       .from(solicitations)
-      .where(and(eq(solicitations.organizationId, organizationId), eq(solicitations.opportunityId, opportunityId), ne(solicitations.storagePath, "")))
+      .where(and(eq(solicitations.organizationId, organizationId), eq(solicitations.opportunityId, opportunityId), ne(solicitations.storagePath, ""), solShared))
       .orderBy(asc(solicitations.createdAt)),
     db
       .select({
@@ -61,10 +71,11 @@ export async function listOpportunityAttachments(i: { organizationId: string; op
         contentType: solicitationDocuments.contentType,
         source: solicitations.source,
         createdAt: solicitationDocuments.createdAt,
+        shared: solicitationDocuments.sharedWithPartners,
       })
       .from(solicitationDocuments)
       .innerJoin(solicitations, and(eq(solicitations.id, solicitationDocuments.solicitationId), eq(solicitations.organizationId, organizationId)))
-      .where(and(eq(solicitationDocuments.organizationId, organizationId), eq(solicitations.opportunityId, opportunityId), ne(solicitationDocuments.storagePath, "")))
+      .where(and(eq(solicitationDocuments.organizationId, organizationId), eq(solicitations.opportunityId, opportunityId), ne(solicitationDocuments.storagePath, ""), docShared))
       .orderBy(asc(solicitationDocuments.createdAt)),
   ]);
   return [
@@ -77,6 +88,7 @@ export async function listOpportunityAttachments(i: { organizationId: string; op
       origin: attachmentOrigin(s.source),
       amendmentNumber: s.parentSolicitationId ? s.amendmentNumber || "—" : "",
       addedAt: s.createdAt,
+      shared: s.shared,
     })),
     ...docs.map((d) => ({
       kind: "document" as const,
@@ -87,6 +99,7 @@ export async function listOpportunityAttachments(i: { organizationId: string; op
       origin: attachmentOrigin(d.source),
       amendmentNumber: "",
       addedAt: d.createdAt,
+      shared: d.shared,
     })),
   ].sort((a, b) => a.addedAt.getTime() - b.addedAt.getTime());
 }
@@ -101,6 +114,8 @@ export async function readOpportunityAttachment(i: {
   opportunityId: string;
   kind: AttachmentKind;
   id: string;
+  /** The Partner workspace: only a file ticked "Shared with partners". */
+  sharedOnly?: boolean;
 }): Promise<null | { fileName: string; ok: false } | { fileName: string; ok: true; bytes: Uint8Array }> {
   const { organizationId, opportunityId, id } = i;
   if (!/^[0-9a-f-]{36}$/i.test(id) || !/^[0-9a-f-]{36}$/i.test(opportunityId)) return null;
@@ -109,18 +124,70 @@ export async function readOpportunityAttachment(i: {
       ? await db
           .select({ fileName: solicitations.fileName, storagePath: solicitations.storagePath })
           .from(solicitations)
-          .where(and(eq(solicitations.id, id), eq(solicitations.organizationId, organizationId), eq(solicitations.opportunityId, opportunityId)))
+          .where(and(eq(solicitations.id, id), eq(solicitations.organizationId, organizationId), eq(solicitations.opportunityId, opportunityId), i.sharedOnly ? eq(solicitations.sharedWithPartners, true) : undefined))
           .limit(1)
       : await db
           .select({ fileName: solicitationDocuments.fileName, storagePath: solicitationDocuments.storagePath })
           .from(solicitationDocuments)
           .innerJoin(solicitations, and(eq(solicitations.id, solicitationDocuments.solicitationId), eq(solicitations.organizationId, organizationId)))
-          .where(and(eq(solicitationDocuments.id, id), eq(solicitationDocuments.organizationId, organizationId), eq(solicitations.opportunityId, opportunityId)))
+          .where(and(eq(solicitationDocuments.id, id), eq(solicitationDocuments.organizationId, organizationId), eq(solicitations.opportunityId, opportunityId), i.sharedOnly ? eq(solicitationDocuments.sharedWithPartners, true) : undefined))
           .limit(1);
   if (!row || !row.storagePath) return null;
   const fileName = row.fileName || "attachment";
   const read = await getVerifiedObject({ organizationId, storagePath: row.storagePath });
   return read.ok ? { fileName, ok: true, bytes: read.bytes } : { fileName, ok: false };
+}
+
+/**
+ * BL-ACCESS-REQUEST phase 3b — tick or untick "Shared with partners" on
+ * one attachment of this opportunity. Audited
+ * (`opportunity.attachment.share` / `.unshare`). Callers own the gate.
+ */
+export async function setAttachmentShared(i: {
+  organizationId: string;
+  opportunityId: string;
+  kind: AttachmentKind;
+  id: string;
+  shared: boolean;
+  actor: { userId: string; email?: string | null };
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { organizationId, opportunityId, id, shared } = i;
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !/^[0-9a-f-]{36}$/i.test(opportunityId)) return { ok: false, error: "File not found." };
+  const now = new Date();
+  let fileName: string | undefined;
+  if (i.kind === "solicitation") {
+    const [row] = await db
+      .update(solicitations)
+      .set({ sharedWithPartners: shared, updatedAt: now })
+      .where(and(eq(solicitations.id, id), eq(solicitations.organizationId, organizationId), eq(solicitations.opportunityId, opportunityId)))
+      .returning({ fileName: solicitations.fileName });
+    fileName = row?.fileName;
+  } else {
+    const [owner] = await db
+      .select({ id: solicitationDocuments.id })
+      .from(solicitationDocuments)
+      .innerJoin(solicitations, and(eq(solicitations.id, solicitationDocuments.solicitationId), eq(solicitations.organizationId, organizationId)))
+      .where(and(eq(solicitationDocuments.id, id), eq(solicitationDocuments.organizationId, organizationId), eq(solicitations.opportunityId, opportunityId)))
+      .limit(1);
+    if (owner) {
+      const [row] = await db
+        .update(solicitationDocuments)
+        .set({ sharedWithPartners: shared, updatedAt: now })
+        .where(and(eq(solicitationDocuments.id, owner.id), eq(solicitationDocuments.organizationId, organizationId)))
+        .returning({ fileName: solicitationDocuments.fileName });
+      fileName = row?.fileName;
+    }
+  }
+  if (fileName === undefined) return { ok: false, error: "File not found." };
+  await recordAudit({
+    organizationId,
+    actor: i.actor,
+    action: shared ? "opportunity.attachment.share" : "opportunity.attachment.unshare",
+    resourceType: "opportunity",
+    resourceId: opportunityId,
+    metadata: { kind: i.kind, fileId: id, fileName },
+  });
+  return { ok: true };
 }
 
 /**

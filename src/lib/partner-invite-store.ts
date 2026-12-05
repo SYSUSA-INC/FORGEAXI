@@ -201,20 +201,8 @@ export async function loadPartnerMatrixByToken(raw: string): Promise<{ ok: true;
   const state = inviteState(invite, now);
   if (state === "expired") return { ok: false, error: `This link expired on ${invite.expiresAt.toISOString().slice(0, 10)}. Ask the sender for a new invitation.` };
   const { organizationId, opportunityId } = invite;
-  const [ctx] = await db
-    .select({ company: companies.name, answers: opportunityPartners.partnerAnswers, certifications: opportunityPartners.certifications, title: opportunities.title, org: organizations.name })
-    .from(opportunityPartners)
-    .innerJoin(companies, eq(companies.id, opportunityPartners.companyId))
-    .innerJoin(opportunities, and(eq(opportunities.id, opportunityPartners.opportunityId), eq(opportunities.organizationId, organizationId)))
-    .innerJoin(organizations, eq(organizations.id, organizationId))
-    .where(and(eq(opportunityPartners.id, invite.partnerId), eq(opportunityPartners.organizationId, organizationId)))
-    .limit(1);
-  const [matrix] = await db
-    .select({ questions: opportunityCapabilityMatrices.questions })
-    .from(opportunityCapabilityMatrices)
-    .where(and(eq(opportunityCapabilityMatrices.opportunityId, opportunityId), eq(opportunityCapabilityMatrices.organizationId, organizationId)))
-    .limit(1);
-  if (!ctx || !matrix) return { ok: false, error: "This invitation no longer has an opportunity behind it." };
+  const core = await loadPartnerMatrixForPartner({ organizationId, opportunityId, partnerId: invite.partnerId });
+  if (!core) return { ok: false, error: "This invitation no longer has an opportunity behind it." };
   if (!invite.openedAt) {
     await db
       .update(opportunityPartnerInvites)
@@ -222,19 +210,43 @@ export async function loadPartnerMatrixByToken(raw: string): Promise<{ ok: true;
       .where(and(eq(opportunityPartnerInvites.id, invite.id), eq(opportunityPartnerInvites.organizationId, organizationId)));
   }
   await recordRead({ organizationId, actor: { userId: null, email: invite.email }, action: "opportunity.partner.invite.open", resourceType: "opportunity", resourceId: opportunityId, metadata: { partnerId: invite.partnerId } });
+  return { ok: true, view: { ...core, state, expiresAt: invite.expiresAt.toISOString(), contactName: invite.contactName } };
+}
+
+export type PartnerMatrixCore = Omit<PartnerMatrixView, "state" | "expiresAt" | "contactName"> & { submitted: boolean };
+
+/**
+ * BL-ACCESS-REQUEST phase 3b — one partner's side of the matrix, shared by
+ * the emailed link and the Partner workspace: the questions (never the
+ * customer's answers or references), that partner's own answers and
+ * certifications, and nothing of any other partner. Null when the partner
+ * or the matrix is not on this opportunity of this organization. Callers
+ * own the gate (the token, or `requirePartnerOpportunity`).
+ */
+export async function loadPartnerMatrixForPartner(i: { organizationId: string; opportunityId: string; partnerId: string }): Promise<PartnerMatrixCore | null> {
+  const { organizationId, opportunityId, partnerId } = i;
+  const [ctx] = await db
+    .select({ company: companies.name, answers: opportunityPartners.partnerAnswers, certifications: opportunityPartners.certifications, answeredAt: opportunityPartners.answeredAt, title: opportunities.title, org: organizations.name })
+    .from(opportunityPartners)
+    .innerJoin(companies, eq(companies.id, opportunityPartners.companyId))
+    .innerJoin(opportunities, and(eq(opportunities.id, opportunityPartners.opportunityId), eq(opportunities.organizationId, organizationId)))
+    .innerJoin(organizations, eq(organizations.id, organizationId))
+    .where(and(eq(opportunityPartners.id, partnerId), eq(opportunityPartners.organizationId, organizationId), eq(opportunityPartners.opportunityId, opportunityId)))
+    .limit(1);
+  const [matrix] = await db
+    .select({ questions: opportunityCapabilityMatrices.questions })
+    .from(opportunityCapabilityMatrices)
+    .where(and(eq(opportunityCapabilityMatrices.opportunityId, opportunityId), eq(opportunityCapabilityMatrices.organizationId, organizationId)))
+    .limit(1);
+  if (!ctx || !matrix) return null;
   return {
-    ok: true,
-    view: {
-      state,
-      expiresAt: invite.expiresAt.toISOString(),
-      contactName: invite.contactName,
-      companyName: ctx.company,
-      organizationName: ctx.org,
-      opportunityTitle: ctx.title,
-      questions: partnerQuestionsOf(matrix.questions ?? []),
-      answers: ctx.answers ?? {},
-      certifications: ctx.certifications ?? {},
-    },
+    companyName: ctx.company,
+    organizationName: ctx.org,
+    opportunityTitle: ctx.title,
+    questions: partnerQuestionsOf(matrix.questions ?? []),
+    answers: ctx.answers ?? {},
+    certifications: ctx.certifications ?? {},
+    submitted: !!ctx.answeredAt,
   };
 }
 
@@ -249,12 +261,54 @@ export async function savePartnerAnswersByToken(input: { token: string; answers:
   const now = new Date();
   if (inviteState(invite, now) === "expired") return { ok: false, error: "This link has expired. Ask the sender for a new invitation." };
   const { organizationId, opportunityId } = invite;
+  const submit = input.submit === true;
+  const saved = await savePartnerAnswersForPartner({
+    organizationId,
+    opportunityId,
+    partnerId: invite.partnerId,
+    answers: input.answers,
+    certifications: input.certifications,
+    submit,
+    actor: { userId: null, email: invite.email },
+    notifyUserId: invite.createdByUserId,
+    now,
+  });
+  if (!saved.ok) return { ok: false, error: saved.error.replace("This partner", "This invitation") };
+  if (submit) {
+    await db
+      .update(opportunityPartnerInvites)
+      .set({ submittedAt: now })
+      .where(and(eq(opportunityPartnerInvites.id, invite.id), eq(opportunityPartnerInvites.organizationId, organizationId)));
+  }
+  return { ok: true, state: submit || invite.submittedAt ? "submitted" : "open" };
+}
+
+/**
+ * BL-ACCESS-REQUEST phase 3b — save one partner's answers and
+ * certifications (a draft, or submitted), for the emailed link and the
+ * Partner workspace alike. Submitting marks the partner `answered` unless
+ * it is already chosen or declined, and tells `notifyUserId` (the inviter;
+ * for a partner user, the admin who granted them). Callers own the gate.
+ */
+export async function savePartnerAnswersForPartner(input: {
+  organizationId: string;
+  opportunityId: string;
+  partnerId: string;
+  answers: unknown;
+  certifications: unknown;
+  submit: boolean;
+  actor: { userId: string | null; email: string | null };
+  notifyUserId: string | null;
+  now?: Date;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { organizationId, opportunityId } = input;
+  const now = input.now ?? new Date();
   const [matrix] = await db
     .select({ questions: opportunityCapabilityMatrices.questions })
     .from(opportunityCapabilityMatrices)
     .where(and(eq(opportunityCapabilityMatrices.opportunityId, opportunityId), eq(opportunityCapabilityMatrices.organizationId, organizationId)))
     .limit(1);
-  if (!matrix) return { ok: false, error: "This invitation no longer has an opportunity behind it." };
+  if (!matrix) return { ok: false, error: "This partner no longer has an opportunity behind it." };
   const questions = matrix.questions ?? [];
   const answers = normalizePartnerAnswers(input.answers, questions.map((q) => q.id), now);
   const certifications = normalizeCertifications(input.certifications);
@@ -262,9 +316,9 @@ export async function savePartnerAnswersByToken(input: { token: string; answers:
     .select({ id: opportunityPartners.id, status: opportunityPartners.status, name: companies.name, answers: opportunityPartners.partnerAnswers, enteredBy: opportunityPartners.answersEnteredBy })
     .from(opportunityPartners)
     .innerJoin(companies, and(eq(companies.id, opportunityPartners.companyId), eq(companies.organizationId, organizationId)))
-    .where(and(eq(opportunityPartners.id, invite.partnerId), eq(opportunityPartners.organizationId, organizationId)))
+    .where(and(eq(opportunityPartners.id, input.partnerId), eq(opportunityPartners.organizationId, organizationId), eq(opportunityPartners.opportunityId, opportunityId)))
     .limit(1);
-  if (!partner) return { ok: false, error: "This invitation no longer has a partner behind it." };
+  if (!partner) return { ok: false, error: "This partner is no longer on the opportunity." };
   const submit = input.submit === true;
   await db
     .update(opportunityPartners)
@@ -277,23 +331,17 @@ export async function savePartnerAnswersByToken(input: { token: string; answers:
       ...(submit && (partner.status === "candidate" || partner.status === "invited") ? { status: "answered" as const } : {}),
     })
     .where(and(eq(opportunityPartners.id, partner.id), eq(opportunityPartners.organizationId, organizationId)));
-  if (submit) {
-    await db
-      .update(opportunityPartnerInvites)
-      .set({ submittedAt: now })
-      .where(and(eq(opportunityPartnerInvites.id, invite.id), eq(opportunityPartnerInvites.organizationId, organizationId)));
-  }
   const summary = partnerAnswerSummary(questions, answers);
-  if (submit) await notifyInviter({ organizationId, opportunityId, recipientUserId: invite.createdByUserId, partnerName: partner.name, summary });
+  if (submit) await notifyInviter({ organizationId, opportunityId, recipientUserId: input.notifyUserId, partnerName: partner.name, summary });
   await recordAudit({
     organizationId,
-    actor: { userId: null, email: invite.email },
+    actor: input.actor,
     action: submit ? "opportunity.partner.answers.submit" : "opportunity.partner.answers.save",
     resourceType: "opportunity",
     resourceId: opportunityId,
     metadata: { partnerId: partner.id, ...summary, certifications: certificationLabels(certifications) },
   });
-  return { ok: true, state: submit || invite.submittedAt ? "submitted" : "open" };
+  return { ok: true };
 }
 
 /**
