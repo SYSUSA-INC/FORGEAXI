@@ -103,14 +103,20 @@ describe("BL-NAV-RESTORE — the chosen workspace is remembered", () => {
 });
 
 describe("BL-NAV-LIFECYCLE — Opportunity Management is the document's tree; every other group as it was", () => {
+  it("BL-NAV-DASHBOARD: Dashboard at the top opens /, and an opportunity's own pages stay in the everyday menu", () => {
+    const groups = visibleNavGroups(NAV_BY_WORKSPACE.work, member);
+    expect(groups[0]).toMatchObject({ id: "dashboard", label: "Dashboard", href: "/" });
+    expect(pathInWorkspace("/opportunities/abc", "work")).toBe(true);
+  });
+
   it("nests the eight stages under Pipeline and Scout and Create under Identify", () => {
     const groups = visibleNavGroups(NAV_BY_WORKSPACE.work, member);
-    expect(groups.map((g) => g.id)).toEqual(["command", "opps", "customers", "intel", "ops", "help"]);
+    expect(groups.map((g) => g.id)).toEqual(["dashboard", "opps", "customers", "intel", "ops", "help"]);
     const opps = groups.find((g) => g.id === "opps")!;
     expect(opps.label).toBe("Opportunity Management");
     const top = visibleNavChildren(opps.children, member);
-    expect(top.map((c) => c.label)).toEqual(["Dashboard", "Pipeline"]);
-    const pipeline = top[1]!;
+    expect(top.map((c) => c.label)).toEqual(["Pipeline"]);
+    const pipeline = top[0]!;
     expect(pipeline.href).toBe("/pipeline");
     expect((pipeline.children ?? []).map((c) => c.label)).toEqual(["Identify", "Evaluate", "Decide", "Capture", "Plan", "Develop", "Deliver", "Measure"]);
     expect((pipeline.children ?? []).map((c) => c.href)).toEqual(["/pipeline/identify", "/pipeline/evaluate", "/pipeline/decide", "/pipeline/capture", "/pipeline/plan", "/pipeline/develop", "/pipeline/deliver", "/pipeline/measure"]);
@@ -130,7 +136,7 @@ describe("BL-NAV-LIFECYCLE — Opportunity Management is the document's tree; ev
     // The old Opportunities creates and imports are shortcuts now.
     for (const h of ["/opportunities/new", "/opportunities/import", "/solicitations/new", "/proposals/new"]) expect(hrefs).not.toContain(h);
     const adminGroups = visibleNavGroups(NAV_BY_WORKSPACE.work, orgAdmin);
-    expect(adminGroups.map((g) => g.id)).toEqual(["command", "opps", "customers", "intel", "ops", "administration", "help"]);
+    expect(adminGroups.map((g) => g.id)).toEqual(["dashboard", "opps", "customers", "intel", "ops", "administration", "help"]);
     const admin = adminGroups.find((g) => g.id === "administration")!;
     expect(visibleNavChildren(admin.children, orgAdmin).map((c) => c.href)).toEqual(["/users", "/users/security", "/settings/billing", "/settings/templates", "/settings/api", "/notifications/rules", "/audit-log"]);
   });

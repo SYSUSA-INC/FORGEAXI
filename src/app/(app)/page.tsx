@@ -2,11 +2,13 @@ import Link from "next/link";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
+import { dashboardHeadline, deadlineDots, monthlyAdded, outcomes, valueByStage } from "@/lib/dashboard-charts";
+import { formatDollars } from "@/lib/money";
 import { getOrganizationSnapshot } from "@/lib/org-snapshot";
-import { STAGES, STAGE_LABELS as OPP_STAGE_LABELS } from "@/lib/opportunity-types";
 import { STAGE_LABELS as PROP_STAGE_LABELS } from "@/lib/proposal-types";
-import { CommandCenterStageGrid } from "./CommandCenterStageGrid";
+import { THEME } from "@/lib/theme-colors";
 import { CompanyModelNudgePanel } from "./CompanyModelNudgePanel";
+import { DeadlinesPanel, MonthlyTrendPanel, OutcomesPanel, StageBarsPanel, ValueDonutPanel } from "./DashboardCharts";
 import { GettingStartedPanel } from "./GettingStartedPanel";
 import { LessonsNudgePanel } from "./LessonsNudgePanel";
 import { NextActionsPanel } from "./NextActionsPanel";
@@ -18,11 +20,18 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 /**
- * The Command Center reads from the same `getOrganizationSnapshot()`
- * helper that drives `/opportunities` so the numbers always match
- * (BL-7 spec: "data has to sync across"). Tile widgets here mirror
- * the dashboard exactly, but click navigates rather than filters —
- * the dashboard is where you go to drill in.
+ * BL-NAV-DASHBOARD (owner, 2026-12-05) — the Dashboard, at the top of the
+ * menu: what was the Command Center, renamed; the full opportunities
+ * list is not repeated here, it lives under Pipeline ("See all", and the
+ * charts open it filtered at `/opportunities`).
+ *
+ * BL-DASHBOARD-VISUAL (owner, 2026-12-05: "make it really visually
+ * pleasing and something that attracts the eye and conveys the message";
+ * "bar charts and pie charts, trends") — the headline numbers, then the
+ * pictures: the pipeline by stage (bars), its value by stage (a donut),
+ * the deadlines ahead (a timeline), the outcomes (win rate and a split
+ * bar), new opportunities by month (a trend), proposals by stage. All
+ * from `getOrganizationSnapshot()`, so they match the Pipeline page.
  */
 export default async function DashboardPage() {
   const user = await requireAuth();
@@ -30,28 +39,24 @@ export default async function DashboardPage() {
   const isOrgAdmin = user.role === "admin" || user.isSuperadmin;
 
   const snap = await getOrganizationSnapshot(organizationId);
-
-  const totalActiveOpps = STAGES.filter(
-    (s) => s.phase !== "closed",
-  ).reduce((sum, s) => sum + (snap.oppStageStats[s.key]?.count ?? 0), 0);
+  const now = new Date();
+  const head = dashboardHeadline(snap.oppRows, now);
   const activeProposals = snap.activeProposalRows.length;
   const recentProposals = snap.activeProposalRows.slice(0, 5);
 
-  // Derived counts for the proposal-stage panel — same shape the page
-  // had before, computed from the snapshot's already-active list.
-  const propByStage: Record<string, number> = {};
+  const propByStage = new Map<string, number>();
   for (const p of snap.activeProposalRows) {
-    const k =
-      PROP_STAGE_LABELS[p.stage as keyof typeof PROP_STAGE_LABELS] ?? p.stage;
-    propByStage[k] = (propByStage[k] ?? 0) + 1;
+    const k = PROP_STAGE_LABELS[p.stage as keyof typeof PROP_STAGE_LABELS] ?? p.stage;
+    propByStage.set(k, (propByStage.get(k) ?? 0) + 1);
   }
+  const propMax = Math.max(1, ...Array.from(propByStage.values()));
 
   return (
     <>
       <PageHeader
-        eyebrow="Command"
-        title="Command Center"
-        subtitle="Live snapshot of your active pursuits, proposals in flight, and the next deadline coming up."
+        eyebrow="Opportunity Management"
+        title="Dashboard"
+        subtitle="Where your pursuits stand, what is due, and how the pipeline is converting."
         actions={
           <>
             <Link href="/opportunities/new" className="aur-btn">
@@ -63,258 +68,77 @@ export default async function DashboardPage() {
           </>
         }
         meta={[
-          {
-            label: "Active opportunities",
-            value: String(totalActiveOpps),
-          },
-          {
-            label: "Active proposals",
-            value: String(activeProposals),
-          },
-          {
-            label: "In review",
-            value: String(snap.proposalsInReview),
-            accent: snap.proposalsInReview > 0 ? "violet" : undefined,
-          },
-          {
-            label: "Next deadline",
-            value: snap.nextDue ? `${snap.nextDue.daysToDue}d` : "—",
-            accent:
-              snap.nextDue && snap.nextDue.daysToDue <= 7 ? "rose" : undefined,
-          },
+          { label: "Live pursuits", value: String(head.active) },
+          { label: "Pipeline value", value: head.pipelineValue ? formatDollars(head.pipelineValue) : "—" },
+          { label: "Due in 30 days", value: String(head.dueIn30), accent: head.dueIn30 > 0 ? "gold" : undefined },
+          { label: "Overdue", value: String(head.overdue), accent: head.overdue > 0 ? "rose" : undefined },
         ]}
       />
 
-      {/* BL-AIP-7d part ii — setup from the SAM.gov registration, for
-          org admins, until UEI, NAICS, scout keywords and a capability
-          statement are all in place. */}
+      {/* Shown only when there is something to say. */}
       <GettingStartedPanel organizationId={organizationId} isOrgAdmin={isOrgAdmin} />
-
-      {/* BL-COMPANY-MODEL 1b — for org admins: what changed since the
-          company model was approved, or that none is approved yet. */}
       <CompanyModelNudgePanel isOrgAdmin={isOrgAdmin} />
-
-      {/* BL-LESSONS-LOOP 4c — proposed lessons waiting on a Capture or Admin user. */}
       <LessonsNudgePanel canConfirm={isOrgAdmin || user.role === "capture"} />
 
-      {/* BL-NEXT-ACTION 5b — the open next actions across the organisation, own pursuits first. */}
+      <section className="mb-6 grid grid-cols-1 gap-4 xl:grid-cols-[3fr_2fr]">
+        <StageBarsPanel stageStats={snap.oppStageStats} />
+        <ValueDonutPanel slices={valueByStage(snap.oppRows, now)} />
+      </section>
+
+      <section className="mb-6 grid grid-cols-1 gap-4 xl:grid-cols-[3fr_2fr]">
+        <DeadlinesPanel dots={deadlineDots(snap.oppRows, now)} />
+        <OutcomesPanel o={outcomes(snap.oppRows)} />
+      </section>
+
       <NextActionsPanel />
 
-      {/* Stage widget grid — same data + visuals as /opportunities so
-          the two pages can never disagree. Click a tile to drill into
-          the dashboard already filtered to that stage. */}
-      <section className="mb-6">
-        <CommandCenterStageGrid stageStats={snap.oppStageStats} />
-      </section>
-
-      {/* BL-FB-WIN-RECOMPETE — open work that looks like a pursuit we
-          already decided. Renders nothing when the radar is clear. */}
-      <RecompeteAttentionPanel organizationId={organizationId} />
-
-      {/* BL-AIP-7b part ii — live pursuits whose calibrated PWin moved
-          most this week, from the nightly snapshots. Nothing until two
-          snapshots of a pursuit differ. */}
-      <PwinMoversPanel organizationId={organizationId} />
-
-      <section className="mb-6 grid grid-cols-1 gap-4 xl:grid-cols-[2fr_1fr]">
-        {snap.nextDue ? (
-          <Panel
-            title="Next deadline"
-            eyebrow={`${snap.nextDue.daysToDue} day${
-              snap.nextDue.daysToDue === 1 ? "" : "s"
-            } remaining`}
-            actions={
-              <Link
-                href={`/opportunities/${snap.nextDue.id}`}
-                className="aur-link"
-              >
-                Open opportunity
-              </Link>
-            }
-          >
-            <div className="font-display text-2xl font-semibold text-text">
-              {snap.nextDue.title}
-            </div>
-            <div className="mt-1 font-mono text-[11px] uppercase tracking-label text-muted">
-              {snap.nextDue.agency || "—"}{" "}
-              <span className="text-subtle">
-                · due {snap.nextDue.responseDueDate.toISOString().slice(0, 10)}
-              </span>
-            </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <span className="rounded-md border border-layer/10 bg-layer/[0.04] px-2 py-1 font-mono text-[11px]">
-                Stage:{" "}
-                <span className="text-text">
-                  {OPP_STAGE_LABELS[snap.nextDue.stage]}
-                </span>
-              </span>
-              {snap.nextDue.pWin > 0 ? (
-                <span className="rounded-md border border-layer/10 bg-layer/[0.04] px-2 py-1 font-mono text-[11px]">
-                  PWin: <span className="text-text">{snap.nextDue.pWin}%</span>
-                </span>
-              ) : null}
-            </div>
-          </Panel>
-        ) : (
-          <Panel title="Next deadline" eyebrow="Nothing imminent">
-            <p className="font-body text-[13px] leading-relaxed text-muted">
-              No active opportunities have a future due date. Add one in{" "}
-              <Link href="/opportunities/new" className="text-teal underline">
-                Opportunities
-              </Link>
-              , or pull from{" "}
-              <Link
-                href="/opportunities/import"
-                className="text-teal underline"
-              >
-                SAM.gov
-              </Link>
-              .
-            </p>
-          </Panel>
-        )}
-
+      <section className="mb-6 grid grid-cols-1 gap-4 xl:grid-cols-[3fr_2fr]">
+        <MonthlyTrendPanel months={monthlyAdded(snap.oppRows, now)} />
         <Panel
-          title="Proposal stages"
-          eyebrow={`${activeProposals} active`}
-        >
-          {activeProposals === 0 ? (
-            <p className="font-body text-[13px] text-muted">
-              No active proposals.
-            </p>
-          ) : (
-            <ul className="flex flex-col divide-y divide-layer/10">
-              {Object.entries(propByStage).map(([stage, count]) => (
-                <li
-                  key={stage}
-                  className="flex items-center justify-between px-1 py-2"
-                >
-                  <span className="font-mono text-[11px] uppercase tracking-widest text-muted">
-                    {stage}
-                  </span>
-                  <span className="font-display tabular-nums text-text">
-                    {count}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-      </section>
-
-      <section className="mb-6 grid grid-cols-1 gap-4 xl:grid-cols-[2fr_1fr]">
-        <Panel
-          title="Recent proposals"
-          eyebrow="Most recently updated"
+          title="Proposals by stage"
+          eyebrow={`${activeProposals} active${snap.proposalsInReview ? ` · ${snap.proposalsInReview} in review` : ""}`}
           actions={
-            <Link
-              href="/proposals"
-              className="font-mono text-[10px] uppercase tracking-widest text-muted hover:text-text"
-            >
+            <Link href="/proposals" className="font-mono text-[10px] uppercase tracking-widest text-accent hover:underline">
               View all →
             </Link>
           }
         >
-          {recentProposals.length === 0 ? (
-            <p className="font-body text-[13px] text-muted">
-              No proposals yet.{" "}
-              <Link
-                href="/proposals/new"
-                className="text-teal underline"
-              >
-                Create one
-              </Link>
-              .
-            </p>
+          {activeProposals === 0 ? (
+            <p className="font-body text-[13px] text-muted">No active proposals.</p>
           ) : (
-            <ul className="flex flex-col divide-y divide-layer/10">
-              {recentProposals.map((p) => (
-                <li key={p.id}>
-                  <Link
-                    href={`/proposals/${p.id}`}
-                    className="flex items-center justify-between gap-3 px-1 py-2.5 transition-colors hover:bg-cobalt-400/[0.06]"
-                  >
-                    <span className="min-w-0 truncate font-display text-[14px] text-text">
-                      {p.title}
-                    </span>
-                    <div className="flex shrink-0 items-center gap-3 font-mono text-[10px] uppercase tracking-widest text-muted">
-                      <span>
-                        {PROP_STAGE_LABELS[
-                          p.stage as keyof typeof PROP_STAGE_LABELS
-                        ] ?? p.stage}
-                      </span>
-                      <span className="text-subtle">
-                        {p.updatedAt.toISOString().slice(0, 10)}
-                      </span>
-                    </div>
-                  </Link>
+            <ul className="flex flex-col gap-2">
+              {Array.from(propByStage.entries()).map(([stage, count]) => (
+                <li key={stage} className="grid grid-cols-[7rem_1fr] items-center gap-3">
+                  <span className="truncate font-body text-[13px] text-text">{stage}</span>
+                  <span className="flex items-center gap-2">
+                    <span className="block h-3 rounded-r-[4px]" style={{ width: `${Math.max(4, (count / propMax) * 100)}%`, background: THEME.indigo }} />
+                    <span className="font-mono text-[12px] font-semibold tabular-nums text-text">{count}</span>
+                  </span>
                 </li>
               ))}
             </ul>
           )}
-        </Panel>
-
-        <Panel title="Quick links">
-          <div className="flex flex-col divide-y divide-layer/10">
-            <Link
-              href="/opportunities"
-              className="flex items-center justify-between px-1 py-2.5 transition-colors hover:bg-cobalt-400/[0.06]"
-            >
-              <div>
-                <div className="font-mono text-[10px] uppercase tracking-widest text-muted">
-                  Drill in
-                </div>
-                <div className="mt-0.5 font-display text-[13px] text-text">
-                  Open Opportunities Dashboard
-                </div>
-              </div>
-              <span className="text-accent">→</span>
-            </Link>
-            <Link
-              href="/opportunities/import"
-              className="flex items-center justify-between px-1 py-2.5 transition-colors hover:bg-cobalt-400/[0.06]"
-            >
-              <div>
-                <div className="font-mono text-[10px] uppercase tracking-widest text-muted">
-                  SAM.gov
-                </div>
-                <div className="mt-0.5 font-display text-[13px] text-text">
-                  Import opportunities
-                </div>
-              </div>
-              <span className="text-accent">→</span>
-            </Link>
-            <Link
-              href="/intelligence"
-              className="flex items-center justify-between px-1 py-2.5 transition-colors hover:bg-cobalt-400/[0.06]"
-            >
-              <div>
-                <div className="font-mono text-[10px] uppercase tracking-widest text-muted">
-                  Intelligence
-                </div>
-                <div className="mt-0.5 font-display text-[13px] text-text">
-                  AI brief + insights
-                </div>
-              </div>
-              <span className="text-accent">→</span>
-            </Link>
-            <Link
-              href="/notifications"
-              className="flex items-center justify-between px-1 py-2.5 transition-colors hover:bg-cobalt-400/[0.06]"
-            >
-              <div>
-                <div className="font-mono text-[10px] uppercase tracking-widest text-muted">
-                  Inbox
-                </div>
-                <div className="mt-0.5 font-display text-[13px] text-text">
-                  Notifications
-                </div>
-              </div>
-              <span className="text-accent">→</span>
-            </Link>
-          </div>
+          {recentProposals.length ? (
+            <div className="mt-4 border-t border-layer/10 pt-3">
+              <div className="mb-1 font-mono text-[10px] uppercase tracking-label text-muted">Recently updated</div>
+              <ul className="flex flex-col divide-y divide-layer/10">
+                {recentProposals.map((p) => (
+                  <li key={p.id}>
+                    <Link href={`/proposals/${p.id}`} className="flex items-center justify-between gap-3 py-1.5 hover:text-accent">
+                      <span className="min-w-0 truncate font-body text-[13px] text-text">{p.title}</span>
+                      <span className="shrink-0 font-mono text-[10px] uppercase tracking-widest text-subtle">{p.updatedAt.toISOString().slice(0, 10)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </Panel>
       </section>
+
+      {/* Render nothing when there is nothing to show. */}
+      <RecompeteAttentionPanel organizationId={organizationId} />
+      <PwinMoversPanel organizationId={organizationId} />
     </>
   );
 }

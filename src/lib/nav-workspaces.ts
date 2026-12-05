@@ -81,7 +81,10 @@ export const WORKSPACES: Record<Workspace, WorkspaceMeta> = {
  * Company admin workspace remains as the admin-only console view.
  */
 const WORK_NAV: WorkspaceNavGroup[] = [
-  { id: "command", label: "Command Center", icon: "▦", href: "/", needsWorkspace: true },
+  // BL-NAV-DASHBOARD (owner, 2026-12-05) — the Dashboard replaces the
+  // Command Center at the top: the opportunities list with the panels no
+  // other page shows. Opportunity Management opens with the Pipeline.
+  { id: "dashboard", label: "Dashboard", icon: "▦", href: "/", needsWorkspace: true },
   {
     // BL-NAV-LIFECYCLE (FORGE II) — Opportunity Management replaces
     // Opportunities: Dashboard, then Pipeline with the seven stages of the
@@ -92,7 +95,6 @@ const WORK_NAV: WorkspaceNavGroup[] = [
     icon: "✸",
     needsWorkspace: true,
     children: [
-      { href: "/opportunities", label: "Dashboard" },
       {
         href: "/pipeline",
         label: "Pipeline",
@@ -367,11 +369,19 @@ export function isWorkspace(v: unknown): v is Workspace {
   return v === "work" || v === "company" || v === "platform";
 }
 
+/**
+ * BL-NAV-DASHBOARD — pages a workspace owns without a menu line: an
+ * opportunity's own pages (`/opportunities/…`) are opened from the
+ * Dashboard's list, which sits at `/`.
+ */
+const ALSO_UNDER: Partial<Record<Workspace, string[]>> = { work: ["/opportunities"] };
+
 function hrefsOf(ws: Workspace): string[] {
   return NAV_BY_WORKSPACE[ws]
     .flatMap((g) => [g.href, ...(g.children ?? []).map((c) => c.href)])
     .filter((h): h is string => !!h)
-    .map((h) => h.split("?")[0]!);
+    .map((h) => h.split("?")[0]!)
+    .concat(ALSO_UNDER[ws] ?? []);
 }
 
 /** Whether a URL is one of this workspace's listed pages, or under one. */
