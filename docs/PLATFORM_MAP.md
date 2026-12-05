@@ -650,6 +650,9 @@ compare the answers, choose, and move to Plan.
 | Choose, decline or reconsider a partner | `setPartnerStatusAction` | `opportunity_partner` | none | `opportunity.partner.choose`, `.decline`, `.reconsider` |
 | Remove a partner | `removePartnerAction` | deletes the row and its answers | none | `opportunity.partner.remove` |
 | Move to Plan | `moveToPlanAction` | the stage → `capture`; a timeline note | none | `opportunity.advance_stage` |
+| (Admin) Make a partner's person a partner user; (anyone else) ask an admin to (BL-ACCESS-REQUEST 3a) | the Partners tab · `makePartnerUserAction` → `lib/partner-users.ts` | `opportunity_partner_member` (requested or active); a new person: an `allowlist` invitation with the Partner role (never held for platform approval); an existing sign-in: a `membership` with the Partner role. Counted against the plan's `partnerUsersIncluded`, not seats | none | `partner_user.request`, `.grant` |
+| (Admin) Approve, reject (a reason, sent to the asker) or remove a partner user's access | `decidePartnerUserAction`, `revokePartnerUserAction` | `opportunity_partner_member` status | none | `partner_user.approve`, `.reject`, `.revoke` |
+| (Partner user) See the opportunities shared with them | `/partner-work` (outside the app shell) · `requirePartnerUser` → `listPartnerWork` | nothing | none | none |
 
 **For an engineer.**
 
@@ -664,6 +667,15 @@ compare the answers, choose, and move to Plan.
   always be copied by hand. The inviter is told in-app when the
   partner answers (written straight to the inbox, not through the
   notification rules).
+- **Partner users** (BL-ACCESS-REQUEST phase 3a): a membership with
+  the `partner` role. `requireAuth()` refuses that role (recorded as
+  `auth_denied` / `partner_user`) and redirects to `/partner-work`, so
+  every gate built on it (`requireCurrentOrg`, `requireOrgMember`,
+  `requireOrgAdmin`) closes every existing screen, action and API route
+  to them. Their own gates are `requirePartnerUser()` and
+  `requirePartnerOpportunity(id)`, which reads an active
+  `opportunity_partner_member` row matched by the session's email on
+  every call. The admins' and the asker's notices are in-app only.
 - **Move to Plan** is refused unless the opportunity is in
   `qualification`, was not No-Go, and, on a Partner decision, has at
   least one chosen partner.
@@ -1752,6 +1764,7 @@ and `organization` itself).
 | `opportunity_decision` | yes | Each Go, No-Go, Partner or Plan decision with its reason, win probability, coverage and any steps bypassed; never overwritten |
 | `opportunity_partner` | yes | A candidate teaming partner for an opportunity and its answers |
 | `opportunity_partner_invite` | yes | The partner's 14-day link (hash only) |
+| `opportunity_partner_member` | yes | A partner user's access to one opportunity: asked for, active, rejected (with the reason) or removed; matched by email (BL-ACCESS-REQUEST 3a) |
 | `opportunity_plan` | yes | The response plan: charter and sign-off, teaming agreement, budget, cut-off dates, risks, freeze stamps (one per opportunity) |
 | `opportunity_plan_role` | yes | Who is on the plan: role, colour team, RACI |
 | `opportunity_milestone` | yes | The plan's schedule |

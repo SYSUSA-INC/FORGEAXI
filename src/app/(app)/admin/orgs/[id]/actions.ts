@@ -15,6 +15,7 @@ import { parseDomainList } from "@/lib/email-domain";
 import { domainsOwnedElsewhere } from "@/lib/invite-approval";
 import { log } from "@/lib/log";
 import { adjustSearchCredits } from "@/lib/search-credits";
+import { setPartnerAllowanceOverride } from "@/lib/partner-users";
 import { assignTenantTier, convertTenantTrial, extendTenantTrial, startTenantTrial } from "@/lib/tenant-subscription";
 
 /**
@@ -466,4 +467,14 @@ export async function setItarRestrictedAction(input: {
       error: err instanceof Error ? err.message : "Could not update ITAR flag.",
     };
   }
+}
+
+/** BL-ACCESS-REQUEST phase 3a — this customer's partner-user allowance, or back to the plan's (`value: null`). */
+export async function setPartnerAllowanceAction(input: { organizationId: string; value: number | null; note: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+  const actor = await requireSuperadmin();
+  const [org] = await db.select({ id: organizations.id }).from(organizations).where(eq(organizations.id, input?.organizationId ?? "")).limit(1);
+  if (!org) return { ok: false, error: "Organization not found." };
+  const res = await setPartnerAllowanceOverride({ organizationId: org.id, value: input.value === null ? null : Number(input.value), note: String(input.note ?? ""), actor: { userId: actor.id, email: actor.email } });
+  if (res.ok) revalidatePath(`/admin/orgs/${org.id}`);
+  return res;
 }

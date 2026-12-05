@@ -84,7 +84,11 @@ export type AuthDenyReason =
   /** BL-ACCESS-REQUEST phase 1 — a member of that environment too, but the session is in another. */
   | "other_environment"
   | "not_org_admin"
-  | "not_superadmin";
+  | "not_superadmin"
+  /** BL-ACCESS-REQUEST phase 3a — a partner user reached a screen or action outside the Partner workspace. */
+  | "partner_user"
+  /** BL-ACCESS-REQUEST phase 3a — a partner user asked for an opportunity they hold no grant for. */
+  | "no_partner_grant";
 
 /**
  * BL-20 — record an authorization denial as a synthetic audit row.

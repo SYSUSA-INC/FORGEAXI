@@ -73,6 +73,7 @@ export async function getMembersSummary(
     reviewer: 0,
     pricing: 0,
     viewer: 0,
+    partner: 0,
   };
   for (const r of rows) byRole[r.role] = (byRole[r.role] ?? 0) + 1;
 

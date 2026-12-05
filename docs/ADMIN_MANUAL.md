@@ -137,6 +137,16 @@ If two active environments list the same email domain, a request from that domai
 
 **At most 30 new requests a day** reach you; the rest wait until the next day, and the tab says "N more waiting". Requests that waited are released early the next day (UTC), each with its inbox item and email. **Three days** after a request reached you, if nobody has decided, every admin gets one reminder: a new inbox item, "Reminder: access request from *name*", at the top, and one email. **Fourteen days** after it reached you, an undecided request expires: it leaves the tab, the person is emailed "Your request expired. You can ask again.", and the audit log records `access_request.expired`. Requests that were never confirmed, or matched no company, are deleted after 90 days. Every decision is in the audit log: `access_request.approved` with the role, the ITAR attestation and who approved; `access_request.rejected` with the reason; `access_request.routed` when a request arrived.
 
+### 2.3b Partner users (BL-ACCESS-REQUEST phase 3a)
+
+A **partner user** is a person from a partner company who signs in to your environment and sees only the opportunities you share with them. They have the **Partner** role, which no other screen admits: they cannot open your pipeline, settings, users, Brain, Scout, reports or the audit log.
+
+- **Making one.** On the opportunity's **Partners** tab, under the partner, click **Make partner user** and enter the person's email. As an admin, your click is the approval: the invitation goes at once (no platform approval, even from another email domain), and the link is shown for you to copy. Someone who already has a ForgeAXI sign-in gets the membership directly and sees your environment in their list; their own company's environment learns nothing.
+- **Requests from your team.** Anyone else on the team sees **Ask for a partner user**. Their request waits under the partner (*Asked by … · waiting for an admin*) and every admin gets a Notifications line. **Approve** sends the invitation; **Reject** asks why, and the person who asked is told.
+- **Taking access away.** **Remove access** under the partner closes that opportunity to them at their next click. **Remove** on **Users**, where their role shows as *Partner*, takes all of it away. A partner user's role cannot be changed to a team role: remove them and invite them to the team instead.
+- **Allowance.** Your plan includes a number of partner users (people with the Partner role plus open partner invitations); they do not take team seats. When it is used up, Make partner user says so: remove one, or ask a ForgeAXI super admin to raise it.
+- **Audit.** `partner_user.request`, `.grant`, `.approve`, `.reject` (with the reason), `.revoke`; a partner user who reaches any other page is recorded as `auth_denied` (`partner_user`).
+
 ### 2.4 Manage members
 
 The **Members** panel lists all active and disabled members of your org:
@@ -602,6 +612,8 @@ When the platform was first seeded, five tiers were created with placeholder pri
 | **Custom** | $0 | All 6 features | Unlimited (negotiated per-tenant via overrides) |
 
 **Backfill behavior**: when the tier model first shipped, every existing organization was assigned the **Platinum** tier so runtime behavior didn't change. New organizations are put on Platinum (or, if Platinum is retired, the first active tier) the moment they are created — by platform-admin onboarding, self-service registration, workspace creation or first sign-in (BL-TIER-ASSIGN; before it, no creation path wrote the subscription row, so every tenant created after the backfill showed "No tier" and was denied every gated feature). Superadmins move them to the correct tier as part of onboarding.
+
+**Partner users** (BL-ACCESS-REQUEST phase 3a, migration 0202): each plan includes `partnerUsersIncluded`, the partner users a customer may have (§2.3b). Like web searches, 0 means none, never unlimited. Starting values: Bronze 5, Silver 15, Gold 50 (the same as their seats), Platinum 100, Custom 0. Change a plan's number in the plan editor (**Partner users (0 = none)**); set one customer's own number, or give extra at no charge, on its tenant page under **Partner users** (a note is required; audited as `admin.partner_allowance.update`), and **Use the plan's** to go back. Partner users are not counted as seats.
 
 ### 6.2 What each feature flag gates
 

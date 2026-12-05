@@ -41,6 +41,10 @@ export const roleEnum = pgEnum("role", [
   "reviewer",
   "pricing",
   "viewer",
+  // BL-ACCESS-REQUEST phase 3a (drizzle/0202) — a partner company's person in the
+  // customer's environment: refused by every existing gate, admitted only to the
+  // Partner workspace for the opportunities granted in `opportunity_partner_member`.
+  "partner",
 ]);
 
 export const membershipStatusEnum = pgEnum("membership_status", [
@@ -4292,6 +4296,13 @@ export type TierQuotas = {
    * costs real money.
    */
   webSearchesPerMonth?: number;
+  /**
+   * BL-ACCESS-REQUEST phase 3a (drizzle/0202) — partner users included
+   * (active Partner memberships plus their open invitations). Like web
+   * searches, a missing key or 0 means NONE, never unlimited. Partner
+   * users do not count toward `seatsIncluded`.
+   */
+  partnerUsersIncluded?: number;
   seatsIncluded: number;
   storageGb: number;
   proposalsPerMonth: number;
@@ -5956,6 +5967,51 @@ export const opportunityPartnerInvites = pgTable(
     tokenUq: uniqueIndex("opportunity_partner_invite_token_uq").on(t.tokenHash),
     partnerIdx: index("opportunity_partner_invite_partner_idx").on(t.partnerId, t.createdAt),
     orgIdx: index("opportunity_partner_invite_org_idx").on(t.organizationId, t.createdAt),
+  }),
+);
+
+/** BL-ACCESS-REQUEST phase 3a — a partner user's access to one opportunity (drizzle/0202). */
+export type OpportunityPartnerMemberStatus = "requested" | "active" | "rejected" | "revoked";
+
+/**
+ * BL-ACCESS-REQUEST phase 3a (docs/design/BL-ACCESS-REQUEST.md §7.1) — one
+ * row per person per opportunity. `requested` waits for an admin (a teammate
+ * asked); `active` is the grant `requirePartnerOpportunity` checks; matched
+ * by email so it holds from the invitation to the first sign-in.
+ */
+export const opportunityPartnerMembers = pgTable(
+  "opportunity_partner_member",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    opportunityId: uuid("opportunity_id")
+      .notNull()
+      .references(() => opportunities.id, { onDelete: "cascade" }),
+    partnerId: uuid("partner_id")
+      .notNull()
+      .references(() => opportunityPartners.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    name: text("name").notNull().default(""),
+    userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
+    status: text("status").$type<OpportunityPartnerMemberStatus>().notNull().default("requested"),
+    requestedByUserId: text("requested_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+    grantedByUserId: text("granted_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    grantedAt: timestamp("granted_at", { withTimezone: true }),
+    decidedReason: text("decided_reason").notNull().default(""),
+    revokedByUserId: text("revoked_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    orgIdx: index("opportunity_partner_member_org_idx").on(t.organizationId, t.opportunityId, t.status),
+    emailIdx: index("opportunity_partner_member_email_idx").on(t.organizationId, t.email, t.status),
+    liveUq: uniqueIndex("opportunity_partner_member_live_uq")
+      .on(t.opportunityId, t.email)
+      .where(sql`${t.status} IN ('requested', 'active')`),
   }),
 );
 

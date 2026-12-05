@@ -92,6 +92,7 @@ const ROLES: { value: Role; label: string; description: string }[] = [
 ];
 
 function roleLabel(r: Role): string {
+  if (r === "partner") return "Partner";
   return ROLES.find((x) => x.value === r)?.label ?? r;
 }
 
@@ -686,18 +687,25 @@ function MembersPanel({
                   {m.title ? <> · {m.title}</> : null}
                 </div>
               </div>
-              <select
-                className="aur-input text-[12px] md:w-40"
-                value={m.role}
-                disabled={isSelf || pendingId === m.userId}
-                onChange={(e) => onChangeRole(m.userId, e.target.value as Role)}
-              >
-                {ROLES.map((r) => (
-                  <option key={r.value} value={r.value}>
-                    {r.label}
-                  </option>
-                ))}
-              </select>
+              {m.role === "partner" ? (
+                // BL-ACCESS-REQUEST phase 3a — a partner user's access is given per opportunity, on its Partners tab; Remove here takes all of it away.
+                <span className="font-mono text-[12px] text-muted md:w-40" title="A partner company's person: sees only the opportunities shared with them.">
+                  Partner
+                </span>
+              ) : (
+                <select
+                  className="aur-input text-[12px] md:w-40"
+                  value={m.role}
+                  disabled={isSelf || pendingId === m.userId}
+                  onChange={(e) => onChangeRole(m.userId, e.target.value as Role)}
+                >
+                  {ROLES.map((r) => (
+                    <option key={r.value} value={r.value}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+              )}
               <span
                 className={`rounded-md border px-2 py-1 font-mono text-[10px] uppercase tracking-widest ${
                   m.status === "active"

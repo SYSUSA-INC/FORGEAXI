@@ -1,0 +1,455 @@
+import "server-only";
+import { and, asc, count, eq, inArray, isNull } from "drizzle-orm";
+import { db } from "@/db";
+import {
+  allowlist,
+  companies,
+  memberships,
+  notifications,
+  opportunities,
+  opportunityPartnerMembers,
+  opportunityPartners,
+  organizations,
+  tenantSubscriptions,
+  users,
+  type OpportunityPartnerMemberStatus,
+} from "@/db/schema";
+import { recordAudit } from "@/lib/audit-log";
+import { deliverInvite } from "@/lib/invite-send";
+import { log } from "@/lib/log";
+import { partnerAllowanceMessage, partnerAllowanceState } from "@/lib/partner-users-logic";
+import { getCurrentTier } from "@/lib/subscription-gates";
+import { issueToken } from "@/lib/tokens";
+import { validateEmail } from "@/lib/validators";
+
+/**
+ * BL-ACCESS-REQUEST phase 3a (docs/design/BL-ACCESS-REQUEST.md §7.1 to
+ * §7.3) — partner users: a partner company's person in the customer's
+ * environment with the Partner role, admitted per opportunity by a row in
+ * `opportunity_partner_member`.
+ *
+ * Owner, 2026-12-04: only admins make partner users; anyone else on the
+ * team may ask, and nothing reaches the partner until an admin approves.
+ * The customer's admin is the approval, so an invitation is never held
+ * for a platform admin (the cross-domain rule is for team members). Each
+ * plan includes a number of partner users, which a super admin can change
+ * per customer; they are not team seats.
+ *
+ * Callers own auth and pass `organizationId` from the session.
+ */
+type Actor = { userId: string; email?: string | null; name?: string | null };
+type Result = { ok: true; message: string; inviteUrl?: string | null } | { ok: false; error: string };
+
+const norm = (e: unknown) => String(e ?? "").trim().toLowerCase();
+
+/** The grant `requirePartnerOpportunity` checks: active, this environment, this opportunity, this address. */
+export async function findPartnerGrant(organizationId: string, opportunityId: string, email: string): Promise<{ id: string; partnerId: string } | null> {
+  if (!email || !opportunityId) return null;
+  const [row] = await db
+    .select({ id: opportunityPartnerMembers.id, partnerId: opportunityPartnerMembers.partnerId })
+    .from(opportunityPartnerMembers)
+    .where(
+      and(
+        eq(opportunityPartnerMembers.organizationId, organizationId),
+        eq(opportunityPartnerMembers.opportunityId, opportunityId),
+        eq(opportunityPartnerMembers.email, norm(email)),
+        eq(opportunityPartnerMembers.status, "active"),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+export type PartnerWorkItem = { opportunityId: string; title: string; agency: string; solicitationNumber: string; responseDueDate: string | null; partnerName: string };
+
+/** The Partner workspace's list: the opportunities this person holds an active grant for, and nothing else of them. */
+export async function listPartnerWork(organizationId: string, email: string): Promise<PartnerWorkItem[]> {
+  if (!email) return [];
+  const rows = await db
+    .select({
+      opportunityId: opportunities.id,
+      title: opportunities.title,
+      agency: opportunities.agency,
+      solicitationNumber: opportunities.solicitationNumber,
+      responseDueDate: opportunities.responseDueDate,
+      partnerName: companies.name,
+    })
+    .from(opportunityPartnerMembers)
+    .innerJoin(opportunities, and(eq(opportunities.id, opportunityPartnerMembers.opportunityId), eq(opportunities.organizationId, organizationId)))
+    .innerJoin(opportunityPartners, and(eq(opportunityPartners.id, opportunityPartnerMembers.partnerId), eq(opportunityPartners.organizationId, organizationId)))
+    .innerJoin(companies, eq(companies.id, opportunityPartners.companyId))
+    .where(
+      and(
+        eq(opportunityPartnerMembers.organizationId, organizationId),
+        eq(opportunityPartnerMembers.email, norm(email)),
+        eq(opportunityPartnerMembers.status, "active"),
+      ),
+    )
+    .orderBy(asc(opportunities.responseDueDate), asc(opportunities.title));
+  return rows.map((r) => ({ ...r, responseDueDate: r.responseDueDate ? r.responseDueDate.toISOString() : null }));
+}
+
+export type PartnerMemberView = { id: string; email: string; name: string; status: OpportunityPartnerMemberStatus; requestedBy: string | null; requestedAt: string; grantedAt: string | null; signedUp: boolean };
+
+/** The live rows (asked for, or active) per partner of the opportunity, for its partner list. */
+export async function listPartnerMembers(organizationId: string, opportunityId: string): Promise<Map<string, PartnerMemberView[]>> {
+  const rows = await db
+    .select({
+      id: opportunityPartnerMembers.id,
+      partnerId: opportunityPartnerMembers.partnerId,
+      email: opportunityPartnerMembers.email,
+      name: opportunityPartnerMembers.name,
+      status: opportunityPartnerMembers.status,
+      requestedAt: opportunityPartnerMembers.requestedAt,
+      grantedAt: opportunityPartnerMembers.grantedAt,
+      requestedBy: users.name,
+      requestedByEmail: users.email,
+    })
+    .from(opportunityPartnerMembers)
+    .leftJoin(users, eq(users.id, opportunityPartnerMembers.requestedByUserId))
+    .where(
+      and(
+        eq(opportunityPartnerMembers.organizationId, organizationId),
+        eq(opportunityPartnerMembers.opportunityId, opportunityId),
+        inArray(opportunityPartnerMembers.status, ["requested", "active"]),
+      ),
+    )
+    .orderBy(asc(opportunityPartnerMembers.requestedAt));
+  const emails = Array.from(new Set(rows.map((r) => r.email)));
+  const signedUp = new Set<string>();
+  if (emails.length > 0) {
+    const members = await db
+      .select({ email: users.email })
+      .from(memberships)
+      .innerJoin(users, eq(users.id, memberships.userId))
+      .where(and(eq(memberships.organizationId, organizationId), eq(memberships.role, "partner"), inArray(users.email, emails)));
+    for (const m of members) if (m.email) signedUp.add(m.email);
+  }
+  const out = new Map<string, PartnerMemberView[]>();
+  for (const r of rows) {
+    const list = out.get(r.partnerId) ?? [];
+    list.push({
+      id: r.id,
+      email: r.email,
+      name: r.name,
+      status: r.status,
+      requestedBy: r.requestedBy || r.requestedByEmail || null,
+      requestedAt: r.requestedAt.toISOString(),
+      grantedAt: r.grantedAt?.toISOString() ?? null,
+      signedUp: signedUp.has(r.email),
+    });
+    out.set(r.partnerId, list);
+  }
+  return out;
+}
+
+/** Partner users in use: active Partner memberships plus open Partner invitations. */
+export async function partnerUsersUsed(organizationId: string): Promise<number> {
+  const [m] = await db
+    .select({ n: count() })
+    .from(memberships)
+    .where(and(eq(memberships.organizationId, organizationId), eq(memberships.role, "partner"), eq(memberships.status, "active")));
+  const [i] = await db
+    .select({ n: count() })
+    .from(allowlist)
+    .where(and(eq(allowlist.organizationId, organizationId), eq(allowlist.role, "partner"), eq(allowlist.revoked, false), isNull(allowlist.consumedAt)));
+  return Number(m?.n ?? 0) + Number(i?.n ?? 0);
+}
+
+export async function partnerAllowance(organizationId: string): Promise<{ used: number; limit: number }> {
+  const tier = await getCurrentTier(organizationId);
+  return { used: await partnerUsersUsed(organizationId), limit: tier?.effectiveQuotas.partnerUsersIncluded ?? 0 };
+}
+
+/**
+ * A super admin sets this customer's partner-user allowance (owner,
+ * 2026-12-04: "The Super Admin should be able to adjust that quota or
+ * allow for a free allowance"), or `null` to go back to the plan's. The
+ * note is required and audited with the old and new values.
+ */
+export async function setPartnerAllowanceOverride(input: { organizationId: string; value: number | null; note: string; actor: Actor }): Promise<{ ok: true } | { ok: false; error: string }> {
+  const note = String(input.note ?? "").trim().slice(0, 500);
+  if (!note) return { ok: false, error: "Say why in the note." };
+  const value = input.value === null ? null : Math.trunc(Number(input.value));
+  if (value !== null && (!Number.isFinite(value) || value < 0 || value > 10000)) return { ok: false, error: "Enter a whole number from 0 to 10,000." };
+  const [row] = await db
+    .select({ overrides: tenantSubscriptions.customOverrides })
+    .from(tenantSubscriptions)
+    .where(eq(tenantSubscriptions.organizationId, input.organizationId))
+    .limit(1);
+  if (!row) return { ok: false, error: "This organization has no plan yet." };
+  const overrides = (row.overrides ?? {}) as { quotas?: Record<string, number> } & Record<string, unknown>;
+  const { partnerUsersIncluded: previous, ...otherQuotas } = overrides.quotas ?? {};
+  const quotas = value === null ? otherQuotas : { ...otherQuotas, partnerUsersIncluded: value };
+  await db
+    .update(tenantSubscriptions)
+    .set({ customOverrides: { ...overrides, quotas } as typeof row.overrides, updatedAt: new Date() })
+    .where(eq(tenantSubscriptions.organizationId, input.organizationId));
+  await recordAudit({
+    organizationId: input.organizationId,
+    actor: input.actor,
+    action: "admin.partner_allowance.update",
+    resourceType: "tenant_subscription",
+    metadata: { from: previous ?? null, to: value, note },
+  });
+  return { ok: true };
+}
+
+async function loadTarget(organizationId: string, opportunityId: string, partnerId: string) {
+  const [row] = await db
+    .select({ opportunityTitle: opportunities.title, partnerName: companies.name, orgName: organizations.name })
+    .from(opportunityPartners)
+    .innerJoin(opportunities, and(eq(opportunities.id, opportunityPartners.opportunityId), eq(opportunities.organizationId, organizationId)))
+    .innerJoin(companies, eq(companies.id, opportunityPartners.companyId))
+    .innerJoin(organizations, eq(organizations.id, opportunityPartners.organizationId))
+    .where(and(eq(opportunityPartners.id, partnerId), eq(opportunityPartners.opportunityId, opportunityId), eq(opportunityPartners.organizationId, organizationId)))
+    .limit(1);
+  return row ?? null;
+}
+
+/**
+ * "Make partner user" (design §7.3). An admin's request is granted at
+ * once; anyone else's waits for an admin, who is told in the inbox.
+ */
+export async function requestPartnerUser(input: {
+  organizationId: string;
+  opportunityId: string;
+  partnerId: string;
+  email: unknown;
+  name: unknown;
+  actor: Actor;
+  isAdmin: boolean;
+}): Promise<Result> {
+  const { organizationId, opportunityId, partnerId, actor } = input;
+  const email = norm(input.email);
+  const name = String(input.name ?? "").trim().slice(0, 200);
+  const emailError = validateEmail(email);
+  if (!email || emailError) return { ok: false, error: emailError ?? "Enter the person's email address." };
+  const target = await loadTarget(organizationId, opportunityId, partnerId);
+  if (!target) return { ok: false, error: "That partner is not on this opportunity." };
+  const refusal = await teamConflict(organizationId, email);
+  if (refusal) return { ok: false, error: refusal };
+
+  const [live] = await db
+    .select({ id: opportunityPartnerMembers.id, status: opportunityPartnerMembers.status })
+    .from(opportunityPartnerMembers)
+    .where(
+      and(
+        eq(opportunityPartnerMembers.organizationId, organizationId),
+        eq(opportunityPartnerMembers.opportunityId, opportunityId),
+        eq(opportunityPartnerMembers.email, email),
+        inArray(opportunityPartnerMembers.status, ["requested", "active"]),
+      ),
+    )
+    .limit(1);
+  if (live?.status === "active") return { ok: false, error: "That person is already a partner user on this opportunity." };
+  if (live && !input.isAdmin) return { ok: false, error: "That person has already been asked for; an admin will decide." };
+
+  let memberId = live?.id;
+  if (!memberId) {
+    const [row] = await db
+      .insert(opportunityPartnerMembers)
+      .values({ organizationId, opportunityId, partnerId, email, name, status: "requested", requestedByUserId: actor.userId })
+      .returning({ id: opportunityPartnerMembers.id });
+    if (!row) return { ok: false, error: "Could not save the request." };
+    memberId = row.id;
+  }
+
+  if (!input.isAdmin) {
+    await recordAudit({
+      organizationId,
+      actor,
+      action: "partner_user.request",
+      resourceType: "opportunity_partner_member",
+      resourceId: memberId,
+      metadata: { opportunityId, partnerId, email },
+    });
+    await notifyAdmins(organizationId, opportunityId, `${actor.name || actor.email || "A teammate"} asked to make ${name || email} (${target.partnerName}) a partner user on ${target.opportunityTitle}. Approve or reject it on the opportunity's Partners tab.`);
+    return { ok: true, message: "Asked. An admin approves it before the partner hears anything." };
+  }
+  return grant({ organizationId, opportunityId, memberId, email, actor, target, wasRequested: !!live });
+}
+
+/** An admin approves or rejects a teammate's request. A rejection's reason is audited (convention 16). */
+export async function decidePartnerRequest(input: { organizationId: string; memberId: string; approve: boolean; reason?: string; actor: Actor }): Promise<Result> {
+  const { organizationId, actor } = input;
+  const [row] = await db
+    .select({ id: opportunityPartnerMembers.id, opportunityId: opportunityPartnerMembers.opportunityId, partnerId: opportunityPartnerMembers.partnerId, email: opportunityPartnerMembers.email, status: opportunityPartnerMembers.status, requestedByUserId: opportunityPartnerMembers.requestedByUserId })
+    .from(opportunityPartnerMembers)
+    .where(and(eq(opportunityPartnerMembers.organizationId, organizationId), eq(opportunityPartnerMembers.id, input.memberId)))
+    .limit(1);
+  if (!row || row.status !== "requested") return { ok: false, error: "That request is no longer waiting." };
+  if (!input.approve) {
+    const reason = String(input.reason ?? "").trim().slice(0, 500);
+    if (!reason) return { ok: false, error: "Say why, so the teammate who asked knows." };
+    await db
+      .update(opportunityPartnerMembers)
+      .set({ status: "rejected", decidedReason: reason, grantedByUserId: actor.userId, updatedAt: new Date() })
+      .where(and(eq(opportunityPartnerMembers.organizationId, organizationId), eq(opportunityPartnerMembers.id, row.id), eq(opportunityPartnerMembers.status, "requested")));
+    await recordAudit({
+      organizationId,
+      actor,
+      action: "partner_user.reject",
+      resourceType: "opportunity_partner_member",
+      resourceId: row.id,
+      metadata: { opportunityId: row.opportunityId, partnerId: row.partnerId, email: row.email, reason },
+    });
+    if (row.requestedByUserId) {
+      await notifyUsers(organizationId, [row.requestedByUserId], row.opportunityId, "Partner user request rejected", `An admin rejected making ${row.email} a partner user: ${reason}`);
+    }
+    return { ok: true, message: "Rejected. The teammate who asked is told why." };
+  }
+  const target = await loadTarget(organizationId, row.opportunityId, row.partnerId);
+  if (!target) return { ok: false, error: "That partner is no longer on this opportunity." };
+  const refusal = await teamConflict(organizationId, row.email);
+  if (refusal) return { ok: false, error: refusal };
+  return grant({ organizationId, opportunityId: row.opportunityId, memberId: row.id, email: row.email, actor, target, wasRequested: true });
+}
+
+/** Take a partner user's access to this opportunity away; it closes on their next click. */
+export async function revokePartnerUser(input: { organizationId: string; memberId: string; actor: Actor }): Promise<Result> {
+  const { organizationId, actor } = input;
+  const [row] = await db
+    .update(opportunityPartnerMembers)
+    .set({ status: "revoked", revokedAt: new Date(), revokedByUserId: actor.userId, updatedAt: new Date() })
+    .where(and(eq(opportunityPartnerMembers.organizationId, organizationId), eq(opportunityPartnerMembers.id, input.memberId), eq(opportunityPartnerMembers.status, "active")))
+    .returning({ id: opportunityPartnerMembers.id, opportunityId: opportunityPartnerMembers.opportunityId, email: opportunityPartnerMembers.email });
+  if (!row) return { ok: false, error: "That access is already closed." };
+  await recordAudit({
+    organizationId,
+    actor,
+    action: "partner_user.revoke",
+    resourceType: "opportunity_partner_member",
+    resourceId: row.id,
+    metadata: { opportunityId: row.opportunityId, email: row.email },
+  });
+  return { ok: true, message: "Access removed." };
+}
+
+/** A team member (or an open team invitation) cannot also be a partner user here. */
+async function teamConflict(organizationId: string, email: string): Promise<string | null> {
+  const [member] = await db
+    .select({ role: memberships.role })
+    .from(memberships)
+    .innerJoin(users, eq(users.id, memberships.userId))
+    .where(and(eq(memberships.organizationId, organizationId), eq(users.email, email)))
+    .limit(1);
+  if (member && member.role !== "partner") return "That address belongs to someone on your team.";
+  const [invite] = await db
+    .select({ role: allowlist.role })
+    .from(allowlist)
+    .where(and(eq(allowlist.organizationId, organizationId), eq(allowlist.email, email), eq(allowlist.revoked, false), isNull(allowlist.consumedAt)))
+    .limit(1);
+  if (invite && invite.role !== "partner") return "That address has an open team invitation.";
+  return null;
+}
+
+async function grant(input: {
+  organizationId: string;
+  opportunityId: string;
+  memberId: string;
+  email: string;
+  actor: Actor;
+  target: { opportunityTitle: string; partnerName: string; orgName: string };
+  wasRequested: boolean;
+}): Promise<Result> {
+  const { organizationId, email, actor, target } = input;
+  const [existingUser] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
+  const [membership] = existingUser
+    ? await db
+        .select({ role: memberships.role })
+        .from(memberships)
+        .where(and(eq(memberships.organizationId, organizationId), eq(memberships.userId, existingUser.id)))
+        .limit(1)
+    : [];
+  const [openInvite] = await db
+    .select({ id: allowlist.id })
+    .from(allowlist)
+    .where(and(eq(allowlist.organizationId, organizationId), eq(allowlist.email, email), eq(allowlist.role, "partner"), eq(allowlist.revoked, false), isNull(allowlist.consumedAt)))
+    .limit(1);
+
+  // A new person takes one of the plan's partner users; a further opportunity for the same person does not.
+  if (!membership && !openInvite) {
+    const allowance = await partnerAllowance(organizationId);
+    const state = partnerAllowanceState(allowance);
+    if (state !== "room") return { ok: false, error: partnerAllowanceMessage(allowance) };
+  }
+
+  let inviteUrl: string | null = null;
+  let how: "existing_account" | "already_partner" | "invited" = "already_partner";
+  if (!membership && existingUser) {
+    // Already has a ForgeAXI sign-in (for example their own company's): add the membership; their own environment learns nothing.
+    await db.insert(memberships).values({ userId: existingUser.id, organizationId, role: "partner", status: "active" }).onConflictDoNothing();
+    how = "existing_account";
+  } else if (!membership) {
+    let inviteId = openInvite?.id;
+    if (!inviteId) {
+      const [row] = await db
+        .insert(allowlist)
+        .values({ email, organizationId, role: "partner", invitedByUserId: actor.userId, crossDomain: false })
+        .returning({ id: allowlist.id });
+      if (!row) return { ok: false, error: "Could not create the invitation." };
+      inviteId = row.id;
+    }
+    const token = await issueToken("invite", inviteId);
+    const delivery = await deliverInvite({
+      to: email,
+      inviteId,
+      token,
+      organizationName: target.orgName,
+      inviterName: actor.name || actor.email || "A team member",
+      role: "partner",
+      tag: "[partner-users]",
+    });
+    inviteUrl = delivery.inviteUrl;
+    how = "invited";
+  }
+
+  await db
+    .update(opportunityPartnerMembers)
+    .set({ status: "active", userId: existingUser?.id ?? null, grantedByUserId: actor.userId, grantedAt: new Date(), updatedAt: new Date() })
+    .where(and(eq(opportunityPartnerMembers.organizationId, organizationId), eq(opportunityPartnerMembers.id, input.memberId)));
+  await recordAudit({
+    organizationId,
+    actor,
+    action: input.wasRequested ? "partner_user.approve" : "partner_user.grant",
+    resourceType: "opportunity_partner_member",
+    resourceId: input.memberId,
+    metadata: { opportunityId: input.opportunityId, email, how },
+  });
+  const message =
+    how === "invited"
+      ? `Invitation sent to ${email}. They see only this opportunity in the Partner workspace.`
+      : how === "existing_account"
+        ? `${email} already has a ForgeAXI sign-in; your environment now appears in their list.`
+        : `${email} can now open this opportunity in the Partner workspace.`;
+  return { ok: true, message, inviteUrl };
+}
+
+async function notifyAdmins(organizationId: string, opportunityId: string, body: string): Promise<void> {
+  const admins = await db
+    .select({ userId: memberships.userId })
+    .from(memberships)
+    .where(and(eq(memberships.organizationId, organizationId), eq(memberships.role, "admin"), eq(memberships.status, "active")));
+  await notifyUsers(organizationId, admins.map((a) => a.userId), opportunityId, "Partner user request", body);
+}
+
+/** In-app notices (no email in phase 3a): the request is on the opportunity's Partners tab either way. */
+async function notifyUsers(organizationId: string, userIds: string[], opportunityId: string, subject: string, body: string): Promise<void> {
+  try {
+    if (userIds.length === 0) return;
+    await db.insert(notifications).values(
+      userIds.map((recipientUserId) => ({
+        organizationId,
+        recipientUserId,
+        kind: "access_request" as const,
+        subject,
+        body,
+        linkPath: `/opportunities/${opportunityId}/partners`,
+      })),
+    );
+  } catch (err) {
+    // The request is saved either way; the Partners tab shows it.
+    log.warn("[partner-users]", "admin notification failed", { organizationId, opportunityId, error: err instanceof Error ? err.message : String(err) });
+  }
+}

@@ -7,6 +7,8 @@ import { Panel } from "@/components/ui/Panel";
 import { PARTNER_STATUS_LABELS } from "@/lib/capture-logic";
 import type { OpportunityPartnerStatus } from "@/db/schema";
 import type { PartnerInviteView } from "@/lib/partner-invite-store";
+import type { PartnerMemberView } from "@/lib/partner-users";
+import { PartnerUsers } from "./PartnerUsers";
 import { addPartnerAction, invitePartnerAction, moveToPlanAction, removePartnerAction, setPartnerStatusAction } from "./actions";
 
 export type PartnerView = {
@@ -24,6 +26,8 @@ export type PartnerView = {
   certifications: string[];
   answeredAt: string | null;
   invite: PartnerInviteView | null;
+  /** BL-ACCESS-REQUEST phase 3a — the partner's people who work in ForgeAXI (asked for, or active). */
+  partnerUsers: PartnerMemberView[];
 };
 
 /** BL-NAV-LIFECYCLE 3c — one line on where the partner's invite and answers stand. */
@@ -59,6 +63,9 @@ export function PartnersClient(props: {
   naics: string;
   /** BL-NAV-LIFECYCLE 3c — how many questions the matrix has (0: none built yet). */
   questionCount: number;
+  /** BL-ACCESS-REQUEST phase 3a — admins make partner users; others ask. */
+  isAdmin: boolean;
+  partnerAllowanceLine: string;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -178,6 +185,18 @@ export function PartnersClient(props: {
                       </button>
                       {props.questionCount === 0 ? <span className="font-mono text-[11px] text-muted">Build the capability matrix under Evaluate first.</span> : null}
                     </div>
+                  ) : null}
+                  {p.status !== "declined" || p.partnerUsers.length > 0 ? (
+                    <PartnerUsers
+                      opportunityId={props.opportunityId}
+                      partnerId={p.id}
+                      partnerName={p.name}
+                      members={p.partnerUsers}
+                      isAdmin={props.isAdmin}
+                      allowanceLine={props.partnerAllowanceLine}
+                      defaultEmail={p.invite?.email || p.contactEmail}
+                      defaultName={p.invite?.contactName || p.contactName}
+                    />
                   ) : null}
                   {issued?.partnerId === p.id ? (
                     <div className="flex w-full flex-wrap items-center gap-2 pt-1 font-mono text-[11px] text-muted">
