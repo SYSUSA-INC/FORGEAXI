@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import {
   proposalDebriefs,
@@ -44,7 +44,10 @@ export async function OutcomeInsightsPanel() {
       updatedAt: proposalOutcomes.updatedAt,
     })
     .from(proposalOutcomes)
-    .innerJoin(proposals, eq(proposals.id, proposalOutcomes.proposalId))
+    .innerJoin(
+      proposals,
+      and(eq(proposals.id, proposalOutcomes.proposalId), eq(proposals.organizationId, proposalOutcomes.organizationId)),
+    )
     .leftJoin(users, eq(users.id, proposalOutcomes.createdByUserId))
     .where(eq(proposalOutcomes.organizationId, organizationId))
     .orderBy(desc(proposalOutcomes.updatedAt));
@@ -60,7 +63,10 @@ export async function OutcomeInsightsPanel() {
       heldOn: proposalDebriefs.heldOn,
     })
     .from(proposalDebriefs)
-    .innerJoin(proposals, eq(proposals.id, proposalDebriefs.proposalId))
+    .innerJoin(
+      proposals,
+      and(eq(proposals.id, proposalDebriefs.proposalId), eq(proposals.organizationId, proposalDebriefs.organizationId)),
+    )
     .where(eq(proposalDebriefs.organizationId, organizationId))
     .orderBy(desc(proposalDebriefs.updatedAt));
 

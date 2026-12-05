@@ -248,7 +248,7 @@ export async function getReviewRequestByTokenAction(
     .from(opportunityReviewRequests)
     .innerJoin(
       opportunities,
-      eq(opportunityReviewRequests.opportunityId, opportunities.id),
+      and(eq(opportunityReviewRequests.opportunityId, opportunities.id), eq(opportunities.organizationId, opportunityReviewRequests.organizationId)),
     )
     .innerJoin(
       organizations,

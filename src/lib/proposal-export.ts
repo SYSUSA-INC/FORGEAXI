@@ -129,7 +129,10 @@ export async function renderProposalPdf(
       opportunitySolicitation: opportunities.solicitationNumber,
     })
     .from(proposals)
-    .innerJoin(opportunities, eq(opportunities.id, proposals.opportunityId))
+    .innerJoin(
+      opportunities,
+      and(eq(opportunities.id, proposals.opportunityId), eq(opportunities.organizationId, proposals.organizationId)),
+    )
     .where(
       and(
         eq(proposals.id, proposalId),
@@ -373,7 +376,10 @@ export async function renderProposalDocx(
   const [propRow] = await db
     .select({ proposal: proposals, opportunity: opportunities })
     .from(proposals)
-    .innerJoin(opportunities, eq(opportunities.id, proposals.opportunityId))
+    .innerJoin(
+      opportunities,
+      and(eq(opportunities.id, proposals.opportunityId), eq(opportunities.organizationId, proposals.organizationId)),
+    )
     .where(
       and(
         eq(proposals.id, proposalId),
@@ -549,7 +555,10 @@ export async function renderProposalDocxAsPdf(
   const [propRow] = await db
     .select({ proposal: proposals, opportunity: opportunities })
     .from(proposals)
-    .innerJoin(opportunities, eq(opportunities.id, proposals.opportunityId))
+    .innerJoin(
+      opportunities,
+      and(eq(opportunities.id, proposals.opportunityId), eq(opportunities.organizationId, proposals.organizationId)),
+    )
     .where(
       and(
         eq(proposals.id, proposalId),
@@ -739,7 +748,10 @@ export async function renderComplianceCrosswalk(
       solicitationNumber: opportunities.solicitationNumber,
     })
     .from(proposals)
-    .innerJoin(opportunities, eq(opportunities.id, proposals.opportunityId))
+    .innerJoin(
+      opportunities,
+      and(eq(opportunities.id, proposals.opportunityId), eq(opportunities.organizationId, proposals.organizationId)),
+    )
     .where(
       and(
         eq(proposals.id, proposalId),

@@ -146,8 +146,14 @@ async function loadDebriefWeaknesses(
         updatedAt: proposalDebriefs.updatedAt,
       })
       .from(proposalDebriefs)
-      .innerJoin(proposals, eq(proposals.id, proposalDebriefs.proposalId))
-      .innerJoin(opportunities, eq(opportunities.id, proposals.opportunityId))
+      .innerJoin(
+        proposals,
+        and(eq(proposals.id, proposalDebriefs.proposalId), eq(proposals.organizationId, proposalDebriefs.organizationId)),
+      )
+      .innerJoin(
+        opportunities,
+        and(eq(opportunities.id, proposals.opportunityId), eq(opportunities.organizationId, proposals.organizationId)),
+      )
       .where(
         and(
           eq(proposalDebriefs.organizationId, organizationId),
@@ -184,8 +190,14 @@ async function loadWinnerGaps(
         stubbed: proposalWinnerAnalyses.stubbed,
       })
       .from(proposalWinnerAnalyses)
-      .innerJoin(proposals, eq(proposals.id, proposalWinnerAnalyses.proposalId))
-      .innerJoin(opportunities, eq(opportunities.id, proposals.opportunityId))
+      .innerJoin(
+        proposals,
+        and(eq(proposals.id, proposalWinnerAnalyses.proposalId), eq(proposals.organizationId, proposalWinnerAnalyses.organizationId)),
+      )
+      .innerJoin(
+        opportunities,
+        and(eq(opportunities.id, proposals.opportunityId), eq(opportunities.organizationId, proposals.organizationId)),
+      )
       .where(
         and(
           eq(proposalWinnerAnalyses.organizationId, organizationId),

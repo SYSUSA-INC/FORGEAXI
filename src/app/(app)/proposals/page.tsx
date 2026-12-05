@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { opportunities, proposals, users } from "@/db/schema";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
@@ -31,7 +31,10 @@ export default async function ProposalsPage() {
       updatedAt: proposals.updatedAt,
     })
     .from(proposals)
-    .innerJoin(opportunities, eq(opportunities.id, proposals.opportunityId))
+    .innerJoin(
+      opportunities,
+      and(eq(opportunities.id, proposals.opportunityId), eq(opportunities.organizationId, proposals.organizationId)),
+    )
     .leftJoin(users, eq(users.id, proposals.proposalManagerUserId))
     .where(eq(proposals.organizationId, organizationId))
     .orderBy(desc(proposals.updatedAt));

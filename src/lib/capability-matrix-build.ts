@@ -285,7 +285,10 @@ export async function suggestCapabilityAnswers(input: {
     .select({ cells: solicitationCapabilityMatrices.cells, result: solicitationReviews.result })
     .from(solicitationCapabilityMatrices)
     .innerJoin(solicitations, eq(solicitations.id, solicitationCapabilityMatrices.solicitationId))
-    .innerJoin(solicitationReviews, eq(solicitationReviews.id, solicitationCapabilityMatrices.solicitationReviewId))
+    .innerJoin(
+      solicitationReviews,
+      and(eq(solicitationReviews.id, solicitationCapabilityMatrices.solicitationReviewId), eq(solicitationReviews.organizationId, solicitationCapabilityMatrices.organizationId)),
+    )
     .where(
       and(
         eq(solicitationCapabilityMatrices.organizationId, organizationId),

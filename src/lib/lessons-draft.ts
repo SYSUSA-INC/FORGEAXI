@@ -210,7 +210,10 @@ export async function listLessons(input: { organizationId: string; opportunityId
       opportunityTitle: opportunities.title,
     })
     .from(opportunityLessons)
-    .innerJoin(opportunities, eq(opportunities.id, opportunityLessons.opportunityId))
+    .innerJoin(
+      opportunities,
+      and(eq(opportunities.id, opportunityLessons.opportunityId), eq(opportunities.organizationId, opportunityLessons.organizationId)),
+    )
     .where(where)
     .orderBy(desc(opportunityLessons.createdAt))
     .limit(500);
@@ -225,7 +228,10 @@ export async function listLessons(input: { organizationId: string; opportunityId
     ? await db
         .select({ lessonId: opportunityLessonApplications.lessonId, proposalId: opportunityLessonApplications.proposalId, outcomeType: opportunityLessonApplications.outcomeType, appliedAt: opportunityLessonApplications.appliedAt, proposalTitle: proposals.title })
         .from(opportunityLessonApplications)
-        .innerJoin(proposals, eq(proposals.id, opportunityLessonApplications.proposalId))
+        .innerJoin(
+          proposals,
+          and(eq(proposals.id, opportunityLessonApplications.proposalId), eq(proposals.organizationId, opportunityLessonApplications.organizationId)),
+        )
         .where(and(eq(opportunityLessonApplications.organizationId, input.organizationId), inArray(opportunityLessonApplications.lessonId, lessonIds)))
     : [];
   const appsOf = new Map<string, { proposalId: string; proposalTitle: string; outcomeType: string | null; appliedAt: Date }[]>();

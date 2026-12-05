@@ -37,8 +37,14 @@ export async function lessonsForContext(organizationId: string, ctx: LessonMatch
       proposalTitle: proposals.title,
     })
     .from(opportunityLessons)
-    .innerJoin(opportunities, eq(opportunities.id, opportunityLessons.opportunityId))
-    .leftJoin(proposals, eq(proposals.id, opportunityLessons.proposalId))
+    .innerJoin(
+      opportunities,
+      and(eq(opportunities.id, opportunityLessons.opportunityId), eq(opportunities.organizationId, opportunityLessons.organizationId)),
+    )
+    .leftJoin(
+      proposals,
+      and(eq(proposals.id, opportunityLessons.proposalId), eq(proposals.organizationId, opportunityLessons.organizationId)),
+    )
     .where(and(eq(opportunityLessons.organizationId, organizationId), eq(opportunityLessons.status, "confirmed")))
     .limit(500);
   const matched = lessonsMatching(rows, ctx).sort((a, b) => (b.confirmedAt?.getTime() ?? 0) - (a.confirmedAt?.getTime() ?? 0));

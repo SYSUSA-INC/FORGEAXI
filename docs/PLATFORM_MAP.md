@@ -159,7 +159,11 @@ such a query being merged.
     server component that touches a tenant table must call a gate and
     reference `organizationId`; a library function that touches one
     must reference `organizationId`; a vector search (`<=>`) must sit
-    in SQL that filters `organization_id`. Exceptions are listed, each
+    in SQL that filters `organization_id`; every join of a tenant table,
+    in any action, route, library or component file, must check that
+    table's own `organizationId` in the join condition or the same
+    statement, with no exception list (rule F, BL-TENANT-AUDIT part 2b,
+    PR #603). Exceptions are listed, each
     with a reason, in `.isolation-allow.json` (14 entries: the two
     public token links, the Stripe webhook, the superadmin screens
     under `/admin`, the invite landing page, the platform approval
@@ -2466,11 +2470,15 @@ to the section that has the detail.
 5. **The second sign-in step is off whenever `FORGE_SECRET_KEYS` is
    missing.** It is audited, but nothing refuses to start in that
    state.
-6. **The schedules' secret is compared as a plain string**, not in
-   constant time.
+6. ~~**The schedules' secret is compared as a plain string**~~ Fixed
+   (BL-TENANT-AUDIT part 2a, PR #601): one constant-time helper,
+   `verifyCronAuth`.
 7. **Separation rests on the code and its checks**; the database has no
    row-level security as a second line. The probe staff can run (2.15)
-   samples three tables.
+   samples three tables. Since BL-TENANT-AUDIT part 2b (PR #603)
+   every join also checks the joined
+   table's organization, so a foreign key that points into another
+   company matches nothing.
 47. **Public pages without a rate limit:** the partner link (load and
     save) and the review link's submit.
 48. **The actions that add a sign-in method accept a session that

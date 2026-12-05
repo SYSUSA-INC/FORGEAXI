@@ -78,7 +78,10 @@ export async function listPartnerWork(organizationId: string, email: string): Pr
     .from(opportunityPartnerMembers)
     .innerJoin(opportunities, and(eq(opportunities.id, opportunityPartnerMembers.opportunityId), eq(opportunities.organizationId, organizationId)))
     .innerJoin(opportunityPartners, and(eq(opportunityPartners.id, opportunityPartnerMembers.partnerId), eq(opportunityPartners.organizationId, organizationId)))
-    .innerJoin(companies, eq(companies.id, opportunityPartners.companyId))
+    .innerJoin(
+      companies,
+      and(eq(companies.id, opportunityPartners.companyId), eq(companies.organizationId, opportunityPartners.organizationId)),
+    )
     .where(
       and(
         eq(opportunityPartnerMembers.organizationId, organizationId),
@@ -201,7 +204,10 @@ async function loadTarget(organizationId: string, opportunityId: string, partner
     .select({ opportunityTitle: opportunities.title, partnerName: companies.name, orgName: organizations.name })
     .from(opportunityPartners)
     .innerJoin(opportunities, and(eq(opportunities.id, opportunityPartners.opportunityId), eq(opportunities.organizationId, organizationId)))
-    .innerJoin(companies, eq(companies.id, opportunityPartners.companyId))
+    .innerJoin(
+      companies,
+      and(eq(companies.id, opportunityPartners.companyId), eq(companies.organizationId, opportunityPartners.organizationId)),
+    )
     .innerJoin(organizations, eq(organizations.id, opportunityPartners.organizationId))
     .where(and(eq(opportunityPartners.id, partnerId), eq(opportunityPartners.opportunityId, opportunityId), eq(opportunityPartners.organizationId, organizationId)))
     .limit(1);

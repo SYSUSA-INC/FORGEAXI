@@ -162,7 +162,10 @@ export async function listAccessRequests(organizationId: string): Promise<{ requ
       .from(accessRequests)
       .leftJoin(opportunities, and(eq(opportunities.id, accessRequests.opportunityId), eq(opportunities.organizationId, organizationId)))
       .leftJoin(opportunityPartners, and(eq(opportunityPartners.id, accessRequests.partnerId), eq(opportunityPartners.organizationId, organizationId)))
-      .leftJoin(companies, eq(companies.id, opportunityPartners.companyId))
+      .leftJoin(
+        companies,
+        and(eq(companies.id, opportunityPartners.companyId), eq(companies.organizationId, opportunityPartners.organizationId)),
+      )
       .leftJoin(linkMaker, eq(linkMaker.id, accessRequests.linkByUserId))
       .where(and(eq(accessRequests.organizationId, organizationId), eq(accessRequests.status, "open"), isNotNull(accessRequests.routedAt)))
       .orderBy(asc(accessRequests.routedAt)),

@@ -124,7 +124,10 @@ export async function runProtestCheck(input: {
       opportunityId: opportunities.id,
     })
     .from(proposals)
-    .innerJoin(opportunities, eq(opportunities.id, proposals.opportunityId))
+    .innerJoin(
+      opportunities,
+      and(eq(opportunities.id, proposals.opportunityId), eq(opportunities.organizationId, proposals.organizationId)),
+    )
     .where(
       and(
         eq(proposals.id, proposalId),

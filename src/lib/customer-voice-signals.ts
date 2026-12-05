@@ -35,7 +35,10 @@ export async function getCustomerVoice(input: {
       description: opportunities.description,
     })
     .from(proposals)
-    .innerJoin(opportunities, eq(opportunities.id, proposals.opportunityId))
+    .innerJoin(
+      opportunities,
+      and(eq(opportunities.id, proposals.opportunityId), eq(opportunities.organizationId, proposals.organizationId)),
+    )
     .where(and(eq(proposals.id, input.proposalId), eq(proposals.organizationId, organizationId)))
     .limit(1);
   if (!row) return null;

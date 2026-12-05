@@ -60,8 +60,14 @@ export async function loadDecidedPursuits(organizationId: string): Promise<Decid
       debriefNotes: proposalDebriefs.notes,
     })
     .from(proposalOutcomes)
-    .innerJoin(proposals, eq(proposals.id, proposalOutcomes.proposalId))
-    .innerJoin(opportunities, eq(opportunities.id, proposals.opportunityId))
+    .innerJoin(
+      proposals,
+      and(eq(proposals.id, proposalOutcomes.proposalId), eq(proposals.organizationId, proposalOutcomes.organizationId)),
+    )
+    .innerJoin(
+      opportunities,
+      and(eq(opportunities.id, proposals.opportunityId), eq(opportunities.organizationId, proposals.organizationId)),
+    )
     .leftJoin(
       proposalDebriefs,
       and(

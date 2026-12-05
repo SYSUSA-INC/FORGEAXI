@@ -372,7 +372,7 @@ export async function closeReviewAction(input: {
     })
     .from(proposalReviews)
     .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
-    .where(eq(proposalReviews.id, input.reviewId))
+    .where(and(eq(proposalReviews.id, input.reviewId), eq(proposals.organizationId, organizationId)))
     .limit(1);
 
   const summary = input.summary.trim();
@@ -687,7 +687,7 @@ export async function addReviewCommentAction(input: {
     })
     .from(proposalReviews)
     .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
-    .where(eq(proposalReviews.id, input.reviewId))
+    .where(and(eq(proposalReviews.id, input.reviewId), eq(proposals.organizationId, organizationId)))
     .limit(1);
 
   if (review && row) {

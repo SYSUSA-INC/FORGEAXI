@@ -56,7 +56,10 @@ export async function prepareNextActions(opts: { limit?: number } = {}): Promise
       dueBy: opportunityNextActions.dueBy,
     })
     .from(opportunityNextActions)
-    .innerJoin(opportunities, eq(opportunities.id, opportunityNextActions.opportunityId))
+    .innerJoin(
+      opportunities,
+      and(eq(opportunities.id, opportunityNextActions.opportunityId), eq(opportunities.organizationId, opportunityNextActions.organizationId)),
+    )
     .where(and(eq(opportunityNextActions.status, "proposed"), inArray(opportunityNextActions.kind, [...PREPARABLE_KINDS])))
     .orderBy(desc(opportunityNextActions.updatedAt))
     .limit(opts.limit ?? 200);
