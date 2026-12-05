@@ -71,7 +71,7 @@ Each sweep reported per-dimension, and each P2 was then verified by hand against
 
 | # | Question |
 |---|---|
-| C-13 | Any role, a viewer included, can tick "Shared with partners" on an opportunity's file. The design names no role. Restrict it to people who can edit the opportunity, or keep it open? |
+| C-13 | Any role, a viewer included, can tick "Shared with partners" on an opportunity's file. The design names no role. Restrict it to people who can edit the opportunity, or keep it open? **Answered 2026-12-05:** a new Team lead role approves a proposal writer's sharing, and files such as pricing are protected from everyone not authorised. Tracked as BL-FILE-ACCESS. |
 
 ---
 
