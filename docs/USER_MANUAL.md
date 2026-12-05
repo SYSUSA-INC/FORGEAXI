@@ -35,7 +35,7 @@ This manual covers what each role can do and where to find the trail ForgeAXI le
 
 A short tour of what arrived recently; each line points to the section that explains it.
 
-- **The Dashboard replaces the Command Center** — the menu's top line is now **Dashboard**: your opportunities with their stage tiles, plus the panels no other page shows (Getting started, the admins' reminders, Next actions, recompetes needing attention). **Opportunity Management** now opens with **Pipeline**. The Command Center's other panels were repeats of the Pipeline, the Brain and the menu, and are gone. See §2.2.
+- **Dashboard at the top of the menu** — the Dashboard is now called **Dashboard** and sits at the top of the menu. **Opportunity Management** opens with **Pipeline**. The full list of opportunities is no longer a menu item: open it from the Pipeline page (**See all**) or from a stage tile on the Dashboard. See §2.2.
 - **Partner users can answer, read and see their team** — each opportunity in the Partner workspace now opens a page of its own: their company's capability questions to answer, the documents you tick **Shared with partners** on the opportunity's **Attachments** (off until you tick it), and their own colleagues on it. See §5.3.2 and §11.3.
 - **Partner users** — a partner's people can now sign in to ForgeAXI and see only the opportunities you share with them. On an opportunity's **Partners** tab, **Make partner user** (admins) or **Ask for a partner user** (everyone else; an admin approves before the partner hears anything). See §5.3.2 and §11.3.
 - **Information Review and Validation** — **Review** on an uploaded document now opens a page of its own: a warning if the opportunity may already be in the pipeline, **Open the original**, what was read (how many of the 18 fields, the requirements, Sections L and M, the key dates), and the form filled from the document with **Move to pipeline** at the top and the bottom. Create no longer shows a form: **No document? Enter the opportunity by hand** (and **New opportunity**) opens the same page empty. See §5.3.
@@ -65,7 +65,7 @@ A short tour of what arrived recently; each line points to the section that expl
 - **Warnings before the AI pauses** — when your company has used 80% of its monthly AI allowance, and again when it reaches it, every org admin gets a notice in the inbox and an email, once a month each. See §4.12.
 - **Monthly AI limits per person and per feature** — on **Settings → AI Engine**, an org admin can now set **Monthly limits**: a number of AI requests a month for everyone, a different number for one person, and a limit for any one AI feature. Someone who reaches their limit is told which limit it was and that it resets on the 1st, on every screen that uses the AI: where a screen has a version that needs no AI (Ask ForgeAXI's quoted source, rule-based diagrams and review summaries, a starting setup from the registration) it shows that version with the message beside it. See §4.12.
 - **Scout suggests a settings change, and can leave things out** — when finds from the same NAICS code, agency or set-aside have been set aside five times with the matching "Not for us" reason, an org admin sees **Scout suggests** above the finds, with the finds it counted, one button for the change and **No thanks**. Nothing changes until an admin clicks. Three new settings under Scout's search bar hold what is left out: **Leave out NAICS codes**, **Leave out agencies** and **Leave out set-asides we do not qualify for**; an admin can edit them there at any time. See §5.2.
-- **Expired has its own place** — an opportunity at Identified or Evaluated whose response date has passed leaves its stage's list and count and is listed under **Expired**: a new tile on the Dashboard, and an **Expired** panel under the list on Pipeline → Evaluate and Decide. It moves the day after the response date and returns by itself when the date changes (an amendment, or your own edit). Nothing is deleted. See §2.2, §5.1 and §5.3.1.
+- **Expired has its own place** — an opportunity at Identified or Evaluated whose response date has passed leaves its stage's list and count and is listed under **Expired**: a new tile on the Dashboard and on the Opportunities list, and an **Expired** panel under the list on Pipeline → Evaluate and Decide. It moves the day after the response date and returns by itself when the date changes (an amendment, or your own edit). Nothing is deleted. See §2.2, §5.1 and §5.3.1.
 - **Scout's finds are a table** — the headings now sit over their columns; the **notice ↗** link moved under the source; a new **Issued** column shows the date the notice was posted; **Fit** is now **Fit score**. See §5.2.
 - **A find you add stays where you can see it** — on Scout, a find you add no longer vanishes from the list: its row stays in place reading **Added to Evaluate**, with **Open** and **Go to Evaluate** links, until you reload or leave the page; a find you set aside stays the same way with its reason. **Recently decided** moved from the foot of the page to just above the finds. See §5.2.
 - **A company model you build appears at once** — Settings → Company model showed "Drafted N capabilities… then approve" over an empty panel until the page was reloaded; the draft now opens for editing and approval as soon as it is built, and a discarded draft leaves the screen.
@@ -352,23 +352,21 @@ Each group is collapsible — click the group header (or its chevron) to fold it
 
 **User identity card** at the bottom of the sidebar shows your name, email, and active org. It replaces the older ForgeAXI Brain promo card — direct way to confirm "am I in the right tenant?" before you click anything destructive.
 
-### 2.2 The Dashboard
+### 2.2 The Dashboard and the Opportunities list
 
-The first page after sign-in is the **Dashboard** (`/`, the top line of the menu; BL-NAV-DASHBOARD, December 2026). It replaced the Command Center, whose other panels repeated what the Opportunities list, the Pipeline, the Brain and the menu already show. From top to bottom:
+The default landing page after sign-in is the **Dashboard** (`/`, the top line of the menu). Until December 2026 it was called the Dashboard (BL-NAV-DASHBOARD). It's the at-a-glance home — a 10-tile stage grid for opportunities (count + value range + due hint per stage), a "Next deadline" panel highlighting the soonest non-past-due opportunity, and a "Proposal stages" breakdown. Clicking any tile **navigates** to the Opportunities list pre-filtered to that stage.
 
-- **The counts** under the title: all opportunities, those in capture, those in proposal, and those won.
-- **Panels that appear only when there is something to say:**
-  - **Getting started** (org admins, until setup is done; §2.2.1).
-  - **Company model**, for admins, when the approved model is out of date (§4.17).
-  - **Lessons waiting**, for Capture and Admin users, while lessons ForgeAXI proposed wait to be confirmed.
-  - **Next actions** (BL-NEXT-ACTION): up to eight actions ForgeAXI's rules propose on live pursuits (§5.4 Overview), your own pursuits first, grouped by pursuit with its stage and the days to the due date. An **At risk** action is marked in red and counted in the panel's eyebrow. Each line opens the place where the action is done.
-  - **Needs attention**: open work that looks like a recompete of a pursuit you already decided.
-- **The stage tiles**: All, then one tile per stage (count, value range and the soonest due date), then **Expired**. Click a tile to filter the list below it in place.
-- **The list** of every opportunity, with search. Click a row to open the opportunity.
+The last tile, **Expired**, counts the opportunities at Identified or Evaluated whose response date has passed (BL-EVAL-EXPIRED, December 2026). They are counted there and not at their stage, and "Active opportunities" at the top leaves them out; the tile opens the list of them. An opportunity moves there the day after its response date (days are counted in UTC) and returns to its stage by itself when the date is changed. Nothing is deleted.
 
-**Expired** counts the opportunities at Identified or Evaluated whose response date has passed (BL-EVAL-EXPIRED). They are counted there and not at their stage. An opportunity moves there the day after its response date (days are counted in UTC), and returns to its stage on its own when the date is changed. Nothing is deleted. A tile's red **past due** count means an open pursuit at a later stage whose response date has passed and needs cleaning up; on the due day itself the tile reads "due today".
+A tile's red **past due** count means an open pursuit at a later stage (Qualified, Captured, Developed) whose response date has passed and needs cleaning up. On the due day itself the tile reads "due today". Submitted, Won, Lost and No bid tiles never show it: those pursuits are past the date by definition. The figures under the page title and on the tiles are plain counts ("6", not "06"). The Proposal stages, Recent proposals and Quick links panels are open rows with a hairline between them.
 
-The old Opportunities address (`/opportunities`) and the Pipeline's numbers still work: they open the Dashboard with the same filter. The win-probability movers are on **ForgeAXI Brain** (`/intelligence`), and proposals are under the Proposals list.
+**Next actions (BL-NEXT-ACTION).** When ForgeAXI's rules propose actions on live pursuits (§5.4 Overview), the Dashboard lists up to eight of them, your own pursuits first, grouped by pursuit with its stage and days to the due date; an **At risk** action is marked in red and the panel's eyebrow counts them. Each line opens where the action is done. The panel is absent when nothing is proposed.
+
+Two panels appear only when there is something to say. **Needs attention** lists open work that looks like a recompete of a pursuit you already decided. **PWin movers** (BL-AIP-7b) lists the live pursuits whose calibrated PWin moved most over the last seven days — from → to, the stage, the model's confidence, and the one or two factor changes behind the move (an evaluation that was scored, an incumbent that appeared, a proposal whose readiness changed). Every night ForgeAXI freezes the model's estimate for each live opportunity when it changed, so a move is always explained by something that happened in your pipeline. The same panel, longer, is on **ForgeAXI Brain** (`/intelligence`).
+
+The **Opportunities list** (`/opportunities`; no longer a menu item: open it from the Pipeline page's **See all** or a Dashboard tile) is the same tile grid plus an editable filter + search + the per-opportunity list. Clicking a tile here **filters in place** rather than navigating.
+
+Both pages source from the same `getOrganizationSnapshot()` aggregate, so the numbers can't disagree. Mutations on either page (creating an opportunity, advancing a stage, closing a review, etc.) refresh the Dashboard on the next nav with no manual reload.
 
 #### 2.2.1 Getting started from your UEI (org admins)
 
@@ -586,7 +584,7 @@ Below the grid:
 - **+ New opportunity** — manual create
 - **Import from SAM.gov** — live SAM.gov search
 
-Click any row to open its detail page. This list is the **Dashboard** (`/`, §2.2): its tiles filter it in place.
+Click any row to open its detail page. The same tile grid is mirrored on the **Dashboard** (`/`) home page — but the Dashboard tiles **navigate** to a pre-filtered dashboard view instead of filtering in place, so it's the at-a-glance read whereas Opportunities is the filter-and-drill workspace. Both views read from the same `getOrganizationSnapshot()` aggregate so the numbers can never disagree.
 
 ### 5.2 Bring in an opportunity (Scout, one page for every source)
 

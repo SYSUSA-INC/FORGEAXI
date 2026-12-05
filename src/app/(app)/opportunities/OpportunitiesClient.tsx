@@ -65,19 +65,16 @@ export function OpportunitiesClient({
   stages,
   initialStageFilter = "all",
   drill = null,
-  intro = null,
 }: {
   opportunities: Opp[];
   /** Map of stage key → server-aggregated stats. Missing keys = zero. */
   stageStats: Record<string, StageStat>;
   stages: StageConfig[];
   /** Pre-applied stage filter from URL (?stage=capture). Used when
-   *  opened from a pipeline number or an old link. */
+   *  drilled into from the Command Center tiles. */
   initialStageFilter?: StageFilter;
   /** BL-PIPE-DRILL — opened from a pipeline number: what the list holds, and the way back. */
   drill?: { summary: string; backHref: string } | null;
-  /** BL-NAV-DASHBOARD — the Dashboard's own panels, between the header and the stage tiles. */
-  intro?: React.ReactNode;
 }) {
   const [filter, setFilter] = useState("");
   const [stageFilter, setStageFilter] = useState<StageFilter>(initialStageFilter);
@@ -112,9 +109,9 @@ export function OpportunitiesClient({
   return (
     <>
       <PageHeader
-        eyebrow="Opportunity Management"
-        title="Dashboard"
-        subtitle="Your opportunities from identification through submission, and what needs you next."
+        eyebrow="Capture"
+        title="Opportunities"
+        subtitle="Track opportunities from identification through submission."
         actions={
           <>
             <Link href="/opportunities/import" className="aur-btn aur-btn-ghost">
@@ -137,8 +134,6 @@ export function OpportunitiesClient({
         ]}
       />
 
-      {intro}
-
       {drill ? (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-cobalt/30 bg-cobalt/[0.06] px-4 py-3">
           <p className="font-body text-[13px] text-text">
@@ -150,7 +145,7 @@ export function OpportunitiesClient({
             <Link href={drill.backHref} className="aur-link">
               Back to the pipeline
             </Link>
-            <Link href="/" className="text-muted underline">
+            <Link href="/opportunities" className="text-muted underline">
               Show all opportunities
             </Link>
           </span>
