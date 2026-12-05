@@ -6,6 +6,7 @@ import { hashPassword, validatePasswordStrength } from "@/lib/passwords";
 import { emailConfigured, sendVerificationEmail } from "@/lib/email";
 import { log } from "@/lib/log";
 import { consumeTokenDetailed, issueToken, markTokenSent } from "@/lib/tokens";
+import { enforceRateLimit, ipFromRequest } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
@@ -26,6 +27,19 @@ export async function POST(req: Request) {
     return NextResponse.json(
       { ok: false, error: "Reset link is invalid." },
       { status: 400 },
+    );
+  }
+
+  // BL-TENANT-AUDIT part 2a (R-4): guessing a reset token is hopeless (32
+  // random bytes), but the route had no ceiling at all. 10 tries an hour
+  // per IP and per address, refused when the counter store is down.
+  const byIp = await enforceRateLimit({ key: `reset-password:ip:${ipFromRequest(req)}`, limit: 10, windowSeconds: 3600, failClosed: true });
+  const byEmail = byIp.ok ? await enforceRateLimit({ key: `reset-password:email:${email}`, limit: 10, windowSeconds: 3600, failClosed: true }) : byIp;
+  const denied = !byIp.ok ? byIp : !byEmail.ok ? byEmail : null;
+  if (denied) {
+    return NextResponse.json(
+      { ok: false, error: "Too many attempts. Try again later." },
+      { status: 429, headers: { "Retry-After": String(denied.retryAfter) } },
     );
   }
 

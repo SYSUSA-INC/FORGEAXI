@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { materializeNotificationBatches } from "@/lib/notification-cron";
 import { log } from "@/lib/log";
+import { verifyCronAuth } from "@/lib/cron-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,28 +20,8 @@ export const maxDuration = 60;
  * Auth: same Bearer ${CRON_SECRET} pattern as the other cron routes.
  */
 export async function GET(req: NextRequest) {
-  const cronSecret = (process.env.CRON_SECRET || "").trim();
-  if (!cronSecret) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error:
-          "CRON_SECRET not set. Cron auth is required — refusing to run open-bar.",
-      },
-      { status: 500 },
-    );
-  }
-  const auth = req.headers.get("authorization") ?? "";
-  const expected = `Bearer ${cronSecret}`;
-  if (auth !== expected) {
-    log.warn("[notification-batches-cron]", "unauthorized call", {
-      hasAuth: auth.length > 0,
-    });
-    return NextResponse.json(
-      { ok: false, error: "Unauthorized." },
-      { status: 401 },
-    );
-  }
+  const denied = verifyCronAuth(req, "[notification-batches-cron]");
+  if (denied) return denied;
 
   try {
     const result = await materializeNotificationBatches();
@@ -51,6 +32,6 @@ export async function GET(req: NextRequest) {
     log.error("[notification-batches-cron]", "cron run failed", {
       error: message,
     });
-    return NextResponse.json({ ok: false, error: message }, { status: 500 });
+    return NextResponse.json({ ok: false, error: "Cron run failed; see logs." }, { status: 500 });
   }
 }

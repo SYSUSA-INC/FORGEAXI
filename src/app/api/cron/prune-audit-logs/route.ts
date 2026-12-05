@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { pruneAuditLogsAcrossTenants } from "@/lib/audit-log";
 import { pruneAiCallLogs } from "@/lib/ai-telemetry";
 import { log } from "@/lib/log";
+import { verifyCronAuth } from "@/lib/cron-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,28 +24,8 @@ export const maxDuration = 60;
  * sends this automatically). Same posture as the cert cron.
  */
 export async function GET(req: NextRequest) {
-  const cronSecret = (process.env.CRON_SECRET || "").trim();
-  if (!cronSecret) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error:
-          "CRON_SECRET not set. Cron auth is required — refusing to run the prune open-bar.",
-      },
-      { status: 500 },
-    );
-  }
-  const auth = req.headers.get("authorization") ?? "";
-  const expected = `Bearer ${cronSecret}`;
-  if (auth !== expected) {
-    log.warn("[audit-prune-cron]", "unauthorized call", {
-      hasAuth: auth.length > 0,
-    });
-    return NextResponse.json(
-      { ok: false, error: "Unauthorized." },
-      { status: 401 },
-    );
-  }
+  const denied = verifyCronAuth(req, "[audit-prune-cron]");
+  if (denied) return denied;
 
   try {
     const result = await pruneAuditLogsAcrossTenants();
@@ -60,7 +41,7 @@ export async function GET(req: NextRequest) {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       log.error("[audit-prune-cron]", "ai_call_log prune failed", { error: message });
-      aiCallLog = { error: message };
+      aiCallLog = { error: "ai_call_log prune failed; see logs." };
     }
 
     return NextResponse.json({ ok: true, ...result, aiCallLog });
@@ -68,7 +49,7 @@ export async function GET(req: NextRequest) {
     const message = err instanceof Error ? err.message : String(err);
     log.error("[audit-prune-cron]", "cron run failed", { error: message });
     return NextResponse.json(
-      { ok: false, error: message },
+      { ok: false, error: "Cron run failed; see logs." },
       { status: 500 },
     );
   }

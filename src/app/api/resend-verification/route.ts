@@ -6,6 +6,7 @@ import { emailConfigured, sendVerificationEmail } from "@/lib/email";
 import { log } from "@/lib/log";
 import { enforceRateLimit, ipFromRequest } from "@/lib/rate-limit";
 import { issueToken, markTokenSent } from "@/lib/tokens";
+import { runInBackground } from "@/lib/background";
 
 export const runtime = "nodejs";
 
@@ -14,7 +15,9 @@ export const runtime = "nodejs";
  * verified. Unauthenticated and it sends mail: 3 per address and 10 per
  * IP in an hour, failing closed; the answer is neutral whether or not
  * the address has such an account; a verified or disabled account gets
- * nothing. Each issue replaces the previous link.
+ * nothing. Each issue replaces the previous link. The lookup and the email
+ * run after the response (BL-TENANT-AUDIT part 2a, R-7), so its timing
+ * does not say whether the address has an account.
  */
 export async function POST(req: Request) {
   let payload: { email?: unknown };
@@ -38,6 +41,11 @@ export async function POST(req: Request) {
     );
   }
 
+  runInBackground("[resend-verification]", () => sendIfUnverified(email));
+  return NextResponse.json({ ok: true });
+}
+
+async function sendIfUnverified(email: string): Promise<void> {
   const [user] = await db
     .select({ id: users.id, emailVerified: users.emailVerified, disabledAt: users.disabledAt })
     .from(users)
@@ -56,5 +64,4 @@ export async function POST(req: Request) {
       }
     }
   }
-  return NextResponse.json({ ok: true });
 }

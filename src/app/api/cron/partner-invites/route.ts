@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sweepExpiredPartnerInvites } from "@/lib/partner-invite-cron";
 import { log } from "@/lib/log";
+import { verifyCronAuth } from "@/lib/cron-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,23 +20,8 @@ export const maxDuration = 60;
  * Auth: Bearer ${CRON_SECRET} — same pattern as all other cron routes.
  */
 export async function GET(req: NextRequest) {
-  const cronSecret = (process.env.CRON_SECRET || "").trim();
-  if (!cronSecret) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error:
-          "CRON_SECRET not set. Cron auth is required — refusing to run open-bar.",
-      },
-      { status: 500 },
-    );
-  }
-  const auth = req.headers.get("authorization") ?? "";
-  const expected = `Bearer ${cronSecret}`;
-  if (auth !== expected) {
-    log.warn("[partner-invite-cron]", "unauthorized call", { hasAuth: auth.length > 0 });
-    return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
-  }
+  const denied = verifyCronAuth(req, "[partner-invite-cron]");
+  if (denied) return denied;
 
   try {
     const result = await sweepExpiredPartnerInvites();
@@ -46,6 +32,6 @@ export async function GET(req: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     log.error("[partner-invite-cron]", "cron run failed", { error: message });
-    return NextResponse.json({ ok: false, error: message }, { status: 500 });
+    return NextResponse.json({ ok: false, error: "Cron run failed; see logs." }, { status: 500 });
   }
 }

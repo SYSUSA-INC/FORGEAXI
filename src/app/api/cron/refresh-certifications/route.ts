@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { revalidatePath } from "next/cache";
 import { runCertRefresh } from "@/lib/cert-refresh";
 import { log } from "@/lib/log";
+import { verifyCronAuth } from "@/lib/cron-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,28 +35,8 @@ export const maxDuration = 60;
  * Environment Variables (Production scope). Save and redeploy.
  */
 export async function GET(req: NextRequest) {
-  const cronSecret = (process.env.CRON_SECRET || "").trim();
-  if (!cronSecret) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error:
-          "CRON_SECRET not set. Cron auth is required — refusing to run the refresh open-bar.",
-      },
-      { status: 500 },
-    );
-  }
-  const auth = req.headers.get("authorization") ?? "";
-  const expected = `Bearer ${cronSecret}`;
-  if (auth !== expected) {
-    log.warn("[cert-cron]", "unauthorized call", {
-      hasAuth: auth.length > 0,
-    });
-    return NextResponse.json(
-      { ok: false, error: "Unauthorized." },
-      { status: 401 },
-    );
-  }
+  const denied = verifyCronAuth(req, "[cert-cron]");
+  if (denied) return denied;
 
   try {
     const result = await runCertRefresh();
@@ -66,7 +47,7 @@ export async function GET(req: NextRequest) {
     const message = err instanceof Error ? err.message : String(err);
     log.error("[cert-cron]", "cron run failed", { error: message });
     return NextResponse.json(
-      { ok: false, error: message },
+      { ok: false, error: "Cron run failed; see logs." },
       { status: 500 },
     );
   }

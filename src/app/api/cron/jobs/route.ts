@@ -3,6 +3,7 @@ import { sweepAccessRequests } from "@/lib/access-request-admin";
 import { collectAiBatches } from "@/lib/ai-batch-queue";
 import { queueMissingParse, runJobsCron } from "@/lib/jobs";
 import { log } from "@/lib/log";
+import { verifyCronAuth } from "@/lib/cron-auth";
 import { sweepUploads } from "@/lib/uploads";
 
 export const runtime = "nodejs";
@@ -32,23 +33,8 @@ export const maxDuration = 300;
  * Auth: Bearer ${CRON_SECRET} — same pattern as all other cron routes.
  */
 export async function GET(req: NextRequest) {
-  const cronSecret = (process.env.CRON_SECRET || "").trim();
-  if (!cronSecret) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error:
-          "CRON_SECRET not set. Cron auth is required — refusing to run open-bar.",
-      },
-      { status: 500 },
-    );
-  }
-  const auth = req.headers.get("authorization") ?? "";
-  const expected = `Bearer ${cronSecret}`;
-  if (auth !== expected) {
-    log.warn("[jobs-cron]", "unauthorized call", { hasAuth: auth.length > 0 });
-    return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
-  }
+  const denied = verifyCronAuth(req, "[jobs-cron]");
+  if (denied) return denied;
 
   try {
     const batches = await collectAiBatches({ budgetMs: 60_000 }).catch((err) => {
@@ -69,6 +55,6 @@ export async function GET(req: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     log.error("[jobs-cron]", "cron run failed", { error: message });
-    return NextResponse.json({ ok: false, error: message }, { status: 500 });
+    return NextResponse.json({ ok: false, error: "Cron run failed; see logs." }, { status: 500 });
   }
 }

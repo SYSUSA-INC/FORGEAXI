@@ -6,6 +6,7 @@ import { dispatchContactTouchReminders } from "@/lib/crm-reminders";
 import { dispatchMilestoneDueSoon } from "@/lib/milestone-due-soon-cron";
 import { dispatchSectionOverdue } from "@/lib/section-overdue-cron";
 import { log } from "@/lib/log";
+import { verifyCronAuth } from "@/lib/cron-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,28 +41,8 @@ export const maxDuration = 60;
  * Auth: Bearer ${CRON_SECRET} — same pattern as all other cron routes.
  */
 export async function GET(req: NextRequest) {
-  const cronSecret = (process.env.CRON_SECRET || "").trim();
-  if (!cronSecret) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error:
-          "CRON_SECRET not set. Cron auth is required — refusing to run open-bar.",
-      },
-      { status: 500 },
-    );
-  }
-  const auth = req.headers.get("authorization") ?? "";
-  const expected = `Bearer ${cronSecret}`;
-  if (auth !== expected) {
-    log.warn("[solicitation-key-date-cron]", "unauthorized call", {
-      hasAuth: auth.length > 0,
-    });
-    return NextResponse.json(
-      { ok: false, error: "Unauthorized." },
-      { status: 401 },
-    );
-  }
+  const denied = verifyCronAuth(req, "[solicitation-key-date-cron]");
+  if (denied) return denied;
 
   const [keyDates, dueSoon, reviewReminders, meetingReminders, contactReminders, milestones, sectionsOverdue] = await Promise.allSettled([
     dispatchKeyDateReminders(),
@@ -82,27 +63,27 @@ export async function GET(req: NextRequest) {
   if (sectionsOverdue.status === "rejected") {
     const message = sectionsOverdue.reason instanceof Error ? sectionsOverdue.reason.message : String(sectionsOverdue.reason);
     log.error("[solicitation-key-date-cron]", "section overdue scan failed", { error: message });
-    failures.push(`sectionOverdue: ${message}`);
+    failures.push("sectionOverdue");
   }
   if (milestones.status === "rejected") {
     const message = milestones.reason instanceof Error ? milestones.reason.message : String(milestones.reason);
     log.error("[solicitation-key-date-cron]", "milestone reminders failed", { error: message });
-    failures.push(`milestoneDueSoon: ${message}`);
+    failures.push("milestoneDueSoon");
   }
   if (contactReminders.status === "rejected") {
     const message = contactReminders.reason instanceof Error ? contactReminders.reason.message : String(contactReminders.reason);
     log.error("[solicitation-key-date-cron]", "contact reminders failed", { error: message });
-    failures.push(`contactReminders: ${message}`);
+    failures.push("contactReminders");
   }
   if (meetingReminders.status === "rejected") {
     const message = meetingReminders.reason instanceof Error ? meetingReminders.reason.message : String(meetingReminders.reason);
     log.error("[solicitation-key-date-cron]", "meeting reminders failed", { error: message });
-    failures.push(`meetingReminders: ${message}`);
+    failures.push("meetingReminders");
   }
   if (reviewReminders.status === "rejected") {
     const message = reviewReminders.reason instanceof Error ? reviewReminders.reason.message : String(reviewReminders.reason);
     log.error("[solicitation-key-date-cron]", "review reminders failed", { error: message });
-    failures.push(`reviewReminders: ${message}`);
+    failures.push("reviewReminders");
   }
   if (keyDates.status === "rejected") {
     const message =
@@ -112,7 +93,7 @@ export async function GET(req: NextRequest) {
     log.error("[solicitation-key-date-cron]", "key-date scan failed", {
       error: message,
     });
-    failures.push(`keyDates: ${message}`);
+    failures.push("keyDates");
   }
   if (dueSoon.status === "rejected") {
     const message =
@@ -122,7 +103,7 @@ export async function GET(req: NextRequest) {
     log.error("[solicitation-key-date-cron]", "due-soon scan failed", {
       error: message,
     });
-    failures.push(`opportunityDueSoon: ${message}`);
+    failures.push("opportunityDueSoon");
   }
 
   const body = {
@@ -138,7 +119,7 @@ export async function GET(req: NextRequest) {
 
   if (failures.length > 0) {
     return NextResponse.json(
-      { ok: false, error: failures.join("; "), ...body },
+      { ok: false, error: `Failed: ${failures.join(", ")}; see logs.`, ...body },
       { status: 500 },
     );
   }

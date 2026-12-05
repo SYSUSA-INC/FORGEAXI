@@ -16,7 +16,8 @@
  *      exported async function that touches a tenant-scoped table must
  *      call an auth gate AND reference `organizationId`.
  *   B. API route handlers — src/app/api/** /route.ts; same rule as A.
- *      Handlers gated by the cron bearer secret (`CRON_SECRET`) are
+ *      Handlers gated by the cron bearer secret (`CRON_SECRET`, checked
+ *      by `verifyCronAuth` in src/lib/cron-auth.ts) are
  *      cross-tenant by design and are exempt from the org reference;
  *      they are counted and printed so the exemption stays visible.
  *   C. Server-only libs — every module under src/lib that imports
@@ -378,7 +379,7 @@ function checkFunction(fn, relativeFile, scopedConsts, mode) {
         return { violations, touching: false, cronExempt: false };
       }
 
-      const isCron = mode === "route" && /\bCRON_SECRET\b/.test(fn.body);
+      const isCron = mode === "route" && /\bCRON_SECRET\b|\bverifyCronAuth\(/.test(fn.body);
       if (isCron) return { violations, touching: true, cronExempt: true };
 
       if (mode !== "lib" && !hasAuthGate(fn.body)) {

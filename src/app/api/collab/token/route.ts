@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { mintCollabToken } from "@/lib/collab-token";
 import { requireCurrentOrg } from "@/lib/auth-helpers";
+import { log } from "@/lib/log";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,7 +43,8 @@ export async function POST(_req: NextRequest) {
     });
     return NextResponse.json({ token, expiresAt });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "mint failed";
-    return NextResponse.json({ error: message }, { status: 500 });
+    // BL-TENANT-AUDIT part 2a (R-2): detail to the log, a fixed message out.
+    log.error("[api/collab/token]", "mint failed", { error: err });
+    return NextResponse.json({ error: "Could not start the editing session." }, { status: 500 });
   }
 }
