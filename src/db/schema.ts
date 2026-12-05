@@ -545,7 +545,8 @@ export const opportunityReviewRequests = pgTable(
     // Always populated — used for both in-platform and external addressing.
     reviewerEmail: text("reviewer_email").notNull(),
     reviewerName: text("reviewer_name").notNull().default(""),
-    // Opaque random token. Index is unique so lookups can be cheap.
+    // The sha-256 (hex) of the link's random token; the raw token is only
+    // in the emailed link (BL-TENANT-AUDIT part 2a-2, migration 0206).
     token: text("token").notNull().unique(),
     note: text("note").notNull().default(""),
     expiresAt: timestamp("expires_at").notNull(),

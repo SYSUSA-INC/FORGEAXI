@@ -112,7 +112,7 @@ Members who joined before this rule (or were approved one at a time) from anothe
 
 ### 2.3 Manage pending invitations
 
-The **Pending invitations** panel lists invites not yet accepted. For each:
+The **Pending invitations** panel lists invites not yet accepted. An old, wrong or already-used link opens "Invitation not found" (BL-TENANT-AUDIT part 2a-2: the page shows no state until the link's token matches, so a used link looks like a wrong one); send a fresh one with **Resend** or **Copy link**. Bid/no-bid review links are stored as a hash since migration 0206 (applied automatically at deploy; links already sent keep working). For each:
 
 - **Copy link** — issues a fresh link without sending an email (old link stops working); share it by any channel. A copied link does not prove the inbox (BL-STAB-8b-1): the person who uses it gets their account and membership, then a verification email, and cannot sign in until they click it. An emailed link needs no further step
 - **Resend** — issues a fresh token and re-sends the email (old link stops working); shows the link too

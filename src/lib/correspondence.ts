@@ -25,6 +25,7 @@ import { runDurable } from "@/lib/jobs";
 import { log } from "@/lib/log";
 import { dispatchTriggerEvent } from "@/lib/notification-dispatcher";
 import { getStorageProvider } from "@/lib/storage";
+import { isKeyInOrg } from "@/lib/upload-policy";
 import { enforceQuota, ensureFeature, FeatureGateError, QuotaExceededError, refundQuota } from "@/lib/subscription-gates";
 
 /**
@@ -80,7 +81,8 @@ export async function queueReplyRead(organizationId: string, emailId: string): P
 
 /** A stored reply, from the company's storage. */
 async function loadReply(organizationId: string, storagePath: string): Promise<InboundMessage | null> {
-  if (!storagePath.startsWith(`org/${organizationId}/inbound/`)) return null;
+  // BL-TENANT-AUDIT part 2a-2 (R-5): `isKeyInOrg` also refuses empty and ".." segments.
+  if (!isKeyInOrg(organizationId, storagePath) || !storagePath.startsWith(`org/${organizationId}/inbound/`)) return null;
   const obj = await getStorageProvider().get(storagePath);
   if (!obj) return null;
   const parsed = inboundMessageSchema.safeParse(JSON.parse(new TextDecoder().decode(obj.bytes)));
@@ -314,7 +316,7 @@ export async function readReplyText(i: { organizationId: string; opportunityId: 
 export async function readReplyAttachment(i: { organizationId: string; opportunityId: string; emailId: string; index: number }) {
   const found = await replyMessage(i);
   const file = found?.message.attachments[i.index];
-  if (!file || !file.storagePath.startsWith(`org/${i.organizationId}/inbound/${i.emailId}/`)) return null;
+  if (!file || !isKeyInOrg(i.organizationId, file.storagePath) || !file.storagePath.startsWith(`org/${i.organizationId}/inbound/${i.emailId}/`)) return null;
   return { file, object: await getStorageProvider().get(file.storagePath) };
 }
 
