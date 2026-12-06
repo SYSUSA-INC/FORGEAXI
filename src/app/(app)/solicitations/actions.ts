@@ -380,15 +380,26 @@ export async function convertToOpportunityAction(
         : "Imported metadata from solicitation intake.",
     });
 
+    // C-16 (BL-TENANT-AUDIT part 2c): the new opportunity is audited.
+    await recordAudit({
+      organizationId,
+      actor: { userId: user.id, email: user.email },
+      action: "opportunity.create_from_solicitation",
+      resourceType: "opportunity",
+      resourceId: opp.id,
+      metadata: { solicitationId, title: row.title || row.fileName || null },
+    });
+
     revalidatePath("/solicitations");
     revalidatePath(`/solicitations/${solicitationId}`);
     revalidatePath(`/opportunities/${opp.id}`);
+    revalidatePath("/");
     return { ok: true, opportunityId: opp.id };
   } catch (err) {
     log.error("[convertToOpportunityAction]", "error", { error: err });
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Convert failed.",
+      error: "Could not create the opportunity. Try again.",
     };
   }
 }

@@ -197,7 +197,7 @@ such a query being merged.
 | Scheduled jobs `/api/cron/*` | `Authorization: Bearer` + `CRON_SECRET`, compared in constant time by `verifyCronAuth` (`lib/cron-auth.ts`); refuses to run at all if the secret is not set; a failed run answers "Cron run failed; see logs.", the detail only in the log | Section 4 |
 | Stripe webhook `/api/webhooks/stripe` | Stripe's signature (`STRIPE_WEBHOOK_SECRET`); the company is found from the stored Stripe customer id, never from the payload | Billing state |
 | REST API `/api/v1/*` | A company's API token (`forge_` + 32 random bytes; only its SHA-256 is stored) | Read-only: `me`, opportunities, proposals, one proposal section, the OpenAPI description. 120 requests a minute per token; up to 20 live tokens per company; needs the plan feature `apiAccess`; every successful read is audited (`api.v1.read`). No per-token scopes |
-| Bid/no-bid review link `/review/[token]` | A random token (24 bytes), valid 72 hours; only its sha-256 is stored in `opportunity_review_request.token` (BL-TENANT-AUDIT part 2a-2, migration 0206 hashed the earlier ones) | Read one opportunity's review request and submit a recommendation; each load is audited |
+| Bid/no-bid review link `/review/[token]` | A random token (24 bytes), valid 72 hours; only its sha-256 is stored in `opportunity_review_request.token` (BL-TENANT-AUDIT part 2a-2, migration 0206 hashed the earlier ones) | Read one opportunity's review request and submit a recommendation once (one claiming UPDATE; every statement after the token lookup is scoped by the request row's organization, BL-TENANT-AUDIT part 2c, PR #605); each load is audited |
 | Partner link `/partner/[token]` | A random token (24 bytes), valid 14 days; only its SHA-256 is stored | Read and answer that partner's own capability questions; opening and saving are audited |
 | Public forms | Rate limits per address (register 5/hour, trial request 3/hour, access request 5/hour per address and 3/day per email, forgot password 5/hour per IP and 3/hour per address, reset password 10/hour per IP and per address, error report 60/hour) | Create an account, a trial request or an access request, start a reset, report a browser error |
 | Access request confirmation `/request-access/confirm` | A one-time token (32 bytes), valid 24 hours; only its SHA-256 is stored | Confirm one request's address, which routes it (BL-ACCESS-REQUEST phase 2a) |
@@ -2687,10 +2687,11 @@ to the section that has the detail.
 ### 8.7 Audit
 
 37. **No audit entry for:** an interactive AI draft, an AI chat turn,
-    saving, adding or removing a section, turning a solicitation into
-    an opportunity, re-reading a solicitation, opening a dated report,
+    saving a section, re-reading a solicitation, opening a dated report,
     the loss narrative, a scheduled Scout run, and the pasted readers'
-    AI step.
+    AI step. (Adding or removing a section and turning a solicitation
+    into an opportunity are audited since BL-TENANT-AUDIT part 2c,
+    PR #605.)
 38. **The optional reason for adding a partner** is stored but is not
     in the audit entry.
 90. **There is no staff audit log.** Platform-wide staff actions go
@@ -2705,15 +2706,17 @@ to the section that has the detail.
     exporting the audit log, for one company or for all; the
     certified-firm registry's pulls, imports and retention; SAM.gov
     and awards searches and the awards and firms CSV exports; indexing
-    and back-fill actions in the knowledge base (a file's embed and
-    re-embed, the classification back-fill and the quality-score
-    back-fill; the entry embedding back-fill is audited, as
-    `knowledge_entry.backfill_embeddings`); accepting a
-    suggested kind for a knowledge-base file; a refused next-action
+    actions in the knowledge base (a file's embed and re-embed; the
+    entry embedding back-fill is audited, as
+    `knowledge_entry.backfill_embeddings`, and since BL-TENANT-AUDIT
+    part 2c, PR #605, the classification and quality-score back-fills
+    and accepting a suggested kind are too); a refused next-action
     decision.
 93. **Entries that say less than they could, or too much:** several
-    are written even when nothing matched (a role change, an
-    invitation revoke, a knowledge delete, mark-read); a role change
+    are written even when nothing matched (a knowledge delete,
+    mark-read; the member actions, tenant and super admin, and a
+    partner request's rejection write only what matched since
+    BL-TENANT-AUDIT part 2c, PR #605); a role change
     records the new role only; a deleted firm's or entry's name is not
     kept; the Brain's entry keeps the start of the question.
 94. **The same thing is recorded under different names**: three
