@@ -4252,6 +4252,43 @@ export const auditLogs = pgTable(
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type NewAuditLog = typeof auditLogs.$inferInsert;
 
+/**
+ * BL-TENANT-AUDIT part 2c-2 (C-14, C-15; migration 0207) — what ForgeAXI
+ * staff (super admins) do and look at, platform-wide. Not a tenant table:
+ * no `organization_id`, and `target_organization_id` (the company the
+ * action was about, when there is one) has no foreign key, so deleting a
+ * company keeps the record. Written by `recordStaffAudit` /
+ * `recordStaffRead` (`src/lib/staff-audit.ts`).
+ */
+export const staffAuditLogs = pgTable(
+  "staff_audit_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    actorUserId: text("actor_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    actorEmailSnapshot: text("actor_email_snapshot").notNull().default(""),
+    action: text("action").notNull(),
+    resourceType: text("resource_type").notNull().default(""),
+    resourceId: text("resource_id").notNull().default(""),
+    targetOrganizationId: uuid("target_organization_id"),
+    metadata: jsonb("metadata")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    ip: text("ip").notNull().default(""),
+    userAgent: text("user_agent").notNull().default(""),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => ({
+    createdIdx: index("staff_audit_log_created_idx").on(t.createdAt),
+    targetIdx: index("staff_audit_log_target_idx").on(
+      t.targetOrganizationId,
+      t.createdAt,
+    ),
+  }),
+);
+
 // ─────────────────────────────────────────────────────────────────────
 // BL-16 — subscription tiers + tenant subscriptions
 // ─────────────────────────────────────────────────────────────────────

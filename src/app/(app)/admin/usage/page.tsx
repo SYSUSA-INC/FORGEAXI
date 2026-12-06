@@ -11,6 +11,7 @@ import {
   type TierQuotas,
 } from "@/db/schema";
 import { requireSuperadmin } from "@/lib/auth-helpers";
+import { recordStaffRead } from "@/lib/staff-audit";
 import { getAIProviderStatus } from "@/lib/ai";
 import { AI_FEATURES, aiFeatureLabel, type AiFeature } from "@/lib/ai-features";
 import {
@@ -71,7 +72,9 @@ type Row = {
 };
 
 export default async function AdminUsagePage() {
-  await requireSuperadmin();
+  const actor = await requireSuperadmin();
+  // C-15 (BL-TENANT-AUDIT part 2c-2): every company's usage and cost, read by staff.
+  await recordStaffRead({ organizationId: null, actor: { userId: actor.id, email: actor.email }, action: "platform.usage.view", resourceType: "platform" });
 
   const periodStart = currentMonthStart();
   const costPerMTok = blendedPerMTok();

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSuperadmin } from "@/lib/auth-helpers";
-import { recordAudit } from "@/lib/audit-log";
+import { recordStaffAudit } from "@/lib/staff-audit";
 import { isKnownEnvLabel, isProductionEnv, KNOWN_ENV_LABELS, resolveEnvLabel } from "@/lib/env-label";
 import { readEnvMarker, relabelEnvMarker } from "@/lib/env-marker";
 import { log } from "@/lib/log";
@@ -77,21 +77,19 @@ export async function runMigrationsAction(input?: {
   // design, those events live in the same audit_log table — for
   // now we record under the actor's primary org so the entry
   // shows up somewhere visible. Refine when BL-18 lands.
-  if (actor.organizationId) {
-    await recordAudit({
-      organizationId: actor.organizationId,
-      actor: { userId: actor.id, email: actor.email },
-      action: result.ok ? "platform.migrations.run" : "platform.migrations.failed",
-      resourceType: "platform",
-      resourceId: "migrations",
-      metadata: {
-        applied: result.appliedFilenames,
-        environment: resolveEnvLabel(),
-        acknowledgedDestructive: Boolean(input?.acknowledgeDestructive),
-        ...(result.ok ? { skipped: result.skippedFilenames } : { error: result.error }),
-      },
-    });
-  }
+  await recordStaffAudit({
+    organizationId: actor.organizationId ?? null,
+    actor: { userId: actor.id, email: actor.email },
+    action: result.ok ? "platform.migrations.run" : "platform.migrations.failed",
+    resourceType: "platform",
+    resourceId: "migrations",
+    metadata: {
+      applied: result.appliedFilenames,
+      environment: resolveEnvLabel(),
+      acknowledgedDestructive: Boolean(input?.acknowledgeDestructive),
+      ...(result.ok ? { skipped: result.skippedFilenames } : { error: result.error }),
+    },
+  });
 
   revalidatePath("/admin");
   return result;
@@ -163,16 +161,14 @@ export async function relabelEnvMarkerAction(input: {
     actor: actor.email,
     runtime: resolveEnvLabel(),
   });
-  if (actor.organizationId) {
-    await recordAudit({
-      organizationId: actor.organizationId,
-      actor: { userId: actor.id, email: actor.email },
-      action: "platform.env_marker.relabel",
-      resourceType: "platform",
-      resourceId: "env_marker",
-      metadata: { previous, label, runtime: resolveEnvLabel() },
-    });
-  }
+  await recordStaffAudit({
+    organizationId: actor.organizationId ?? null,
+    actor: { userId: actor.id, email: actor.email },
+    action: "platform.env_marker.relabel",
+    resourceType: "platform",
+    resourceId: "env_marker",
+    metadata: { previous, label, runtime: resolveEnvLabel() },
+  });
 
   revalidatePath("/admin/migrations");
   return { ok: true, previous, label };

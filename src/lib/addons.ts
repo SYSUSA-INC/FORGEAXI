@@ -25,6 +25,7 @@ import { db } from "@/db";
 import { tenantAddons, tierAddons } from "@/db/schema";
 import { addonIsLive, reconcilePlanItems, sanitizeAddonQuantity, type AddonCatalogRow, type AddonEffect, type AddonInput, type TenantAddonRow } from "@/lib/addons-logic";
 import { recordAudit } from "@/lib/audit-log";
+import { recordStaffAudit } from "@/lib/staff-audit";
 import { log } from "@/lib/log";
 
 export type { AddonCatalogRow, TenantAddonRow } from "@/lib/addons-logic";
@@ -110,13 +111,9 @@ export async function updateAddon(input: { id: string; value: Omit<AddonInput, "
 }
 
 async function auditCatalog(actor: Actor & { organizationId?: string | null }, action: string, id: string, metadata: Record<string, unknown>) {
-  // Catalogue edits are platform-scoped. Like tier edits, they land in the
-  // acting admin's own org log when they have one, else in the deploy log.
-  if (actor.organizationId) {
-    await recordAudit({ organizationId: actor.organizationId, actor, action, resourceType: "tier_addon", resourceId: id, metadata });
-  } else {
-    log.info("[addons]", action, { actorUserId: actor.userId, addonId: id, ...metadata });
-  }
+  // Catalogue edits are platform-scoped: the staff audit log, and the acting
+  // admin's own org log when they have one (C-14, BL-TENANT-AUDIT part 2c-2).
+  await recordStaffAudit({ organizationId: actor.organizationId ?? null, actor: { userId: actor.userId, email: actor.email }, action, resourceType: "tier_addon", resourceId: id, metadata });
 }
 
 // ── Grants ────────────────────────────────────────────────────────────

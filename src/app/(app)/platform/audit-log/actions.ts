@@ -4,6 +4,7 @@ import { and, asc, desc, eq, gte, ilike, inArray, lte, max, sql } from "drizzle-
 import { db } from "@/db";
 import { auditLogs, memberships, organizations, users } from "@/db/schema";
 import { requireSuperadmin } from "@/lib/auth-helpers";
+import { recordStaffRead } from "@/lib/staff-audit";
 import { safeQuery } from "@/lib/schema-resilience";
 
 /**
@@ -66,7 +67,7 @@ export type PlatformAuditQueryResult = {
 export async function listPlatformAuditEventsAction(
   filter: PlatformAuditFilter,
 ): Promise<PlatformAuditQueryResult> {
-  await requireSuperadmin();
+  const actor = await requireSuperadmin();
 
   const where = buildWhere(filter);
   const page = Math.max(1, filter.page ?? 1);
@@ -132,6 +133,15 @@ export async function listPlatformAuditEventsAction(
     [],
     { tag: "platform.auditLogs.list" },
   );
+  // C-15 (BL-TENANT-AUDIT part 2c-2): reading every company's audit log is
+  // itself recorded, in the staff audit log, with the filter used.
+  await recordStaffRead({
+    organizationId: null,
+    actor: { userId: actor.id, email: actor.email },
+    action: "platform.audit_log.list",
+    resourceType: "audit_log",
+    metadata: { filter: { ...filter }, rows: rows.length },
+  });
 
   return {
     rows: rows.map((r) => ({
@@ -295,7 +305,7 @@ export async function exportPlatformAuditLogCsvAction(
 ): Promise<
   { ok: true; csv: string; rowCount: number } | { ok: false; error: string }
 > {
-  await requireSuperadmin();
+  const actor = await requireSuperadmin();
 
   const where = buildWhere(filter);
 
@@ -350,6 +360,13 @@ export async function exportPlatformAuditLogCsvAction(
     );
   }
 
+  await recordStaffRead({
+    organizationId: null,
+    actor: { userId: actor.id, email: actor.email },
+    action: "platform.audit_log.export",
+    resourceType: "audit_log",
+    metadata: { filter: { ...filter }, rowCount: all.length },
+  });
   return { ok: true, csv: lines.join("\n"), rowCount: all.length };
 }
 

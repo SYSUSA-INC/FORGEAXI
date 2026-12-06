@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSuperadmin } from "@/lib/auth-helpers";
-import { recordAudit } from "@/lib/audit-log";
+import { recordStaffAudit } from "@/lib/staff-audit";
 import { setPlatformSetting } from "@/lib/platform-settings";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { spotCheckSamNotices } from "@/lib/sam-notice-admin";
@@ -15,8 +15,7 @@ import { runSamNoticeLoad, type SamNoticeLoadResult } from "@/lib/sam-notice-loa
  * the admin's current organization, as on Operations → Background jobs.
  */
 async function audit(actor: { id: string; email?: string | null; organizationId?: string | null }, action: string, metadata: Record<string, unknown>) {
-  if (!actor.organizationId) return;
-  await recordAudit({ organizationId: actor.organizationId, actor: { userId: actor.id, email: actor.email ?? null }, action, resourceType: "sam_notice", metadata });
+  await recordStaffAudit({ organizationId: actor.organizationId ?? null, actor: { userId: actor.id, email: actor.email ?? null }, action, resourceType: "sam_notice", metadata });
 }
 
 /** Pause or resume the nightly load, or (10b-3) searches reading the copy. */

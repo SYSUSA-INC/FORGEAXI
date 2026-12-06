@@ -13,8 +13,7 @@
 import { revalidatePath } from "next/cache";
 import { requireSuperadmin } from "@/lib/auth-helpers";
 import { decideHeldAccessRequest, type HeldDecision } from "@/lib/access-requests";
-import { recordAudit } from "@/lib/audit-log";
-import { log } from "@/lib/log";
+import { recordStaffAudit } from "@/lib/staff-audit";
 
 export async function decideHeldAccessRequestAction(input: { requestId: string; action: "route" | "close" }): Promise<HeldDecision> {
   const actor = await requireSuperadmin();
@@ -23,18 +22,14 @@ export async function decideHeldAccessRequestAction(input: { requestId: string; 
   if (!res.ok) return res;
   const metadata = { requestId: input.requestId, outcome: res.decision, superadmin: true, platformLevel: true };
   const auditAction = action === "close" ? "access_request.held_closed" : "access_request.held_rerouted";
-  if (actor.organizationId) {
-    await recordAudit({
-      organizationId: actor.organizationId,
-      actor: { userId: actor.id, email: actor.email },
-      action: auditAction,
-      resourceType: "access_request",
-      resourceId: input.requestId,
-      metadata,
-    });
-  } else {
-    log.info("[access-requests]", auditAction, { actorUserId: actor.id, ...metadata });
-  }
+  await recordStaffAudit({
+    organizationId: actor.organizationId ?? null,
+    actor: { userId: actor.id, email: actor.email },
+    action: auditAction,
+    resourceType: "access_request",
+    resourceId: input.requestId,
+    metadata,
+  });
   revalidatePath("/admin");
   return res;
 }

@@ -178,7 +178,7 @@ export async function pruneAuditLogsAcrossTenants(): Promise<PruneResult> {
  * (background tasks, scripts). x-forwarded-for is honored when
  * present — Vercel sets it on every request.
  */
-async function readRequestContext(): Promise<{
+export async function readRequestContext(): Promise<{
   ip: string;
   userAgent: string;
 }> {

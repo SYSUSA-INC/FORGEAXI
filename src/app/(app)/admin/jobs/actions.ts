@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { requireSuperadmin } from "@/lib/auth-helpers";
-import { recordAudit } from "@/lib/audit-log";
+import { recordStaffAudit } from "@/lib/staff-audit";
 import { runJobsCron, type JobsCronSummary } from "@/lib/jobs";
 import { getStorageProvider } from "@/lib/storage";
 import { probeCorsForOrigin, probeStorage, uploadOrigins, type CorsProbe, type StorageProbe } from "@/lib/storage-diagnostics";
@@ -21,15 +21,13 @@ export async function runJobsNowAction(): Promise<
   const actor = await requireSuperadmin();
   try {
     const summary = await runJobsCron({ maxJobs: 5 });
-    if (actor.organizationId) {
-      await recordAudit({
-        organizationId: actor.organizationId,
-        actor: { userId: actor.id, email: actor.email ?? null },
-        action: "admin.jobs.run_now",
-        resourceType: "background_job",
-        metadata: { ...summary },
-      });
-    }
+    await recordStaffAudit({
+      organizationId: actor.organizationId ?? null,
+      actor: { userId: actor.id, email: actor.email ?? null },
+      action: "admin.jobs.run_now",
+      resourceType: "background_job",
+      metadata: { ...summary },
+    });
     revalidatePath("/admin/jobs");
     return { ok: true, summary };
   } catch (err) {
@@ -52,15 +50,13 @@ export async function probeStorageAction(): Promise<{ ok: true; probe: StoragePr
   try {
     const origins = Array.from(new Set([...uploadOrigins(), requestOrigin()].filter(Boolean)));
     const probe = await probeStorage({ origins });
-    if (actor.organizationId) {
-      await recordAudit({
-        organizationId: actor.organizationId,
-        actor: { userId: actor.id, email: actor.email ?? null },
-        action: "admin.storage.probe",
-        resourceType: "storage",
-        metadata: { provider: probe.provider, ready: probe.ready, signedLengthEnforced: probe.signedLengthEnforced, origins },
-      });
-    }
+    await recordStaffAudit({
+      organizationId: actor.organizationId ?? null,
+      actor: { userId: actor.id, email: actor.email ?? null },
+      action: "admin.storage.probe",
+      resourceType: "storage",
+      metadata: { provider: probe.provider, ready: probe.ready, signedLengthEnforced: probe.signedLengthEnforced, origins },
+    });
     return { ok: true, probe };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "Storage check failed." };
@@ -85,15 +81,13 @@ export async function startStorageSelfTestAction(): Promise<
   if (!direct) {
     return { ok: false, error: "Storage is the in-memory fallback here: browsers upload through the app, so there is no direct link to test. Set the R2 variables first." };
   }
-  if (actor.organizationId) {
-    await recordAudit({
-      organizationId: actor.organizationId,
-      actor: { userId: actor.id, email: actor.email ?? null },
-      action: "admin.storage.self_test",
-      resourceType: "storage",
-      metadata: { phase: "start", origin: requestOrigin() },
-    });
-  }
+  await recordStaffAudit({
+    organizationId: actor.organizationId ?? null,
+    actor: { userId: actor.id, email: actor.email ?? null },
+    action: "admin.storage.self_test",
+    resourceType: "storage",
+    metadata: { phase: "start", origin: requestOrigin() },
+  });
   return { ok: true, key, url: direct.url, headers: direct.headers, expiresAt: direct.expiresAt.toISOString(), bytes: SELF_TEST_BYTES };
 }
 
@@ -139,14 +133,12 @@ export async function finishStorageSelfTestAction(input: { key: string; putStatu
       error: `Storage answered ${input.putStatus}${head ? `, and holds ${head.byteSize} bytes instead of ${SELF_TEST_BYTES}` : headError ? `, but reading the file back failed: ${headError}` : " and the file is not there"}.`,
     };
   }
-  if (actor.organizationId) {
-    await recordAudit({
-      organizationId: actor.organizationId,
-      actor: { userId: actor.id, email: actor.email ?? null },
-      action: "admin.storage.self_test",
-      resourceType: "storage",
-      metadata: { phase: "finish", ok: result.ok, putStatus: input.putStatus, origin: requestOrigin() },
-    });
-  }
+  await recordStaffAudit({
+    organizationId: actor.organizationId ?? null,
+    actor: { userId: actor.id, email: actor.email ?? null },
+    action: "admin.storage.self_test",
+    resourceType: "storage",
+    metadata: { phase: "finish", ok: result.ok, putStatus: input.putStatus, origin: requestOrigin() },
+  });
   return result;
 }

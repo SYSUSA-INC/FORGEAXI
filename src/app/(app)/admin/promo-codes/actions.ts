@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { promotionCodes } from "@/db/schema";
 import { requireSuperadmin } from "@/lib/auth-helpers";
-import { recordAudit } from "@/lib/audit-log";
+import { recordStaffAudit } from "@/lib/staff-audit";
 import { log } from "@/lib/log";
 import { describeZodIssue } from "@/lib/zod-issues";
 
@@ -78,25 +78,18 @@ export async function createPromoCodeAction(
 
     if (!row) return { ok: false, error: "Could not create promo code." };
 
-    if (actor.organizationId) {
-      await recordAudit({
-        organizationId: actor.organizationId,
-        actor: { userId: actor.id, email: actor.email },
-        action: "promo_code.create",
-        resourceType: "promotion_code",
-        resourceId: row.id,
-        metadata: {
-          code: input.code,
-          discountPercent: input.discountPercent,
-          maxUses: input.maxUses,
-        },
-      });
-    } else {
-      log.info("[createPromoCodeAction]", "create by pure superadmin", {
-        actorUserId: actor.id,
+    await recordStaffAudit({
+      organizationId: actor.organizationId ?? null,
+      actor: { userId: actor.id, email: actor.email },
+      action: "promo_code.create",
+      resourceType: "promotion_code",
+      resourceId: row.id,
+      metadata: {
         code: input.code,
-      });
-    }
+        discountPercent: input.discountPercent,
+        maxUses: input.maxUses,
+      },
+    });
 
     revalidatePath("/admin/promo-codes");
     return { ok: true, id: row.id };
@@ -151,26 +144,18 @@ export async function updatePromoCodeAction(
       })
       .where(eq(promotionCodes.id, codeId));
 
-    if (actor.organizationId) {
-      await recordAudit({
-        organizationId: actor.organizationId,
-        actor: { userId: actor.id, email: actor.email },
-        action: "promo_code.update",
-        resourceType: "promotion_code",
-        resourceId: codeId,
-        metadata: {
-          code: input.code,
-          discountPercent: input.discountPercent,
-          active: input.active,
-        },
-      });
-    } else {
-      log.info("[updatePromoCodeAction]", "update by pure superadmin", {
-        actorUserId: actor.id,
-        codeId,
+    await recordStaffAudit({
+      organizationId: actor.organizationId ?? null,
+      actor: { userId: actor.id, email: actor.email },
+      action: "promo_code.update",
+      resourceType: "promotion_code",
+      resourceId: codeId,
+      metadata: {
         code: input.code,
-      });
-    }
+        discountPercent: input.discountPercent,
+        active: input.active,
+      },
+    });
 
     revalidatePath("/admin/promo-codes");
     revalidatePath(`/admin/promo-codes/${codeId}`);

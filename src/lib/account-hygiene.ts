@@ -30,6 +30,7 @@ import {
   type PurgeMembership,
 } from "@/lib/account-hygiene-logic";
 import { recordAudit } from "@/lib/audit-log";
+import { recordStaffAudit } from "@/lib/staff-audit";
 import { log } from "@/lib/log";
 
 type Actor = { id: string; email?: string | null; organizationId: string | null };
@@ -72,11 +73,7 @@ export async function membershipsForDeletion(userId: string): Promise<DeletionMe
 }
 
 async function auditPlatform(actor: Actor, action: string, resourceType: string, resourceId: string, metadata: Record<string, unknown>) {
-  if (actor.organizationId) {
-    await recordAudit({ organizationId: actor.organizationId, actor: { userId: actor.id, email: actor.email }, action, resourceType, resourceId, metadata: { ...metadata, superadmin: true } });
-  } else {
-    log.info("[account-hygiene]", action, { actorUserId: actor.id, resourceId, ...metadata });
-  }
+  await recordStaffAudit({ organizationId: actor.organizationId ?? null, actor: { userId: actor.id, email: actor.email }, action, resourceType, resourceId, metadata });
 }
 
 async function dropTokensFor(emails: string[]) {
