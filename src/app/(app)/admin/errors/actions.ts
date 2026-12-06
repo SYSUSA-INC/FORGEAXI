@@ -6,7 +6,6 @@ import { db } from "@/db";
 import { productionErrors } from "@/db/schema";
 import { requireSuperadmin } from "@/lib/auth-helpers";
 import { recordStaffAudit } from "@/lib/staff-audit";
-import { log } from "@/lib/log";
 
 /**
  * BL-QC-errors — superadmin actions for triaging the production
