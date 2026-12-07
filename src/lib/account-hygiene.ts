@@ -30,6 +30,7 @@ import {
   type PurgeMembership,
 } from "@/lib/account-hygiene-logic";
 import { recordAudit } from "@/lib/audit-log";
+import { revokeGrantsOfDeletedAccounts } from "@/lib/partner-users";
 import { recordStaffAudit } from "@/lib/staff-audit";
 
 type Actor = { id: string; email?: string | null; organizationId: string | null };
@@ -127,7 +128,8 @@ export async function deleteUserAccount(input: { userId: string; actor: Actor; d
     await db.delete(organizations).where(inArray(organizations.id, [...soleIds]));
   }
   await dropTokensFor([target.email]);
-  await auditPlatform(input.actor, "user.delete", "user", target.id, metadata);
+  const partnerGrantsRevoked = await revokeGrantsOfDeletedAccounts({ people: [target], actor: { userId: input.actor.id, email: input.actor.email } });
+  await auditPlatform(input.actor, "user.delete", "user", target.id, { ...metadata, partnerGrantsRevoked });
   return { ok: true, deletedWorkspaces: sole };
 }
 
@@ -200,12 +202,14 @@ export async function purgeUnverifiedAccounts(input: { olderThanDays: number; us
   const workspaceIds = [...new Set(gone.flatMap((c) => c.workspaces.map((w) => w.id)))];
   if (workspaceIds.length > 0) await db.delete(organizations).where(inArray(organizations.id, workspaceIds));
   await dropTokensFor(gone.map((c) => c.email));
+  const partnerGrantsRevoked = await revokeGrantsOfDeletedAccounts({ people: gone, actor: { userId: input.actor.id, email: input.actor.email } });
 
   await auditPlatform(input.actor, "user.purge_unverified", "user", "bulk", {
     olderThanDays: sanitizePurgeDays(input.olderThanDays),
     deleted: removed.length,
     workspacesDeleted: workspaceIds.length,
     emails: gone.slice(0, 50).map((c) => c.email),
+    partnerGrantsRevoked,
   });
   return { deleted: removed.length, workspacesDeleted: workspaceIds.length, skipped: wanted.size - removed.length };
 }

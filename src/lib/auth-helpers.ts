@@ -79,7 +79,7 @@ export async function requirePartnerUser(): Promise<PartnerContext> {
  */
 export async function requirePartnerOpportunity(opportunityId: string): Promise<PartnerContext & { partnerId: string; grantId: string }> {
   const ctx = await requirePartnerUser();
-  const grant = await findPartnerGrant(ctx.organizationId, opportunityId, ctx.email);
+  const grant = await findPartnerGrant(ctx.organizationId, opportunityId, { userId: ctx.user.id, email: ctx.email });
   if (!grant) {
     await recordAuthDenied({ user: ctx.user, organizationId: ctx.organizationId, reason: "no_partner_grant", metadata: { opportunityId } });
     redirect(PARTNER_WORKSPACE_PATH);

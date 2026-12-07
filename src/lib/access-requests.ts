@@ -171,7 +171,7 @@ async function routeRequest(request: {
   if (organizationId) {
     if (link) {
       // Phase 4: "already a member" means already working on this opportunity as a partner user.
-      activeMember = !!(await findPartnerGrant(organizationId, link.opportunityId, request.email));
+      activeMember = !!(await findPartnerGrant(organizationId, link.opportunityId, { email: request.email }));
     } else {
       const [member] = await db
         .select({ userId: memberships.userId })

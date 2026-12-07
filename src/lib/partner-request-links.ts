@@ -154,7 +154,7 @@ async function linkFacts(row: LinkRow) {
         )
         .limit(1)
     : [];
-  const grant = maker?.email ? await findPartnerGrant(organizationId, opportunityId, maker.email) : null;
+  const grant = row.linkByUserId && maker ? await findPartnerGrant(organizationId, opportunityId, { userId: row.linkByUserId, email: maker.email }) : null;
   return {
     customerName: opp.customerName,
     opportunityTitle: opp.title,

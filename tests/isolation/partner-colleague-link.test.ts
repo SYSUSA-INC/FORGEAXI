@@ -42,7 +42,7 @@ vi.mock("@/lib/auth-helpers", async () => {
     requireCurrentOrg: async () => ({ user: { id: session.id }, organizationId: session.organizationId, isImpersonating: false }),
     requireOrgAdmin: async () => ({ id: session.id }),
     requirePartnerOpportunity: async (opportunityId: string) => {
-      const g = await findPartnerGrant(session.organizationId, opportunityId, session.email);
+      const g = await findPartnerGrant(session.organizationId, opportunityId, { userId: session.id, email: session.email });
       if (!g) throw new Error("REDIRECT:/partner-work");
       return { user: { id: session.id, email: session.email }, email: session.email, organizationId: session.organizationId, partnerId: g.partnerId, grantId: g.id };
     },

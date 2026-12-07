@@ -688,8 +688,10 @@ compare the answers, choose, and move to Plan.
   `requireOrgAdmin`) closes every existing screen, action and API route
   to them. Their own gates are `requirePartnerUser()` and
   `requirePartnerOpportunity(id)`, which reads an active
-  `opportunity_partner_member` row matched by the session's email on
-  every call. The admins' and the asker's notices are in-app only.
+  `opportunity_partner_member` row of the session's account on every
+  call (BL-TENANT-AUDIT part 2c-3: `user_id` is filled the first time
+  the person is matched, and a row matches its address only until then;
+  deleting an account closes its grants everywhere). The admins' and the asker's notices are in-app only.
   Phase 3b: the grant, not the address, names the partner company whose
   questions, answers and people a partner user sees; partner users get
   no AI. BL-TENANT-AUDIT 2026-12: "the team" is `teamMemberWhere()` in
@@ -1809,7 +1811,7 @@ and `organization` itself).
 | `opportunity_decision` | yes | Each Go, No-Go, Partner or Plan decision with its reason, win probability, coverage and any steps bypassed; never overwritten |
 | `opportunity_partner` | yes | A candidate teaming partner for an opportunity and its answers |
 | `opportunity_partner_invite` | yes | The partner's 14-day link (hash only) |
-| `opportunity_partner_member` | yes | A partner user's access to one opportunity: asked for, active, rejected (with the reason) or removed; matched by email (BL-ACCESS-REQUEST 3a) |
+| `opportunity_partner_member` | yes | A partner user's access to one opportunity: asked for, active, rejected (with the reason) or removed; given to an address, then matched by the account (`user_id`, filled on first match; BL-ACCESS-REQUEST 3a, BL-TENANT-AUDIT part 2c-3) |
 | `opportunity_plan` | yes | The response plan: charter and sign-off, teaming agreement, budget, cut-off dates, risks, freeze stamps (one per opportunity) |
 | `opportunity_plan_role` | yes | Who is on the plan: role, colour team, RACI |
 | `opportunity_milestone` | yes | The plan's schedule |

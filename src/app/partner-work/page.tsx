@@ -15,9 +15,9 @@ export const dynamic = "force-dynamic";
  * people (`/partner-work/[opportunityId]`).
  */
 export default async function PartnerWorkPage() {
-  const { organizationId, email } = await requirePartnerUser();
+  const { user, organizationId, email } = await requirePartnerUser();
   const [org] = await db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, organizationId)).limit(1);
-  const work = await listPartnerWork(organizationId, email);
+  const work = await listPartnerWork(organizationId, { userId: user.id, email });
   return (
     <div className="flex flex-col gap-6">
       <div>
