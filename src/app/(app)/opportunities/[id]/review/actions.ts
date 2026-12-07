@@ -399,10 +399,25 @@ export async function submitOpportunityReviewAction(
     },
   });
 
+  // The opportunity, in the request row's organization only: a row that
+  // names another company's opportunity writes nothing on its timeline
+  // (BL-TENANT-AUDIT part 2d-1; the 0208 trigger refuses such a write).
+  const [opp] = await db
+    .select({ id: opportunities.id, stage: opportunities.stage })
+    .from(opportunities)
+    .where(
+      and(
+        eq(opportunities.id, row.opportunityId),
+        eq(opportunities.organizationId, row.organizationId),
+      ),
+    )
+    .limit(1);
+  if (!opp) return { ok: true };
+
   // Activity entry capturing the verdict.
   await db.insert(opportunityActivities).values({
     organizationId: row.organizationId,
-    opportunityId: row.opportunityId,
+    opportunityId: opp.id,
     userId: row.reviewerUserId,
     kind: "gate_decision",
     title: `Review recommendation — ${labelFor(input.recommendation)}`,
@@ -419,17 +434,7 @@ export async function submitOpportunityReviewAction(
   // Auto-advance to `qualification` on Bid, but only if still in
   // `identified`. Don't clobber a manager who has already moved it.
   if (input.recommendation === "bid") {
-    const [opp] = await db
-      .select({ id: opportunities.id, stage: opportunities.stage })
-      .from(opportunities)
-      .where(
-        and(
-          eq(opportunities.id, row.opportunityId),
-          eq(opportunities.organizationId, row.organizationId),
-        ),
-      )
-      .limit(1);
-    if (opp && opp.stage === "identified") {
+    if (opp.stage === "identified") {
       await db
         .update(opportunities)
         .set({ stage: "qualification", updatedAt: now })
