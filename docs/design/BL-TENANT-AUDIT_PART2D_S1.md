@@ -63,7 +63,7 @@ today. The risk is in the code that reaches them:
 For each table, in one migration:
 
 ```sql
-ALTER TABLE "x" ADD COLUMN IF NOT EXISTS "organization_id" text;
+ALTER TABLE "x" ADD COLUMN IF NOT EXISTS "organization_id" uuid;
 UPDATE "x" c SET organization_id = p.organization_id
   FROM "<parent>" p WHERE p.id = c.<parent>_id AND c.organization_id IS NULL;
 -- review children: parent = proposal_review, which is filled first in the same migration
