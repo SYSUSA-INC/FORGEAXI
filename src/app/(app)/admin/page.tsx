@@ -2,6 +2,7 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { allowlist, memberships, organizations, users } from "@/db/schema";
 import { requireSuperadmin } from "@/lib/auth-helpers";
+import { recordStaffRead } from "@/lib/staff-audit";
 import { listPendingApprovals } from "@/lib/invite-approval";
 import { listHeldAccessRequests } from "@/lib/access-requests";
 import { pendingTrialRequestCount } from "@/lib/trial-requests";
@@ -21,6 +22,8 @@ export default async function AdminPage({
     searchParams?.tab === "users" || searchParams?.tab === "organizations" || searchParams?.tab === "overview"
       ? searchParams.tab
       : "overview";
+  // C-15 (BL-TENANT-AUDIT part 2c-2): every company's people, read by staff.
+  await recordStaffRead({ organizationId: null, actor: { userId: actor.id, email: actor.email }, action: "platform.admin_portal.view", resourceType: "platform", metadata: { tab: initialTab } });
 
   const orgRows = await db
     .select({

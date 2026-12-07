@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { organizations } from "@/db/schema";
 import { requireSuperadmin } from "@/lib/auth-helpers";
-import { recordAudit } from "@/lib/audit-log";
+import { recordStaffAudit } from "@/lib/staff-audit";
 import { reencryptCompanySamKeys, type ReencryptResult } from "@/lib/samgov-key-admin";
 import { removeCompanySamKey } from "@/lib/samgov-key";
 
@@ -41,9 +41,9 @@ export async function adminRemoveCompanySamKeyAction(input: {
 export async function reencryptCompanySamKeysAction(): Promise<ReencryptResult> {
   const actor = await requireSuperadmin();
   const res = await reencryptCompanySamKeys();
-  if (res.ok && actor.organizationId) {
-    await recordAudit({
-      organizationId: actor.organizationId,
+  if (res.ok) {
+    await recordStaffAudit({
+      organizationId: actor.organizationId ?? null,
       actor: { userId: actor.id, email: actor.email ?? null },
       action: "admin.samgov_keys.reencrypt",
       resourceType: "organization_samgov_key",

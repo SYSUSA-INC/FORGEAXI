@@ -10,6 +10,7 @@ import {
   users,
 } from "@/db/schema";
 import { requireSuperadmin } from "@/lib/auth-helpers";
+import { recordStaffRead } from "@/lib/staff-audit";
 import { recordAudit } from "@/lib/audit-log";
 import { parseDomainList } from "@/lib/email-domain";
 import { domainsOwnedElsewhere } from "@/lib/invite-approval";
@@ -295,7 +296,16 @@ export async function transferOwnershipAction(input: {
 export async function listOrgAdminsAction(
   organizationId: string,
 ): Promise<{ userId: string; name: string | null; email: string }[]> {
-  await requireSuperadmin();
+  const actor = await requireSuperadmin();
+  // C-15 (BL-TENANT-AUDIT part 2c-2): staff reading a company's admins is recorded there and in the staff log.
+  await recordStaffRead({
+    organizationId,
+    actor: { userId: actor.id, email: actor.email },
+    action: "tenant.view_admins",
+    resourceType: "organization",
+    resourceId: organizationId,
+    targetOrganizationId: organizationId,
+  });
 
   const rows = await db
     .select({

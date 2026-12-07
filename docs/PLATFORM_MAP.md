@@ -1542,18 +1542,24 @@ There are no grades of staff: any staff account can do all of it.
 | Re-encrypt every company's SAM.gov key | `/admin/samgov-keys` | `organization_samgov_key` | `admin.samgov_keys.reencrypt` (staff's own) |
 | Fill the certified-firm registry from SAM.gov or a pasted CSV; set its retention | `/admin/sba-8a` | `cert_firm`, `cert_import_run`, `platform_setting` | none |
 | Build the set of marked-up public RFPs and measure reading accuracy against it | `/admin/gold-set` · `lib/gold-set.ts`, `extraction-eval.ts` | `extraction_gold_doc`, `extraction_gold_item`, `extraction_eval_run` | `gold_set.doc.create`, `.append_text`, `.approve`, `.reopen`, `.delete`, `gold_set.item.add`, `.edit`, `.decide`, `gold_set.ai_draft`, `.ai_draft_reset`, `gold_set.eval.start`, `.finish` (staff's own) |
-| Read and export every company's audit log | `/platform/audit-log` | nothing | none |
+| Read and export every company's audit log | `/platform/audit-log` | nothing | `platform.audit_log.list`, `platform.audit_log.export` in `staff_audit_log` (BL-TENANT-AUDIT part 2c-2) |
 
 **For an engineer.**
 
-- **There is no separate staff audit log.** Every entry is a row of
-  `audit_log`, which must belong to a company. Staff actions on one
-  company go into that company's log, where its admins can read them.
-  Platform-wide actions go into the log of the staff member's own
-  company, under that company's retention. **A staff account that
-  belongs to no company leaves no database record** for those; some
-  write a server log line instead, and some (deleting a company among
-  them) write nothing.
+- **The staff audit log** (`staff_audit_log`, migration 0207,
+  BL-TENANT-AUDIT part 2c-2, `src/lib/staff-audit.ts`). Staff actions on
+  one company go into that company's `audit_log`, where its admins can
+  read them. Platform-wide actions (users, sessions, deleting a company,
+  tiers, add-ons, promo codes, migrations, jobs, storage tests, errors,
+  the gold set, SAM.gov notices and keys, the certified-firm registry,
+  held access requests, account clean-up) and staff reads across
+  companies (the platform audit log's list and export, the admin portal,
+  the usage page, a company's admins) are written to `staff_audit_log`,
+  whether or not the staff account has a company; when it has one, the
+  same entry also goes into that company's log, as before. The staff log
+  has no `organization_id`; `target_organization_id` names the company an
+  entry was about, with no foreign key, so it outlives a deleted company.
+  It has no screen yet: read it in the database.
 - **Deleting a company** is one statement,
   `db.delete(organizations)` (`app/admin/actions.ts:375`), behind one
   browser prompt. The only refusal is when the staff member belongs to
@@ -1918,6 +1924,7 @@ and `organization` itself).
 | Table | Company? | What it holds |
 |---|---|---|
 | `audit_log` | yes | Who did what to which record, when, from where. Kept for the company's retention period, then deleted nightly |
+| `staff_audit_log` | no | What ForgeAXI staff did and looked at, platform-wide, with the company it was about (no foreign key, so it survives the company). Never pruned (BL-TENANT-AUDIT part 2c-2, migration 0207) |
 | `ai_call_log` | yes | Every AI call: feature, model, prompt version, tokens, time taken, result, and since BL-AI-COST the person who asked (none for scheduled work). Kept 90 days by default, then deleted nightly |
 | `ai_usage_alert` | yes | The 80% and 100% warnings sent to a company's admins about its monthly AI limit: one row per month, measure (tokens or requests) and threshold, with the use, the cap and how many admins (BL-AI-COST part 3, migration 0188) |
 | `ai_batch` | yes | AI work sent as an overnight batch |
@@ -2694,17 +2701,20 @@ to the section that has the detail.
     PR #605.)
 38. **The optional reason for adding a partner** is stored but is not
     in the audit entry.
-90. **There is no staff audit log.** Platform-wide staff actions go
-    into the staff member's own company's log; a staff account with no
-    company leaves no database record of them, deleting a company
-    included (2.15).
+90. ~~**There is no staff audit log.**~~ Fixed (BL-TENANT-AUDIT part
+    2c-2, migration 0207): `staff_audit_log` records platform-wide staff
+    actions and cross-company reads whether or not the staff account has
+    a company, deleting a company included. It has no screen yet.
 91. **Deleting a company deletes its audit log**, with every record of
-    staff having looked at, entered or exported it.
+    staff having looked at, entered or exported it. (The deletion itself
+    and staff reads made through the platform screens are kept in
+    `staff_audit_log` since BL-TENANT-AUDIT part 2c-2.)
 92. **Also not audited:** a password sign-in (only the second step
     is: `auth.mfa.verified`, `auth.mfa.bypassed`), sign-out,
     registration or password reset; a wrong second-step code or a lock; reading or
-    exporting the audit log, for one company or for all; the
-    certified-firm registry's pulls, imports and retention; SAM.gov
+    exporting one company's audit log (all companies' is recorded in
+    `staff_audit_log` since BL-TENANT-AUDIT part 2c-2, as are the
+    certified-firm registry's pulls, imports, refresh and retention); SAM.gov
     and awards searches and the awards and firms CSV exports; indexing
     actions in the knowledge base (a file's embed and re-embed; the
     entry embedding back-fill is audited, as

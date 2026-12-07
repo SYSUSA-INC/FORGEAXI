@@ -54,7 +54,7 @@ describe("BL-STAB-10b — the SAM.gov notice copy admin page", () => {
       .select({ metadata: auditLogs.metadata })
       .from(auditLogs)
       .where(and(eq(auditLogs.organizationId, fx.orgA.organizationId), eq(auditLogs.action, "admin.sam_notice.switch")));
-    expect(audits).toEqual([{ metadata: { name: "reads", on: false } }]);
+    expect(audits).toEqual([{ metadata: { name: "reads", on: false, superadmin: true } }]);
   });
 
   it("spot-checks stored rows against SAM.gov (counts only, three a day) and counts what the copy holds", async () => {

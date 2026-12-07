@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { certImportRuns, certFirms } from "@/db/schema";
 import { requireSuperadmin } from "@/lib/auth-helpers";
+import { recordStaffAudit } from "@/lib/staff-audit";
 import {
   getCertRetentionMonths,
   setCertRetentionMonths,
@@ -54,7 +55,7 @@ export async function pullSba8aFromSamAction(params: {
     }
   | { ok: false; error: string }
 > {
-  await requireSuperadmin();
+  const actor = await requireSuperadmin();
   // The registry is platform data: always FORGE's shared key, operator wording.
   const cred = platformSamCredential({ audience: "operator" });
   if (!cred) return { ok: false, error: samErrorMessage({ cls: "missing_key", source: "platform", audience: "operator" }) };
@@ -75,6 +76,8 @@ export async function pullSba8aFromSamAction(params: {
     .values({ source: "sam.gov", certType, status: "running" })
     .returning({ id: certImportRuns.id });
   const runId = runRow.id;
+  // C-14 (BL-TENANT-AUDIT part 2c-2): the registry's pulls were unaudited.
+  await recordStaffAudit({ organizationId: actor.organizationId ?? null, actor: { userId: actor.id, email: actor.email }, action: "cert_registry.pull", resourceType: "cert_import_run", resourceId: runId, metadata: { certType, startPage, pages } });
 
   let rowsSeen = 0;
   let rowsUpserted = 0;
@@ -167,7 +170,7 @@ export async function importSba8aCsvAction(
   | { ok: true; rowsSeen: number; rowsUpserted: number; skipped: number }
   | { ok: false; error: string }
 > {
-  await requireSuperadmin();
+  const actor = await requireSuperadmin();
   if (!csv.trim()) return { ok: false, error: "Paste CSV content to import." };
 
   const [runRow] = await db
@@ -175,6 +178,7 @@ export async function importSba8aCsvAction(
     .values({ source: "manual_csv", status: "running" })
     .returning({ id: certImportRuns.id });
   const runId = runRow.id;
+  await recordStaffAudit({ organizationId: actor.organizationId ?? null, actor: { userId: actor.id, email: actor.email }, action: "cert_registry.import", resourceType: "cert_import_run", resourceId: runId, metadata: { bytes: csv.length } });
 
   let rowsSeen = 0;
   let rowsUpserted = 0;
@@ -370,8 +374,9 @@ function parseCsv(text: string): Record<string, string>[] {
 
 /** Super-admin "Trigger refresh now" (the cron route calls runCertRefresh itself). */
 export async function runCertRefreshAction(): Promise<CronRefreshResult> {
-  await requireSuperadmin();
+  const actor = await requireSuperadmin();
   const result = await runCertRefresh();
+  await recordStaffAudit({ organizationId: actor.organizationId ?? null, actor: { userId: actor.id, email: actor.email }, action: "cert_registry.refresh", resourceType: "cert_import_run" });
   revalidatePath("/admin/sba-8a");
   revalidatePath("/intelligence/firms");
   return result;
@@ -394,6 +399,7 @@ export async function setCertRetentionMonthsAction(
   }
   try {
     await setCertRetentionMonths(clamped, actor.id);
+    await recordStaffAudit({ organizationId: actor.organizationId ?? null, actor: { userId: actor.id, email: actor.email }, action: "cert_registry.retention.update", resourceType: "platform_setting", metadata: { months: clamped } });
     revalidatePath("/admin/sba-8a");
     return { ok: true, months: clamped };
   } catch (err) {

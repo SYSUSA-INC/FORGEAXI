@@ -11,7 +11,7 @@ import {
   type TierQuotas,
 } from "@/db/schema";
 import { requireSuperadmin } from "@/lib/auth-helpers";
-import { recordAudit } from "@/lib/audit-log";
+import { recordStaffAudit } from "@/lib/staff-audit";
 import { log } from "@/lib/log";
 import { describeZodIssue } from "@/lib/zod-issues";
 
@@ -143,35 +143,24 @@ export async function updateTierAction(
     // Tier edits are platform-scoped (no specific tenant). When the
     // acting superadmin has a primary org we record the audit row
     // against it so the action shows up in their org's /audit-log.
-    // Pure-superadmins without an org get a structured log line
-    // instead of a DB row — tier edits are rare and we can find
-    // them via grep on the deploy logs if needed. A platform-wide
-    // audit table is queued separately.
-    if (actor.organizationId) {
-      await recordAudit({
-        organizationId: actor.organizationId,
-        actor: { userId: actor.id, email: actor.email },
-        action: "subscription_tier.update",
-        resourceType: "subscription_tier",
-        resourceId: tierId,
-        metadata: {
-          slug: existing.slug,
-          name: input.name,
-          priceMonthlyCents: input.priceMonthlyCents,
-          priceYearlyCents: input.priceYearlyCents,
-          featureFlags: input.featureFlags,
-          quotas: input.quotas,
-          active: input.active,
-        },
-      });
-    } else {
-      log.info("[updateTierAction]", "tier update by pure superadmin", {
-        actorUserId: actor.id,
-        actorEmail: actor.email,
-        tierId,
-        tierSlug: existing.slug,
-      });
-    }
+    // The staff audit log, and the actor's own org when they have one
+    // (C-14, BL-TENANT-AUDIT part 2c-2).
+    await recordStaffAudit({
+      organizationId: actor.organizationId ?? null,
+      actor: { userId: actor.id, email: actor.email },
+      action: "subscription_tier.update",
+      resourceType: "subscription_tier",
+      resourceId: tierId,
+      metadata: {
+        slug: existing.slug,
+        name: input.name,
+        priceMonthlyCents: input.priceMonthlyCents,
+        priceYearlyCents: input.priceYearlyCents,
+        featureFlags: input.featureFlags,
+        quotas: input.quotas,
+        active: input.active,
+      },
+    });
 
     revalidatePath("/admin/tiers");
     revalidatePath(`/admin/tiers/${tierId}`);

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSuperadmin } from "@/lib/auth-helpers";
-import { recordAudit } from "@/lib/audit-log";
+import { recordStaffAudit } from "@/lib/staff-audit";
 import {
   addGoldItem,
   appendGoldDocText,
@@ -37,18 +37,14 @@ async function audit(
   metadata: Record<string, unknown> = {},
   resourceType = "extraction_gold_doc",
 ) {
-  if (actor.organizationId) {
-    await recordAudit({
-      organizationId: actor.organizationId,
-      actor: { userId: actor.id, email: actor.email },
-      action,
-      resourceType,
-      resourceId,
-      metadata,
-    });
-  } else {
-    log.info("[gold-set]", action, { actorUserId: actor.id, resourceId, ...metadata });
-  }
+  await recordStaffAudit({
+    organizationId: actor.organizationId ?? null,
+    actor: { userId: actor.id, email: actor.email },
+    action,
+    resourceType,
+    resourceId,
+    metadata,
+  });
 }
 
 function refresh(docId?: string) {

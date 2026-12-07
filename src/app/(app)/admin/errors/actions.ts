@@ -5,8 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { productionErrors } from "@/db/schema";
 import { requireSuperadmin } from "@/lib/auth-helpers";
-import { recordAudit } from "@/lib/audit-log";
-import { log } from "@/lib/log";
+import { recordStaffAudit } from "@/lib/staff-audit";
 
 /**
  * BL-QC-errors — superadmin actions for triaging the production
@@ -26,22 +25,14 @@ async function auditOrLog(
   resourceId: string,
   metadata?: Record<string, unknown>,
 ): Promise<void> {
-  if (actor.organizationId) {
-    await recordAudit({
-      organizationId: actor.organizationId,
-      actor: { userId: actor.id, email: actor.email },
-      action,
-      resourceType: "production_error",
-      resourceId,
-      metadata,
-    });
-  } else {
-    log.info(`[admin.errors] ${action}`, "by pure superadmin", {
-      actorUserId: actor.id,
-      resourceId,
-      ...(metadata ?? {}),
-    });
-  }
+  await recordStaffAudit({
+    organizationId: actor.organizationId ?? null,
+    actor: { userId: actor.id, email: actor.email },
+    action,
+    resourceType: "production_error",
+    resourceId,
+    metadata,
+  });
 }
 
 export async function acknowledgeErrorAction(

@@ -17,6 +17,7 @@ import {
   type PurgeCandidate,
 } from "@/lib/account-hygiene";
 import { recordAudit } from "@/lib/audit-log";
+import { recordStaffAudit } from "@/lib/staff-audit";
 import { currentSessionEpoch } from "@/auth";
 import { emailConfigured, sendMfaResetEmail } from "@/lib/email";
 import { inviteAwaitsApproval } from "@/lib/email-domain";
@@ -109,16 +110,14 @@ export async function setUserSuperadminAction(
   // Superadmin flag is platform-wide; fall back to the actor's org for
   // the audit row, or the target user's primary org membership.
   const auditOrgId = await resolveAuditOrgForUser(actor.organizationId, userId);
-  if (auditOrgId) {
-    await recordAudit({
-      organizationId: auditOrgId,
-      actor: { userId: actor.id, email: actor.email },
-      action: "user.set_superadmin",
-      resourceType: "user",
-      resourceId: userId,
-      metadata: { isSuperadmin, superadmin: true },
-    });
-  }
+  await recordStaffAudit({
+    organizationId: auditOrgId,
+    actor: { userId: actor.id, email: actor.email },
+    action: "user.set_superadmin",
+    resourceType: "user",
+    resourceId: userId,
+    metadata: { isSuperadmin, superadmin: true },
+  });
   revalidatePath("/admin");
   return { ok: true };
 }
@@ -142,16 +141,14 @@ export async function setUserDisabledAction(
     })
     .where(eq(users.id, userId));
   const auditOrgId = await resolveAuditOrgForUser(actor.organizationId, userId);
-  if (auditOrgId) {
-    await recordAudit({
-      organizationId: auditOrgId,
-      actor: { userId: actor.id, email: actor.email },
-      action: "user.set_disabled",
-      resourceType: "user",
-      resourceId: userId,
-      metadata: { disabled, superadmin: true },
-    });
-  }
+  await recordStaffAudit({
+    organizationId: auditOrgId,
+    actor: { userId: actor.id, email: actor.email },
+    action: "user.set_disabled",
+    resourceType: "user",
+    resourceId: userId,
+    metadata: { disabled, superadmin: true },
+  });
   revalidatePath("/admin");
   return { ok: true };
 }
@@ -180,16 +177,14 @@ export async function forcePasswordResetAction(
   });
 
   const auditOrgId = await resolveAuditOrgForUser(actor.organizationId, userId);
-  if (auditOrgId) {
-    await recordAudit({
-      organizationId: auditOrgId,
-      actor: { userId: actor.id, email: actor.email },
-      action: "user.force_password_reset",
-      resourceType: "user",
-      resourceId: userId,
-      metadata: { targetEmail: user.email, superadmin: true, emailSent: delivery.emailSent },
-    });
-  }
+  await recordStaffAudit({
+    organizationId: auditOrgId,
+    actor: { userId: actor.id, email: actor.email },
+    action: "user.force_password_reset",
+    resourceType: "user",
+    resourceId: userId,
+    metadata: { targetEmail: user.email, superadmin: true, emailSent: delivery.emailSent },
+  });
 
   return {
     ok: true,
@@ -239,16 +234,14 @@ export async function resetUserMfaAction(
 
   log.info("[auth]", "mfa reset by superadmin", { userId, actorId: actor.id, ...removed, emailSent });
   const auditOrgId = await resolveAuditOrgForUser(actor.organizationId, userId);
-  if (auditOrgId) {
-    await recordAudit({
-      organizationId: auditOrgId,
-      actor: { userId: actor.id, email: actor.email },
-      action: "user.mfa.reset",
-      resourceType: "user",
-      resourceId: userId,
-      metadata: { targetEmail: user.email, reason: reason.reason, factorsRemoved: removed.factors, recoveryCodesRemoved: removed.recoveryCodes, emailSent, superadmin: true },
-    });
-  }
+  await recordStaffAudit({
+    organizationId: auditOrgId,
+    actor: { userId: actor.id, email: actor.email },
+    action: "user.mfa.reset",
+    resourceType: "user",
+    resourceId: userId,
+    metadata: { targetEmail: user.email, reason: reason.reason, factorsRemoved: removed.factors, recoveryCodesRemoved: removed.recoveryCodes, emailSent, superadmin: true },
+  });
   revalidatePath("/admin");
   return { ok: true, factors: removed.factors, emailSent, warning };
 }
@@ -267,16 +260,14 @@ export async function endAllSessionsAction(reasonInput: string): Promise<{ ok: t
   const epoch = (await currentSessionEpoch()) + 1;
   await setPlatformSetting("auth.session_epoch", String(epoch), actor.id);
   log.warn("[auth]", "session epoch raised: every session ends", { epoch, actorId: actor.id, reason: reason.reason });
-  if (actor.organizationId) {
-    await recordAudit({
-      organizationId: actor.organizationId,
-      actor: { userId: actor.id, email: actor.email },
-      action: "auth.sessions.end_all",
-      resourceType: "platform",
-      resourceId: "auth.session_epoch",
-      metadata: { epoch, reason: reason.reason, superadmin: true },
-    });
-  }
+  await recordStaffAudit({
+    organizationId: actor.organizationId ?? null,
+    actor: { userId: actor.id, email: actor.email },
+    action: "auth.sessions.end_all",
+    resourceType: "platform",
+    resourceId: "auth.session_epoch",
+    metadata: { epoch, reason: reason.reason, superadmin: true },
+  });
   return { ok: true, epoch };
 }
 
@@ -374,19 +365,18 @@ export async function deleteOrganizationAction(
 
   await db.delete(organizations).where(eq(organizations.id, orgId));
 
-  // Org row is gone; pin the audit to the actor's own org so the row
-  // is reachable from the superadmin's audit view. Skip when the actor
-  // has no org (rare but possible for bootstrap superadmins).
-  if (actor.organizationId) {
-    await recordAudit({
-      organizationId: actor.organizationId,
-      actor: { userId: actor.id, email: actor.email },
-      action: "org.delete",
-      resourceType: "organization",
-      resourceId: orgId,
-      metadata: { name: orgRow?.name ?? "", superadmin: true },
-    });
-  }
+  // Org row is gone (and its own audit log with it); the staff audit log
+  // keeps the record, and the actor's own org gets a copy when they have
+  // one (C-14, BL-TENANT-AUDIT part 2c-2).
+  await recordStaffAudit({
+    organizationId: actor.organizationId ?? null,
+    actor: { userId: actor.id, email: actor.email },
+    action: "org.delete",
+    resourceType: "organization",
+    resourceId: orgId,
+    targetOrganizationId: orgId,
+    metadata: { name: orgRow?.name ?? "", superadmin: true },
+  });
 
   revalidatePath("/admin");
   return { ok: true };
@@ -446,7 +436,7 @@ export async function purgeUnverifiedAccountsAction(input: {
  * Pick an organization id to attach a superadmin user-action audit row
  * to. Prefer the actor's current org (so they see the row in their own
  * audit view). Fall back to the target user's primary membership. Returns
- * null if neither yields an org — caller skips the audit row.
+ * null if neither yields an org; the staff audit log has the row either way.
  */
 async function resolveAuditOrgForUser(
   actorOrgId: string | null,
