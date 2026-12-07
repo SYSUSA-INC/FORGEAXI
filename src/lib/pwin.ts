@@ -153,6 +153,7 @@ async function loadHistory(organizationId: string): Promise<HistoryRow[]> {
  * the calibration fit does not see the outcome it is being fitted to.
  */
 async function historicalStaticLogits(
+  organizationId: string,
   history: HistoryRow[],
   org: { name: string; naicsList: string[]; socioEconomic: SocioEconomic | null },
   prior: PwinPrior,
@@ -163,7 +164,7 @@ async function historicalStaticLogits(
   const evals = await db
     .select()
     .from(opportunityEvaluations)
-    .where(inArray(opportunityEvaluations.opportunityId, ids));
+    .where(and(eq(opportunityEvaluations.organizationId, organizationId), inArray(opportunityEvaluations.opportunityId, ids)));
   const evalById = new Map(evals.map((e) => [e.opportunityId, e]));
 
   const comps = await db
@@ -172,7 +173,7 @@ async function historicalStaticLogits(
       isIncumbent: opportunityCompetitors.isIncumbent,
     })
     .from(opportunityCompetitors)
-    .where(inArray(opportunityCompetitors.opportunityId, ids));
+    .where(and(eq(opportunityCompetitors.organizationId, organizationId), inArray(opportunityCompetitors.opportunityId, ids)));
   const compStats = new Map<string, { count: number; incumbent: boolean }>();
   for (const c of comps) {
     const cur = compStats.get(c.opportunityId) ?? { count: 0, incumbent: false };
@@ -262,13 +263,13 @@ export async function computePwin(
   const [evalRow] = await db
     .select()
     .from(opportunityEvaluations)
-    .where(eq(opportunityEvaluations.opportunityId, opportunityId))
+    .where(and(eq(opportunityEvaluations.organizationId, organizationId), eq(opportunityEvaluations.opportunityId, opportunityId)))
     .limit(1);
 
   const competitors = await db
     .select({ isIncumbent: opportunityCompetitors.isIncumbent })
     .from(opportunityCompetitors)
-    .where(eq(opportunityCompetitors.opportunityId, opportunityId));
+    .where(and(eq(opportunityCompetitors.organizationId, organizationId), eq(opportunityCompetitors.opportunityId, opportunityId)));
 
   // Latest proposal for this opportunity → readiness signals.
   const [prop] = await db
@@ -358,7 +359,7 @@ export async function computePwin(
 
   let fit: CalibrationFit | null = null;
   try {
-    fit = fitCalibrationShift(await historicalStaticLogits(history, org, prior));
+    fit = fitCalibrationShift(await historicalStaticLogits(organizationId, history, org, prior));
   } catch (err) {
     log.warn("[computePwin]", "calibration fit failed", { error: err });
   }

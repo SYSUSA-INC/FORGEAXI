@@ -259,7 +259,7 @@ export async function acceptInvite(opts: {
   await db
     .update(allowlist)
     .set({ consumedAt: new Date() })
-    .where(eq(allowlist.id, inv.id));
+    .where(and(eq(allowlist.id, inv.id), eq(allowlist.organizationId, inv.organizationId)));
 
   if (!spent.sentByEmail) {
     try {

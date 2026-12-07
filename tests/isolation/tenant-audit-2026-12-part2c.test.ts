@@ -15,7 +15,7 @@ import { randomBytes, createHash } from "crypto";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { db } from "@/db";
-import { auditLogs, memberships, opportunities, opportunityReviewRequests, proposalSections, users } from "@/db/schema";
+import { auditLogs, memberships, opportunities, opportunityActivities, opportunityReviewRequests, proposalSections, users } from "@/db/schema";
 import { submitOpportunityReviewAction } from "@/app/(app)/opportunities/[id]/review/actions";
 import { changeMemberRoleAction, removeMemberAction, revokeInviteAction, setMemberStatusAction } from "@/app/(app)/users/actions";
 import {
@@ -102,6 +102,9 @@ describe("C-9: the review link's submission stays inside the token row's organiz
     expect(await submitOpportunityReviewAction({ token: raw, recommendation: "bid" })).toEqual({ ok: true });
     const [opp] = await db.select({ stage: opportunities.stage }).from(opportunities).where(eq(opportunities.id, fx.orgA.opportunityId));
     expect(opp?.stage).toBe("identified");
+    // Nor writes on its timeline (part 2d-1).
+    const acts = await db.select({ id: opportunityActivities.id }).from(opportunityActivities).where(eq(opportunityActivities.opportunityId, fx.orgA.opportunityId));
+    expect(acts).toEqual([]);
   });
 
   it("two submissions of one link land once", async () => {

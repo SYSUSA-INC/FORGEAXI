@@ -43,8 +43,8 @@ describe("BL-OPP-SOURCE — migration 0155 backfill", () => {
     const [, portal, ebuy, doc] = ids as [string, string, string, string, string];
     await db.insert(scoutCandidates).values({ organizationId: org, source: "portal_email", noticeId: "email:x", title: "From portal email", uiLink: "https://bids.county.gov/rfp/9", status: "imported", opportunityId: portal });
     await db.insert(opportunityActivities).values([
-      { opportunityId: ebuy, kind: "note", title: "Created from eBuy paste", body: "RFQ1234567 https://www.ebuy.gsa.gov/ebuy/seller/RFQ1234567 due soon", metadata: { source: "ebuy-paste" } },
-      { opportunityId: doc, kind: "note", title: "Created from a document", body: "" },
+      { organizationId: org, opportunityId: ebuy, kind: "note", title: "Created from eBuy paste", body: "RFQ1234567 https://www.ebuy.gsa.gov/ebuy/seller/RFQ1234567 due soon", metadata: { source: "ebuy-paste" } },
+      { organizationId: org, opportunityId: doc, kind: "note", title: "Created from a document", body: "" },
     ]);
   });
 

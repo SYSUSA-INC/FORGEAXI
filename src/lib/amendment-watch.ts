@@ -283,6 +283,7 @@ export async function checkOpportunityNotices(input: {
       filedIds.length > 0 ? `${filedIds.length} document${filedIds.length === 1 ? "" : "s"} filed from SAM.gov and being read.` : "",
     ].filter(Boolean);
     await db.insert(opportunityActivities).values({
+      organizationId,
       opportunityId,
       userId: input.actor?.userId ?? null,
       kind: "note",

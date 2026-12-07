@@ -154,6 +154,7 @@ export async function createOpportunityAction(
         .set({ opportunityId: row.id, updatedAt: new Date() })
         .where(and(eq(solicitations.organizationId, organizationId), eq(solicitations.parentSolicitationId, source.id), isNull(solicitations.opportunityId)));
       await db.insert(opportunityActivities).values({
+        organizationId,
         opportunityId: row.id,
         userId: actor.id,
         kind: "note",

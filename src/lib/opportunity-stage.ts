@@ -71,6 +71,7 @@ export async function applyOpportunityStage(
     // worth keeping on the timeline.
     if (reasoning) {
       await db.insert(opportunityActivities).values({
+        organizationId,
         opportunityId,
         userId: input.actor.userId,
         kind,
@@ -93,6 +94,7 @@ export async function applyOpportunityStage(
     );
 
   await db.insert(opportunityActivities).values({
+    organizationId,
     opportunityId,
     userId: input.actor.userId,
     kind,

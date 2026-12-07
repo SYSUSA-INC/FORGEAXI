@@ -167,8 +167,15 @@ such a query being merged.
     an action, route or library file must check `t`'s own organization
     in the same statement, or say why not in an `// isolation:` comment
     above it (rule G, part 2b-2, PR #604: 747
-    reads, 20 with a written reason; comments never count as the check).
-    Exceptions are listed, each
+    reads, 20 with a written reason; comments never count as the check);
+    an `alias()` of a tenant table counts as the table, and a raw SQL
+    INSERT / UPDATE / DELETE on one must name `organization_id` (rule H,
+    part 2c-3, PR #607). Since part 2d-1 a function whose parameters
+    open with an object type on their own line is read to its real
+    body (before, the check read only the parameter block, so many
+    actions and every API route escaped the function rules), and a
+    table that gains `organization_id` by `ADD COLUMN IF NOT EXISTS` is
+    watched. Exceptions are listed, each
     with a reason, in `.isolation-allow.json` (14 entries: the two
     public token links, the Stripe webhook, the superadmin screens
     under `/admin`, the invite landing page, the platform approval
@@ -176,6 +183,13 @@ such a query being merged.
   - `scripts/check-tenant-firewall.mjs`: on every tenant table
     `organization_id` must be NOT NULL, reference `organization` with
     ON DELETE CASCADE, and lead an index.
+- **Child tables** (BL-TENANT-AUDIT part 2d, S-1): ten tables reached
+  only through a parent are gaining `organization_id`; the three
+  opportunity children have it since migration 0208 (part 2d-1), with a
+  trigger (`forge_org_from_opportunity`) that fills it from the
+  opportunity when an insert leaves it out and refuses another
+  company's. The review tables, `compliance_item` and
+  `proposal_section` follow (`docs/design/BL-TENANT-AUDIT_PART2D_S1.md`).
 - **A runtime check** also exists: 113 test files under
   `tests/isolation` run against a real database in the "Runtime
   isolation tests" gate, and the table `isolation_check_result` stores
@@ -1802,9 +1816,9 @@ and `organization` itself).
 | Table | Company? | What it holds |
 |---|---|---|
 | `opportunity` | yes | A pursuit: agency, stage, dates, value, codes, set-aside, win probability, where it came from, its SAM.gov watch state, its own inbound email address, its market and US state (`market`, `market_state`, '' = ForgeAXI's guess; BL-WIN-MAP, drizzle/0204) |
-| `opportunity_activity` | via opportunity | The timeline: notes, meetings, stage changes, decisions, submissions, correspondence |
-| `opportunity_evaluation` | via opportunity | The five-factor bid/no-bid score and its reasoning (one per opportunity) |
-| `opportunity_competitor` | via opportunity | Known competitors |
+| `opportunity_activity` | yes (0208; was via opportunity) | The timeline: notes, meetings, stage changes, decisions, submissions, correspondence |
+| `opportunity_evaluation` | yes (0208; was via opportunity) | The five-factor bid/no-bid score and its reasoning (one per opportunity) |
+| `opportunity_competitor` | yes (0208; was via opportunity) | Known competitors |
 | `opportunity_review_request` | yes | A request to a colleague or an outsider for a bid/no-bid view, by link |
 | `opportunity_capability_matrix` | yes | The capability matrix: the questions drawn from the solicitation, the answers, AI suggestions, comments (one per opportunity) |
 | `opportunity_report` | yes | Dated, numbered copies of the Matrix and Analysis reports; never overwritten |

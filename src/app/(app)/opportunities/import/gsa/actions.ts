@@ -215,6 +215,7 @@ export async function createOpportunityFromGsaAction(
 
     // Activity entry capturing the source of truth (raw email body).
     await db.insert(opportunityActivities).values({
+      organizationId,
       opportunityId: opp.id,
       userId: actor.id,
       kind: "note",

@@ -93,7 +93,7 @@ export async function loadDecidedPursuits(organizationId: string): Promise<Decid
         name: opportunityCompetitors.name,
       })
       .from(opportunityCompetitors)
-      .where(inArray(opportunityCompetitors.opportunityId, oppIds));
+      .where(and(eq(opportunityCompetitors.organizationId, organizationId), inArray(opportunityCompetitors.opportunityId, oppIds)));
     for (const c of comps) {
       const list = competitorsByOpp.get(c.opportunityId) ?? [];
       if (c.name.trim()) list.push(c.name.trim());

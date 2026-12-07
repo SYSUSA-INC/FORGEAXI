@@ -70,7 +70,7 @@ export async function runAnalysis(input: { organizationId: string; opportunityId
     db
       .select({ name: opportunityCompetitors.name, incumbent: opportunityCompetitors.isIncumbent, strengths: opportunityCompetitors.strengths, weaknesses: opportunityCompetitors.weaknesses })
       .from(opportunityCompetitors)
-      .where(eq(opportunityCompetitors.opportunityId, opportunityId))
+      .where(and(eq(opportunityCompetitors.organizationId, organizationId), eq(opportunityCompetitors.opportunityId, opportunityId)))
       .limit(20),
     db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, organizationId)).limit(1),
     db.select({ n: count() }).from(solicitations).where(and(eq(solicitations.organizationId, organizationId), eq(solicitations.opportunityId, opportunityId))),

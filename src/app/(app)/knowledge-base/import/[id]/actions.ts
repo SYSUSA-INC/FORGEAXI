@@ -283,7 +283,7 @@ export async function approveCandidateAction(
       tags: finalTags,
       updatedAt: new Date(),
     })
-    .where(eq(knowledgeExtractionCandidates.id, c.id));
+    .where(and(eq(knowledgeExtractionCandidates.id, c.id), eq(knowledgeExtractionCandidates.organizationId, organizationId)));
 
   // Embed the new entry so Brain Suggest can rank it via real cosine
   // similarity. Best-effort: failures don't block the approval — the

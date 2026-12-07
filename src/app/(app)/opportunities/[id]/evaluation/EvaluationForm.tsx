@@ -33,13 +33,8 @@ export function EvaluationForm({
 
   const rollup = useMemo(
     () =>
-      evaluationRollup({
-        opportunityId,
-        rationale,
-        updatedAt: new Date(),
-        ...scores,
-      }),
-    [opportunityId, rationale, scores],
+      evaluationRollup(scores),
+    [scores],
   );
 
   const verdict =

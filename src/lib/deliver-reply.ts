@@ -144,6 +144,7 @@ export async function markReplied(r: {
   files: SubmissionFile[];
 }): Promise<void> {
   await db.insert(opportunityActivities).values({
+    organizationId: r.organizationId,
     opportunityId: r.opportunityId,
     userId: r.actor.userId,
     kind: "correspondence",

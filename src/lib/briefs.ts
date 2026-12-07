@@ -124,16 +124,16 @@ async function buildPursuitSnapshot(
   const [evalRow] = await db
     .select()
     .from(opportunityEvaluations)
-    .where(eq(opportunityEvaluations.opportunityId, opportunityId))
+    .where(and(eq(opportunityEvaluations.organizationId, organizationId), eq(opportunityEvaluations.opportunityId, opportunityId)))
     .limit(1);
   const competitors = await db
     .select()
     .from(opportunityCompetitors)
-    .where(eq(opportunityCompetitors.opportunityId, opportunityId));
+    .where(and(eq(opportunityCompetitors.organizationId, organizationId), eq(opportunityCompetitors.opportunityId, opportunityId)));
   const activity = await db
     .select()
     .from(opportunityActivities)
-    .where(eq(opportunityActivities.opportunityId, opportunityId))
+    .where(and(eq(opportunityActivities.organizationId, organizationId), eq(opportunityActivities.opportunityId, opportunityId)))
     .orderBy(desc(opportunityActivities.createdAt))
     .limit(8);
 

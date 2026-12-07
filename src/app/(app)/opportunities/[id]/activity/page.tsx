@@ -51,7 +51,7 @@ export default async function OpportunityActivityPage({
     })
     .from(opportunityActivities)
     .leftJoin(users, eq(users.id, opportunityActivities.userId))
-    .where(eq(opportunityActivities.opportunityId, params.id))
+    .where(and(eq(opportunityActivities.organizationId, organizationId), eq(opportunityActivities.opportunityId, params.id)))
     .orderBy(desc(opportunityActivities.createdAt));
 
   return (

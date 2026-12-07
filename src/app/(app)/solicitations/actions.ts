@@ -371,6 +371,7 @@ export async function convertToOpportunityAction(
     // Drop a system activity entry on the opportunity so the trail is
     // explicit about where the metadata came from.
     await db.insert(opportunityActivities).values({
+      organizationId,
       opportunityId: opp.id,
       userId: user.id,
       kind: "note",
