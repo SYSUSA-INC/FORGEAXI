@@ -51,7 +51,7 @@ Each sweep reported per-dimension, and each P2 was then verified by hand against
 
 | # | Sev | Finding | Planned fix |
 |---|---|---|---|
-| S-1 | P2 | 10 child tables have no `organization_id` (`proposal_section`, `proposal_review*`, `compliance_item`, `opportunity_activity/competitor/evaluation`, two from 0094); 16 statements write them by bare child id after a parent check, invisible to both checkers | A phased migration adding a NOT NULL CASCADE `organization_id` backfilled from the parent, or a parent-scoped checker rule first |
+| S-1 | P2 | 10 child tables have no `organization_id` (`proposal_section`, `proposal_review*`, `compliance_item`, `opportunity_activity/competitor/evaluation`, two from 0094); 16 statements write them by bare child id after a parent check, invisible to both checkers | A phased migration adding a NOT NULL CASCADE `organization_id` backfilled from the parent. Designed in part 2d (`docs/design/BL-TENANT-AUDIT_PART2D_S1.md`, PR #608): four parts by family (0208 to 0211), with a fill-and-check trigger; the 15 bare-id writes counted there |
 | R-3 | P2 (only with `SIGNUP_MODE=open`) | `/api/register` tells a signed-out visitor that a company is a customer and names its workspace | Already on the open list (the sign-up page names the company); waits for the owner |
 | R-1 | P3 | `CRON_SECRET` compared with `!==` in 17 copies | One constant-time `verifyCronAuth` helper |
 | R-2 | P3 | `ai/chat`, `ai/draft`, `collab/token` and cron catch blocks return `err.message` | A fixed message to the client; detail in logs |
