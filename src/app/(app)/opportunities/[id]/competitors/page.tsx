@@ -34,7 +34,7 @@ export default async function OpportunityCompetitorsPage({
   const rows = await db
     .select()
     .from(opportunityCompetitors)
-    .where(eq(opportunityCompetitors.opportunityId, params.id))
+    .where(and(eq(opportunityCompetitors.organizationId, organizationId), eq(opportunityCompetitors.opportunityId, params.id)))
     .orderBy(asc(opportunityCompetitors.name));
 
   return (

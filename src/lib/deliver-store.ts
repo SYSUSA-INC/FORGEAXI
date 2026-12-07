@@ -378,6 +378,7 @@ export async function markDelivered(d: {
     .where(and(eq(proposals.id, proposalId), eq(proposals.organizationId, organizationId)));
   await applyOpportunityStage({ organizationId, opportunityId, stage: "submitted", actor, source: "submission" });
   await db.insert(opportunityActivities).values({
+    organizationId,
     opportunityId,
     userId: actor.userId,
     kind: "submission",

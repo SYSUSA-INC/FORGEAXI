@@ -43,7 +43,7 @@ export default async function OpportunityEvaluationPage({
   const [existing] = await db
     .select()
     .from(opportunityEvaluations)
-    .where(eq(opportunityEvaluations.opportunityId, params.id))
+    .where(and(eq(opportunityEvaluations.organizationId, organizationId), eq(opportunityEvaluations.opportunityId, params.id)))
     .limit(1);
 
   // BL-CAP-MATRIX — the questionnaire row, the requirement set it should

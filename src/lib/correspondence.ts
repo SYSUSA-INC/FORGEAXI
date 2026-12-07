@@ -193,6 +193,7 @@ export async function handleSubmissionReply(job: { organizationId: string; resou
   const label = replyTypeLabel(type);
   const subject = email.subject || "(no subject)";
   await db.insert(opportunityActivities).values({
+    organizationId,
     opportunityId,
     userId: null,
     kind: "correspondence",

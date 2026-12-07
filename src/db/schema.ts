@@ -501,18 +501,30 @@ export const opportunityActivityKindEnum = pgEnum("opportunity_activity_kind", [
   "correspondence",
 ]);
 
-export const opportunityActivities = pgTable("opportunity_activity", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  opportunityId: uuid("opportunity_id")
-    .notNull()
-    .references(() => opportunities.id, { onDelete: "cascade" }),
-  userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
-  kind: opportunityActivityKindEnum("kind").notNull().default("note"),
-  title: text("title").notNull().default(""),
-  body: text("body").notNull().default(""),
-  metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+// BL-TENANT-AUDIT part 2d-1 (drizzle/0208): `organization_id` on the
+// opportunity's three child tables, backfilled; a trigger fills it from the
+// opportunity when an insert omits it and refuses another company's.
+export const opportunityActivities = pgTable(
+  "opportunity_activity",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    opportunityId: uuid("opportunity_id")
+      .notNull()
+      .references(() => opportunities.id, { onDelete: "cascade" }),
+    userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
+    kind: opportunityActivityKindEnum("kind").notNull().default("note"),
+    title: text("title").notNull().default(""),
+    body: text("body").notNull().default(""),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => ({
+    orgOpportunityIdx: index("opportunity_activity_org_opportunity_idx").on(t.organizationId, t.opportunityId),
+  }),
+);
 
 export const opportunityReviewRecommendationEnum = pgEnum(
   "opportunity_review_recommendation",
@@ -571,33 +583,51 @@ export type NewOpportunityReviewRequest =
 export type OpportunityReviewRecommendation =
   (typeof opportunityReviewRecommendationEnum.enumValues)[number];
 
-export const opportunityCompetitors = pgTable("opportunity_competitor", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  opportunityId: uuid("opportunity_id")
-    .notNull()
-    .references(() => opportunities.id, { onDelete: "cascade" }),
-  name: text("name").notNull(),
-  isIncumbent: boolean("is_incumbent").notNull().default(false),
-  pastPerformance: text("past_performance").notNull().default(""),
-  strengths: text("strengths").notNull().default(""),
-  weaknesses: text("weaknesses").notNull().default(""),
-  notes: text("notes").notNull().default(""),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-  updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+export const opportunityCompetitors = pgTable(
+  "opportunity_competitor",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    opportunityId: uuid("opportunity_id")
+      .notNull()
+      .references(() => opportunities.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    isIncumbent: boolean("is_incumbent").notNull().default(false),
+    pastPerformance: text("past_performance").notNull().default(""),
+    strengths: text("strengths").notNull().default(""),
+    weaknesses: text("weaknesses").notNull().default(""),
+    notes: text("notes").notNull().default(""),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => ({
+    orgOpportunityIdx: index("opportunity_competitor_org_opportunity_idx").on(t.organizationId, t.opportunityId),
+  }),
+);
 
-export const opportunityEvaluations = pgTable("opportunity_evaluation", {
-  opportunityId: uuid("opportunity_id")
-    .primaryKey()
-    .references(() => opportunities.id, { onDelete: "cascade" }),
-  strategicFit: integer("strategic_fit").notNull().default(0),
-  customerRelationship: integer("customer_relationship").notNull().default(0),
-  competitivePosture: integer("competitive_posture").notNull().default(0),
-  resourceAvailability: integer("resource_availability").notNull().default(0),
-  financialAttractiveness: integer("financial_attractiveness").notNull().default(0),
-  rationale: text("rationale").notNull().default(""),
-  updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+export const opportunityEvaluations = pgTable(
+  "opportunity_evaluation",
+  {
+    opportunityId: uuid("opportunity_id")
+      .primaryKey()
+      .references(() => opportunities.id, { onDelete: "cascade" }),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    strategicFit: integer("strategic_fit").notNull().default(0),
+    customerRelationship: integer("customer_relationship").notNull().default(0),
+    competitivePosture: integer("competitive_posture").notNull().default(0),
+    resourceAvailability: integer("resource_availability").notNull().default(0),
+    financialAttractiveness: integer("financial_attractiveness").notNull().default(0),
+    rationale: text("rationale").notNull().default(""),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => ({
+    orgOpportunityIdx: index("opportunity_evaluation_org_opportunity_idx").on(t.organizationId, t.opportunityId),
+  }),
+);
 
 // BL-CAP-MATRIX — the capability matrix as a questionnaire: FORGE drafts
 // the questions from the opportunity's parsed solicitation(s); a person

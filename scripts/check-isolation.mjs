@@ -102,8 +102,10 @@ function deriveScopedTableNames() {
       }
     }
     // Also: a later migration could add organization_id via ALTER.
+    // `IF NOT EXISTS` allowed (part 2d-1: the child tables gain it so);
+    // [^;]*? keeps the match inside one statement.
     const alterRe =
-      /ALTER TABLE\s+"([^"]+)"[\s\S]+?ADD COLUMN\s+"organization_id"/gi;
+      /ALTER TABLE\s+(?:IF EXISTS\s+)?"([^"]+)"[^;]*?ADD COLUMN\s+(?:IF NOT EXISTS\s+)?"organization_id"/gi;
     let mm;
     while ((mm = alterRe.exec(sql)) !== null) {
       scoped.add(mm[1]);
@@ -207,15 +209,28 @@ function extractExportedFunctions(src) {
     if (!m) continue;
     const exported = Boolean(m[1]);
     const name = m[2];
-    // Find the opening brace of the function body.
-    let braceLine = i;
-    while (braceLine < lines.length && !lines[braceLine].includes("{")) braceLine++;
-    if (braceLine >= lines.length) continue;
+    // Find the opening brace of the function body: past the parameter
+    // list (parentheses matched, so an object type in the parameters is
+    // not taken for the body — part 2d-1) and the return type (braces
+    // inside `<...>`).
+    const fnStart = lines.slice(0, i).join("\n").length + (i > 0 ? 1 : 0);
+    const open = src.indexOf("(", fnStart);
+    if (open === -1) continue;
+    let k = matchParen(src, open);
+    let angle = 0;
+    for (; k < src.length; k++) {
+      const ch = src[k];
+      if (ch === "<") angle++;
+      else if (ch === ">" && src[k - 1] !== "=") angle--;
+      else if (ch === "{" && angle <= 0) break;
+    }
+    if (k >= src.length) continue;
+    const braceLine = src.slice(0, k).split("\n").length - 1;
     let depth = 0;
     let started = false;
     const bodyLines = [];
     for (let j = braceLine; j < lines.length; j++) {
-      const l = lines[j];
+      const l = j === braceLine ? lines[j].slice(k - (src.lastIndexOf("\n", k - 1) + 1)) : lines[j];
       for (const ch of l) {
         if (ch === "{") {
           depth++;

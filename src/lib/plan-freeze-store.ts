@@ -64,8 +64,8 @@ export async function loadDevelopView(input: { organizationId: string; opportuni
   };
 }
 
-async function note(opportunityId: string, userId: string, title: string, body: string) {
-  await db.insert(opportunityActivities).values({ opportunityId, userId, kind: "note", title, body, metadata: { source: "plan_freeze" } });
+async function note(organizationId: string, opportunityId: string, userId: string, title: string, body: string) {
+  await db.insert(opportunityActivities).values({ organizationId, opportunityId, userId, kind: "note", title, body, metadata: { source: "plan_freeze" } });
 }
 
 /** Stamps the compliance matrix and the outline; the Activity says so. Freezing a frozen plan leaves the first stamp. */
@@ -81,7 +81,7 @@ export async function freezePlan(input: { organizationId: string; opportunityId:
     .update(opportunityPlans)
     .set({ complianceMatrixFrozenAt: matrixAt, outlineFrozenAt: outlineAt, frozenByUserId: input.actor.userId, updatedAt: now })
     .where(and(eq(opportunityPlans.organizationId, organizationId), eq(opportunityPlans.id, plan.id)));
-  await note(opportunityId, input.actor.userId, "Plan frozen", "The compliance matrix and the outline are frozen. A change to either from here on is noted on this timeline.");
+  await note(organizationId, opportunityId, input.actor.userId, "Plan frozen", "The compliance matrix and the outline are frozen. A change to either from here on is noted on this timeline.");
   await recordAudit({ organizationId, actor: input.actor, action: "opportunity.plan.freeze", resourceType: "opportunity", resourceId: opportunityId, metadata: { planId: plan.id } });
   return { ok: true };
 }
@@ -96,7 +96,7 @@ export async function unfreezePlan(input: { organizationId: string; opportunityI
     .update(opportunityPlans)
     .set({ complianceMatrixFrozenAt: null, outlineFrozenAt: null, frozenByUserId: null, updatedAt: new Date() })
     .where(and(eq(opportunityPlans.organizationId, organizationId), eq(opportunityPlans.id, plan.id)));
-  await note(opportunityId, input.actor.userId, "Plan unfrozen", "The compliance matrix and the outline were unfrozen; changes are no longer noted until the plan is frozen again.");
+  await note(organizationId, opportunityId, input.actor.userId, "Plan unfrozen", "The compliance matrix and the outline were unfrozen; changes are no longer noted until the plan is frozen again.");
   await recordAudit({ organizationId, actor: input.actor, action: "opportunity.plan.unfreeze", resourceType: "opportunity", resourceId: opportunityId, metadata: { planId: plan.id } });
   return { ok: true };
 }
@@ -120,7 +120,7 @@ export async function noteFrozenChange(input: { organizationId: string; proposal
     const at = input.change.area === "matrix" ? plan?.complianceMatrixFrozenAt : plan?.outlineFrozenAt;
     if (!at) return;
     const n = frozenChangeNote(input.change, at.toISOString());
-    await db.insert(opportunityActivities).values({ opportunityId: p.opportunityId, userId: input.userId, kind: "note", title: n.title, body: n.body, metadata: { source: "plan_freeze", area: input.change.area, action: input.change.action } });
+    await db.insert(opportunityActivities).values({ organizationId: input.organizationId, opportunityId: p.opportunityId, userId: input.userId, kind: "note", title: n.title, body: n.body, metadata: { source: "plan_freeze", area: input.change.area, action: input.change.action } });
   } catch (err) {
     log.warn("[noteFrozenChange]", "could not write the activity", { error: err });
   }

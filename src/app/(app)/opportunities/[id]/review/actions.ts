@@ -146,6 +146,7 @@ export async function sendOpportunityReviewRequestAction(
 
   // Activity entry on the opportunity timeline.
   await db.insert(opportunityActivities).values({
+    organizationId,
     opportunityId: opp.id,
     userId: sender.id,
     kind: "note",
@@ -400,6 +401,7 @@ export async function submitOpportunityReviewAction(
 
   // Activity entry capturing the verdict.
   await db.insert(opportunityActivities).values({
+    organizationId: row.organizationId,
     opportunityId: row.opportunityId,
     userId: row.reviewerUserId,
     kind: "gate_decision",
@@ -438,6 +440,7 @@ export async function submitOpportunityReviewAction(
           ),
         );
       await db.insert(opportunityActivities).values({
+        organizationId: row.organizationId,
         opportunityId: opp.id,
         userId: row.reviewerUserId,
         kind: "stage_change",

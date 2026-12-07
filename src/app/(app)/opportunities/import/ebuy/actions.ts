@@ -126,6 +126,7 @@ export async function createOpportunityFromEbuyAction(
     // Drop the raw paste on an activity entry so the source-of-truth is
     // recoverable from the opportunity timeline.
     await db.insert(opportunityActivities).values({
+      organizationId,
       opportunityId: opp.id,
       userId: actor.id,
       kind: "note",

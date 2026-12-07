@@ -48,7 +48,7 @@ export async function loadPursuitState(organizationId: string, opportunityId: st
       .where(and(eq(solicitations.organizationId, organizationId), eq(solicitations.opportunityId, opportunityId)))
       .orderBy(desc(solicitations.createdAt))
       .limit(1),
-    db.select({ id: opportunityEvaluations.opportunityId }).from(opportunityEvaluations).where(eq(opportunityEvaluations.opportunityId, opportunityId)).limit(1),
+    db.select({ id: opportunityEvaluations.opportunityId }).from(opportunityEvaluations).where(and(eq(opportunityEvaluations.organizationId, organizationId), eq(opportunityEvaluations.opportunityId, opportunityId))).limit(1),
     db
       .select({ questions: opportunityCapabilityMatrices.questions, answers: opportunityCapabilityMatrices.answers, suggestions: opportunityCapabilityMatrices.suggestions })
       .from(opportunityCapabilityMatrices)
@@ -59,7 +59,7 @@ export async function loadPursuitState(organizationId: string, opportunityId: st
       .from(aiBriefs)
       .where(and(eq(aiBriefs.organizationId, organizationId), eq(aiBriefs.opportunityId, opportunityId), eq(aiBriefs.kind, "pursuit")))
       .limit(1),
-    db.select({ id: opportunityCompetitors.id }).from(opportunityCompetitors).where(and(eq(opportunityCompetitors.opportunityId, opportunityId), eq(opportunityCompetitors.isIncumbent, true))).limit(1),
+    db.select({ id: opportunityCompetitors.id }).from(opportunityCompetitors).where(and(eq(opportunityCompetitors.organizationId, organizationId), eq(opportunityCompetitors.opportunityId, opportunityId), eq(opportunityCompetitors.isIncumbent, true))).limit(1),
     db
       .select({ id: proposals.id, stage: proposals.stage, submittedAt: proposals.submittedAt })
       .from(proposals)

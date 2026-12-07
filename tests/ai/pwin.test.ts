@@ -43,6 +43,7 @@ describe("BL-FB-X-PWIN-MODEL — computePwin (runtime)", () => {
 
   it("a strong evaluation raises the estimate and confidence", async () => {
     await db.insert(opportunityEvaluations).values({
+      organizationId: fx.orgA.organizationId,
       opportunityId: fx.orgA.opportunityId,
       strategicFit: 85,
       customerRelationship: 90,

@@ -8,7 +8,7 @@
  */
 import "server-only";
 
-import { count, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { opportunityCompetitors, opportunityEvaluations } from "@/db/schema";
 import { partnerSummaries } from "@/lib/capture-store";
@@ -34,10 +34,10 @@ export async function loadStepSignals(organizationId: string, opp: Opp, now: Dat
   const [partners, scorecard, competitors, plan, develop] = await Promise.all([
     safeQuery(() => partnerSummaries(organizationId, ids), new Map(), { tag: "opportunity.steps.partners" }),
     reaches("decide")
-      ? safeQuery(() => db.select({ id: opportunityEvaluations.opportunityId }).from(opportunityEvaluations).where(eq(opportunityEvaluations.opportunityId, opp.id)).limit(1), [], { tag: "opportunity.steps.scorecard" })
+      ? safeQuery(() => db.select({ id: opportunityEvaluations.opportunityId }).from(opportunityEvaluations).where(and(eq(opportunityEvaluations.organizationId, organizationId), eq(opportunityEvaluations.opportunityId, opp.id))).limit(1), [], { tag: "opportunity.steps.scorecard" })
       : [],
     reaches("capture")
-      ? safeQuery(() => db.select({ n: count() }).from(opportunityCompetitors).where(eq(opportunityCompetitors.opportunityId, opp.id)), [], { tag: "opportunity.steps.competitors" })
+      ? safeQuery(() => db.select({ n: count() }).from(opportunityCompetitors).where(and(eq(opportunityCompetitors.organizationId, organizationId), eq(opportunityCompetitors.opportunityId, opp.id))), [], { tag: "opportunity.steps.competitors" })
       : [],
     // Past Capture the stage itself says the plan is done; only at Plan does its content decide.
     opp.stage === "capture" ? safeQuery(() => planSummaries(organizationId, ids), new Map(), { tag: "opportunity.steps.plan" }) : new Map(),

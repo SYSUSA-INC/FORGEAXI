@@ -5,7 +5,7 @@ import type {
 import { THEME } from "@/lib/theme-colors";
 
 export const EVALUATION_DIMENSIONS: {
-  key: keyof Omit<OpportunityEvaluation, "opportunityId" | "rationale" | "updatedAt">;
+  key: keyof Omit<OpportunityEvaluation, "opportunityId" | "organizationId" | "rationale" | "updatedAt">;
   label: string;
   description: string;
 }[] = [
@@ -36,7 +36,7 @@ export const EVALUATION_DIMENSIONS: {
   },
 ];
 
-export function evaluationRollup(e: OpportunityEvaluation | null): number {
+export function evaluationRollup(e: Pick<OpportunityEvaluation, (typeof EVALUATION_DIMENSIONS)[number]["key"]> | null): number {
   if (!e) return 0;
   const scores = EVALUATION_DIMENSIONS.map((d) => e[d.key] ?? 0);
   return Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);

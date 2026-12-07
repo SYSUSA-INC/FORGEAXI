@@ -51,6 +51,7 @@ export async function addActivityAction(input: {
   const [row] = await db
     .insert(opportunityActivities)
     .values({
+      organizationId,
       opportunityId: input.opportunityId,
       userId: actor.id,
       kind: input.kind,
@@ -92,6 +93,7 @@ export async function deleteActivityAction(
       and(
         eq(opportunityActivities.id, activityId),
         eq(opportunityActivities.opportunityId, opportunityId),
+        eq(opportunityActivities.organizationId, organizationId),
       ),
     );
   await recordAudit({
@@ -155,6 +157,7 @@ export async function saveEvaluationAction(input: {
   await db
     .insert(opportunityEvaluations)
     .values({
+      organizationId,
       opportunityId: input.opportunityId,
       strategicFit: clamp(input.strategicFit),
       customerRelationship: clamp(input.customerRelationship),
@@ -174,9 +177,12 @@ export async function saveEvaluationAction(input: {
         rationale: input.rationale.trim(),
         updatedAt: new Date(),
       },
+      // Never overwrite another company's row (BL-TENANT-AUDIT part 2d-1).
+      setWhere: eq(opportunityEvaluations.organizationId, organizationId),
     });
 
   await db.insert(opportunityActivities).values({
+    organizationId,
     opportunityId: input.opportunityId,
     userId: actor.id,
     kind: "evaluation_update",
@@ -223,6 +229,7 @@ export async function addCompetitorAction(input: {
   const [row] = await db
     .insert(opportunityCompetitors)
     .values({
+      organizationId,
       opportunityId: input.opportunityId,
       name: input.name.trim(),
       isIncumbent: input.isIncumbent,
@@ -234,6 +241,7 @@ export async function addCompetitorAction(input: {
     .returning({ id: opportunityCompetitors.id });
 
   await db.insert(opportunityActivities).values({
+    organizationId,
     opportunityId: input.opportunityId,
     userId: actor.id,
     kind: "competitor_update",
@@ -292,6 +300,7 @@ export async function updateCompetitorAction(
       and(
         eq(opportunityCompetitors.id, competitorId),
         eq(opportunityCompetitors.opportunityId, opportunityId),
+        eq(opportunityCompetitors.organizationId, organizationId),
       ),
     );
   await recordAudit({
@@ -325,6 +334,7 @@ export async function removeCompetitorAction(
       and(
         eq(opportunityCompetitors.id, competitorId),
         eq(opportunityCompetitors.opportunityId, opportunityId),
+        eq(opportunityCompetitors.organizationId, organizationId),
       ),
     );
   await recordAudit({
