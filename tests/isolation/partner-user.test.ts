@@ -155,14 +155,14 @@ describe("Make partner user", () => {
     expect(m?.role).toBe("partner");
     signedInAsPartner(fx.orgA.organizationId);
     expect((await requirePartnerOpportunity(fx.orgA.opportunityId)).partnerId).toBe(partnerId);
-    expect((await listPartnerWork(fx.orgA.organizationId, PARTNER_EMAIL)).map((w) => [w.title !== "", w.partnerName])).toEqual([[true, "Alpha Partner"]]);
+    expect((await listPartnerWork(fx.orgA.organizationId, { email: PARTNER_EMAIL })).map((w) => [w.title !== "", w.partnerName])).toEqual([[true, "Alpha Partner"]]);
     // Another environment's opportunity, or one not granted: refused and recorded.
     await expect(requirePartnerOpportunity(fx.orgB.opportunityId)).rejects.toThrow("REDIRECT:/partner-work");
     const [row] = await db.select({ id: opportunityPartnerMembers.id }).from(opportunityPartnerMembers).where(eq(opportunityPartnerMembers.organizationId, fx.orgA.organizationId));
     expect(await revokePartnerUser({ organizationId: fx.orgB.organizationId, memberId: row!.id, actor: admin() })).toMatchObject({ ok: false });
     expect(await revokePartnerUser({ organizationId: fx.orgA.organizationId, memberId: row!.id, actor: admin() })).toMatchObject({ ok: true });
     await expect(requirePartnerOpportunity(fx.orgA.opportunityId)).rejects.toThrow("REDIRECT:/partner-work");
-    expect(await listPartnerWork(fx.orgA.organizationId, PARTNER_EMAIL)).toEqual([]);
+    expect(await listPartnerWork(fx.orgA.organizationId, { email: PARTNER_EMAIL })).toEqual([]);
   });
 
   it("a teammate's waits for an admin, who is told; nothing reaches the partner until approved", async () => {

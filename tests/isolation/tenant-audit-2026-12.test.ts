@@ -75,12 +75,12 @@ afterEach(async () => {
 describe("C-1: removal closes partner grants", () => {
   it("revokes every grant of a removed person and audits it", async () => {
     expect((await makePartner()).ok).toBe(true);
-    expect(await findPartnerGrant(fx.orgA.organizationId, fx.orgA.opportunityId, PARTNER_EMAIL)).not.toBeNull();
+    expect(await findPartnerGrant(fx.orgA.organizationId, fx.orgA.opportunityId, { email: PARTNER_EMAIL })).not.toBeNull();
 
     signedInAsAdminA();
     expect(await removeMemberAction(PARTNER)).toEqual({ ok: true });
 
-    expect(await findPartnerGrant(fx.orgA.organizationId, fx.orgA.opportunityId, PARTNER_EMAIL)).toBeNull();
+    expect(await findPartnerGrant(fx.orgA.organizationId, fx.orgA.opportunityId, { email: PARTNER_EMAIL })).toBeNull();
     const [grant] = await db.select({ status: opportunityPartnerMembers.status }).from(opportunityPartnerMembers).where(and(eq(opportunityPartnerMembers.organizationId, fx.orgA.organizationId), eq(opportunityPartnerMembers.email, PARTNER_EMAIL)));
     expect(grant?.status).toBe("revoked");
     const audits = await db.select({ action: auditLogs.action }).from(auditLogs).where(and(eq(auditLogs.organizationId, fx.orgA.organizationId), eq(auditLogs.action, "partner_user.revoke_all")));
@@ -93,7 +93,7 @@ describe("C-2: ITAR attestation for partner users", () => {
     await db.update(organizations).set({ itarRestricted: true }).where(eq(organizations.id, fx.orgA.organizationId));
     const refused = await makePartner(false);
     expect(refused.ok).toBe(false);
-    expect(await findPartnerGrant(fx.orgA.organizationId, fx.orgA.opportunityId, PARTNER_EMAIL)).toBeNull();
+    expect(await findPartnerGrant(fx.orgA.organizationId, fx.orgA.opportunityId, { email: PARTNER_EMAIL })).toBeNull();
 
     expect((await makePartner(true)).ok).toBe(true);
     const [m] = await db.select({ attested: memberships.usPersonAttested }).from(memberships).where(and(eq(memberships.organizationId, fx.orgA.organizationId), eq(memberships.userId, PARTNER)));

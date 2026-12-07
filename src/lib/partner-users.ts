@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNull, or, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
   allowlist,
@@ -15,6 +15,7 @@ import {
   type OpportunityPartnerMemberStatus,
 } from "@/db/schema";
 import { recordAudit } from "@/lib/audit-log";
+import { recordStaffAudit } from "@/lib/staff-audit";
 import { deliverInvite } from "@/lib/invite-send";
 import { log } from "@/lib/log";
 import { partnerAllowanceMessage, partnerAllowanceState } from "@/lib/partner-users-logic";
@@ -43,9 +44,56 @@ type GrantHow = "existing_account" | "already_partner" | "invited";
 
 const norm = (e: unknown) => String(e ?? "").trim().toLowerCase();
 
-/** The grant `requirePartnerOpportunity` checks: active, this environment, this opportunity, this address. */
-export async function findPartnerGrant(organizationId: string, opportunityId: string, email: string): Promise<{ id: string; partnerId: string } | null> {
-  if (!email || !opportunityId) return null;
+/**
+ * BL-TENANT-AUDIT 2026-12 part 2c-3 (C-11) — whose grant a row is. A grant
+ * is given to an address (the person may not have a sign-in yet), and is
+ * the account's from the moment the account exists: `user_id` is filled
+ * the first time the person is matched, and from then on the row is
+ * matched by the account, never by the address alone. A row still
+ * waiting for its account (`user_id` empty) matches the address.
+ */
+export type GrantHolder = { userId?: string | null; email?: string | null };
+
+/** The account behind a holder: the given id, else the sign-in that owns the address. */
+async function holderAccount(who: GrantHolder): Promise<{ userId: string | null; email: string }> {
+  const email = norm(who.email);
+  if (who.userId) return { userId: who.userId, email };
+  if (!email) return { userId: null, email };
+  const [u] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
+  return { userId: u?.id ?? null, email };
+}
+
+/** Fills `user_id` on this environment's rows given to the address before the account existed. */
+async function linkPartnerGrants(organizationId: string, userId: string, email: string): Promise<void> {
+  if (!email) return;
+  await db
+    .update(opportunityPartnerMembers)
+    .set({ userId, updatedAt: new Date() })
+    .where(
+      and(
+        eq(opportunityPartnerMembers.organizationId, organizationId),
+        isNull(opportunityPartnerMembers.userId),
+        eq(opportunityPartnerMembers.email, email),
+      ),
+    );
+}
+
+/** The holder predicate: the account's rows, linking any still keyed by its address first. */
+async function holderWhere(organizationId: string, who: GrantHolder): Promise<SQL | null> {
+  const { userId, email } = await holderAccount(who);
+  if (userId) {
+    await linkPartnerGrants(organizationId, userId, email);
+    return eq(opportunityPartnerMembers.userId, userId);
+  }
+  if (!email) return null;
+  return and(isNull(opportunityPartnerMembers.userId), eq(opportunityPartnerMembers.email, email)) ?? null;
+}
+
+/** The grant `requirePartnerOpportunity` checks: active, this environment, this opportunity, this person. */
+export async function findPartnerGrant(organizationId: string, opportunityId: string, who: GrantHolder): Promise<{ id: string; partnerId: string } | null> {
+  if (!opportunityId) return null;
+  const holder = await holderWhere(organizationId, who);
+  if (!holder) return null;
   const [row] = await db
     .select({ id: opportunityPartnerMembers.id, partnerId: opportunityPartnerMembers.partnerId })
     .from(opportunityPartnerMembers)
@@ -53,7 +101,7 @@ export async function findPartnerGrant(organizationId: string, opportunityId: st
       and(
         eq(opportunityPartnerMembers.organizationId, organizationId),
         eq(opportunityPartnerMembers.opportunityId, opportunityId),
-        eq(opportunityPartnerMembers.email, norm(email)),
+        holder,
         eq(opportunityPartnerMembers.status, "active"),
       ),
     )
@@ -64,8 +112,9 @@ export async function findPartnerGrant(organizationId: string, opportunityId: st
 export type PartnerWorkItem = { opportunityId: string; title: string; agency: string; solicitationNumber: string; responseDueDate: string | null; partnerName: string };
 
 /** The Partner workspace's list: the opportunities this person holds an active grant for, and nothing else of them. */
-export async function listPartnerWork(organizationId: string, email: string): Promise<PartnerWorkItem[]> {
-  if (!email) return [];
+export async function listPartnerWork(organizationId: string, who: GrantHolder): Promise<PartnerWorkItem[]> {
+  const holder = await holderWhere(organizationId, who);
+  if (!holder) return [];
   const rows = await db
     .select({
       opportunityId: opportunities.id,
@@ -85,7 +134,7 @@ export async function listPartnerWork(organizationId: string, email: string): Pr
     .where(
       and(
         eq(opportunityPartnerMembers.organizationId, organizationId),
-        eq(opportunityPartnerMembers.email, norm(email)),
+        holder,
         eq(opportunityPartnerMembers.status, "active"),
       ),
     )
@@ -339,10 +388,11 @@ export async function revokePartnerUser(input: { organizationId: string; memberI
 
 /**
  * BL-TENANT-AUDIT 2026-12 (C-1): a person removed from the environment
- * loses every partner grant they held here, active or asked for. Grants
- * are matched by address, so without this a person made a partner user
- * again later would find every old opportunity open again with no admin
- * deciding it. Returns how many grants were closed; audits when any were.
+ * loses every partner grant they held here, active or asked for: without
+ * this a person made a partner user again later would find every old
+ * opportunity open again with no admin deciding it. Since part 2c-3
+ * (C-11) the grants are found by account, and by address only while they
+ * wait for one. Returns how many grants were closed; audits when any were.
  */
 export async function revokeAllPartnerGrants(input: { organizationId: string; userId: string; actor: Actor; reason: string }): Promise<number> {
   const { organizationId, actor } = input;
@@ -355,7 +405,8 @@ export async function revokeAllPartnerGrants(input: { organizationId: string; us
     .where(
       and(
         eq(opportunityPartnerMembers.organizationId, organizationId),
-        eq(opportunityPartnerMembers.email, email),
+        // C-11: the account's grants, and any still waiting for it under its address.
+        or(eq(opportunityPartnerMembers.userId, input.userId), and(isNull(opportunityPartnerMembers.userId), eq(opportunityPartnerMembers.email, email))),
         inArray(opportunityPartnerMembers.status, ["active", "requested"]),
       ),
     )
@@ -371,6 +422,59 @@ export async function revokeAllPartnerGrants(input: { organizationId: string; us
     });
   }
   return closed.length;
+}
+
+/**
+ * BL-TENANT-AUDIT 2026-12 part 2c-3 (C-11): when a super admin deletes
+ * accounts, their partner grants close in every environment. The account
+ * key on a grant empties when the account goes (`ON DELETE SET NULL`), so
+ * without this a grant would fall back to the address and open again for
+ * whoever next signs up with it. Call it after the accounts are deleted.
+ * Audited in each environment and in the staff log; returns how many
+ * grants were closed.
+ */
+export async function revokeGrantsOfDeletedAccounts(input: { people: { id: string; email: string }[]; actor: Actor }): Promise<number> {
+  const ids = input.people.map((p) => p.id);
+  const emails = [...new Set(input.people.map((p) => norm(p.email)).filter(Boolean))];
+  if (emails.length === 0) return 0;
+  const live = await db
+    .select({ id: opportunityPartnerMembers.id, organizationId: opportunityPartnerMembers.organizationId })
+    .from(opportunityPartnerMembers)
+    // isolation: platform-wide by design — the deleted accounts' own grants, in every environment (super admin only)
+    .where(
+      and(
+        inArray(opportunityPartnerMembers.email, emails),
+        or(isNull(opportunityPartnerMembers.userId), inArray(opportunityPartnerMembers.userId, ids)),
+        inArray(opportunityPartnerMembers.status, ["active", "requested"]),
+      ),
+    );
+  let total = 0;
+  for (const organizationId of new Set(live.map((r) => r.organizationId))) {
+    const rowIds = live.filter((r) => r.organizationId === organizationId).map((r) => r.id);
+    const closed = await db
+      .update(opportunityPartnerMembers)
+      .set({ status: "revoked", revokedAt: new Date(), revokedByUserId: input.actor.userId, updatedAt: new Date() })
+      .where(
+        and(
+          eq(opportunityPartnerMembers.organizationId, organizationId),
+          inArray(opportunityPartnerMembers.id, rowIds),
+          inArray(opportunityPartnerMembers.status, ["active", "requested"]),
+        ),
+      )
+      .returning({ opportunityId: opportunityPartnerMembers.opportunityId, email: opportunityPartnerMembers.email });
+    if (closed.length === 0) continue;
+    total += closed.length;
+    await recordStaffAudit({
+      organizationId,
+      targetOrganizationId: organizationId,
+      actor: input.actor,
+      action: "partner_user.revoke_all",
+      resourceType: "user",
+      resourceId: ids.length === 1 ? ids[0]! : "bulk",
+      metadata: { reason: "account_deleted", grants: closed.length, emails: [...new Set(closed.map((c) => c.email))].slice(0, 50), opportunityIds: closed.map((c) => c.opportunityId) },
+    });
+  }
+  return total;
 }
 
 /** A team member (or an open team invitation) cannot also be a partner user here. */

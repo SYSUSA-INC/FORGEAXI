@@ -29,6 +29,10 @@
  *      sql`` template that filters `organization_id`. The IVFFlat index
  *      is on the embedding alone, so a missing filter silently scans
  *      every tenant.
+ *   H. Raw SQL writes (part 2c-3, T-4) — every sql`` INSERT / UPDATE /
+ *      DELETE naming a tenant-scoped table must name organization_id,
+ *      or say why not in an `isolation:` comment. Aliases of tenant
+ *      tables (`alias(t, "x")`) are watched as the table in every rule.
  *
  * Pipeline:
  *   1. Parse every drizzle/*.sql migration to derive the set of
@@ -259,6 +263,24 @@ function touchedScopedTables(body, scopedConsts) {
   return touched;
 }
 
+/**
+ * T-4 (BL-TENANT-AUDIT 2026-12 part 2c-3) — `alias(tenantTable, "x")`
+ * makes a second name for a tenant table; `.from(x)` is the same read.
+ * The file's aliases of tenant tables join the watched names for that
+ * file, so every rule sees them (and asks for `x.organizationId`).
+ */
+function withAliases(src, scopedConsts) {
+  const re = /\b(?:const|let)\s+(\w+)\s*=\s*alias\(\s*(\w+)\s*,/g;
+  let out = scopedConsts;
+  let m;
+  while ((m = re.exec(src)) !== null) {
+    if (!scopedConsts.has(m[2])) continue;
+    if (out === scopedConsts) out = new Set(scopedConsts);
+    out.add(m[1]);
+  }
+  return out;
+}
+
 function hasAuthGate(body) {
   return AUTH_GATES.some((g) => new RegExp(`\\b${g}\\s*\\(`).test(body));
 }
@@ -339,16 +361,17 @@ function checkSurface(files, scopedConsts, allowList, mode) {
   for (const file of files) {
     const src = readFileSync(file, "utf-8");
     const relativeFile = file.slice(REPO_ROOT.length + 1);
+    const consts = withAliases(src, scopedConsts);
     for (const fn of extractExportedFunctions(src)) {
       if (fn.exported) fnCount++;
       const allowKey = `${relativeFile}:${fn.name}`;
       if (allowList[allowKey]) {
         // An entry counts as used only while it still excuses something (BL-TENANT-AUDIT 2026-12, T-1).
-        const would = checkFunction(fn, relativeFile, scopedConsts, mode);
+        const would = checkFunction(fn, relativeFile, consts, mode);
         if (would.violations.length > 0) USED_ALLOW_KEYS.add(allowKey);
         continue;
       }
-      const res = checkFunction(fn, relativeFile, scopedConsts, mode);
+      const res = checkFunction(fn, relativeFile, consts, mode);
       violations.push(...res.violations);
       if (res.touching) touching++;
       if (res.cronExempt) cronExempt++;
@@ -496,6 +519,64 @@ function checkVectorStatements(allowList) {
   return { violations, statements };
 }
 
+/**
+ * Rule H (BL-TENANT-AUDIT 2026-12 part 2c-3, T-4) — raw SQL writes. A
+ * sql`` template that INSERTs into, UPDATEs or DELETEs from a
+ * tenant-scoped table (by its SQL name, or interpolated as `${table}`)
+ * must name `organization_id` in the same template. The Drizzle rules
+ * never see inside a template, so before this rule only embedding
+ * writes were checked. A write that is right without it (a cron sweep
+ * across every tenant, a row reached by a primary key the same
+ * statement just took from an org-scoped row) says why in a comment
+ * starting `isolation:` on the line above the template or inside it
+ * (`-- isolation:` in the SQL). Files excused in `.isolation-allow.json`
+ * are excused here too.
+ */
+function checkRawWrites(scopedSqlTables, scopedConsts, allowList) {
+  const violations = [];
+  let statements = 0;
+  let explained = 0;
+  for (const file of walkFiles(SRC_DIR, () => true)) {
+    const raw = readFileSync(file, "utf-8");
+    if (!raw.includes("sql`")) continue;
+    const relativeFile = file.slice(REPO_ROOT.length + 1);
+    const consts = withAliases(raw, scopedConsts);
+    const lines = raw.split("\n");
+    let idx = 0;
+    while ((idx = raw.indexOf("sql`", idx)) !== -1) {
+      const at = idx;
+      const end = findTemplateEnd(raw, idx + 4);
+      idx = end + 1;
+      const stmt = raw.slice(at, end);
+      const re = /\b(insert\s+into|update|delete\s+from)\s+(?:"(\w+)"|(\w+)|\$\{\s*(\w+)\s*\})/gi;
+      const hits = new Set();
+      let m;
+      while ((m = re.exec(stmt)) !== null) {
+        const name = m[2] ?? m[3];
+        if (name && scopedSqlTables.has(name)) hits.add(name);
+        if (m[4] && consts.has(m[4])) hits.add(m[4]);
+      }
+      if (hits.size === 0) continue;
+      statements++;
+      if (/\borganization_id\b|\borganizationId\b/.test(stmt)) continue;
+      const lineNo = lineAt(raw, at);
+      if (/(\/\/|--)\s*isolation:/.test(stmt) || /\/\/\s*isolation:/.test(lines[lineNo - 2] ?? "")) {
+        explained++;
+        continue;
+      }
+      if (fileAllowed(allowList, relativeFile)) continue;
+      violations.push({
+        file: relativeFile,
+        line: lineNo,
+        name: "<raw write>",
+        tables: [...hits],
+        missing: 'organization_id in the same sql`` write, or an "// isolation: <reason>" comment above it',
+      });
+    }
+  }
+  return { violations, statements, explained };
+}
+
 /** Start of the statement holding `idx`: back to the ";" or block "{" that opens it, skipping nested brackets. */
 function statementStart(src, idx) {
   let depth = 0;
@@ -540,7 +621,7 @@ function checkJoins(files, scopedConsts) {
   for (const file of files) {
     const src = blankComments(readFileSync(file, "utf-8"));
     const relativeFile = file.slice(REPO_ROOT.length + 1);
-    for (const c of scopedConsts) {
+    for (const c of withAliases(src, scopedConsts)) {
       const re = new RegExp(`\\.(innerJoin|leftJoin|rightJoin|fullJoin)\\(\\s*${c}\\b`, "g");
       let m;
       while ((m = re.exec(src)) !== null) {
@@ -596,7 +677,7 @@ function checkReads(files, scopedConsts, allowList) {
     const src = blankComments(raw);
     const lines = raw.split("\n");
     const ranges = functionRanges(src);
-    for (const c of scopedConsts) {
+    for (const c of withAliases(src, scopedConsts)) {
       const re = new RegExp(`\\.from\\(\\s*${c}\\s*\\)`, "g");
       let m;
       while ((m = re.exec(src)) !== null) {
@@ -675,7 +756,8 @@ function checkComponents(files, scopedConsts, allowList) {
     const relativeFile = file.slice(REPO_ROOT.length + 1);
     if (fileAllowed(allowList, relativeFile)) continue;
     const src = readFileSync(file, "utf-8");
-    const touches = [...scopedConsts].filter((c) =>
+    const consts = withAliases(src, scopedConsts);
+    const touches = [...consts].filter((c) =>
       new RegExp(`\\.(from|innerJoin|leftJoin|insert|update|delete)\\(\\s*${c}\\b`).test(src),
     );
     if (touches.length === 0) continue;
@@ -708,7 +790,7 @@ function checkComponents(files, scopedConsts, allowList) {
         }
       }
     }
-    for (const problem of checkWriteStatements({ body: src, bodyStartLine: 1 }, scopedConsts)) {
+    for (const problem of checkWriteStatements({ body: src, bodyStartLine: 1 }, consts)) {
       violations.push({
         file: relativeFile,
         line: problem.line,
@@ -736,6 +818,7 @@ function check() {
   const routes = checkSurface(listRouteFiles(), scopedConsts, allowList, "route");
   const libs = checkSurface(listDbLibFiles(), scopedConsts, allowList, "lib");
   const vectors = checkVectorStatements(allowList);
+  const rawWrites = checkRawWrites(scopedSqlTables, scopedConsts, allowList);
   const components = checkComponents(listComponentFiles(), scopedConsts, allowList);
   const reads = checkReads(
     [...new Set([...listServerActionFiles(), ...listRouteFiles(), ...listDbLibFiles()])],
@@ -768,6 +851,7 @@ function check() {
     components,
     joins,
     reads,
+    rawWrites,
     violations: [
       ...actions.violations,
       ...routes.violations,
@@ -776,6 +860,7 @@ function check() {
       ...components.violations,
       ...joins.violations,
       ...reads.violations,
+      ...rawWrites.violations,
       ...stale,
     ],
   };
@@ -783,7 +868,7 @@ function check() {
 
 // ── main ────────────────────────────────────────────────────────────
 
-const { scopedSqlTables, scopedConsts, actions, routes, libs, vectors, components, joins, reads, violations } =
+const { scopedSqlTables, scopedConsts, actions, routes, libs, vectors, components, joins, reads, rawWrites, violations } =
   check();
 
 console.log(
@@ -796,7 +881,8 @@ console.log(
     `components: ${components.count} files (${components.touching} touch); ` +
     `embedding/vector statements: ${vectors.statements}; ` +
     `joins of tenant tables: ${joins.joins}; ` +
-    `reads of tenant tables: ${reads.reads} (${reads.explained} explained).`,
+    `reads of tenant tables: ${reads.reads} (${reads.explained} explained); ` +
+    `raw sql writes of tenant tables: ${rawWrites.statements} (${rawWrites.explained} explained).`,
 );
 
 if (violations.length === 0) {
