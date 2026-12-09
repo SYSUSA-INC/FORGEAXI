@@ -248,6 +248,8 @@ async function resolveFormula(input: {
       .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
       .where(
         and(
+          eq(proposalReviewAssignments.organizationId, organizationId),
+          eq(proposalReviews.organizationId, organizationId),
           eq(proposalReviewAssignments.reviewId, reviewId),
           eq(proposals.organizationId, organizationId),
         ),

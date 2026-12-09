@@ -54,23 +54,23 @@ describe("BL-FB-X-COLOR-TEAM Slice 2 — round follow-ups", () => {
     sectionA = sec!.id;
     const [pink] = await db
       .insert(proposalReviews)
-      .values({ proposalId: fx.orgA.proposalId, color: "pink", status: "complete", verdict: "conditional", closedAt: new Date() })
+      .values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, color: "pink", status: "complete", verdict: "conditional", closedAt: new Date() })
       .returning({ id: proposalReviews.id });
     pinkA = pink!.id;
     const [red] = await db
       .insert(proposalReviews)
-      .values({ proposalId: fx.orgA.proposalId, color: "red", status: "in_progress", checklist: REVIEW_CHECKLIST_TEMPLATES.red })
+      .values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, color: "red", status: "in_progress", checklist: REVIEW_CHECKLIST_TEMPLATES.red })
       .returning({ id: proposalReviews.id });
     redA = red!.id;
     const [b] = await db
       .insert(proposalReviews)
-      .values({ proposalId: fx.orgB.proposalId, color: "red", status: "in_progress" })
+      .values({ organizationId: fx.orgB.organizationId, proposalId: fx.orgB.proposalId, color: "red", status: "in_progress" })
       .returning({ id: proposalReviews.id });
     reviewB = b!.id;
     await db.insert(proposalReviewComments).values([
-      { reviewId: pinkA, sectionId: sectionA, userId: fx.orgA.userId, body: "Name the incumbent and the contract number." },
-      { reviewId: pinkA, sectionId: null, userId: null, body: "[FORGE AI pre-review · medium] Strong opening; the transition plan lacks dates." },
-      { reviewId: pinkA, sectionId: sectionA, userId: fx.orgA.userId, body: "Fixed already.", resolved: true },
+      { organizationId: fx.orgA.organizationId, reviewId: pinkA, sectionId: sectionA, userId: fx.orgA.userId, body: "Name the incumbent and the contract number." },
+      { organizationId: fx.orgA.organizationId, reviewId: pinkA, sectionId: null, userId: null, body: "[FORGE AI pre-review · medium] Strong opening; the transition plan lacks dates." },
+      { organizationId: fx.orgA.organizationId, reviewId: pinkA, sectionId: sectionA, userId: fx.orgA.userId, body: "Fixed already.", resolved: true },
     ]);
   });
 
@@ -98,7 +98,7 @@ describe("BL-FB-X-COLOR-TEAM Slice 2 — round follow-ups", () => {
     expect(round!.carriedFromReviewId).toBe(pinkA);
 
     // Slice 3 — the editor sees where a carried comment came from; a fresh comment carries nothing.
-    await db.insert(proposalReviewComments).values({ reviewId: redA, sectionId: sectionA, userId: fx.orgA.userId, body: "New in red." });
+    await db.insert(proposalReviewComments).values({ organizationId: fx.orgA.organizationId, reviewId: redA, sectionId: sectionA, userId: fx.orgA.userId, body: "New in red." });
     const bySection = await listOpenReviewCommentsBySection({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId });
     const inRed = (bySection[sectionA] ?? []).filter((c) => c.reviewId === redA);
     expect(inRed.map((c) => [c.body, c.carriedFrom])).toEqual([
@@ -118,10 +118,10 @@ describe("BL-FB-X-COLOR-TEAM Slice 2 — round follow-ups", () => {
     expect(await summarizeReview({ organizationId: fx.orgB.organizationId, reviewId: pinkA, actor })).toEqual({ ok: false, error: "Review not found." });
     // An empty round has nothing to say; tenant B has no tier with the feature.
     expect((await summarizeReview({ organizationId: fx.orgA.organizationId, reviewId: redA, actor })).ok).toBe(false);
-    await db.insert(proposalReviewComments).values({ reviewId: reviewB, sectionId: null, userId: fx.orgB.userId, body: "Needs work." });
+    await db.insert(proposalReviewComments).values({ organizationId: fx.orgB.organizationId, reviewId: reviewB, sectionId: null, userId: fx.orgB.userId, body: "Needs work." });
     expect((await summarizeReview({ organizationId: fx.orgB.organizationId, reviewId: reviewB, actor: { userId: fx.orgB.userId } })).ok).toBe(false);
 
-    await db.insert(proposalReviewAssignments).values({ reviewId: pinkA, userId: fx.orgA.userId, verdict: "conditional", submittedAt: new Date(), summary: "Fix the PP volume." });
+    await db.insert(proposalReviewAssignments).values({ organizationId: fx.orgA.organizationId, reviewId: pinkA, userId: fx.orgA.userId, verdict: "conditional", submittedAt: new Date(), summary: "Fix the PP volume." });
     const res = await summarizeReview({ organizationId: fx.orgA.organizationId, reviewId: pinkA, actor });
     expect(res.ok).toBe(true);
     if (!res.ok) return;
@@ -156,8 +156,8 @@ describe("BL-FB-X-COLOR-TEAM Slice 2 — round follow-ups", () => {
     const tomorrow = new Date(Date.now() + 20 * 60 * 60 * 1000);
     await db.update(proposalReviews).set({ dueDate: tomorrow }).where(eq(proposalReviews.id, redA));
     await db.insert(proposalReviewAssignments).values([
-      { reviewId: redA, userId: fx.orgA.userId },
-      { reviewId: redA, userId: fx.orgB.userId, verdict: "pass", submittedAt: new Date() },
+      { organizationId: fx.orgA.organizationId, reviewId: redA, userId: fx.orgA.userId },
+      { organizationId: fx.orgA.organizationId, reviewId: redA, userId: fx.orgB.userId, verdict: "pass", submittedAt: new Date() },
     ]);
     // Tenant B's round is due next week: not yet.
     await db.update(proposalReviews).set({ dueDate: new Date(Date.now() + 7 * 86_400_000) }).where(eq(proposalReviews.id, reviewB));

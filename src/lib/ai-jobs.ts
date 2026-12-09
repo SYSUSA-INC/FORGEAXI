@@ -104,7 +104,7 @@ async function loadSubject(
       .select({ id: proposalReviews.id, proposalId: proposals.id, title: proposals.title })
       .from(proposalReviews)
       .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
-      .where(and(eq(proposalReviews.id, resourceId), eq(proposals.organizationId, organizationId)))
+      .where(and(eq(proposalReviews.organizationId, organizationId), eq(proposalReviews.id, resourceId), eq(proposals.organizationId, organizationId)))
       .limit(1);
     return r ? { id: r.id, title: r.title, parentId: r.proposalId } : { error: "Review not found." };
   }

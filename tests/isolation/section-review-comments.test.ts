@@ -30,16 +30,16 @@ describe("BL-AIP-6b — review comments in the editor", () => {
     sectionA = sec!.id;
     const [rev] = await db
       .insert(proposalReviews)
-      .values({ proposalId: fx.orgA.proposalId, color: "pink" })
+      .values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, color: "pink" })
       .returning({ id: proposalReviews.id });
     reviewA = rev!.id;
     const rows = await db
       .insert(proposalReviewComments)
       .values([
-        { reviewId: reviewA, sectionId: sectionA, userId: null, body: `${AI_REVIEW_PREFIX} · high] The section never names the incumbent.` },
-        { reviewId: reviewA, sectionId: sectionA, userId: fx.orgA.userId, body: "Cite the PWS paragraph." },
-        { reviewId: reviewA, sectionId: sectionA, userId: fx.orgA.userId, body: "Already handled.", resolved: true },
-        { reviewId: reviewA, sectionId: null, userId: fx.orgA.userId, body: "Overall verdict comment." },
+        { organizationId: fx.orgA.organizationId, reviewId: reviewA, sectionId: sectionA, userId: null, body: `${AI_REVIEW_PREFIX} · high] The section never names the incumbent.` },
+        { organizationId: fx.orgA.organizationId, reviewId: reviewA, sectionId: sectionA, userId: fx.orgA.userId, body: "Cite the PWS paragraph." },
+        { organizationId: fx.orgA.organizationId, reviewId: reviewA, sectionId: sectionA, userId: fx.orgA.userId, body: "Already handled.", resolved: true },
+        { organizationId: fx.orgA.organizationId, reviewId: reviewA, sectionId: null, userId: fx.orgA.userId, body: "Overall verdict comment." },
       ])
       .returning({ id: proposalReviewComments.id, body: proposalReviewComments.body });
     aiComment = rows.find((r) => r.body.startsWith(AI_REVIEW_PREFIX))!.id;

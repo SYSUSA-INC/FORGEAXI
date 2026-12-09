@@ -188,8 +188,11 @@ such a query being merged.
   opportunity children have it since migration 0208 (part 2d-1), with a
   trigger (`forge_org_from_opportunity`) that fills it from the
   opportunity when an insert leaves it out and refuses another
-  company's. The review tables, `compliance_item` and
-  `proposal_section` follow (`docs/design/BL-TENANT-AUDIT_PART2D_S1.md`).
+  company's; the five review tables since migration 0209 (part 2d-2),
+  with the same kind of trigger from the proposal
+  (`forge_org_from_proposal`, for the round) and from the round
+  (`forge_org_from_review`, for its four children). `compliance_item`
+  and `proposal_section` follow (`docs/design/BL-TENANT-AUDIT_PART2D_S1.md`).
 - **A runtime check** also exists: 113 test files under
   `tests/isolation` run against a real database in the "Runtime
   isolation tests" gate, and the table `isolation_check_result` stores
@@ -1893,11 +1896,11 @@ and `organization` itself).
 
 | Table | Company? | What it holds |
 |---|---|---|
-| `proposal_review` | via proposal | A colour-team round (pink, red, gold, white gloves, green): status, verdict, checklist, AI summary, meeting |
-| `proposal_review_assignment` | via review | A reviewer on a round and their verdict |
-| `proposal_review_section_assignment` | via review | Which sections a reviewer covers |
-| `proposal_review_comment` | via review | Reviewers' comments |
-| `proposal_review_checklist_item` | via review | A reviewer's tick on a checklist line |
+| `proposal_review` | yes (0209; was via proposal) | A colour-team round (pink, red, gold, white gloves, green): status, verdict, checklist, AI summary, meeting |
+| `proposal_review_assignment` | yes (0209; was via review) | A reviewer on a round and their verdict |
+| `proposal_review_section_assignment` | yes (0209; was via review) | Which sections a reviewer covers |
+| `proposal_review_comment` | yes (0209; was via review) | Reviewers' comments |
+| `proposal_review_checklist_item` | yes (0209; was via review) | A reviewer's tick on a checklist line |
 | `proposal_outcome` | yes | Won, lost, no-bid or withdrawn; award value, reasons, the winner |
 | `proposal_debrief` | yes | The government debrief |
 | `proposal_winner_analysis` | yes | The AI comparison with the winner |

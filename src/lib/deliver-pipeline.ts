@@ -72,7 +72,7 @@ async function roundsByProposal(organizationId: string, proposalIds: string[]): 
     .select({ id: proposalReviews.id, proposalId: proposalReviews.proposalId, color: proposalReviews.color, status: proposalReviews.status, verdict: proposalReviews.verdict, createdAt: proposalReviews.createdAt })
     .from(proposalReviews)
     .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
-    .where(and(eq(proposals.organizationId, organizationId), inArray(proposalReviews.proposalId, proposalIds)));
+    .where(and(eq(proposalReviews.organizationId, organizationId), eq(proposals.organizationId, organizationId), inArray(proposalReviews.proposalId, proposalIds)));
   const ids = rounds.map((r) => r.id);
   const assignments = ids.length
     ? await db
@@ -80,7 +80,7 @@ async function roundsByProposal(organizationId: string, proposalIds: string[]): 
         .from(proposalReviewAssignments)
         .innerJoin(proposalReviews, eq(proposalReviews.id, proposalReviewAssignments.reviewId))
         .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
-        .where(and(eq(proposals.organizationId, organizationId), inArray(proposalReviewAssignments.reviewId, ids)))
+        .where(and(eq(proposalReviewAssignments.organizationId, organizationId), eq(proposalReviews.organizationId, organizationId), eq(proposals.organizationId, organizationId), inArray(proposalReviewAssignments.reviewId, ids)))
     : [];
   for (const r of rounds) {
     const list = out.get(r.proposalId) ?? [];

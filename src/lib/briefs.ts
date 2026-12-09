@@ -457,7 +457,7 @@ async function buildPipelineSnapshot(
     .select({ id: proposalReviews.id })
     .from(proposalReviews)
     .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
-    .where(and(eq(proposals.organizationId, organizationId), eq(proposalReviews.status, "in_progress")));
+    .where(and(eq(proposalReviews.organizationId, organizationId), eq(proposals.organizationId, organizationId), eq(proposalReviews.status, "in_progress")));
 
   const [track, loss, nextActions] = await Promise.all([
     getPwinTrack(organizationId).catch(() => ({ n: 0, brier: null })),

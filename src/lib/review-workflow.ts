@@ -32,16 +32,16 @@ async function loadOwnedReview(organizationId: string, reviewId: string) {
     })
     .from(proposalReviews)
     .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
-    .where(and(eq(proposalReviews.id, reviewId), eq(proposals.organizationId, organizationId)))
+    .where(and(eq(proposalReviews.organizationId, organizationId), eq(proposalReviews.id, reviewId), eq(proposals.organizationId, organizationId)))
     .limit(1);
   return row ?? null;
 }
 
-async function isAssigned(reviewId: string, userId: string) {
+async function isAssigned(organizationId: string, reviewId: string, userId: string) {
   const [row] = await db
     .select({ userId: proposalReviewAssignments.userId })
     .from(proposalReviewAssignments)
-    .where(and(eq(proposalReviewAssignments.reviewId, reviewId), eq(proposalReviewAssignments.userId, userId)))
+    .where(and(eq(proposalReviewAssignments.organizationId, organizationId), eq(proposalReviewAssignments.reviewId, reviewId), eq(proposalReviewAssignments.userId, userId)))
     .limit(1);
   return !!row;
 }
@@ -81,7 +81,7 @@ export async function setReviewerSections(input: {
   const review = await loadOwnedReview(organizationId, input.reviewId);
   if (!review) return { ok: false, error: "Review not found." };
   if (review.status !== "in_progress") return { ok: false, error: "This review is closed." };
-  if (!(await isAssigned(review.id, input.userId))) return { ok: false, error: "That person is not a reviewer on this round." };
+  if (!(await isAssigned(organizationId, review.id, input.userId))) return { ok: false, error: "That person is not a reviewer on this round." };
 
   const wanted = Array.from(new Set(input.sectionIds.filter((id) => typeof id === "string" && id.length > 0)));
   const valid = await ownedSectionIds(organizationId, review.proposalId, wanted);
@@ -90,17 +90,17 @@ export async function setReviewerSections(input: {
 
   await db
     .delete(proposalReviewSectionAssignments)
-    .where(and(eq(proposalReviewSectionAssignments.reviewId, review.id), eq(proposalReviewSectionAssignments.userId, input.userId)));
+    .where(and(eq(proposalReviewSectionAssignments.organizationId, organizationId), eq(proposalReviewSectionAssignments.reviewId, review.id), eq(proposalReviewSectionAssignments.userId, input.userId)));
   if (sectionIds.length > 0) {
     await db
       .insert(proposalReviewSectionAssignments)
-      .values(sectionIds.map((sectionId) => ({ reviewId: review.id, userId: input.userId, sectionId })))
+      .values(sectionIds.map((sectionId) => ({ organizationId, reviewId: review.id, userId: input.userId, sectionId })))
       .onConflictDoNothing();
   }
   await db
     .update(proposalReviewAssignments)
     .set({ sectionId: sectionIds[0] ?? null })
-    .where(and(eq(proposalReviewAssignments.reviewId, review.id), eq(proposalReviewAssignments.userId, input.userId)));
+    .where(and(eq(proposalReviewAssignments.organizationId, organizationId), eq(proposalReviewAssignments.reviewId, review.id), eq(proposalReviewAssignments.userId, input.userId)));
 
   await recordAudit({
     organizationId,
@@ -130,15 +130,17 @@ export async function setChecklistItem(input: {
   if (!review) return { ok: false, error: "Review not found." };
   if (review.status !== "in_progress") return { ok: false, error: "This review is closed." };
   if (!review.checklist.some((item) => item.key === input.itemKey)) return { ok: false, error: "That checklist line is not part of this round." };
-  if (!(await isAssigned(review.id, input.userId))) return { ok: false, error: "Only an assigned reviewer can tick the checklist." };
+  if (!(await isAssigned(organizationId, review.id, input.userId))) return { ok: false, error: "Only an assigned reviewer can tick the checklist." };
 
   const note = (input.note ?? "").trim().slice(0, CHECKLIST_LIMITS.maxNoteChars);
   await db
     .insert(proposalReviewChecklistItems)
-    .values({ reviewId: review.id, userId: input.userId, itemKey: input.itemKey, checked: input.checked, note, updatedAt: new Date() })
+    .values({ organizationId, reviewId: review.id, userId: input.userId, itemKey: input.itemKey, checked: input.checked, note, updatedAt: new Date() })
     .onConflictDoUpdate({
       target: [proposalReviewChecklistItems.reviewId, proposalReviewChecklistItems.userId, proposalReviewChecklistItems.itemKey],
       set: { checked: input.checked, note, updatedAt: new Date() },
+      // Only ever overwrite this company's tick (BL-TENANT-AUDIT part 2d-2).
+      setWhere: eq(proposalReviewChecklistItems.organizationId, organizationId),
     });
 
   await recordAudit({
@@ -166,7 +168,7 @@ export async function getReviewWorkflow(input: { organizationId: string; reviewI
     db
       .select({ userId: proposalReviewSectionAssignments.userId, sectionId: proposalReviewSectionAssignments.sectionId })
       .from(proposalReviewSectionAssignments)
-      .where(eq(proposalReviewSectionAssignments.reviewId, review.id)),
+      .where(and(eq(proposalReviewSectionAssignments.reviewId, review.id), eq(proposalReviewSectionAssignments.organizationId, organizationId))),
     db
       .select({
         userId: proposalReviewChecklistItems.userId,
@@ -175,7 +177,7 @@ export async function getReviewWorkflow(input: { organizationId: string; reviewI
         note: proposalReviewChecklistItems.note,
       })
       .from(proposalReviewChecklistItems)
-      .where(eq(proposalReviewChecklistItems.reviewId, review.id)),
+      .where(and(eq(proposalReviewChecklistItems.reviewId, review.id), eq(proposalReviewChecklistItems.organizationId, organizationId))),
   ]);
   return { sectionAssignments, checklistStates };
 }
@@ -210,20 +212,20 @@ export async function carryOpenComments(input: {
       body: proposalReviewComments.body,
     })
     .from(proposalReviewComments)
-    .where(and(eq(proposalReviewComments.reviewId, from.id), eq(proposalReviewComments.resolved, false)));
+    .where(and(eq(proposalReviewComments.organizationId, organizationId), eq(proposalReviewComments.reviewId, from.id), eq(proposalReviewComments.resolved, false)));
   if (open.length > 0) {
     await db.insert(proposalReviewComments).values(
-      open.map((c) => ({ reviewId: to.id, sectionId: c.sectionId, userId: c.userId, body: c.body, carriedFromCommentId: c.id })),
+      open.map((c) => ({ organizationId, reviewId: to.id, sectionId: c.sectionId, userId: c.userId, body: c.body, carriedFromCommentId: c.id })),
     );
     await db
       .update(proposalReviewComments)
       .set({ resolved: true })
-      .where(inArray(proposalReviewComments.id, open.map((c) => c.id)));
+      .where(and(inArray(proposalReviewComments.id, open.map((c) => c.id)), eq(proposalReviewComments.organizationId, organizationId)));
   }
   await db
     .update(proposalReviews)
     .set({ carriedFromReviewId: from.id, updatedAt: new Date() })
-    .where(eq(proposalReviews.id, to.id));
+    .where(and(eq(proposalReviews.id, to.id), eq(proposalReviews.organizationId, organizationId)));
 
   await recordAudit({
     organizationId,

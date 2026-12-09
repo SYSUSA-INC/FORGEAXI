@@ -82,6 +82,7 @@ export async function runReviewPreflight(input: {
     .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
     .where(
       and(
+        eq(proposalReviews.organizationId, organizationId),
         eq(proposalReviews.id, reviewId),
         eq(proposalReviews.proposalId, proposalId),
         eq(proposals.organizationId, organizationId),
@@ -191,6 +192,7 @@ export async function runReviewPreflight(input: {
         ...(res.data.summary.trim()
           ? [
               {
+                organizationId,
                 reviewId,
                 sectionId: s.id,
                 userId: null,
@@ -199,6 +201,7 @@ export async function runReviewPreflight(input: {
             ]
           : []),
         ...comments.map((c) => ({
+          organizationId,
           reviewId,
           sectionId: s.id,
           userId: null,

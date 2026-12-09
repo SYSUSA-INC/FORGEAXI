@@ -1969,8 +1969,15 @@ export const reviewVerdictEnum = pgEnum("review_verdict", [
   "fail",
 ]);
 
+// BL-TENANT-AUDIT part 2d-2 (drizzle/0209): `organization_id` on the five
+// review tables, backfilled; a trigger fills it from the proposal (or, for the
+// four children, the review) when an insert omits it and refuses another
+// company's.
 export const proposalReviews = pgTable("proposal_review", {
   id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" }),
   proposalId: uuid("proposal_id")
     .notNull()
     .references(() => proposals.id, { onDelete: "cascade" }),
@@ -2010,7 +2017,9 @@ export const proposalReviews = pgTable("proposal_review", {
   meetingReminderSentAt: timestamp("meeting_reminder_sent_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+}, (t) => ({
+  orgProposalIdx: index("proposal_review_org_proposal_idx").on(t.organizationId, t.proposalId),
+}));
 
 /** One line of a review round's checklist (`proposal_review.checklist`). */
 export type ReviewChecklistItem = { key: string; label: string; hint?: string };
@@ -2030,6 +2039,9 @@ export type ReviewAiSummary = {
 export const proposalReviewAssignments = pgTable(
   "proposal_review_assignment",
   {
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
     reviewId: uuid("review_id")
       .notNull()
       .references(() => proposalReviews.id, { onDelete: "cascade" }),
@@ -2046,11 +2058,15 @@ export const proposalReviewAssignments = pgTable(
   },
   (t) => ({
     pk: primaryKey({ columns: [t.reviewId, t.userId] }),
+    orgReviewIdx: index("proposal_review_assignment_org_review_idx").on(t.organizationId, t.reviewId),
   }),
 );
 
 export const proposalReviewComments = pgTable("proposal_review_comment", {
   id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" }),
   reviewId: uuid("review_id")
     .notNull()
     .references(() => proposalReviews.id, { onDelete: "cascade" }),
@@ -2063,7 +2079,9 @@ export const proposalReviewComments = pgTable("proposal_review_comment", {
   /** BL-FB-X-COLOR-TEAM Slice 2 — the earlier round's comment this one carries forward. */
   carriedFromCommentId: uuid("carried_from_comment_id").references((): AnyPgColumn => proposalReviewComments.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (t) => ({
+  orgReviewIdx: index("proposal_review_comment_org_review_idx").on(t.organizationId, t.reviewId),
+}));
 
 /**
  * BL-FB-X-COLOR-TEAM — a reviewer scoped to several sections of one
@@ -2074,6 +2092,9 @@ export const proposalReviewComments = pgTable("proposal_review_comment", {
 export const proposalReviewSectionAssignments = pgTable(
   "proposal_review_section_assignment",
   {
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
     reviewId: uuid("review_id")
       .notNull()
       .references(() => proposalReviews.id, { onDelete: "cascade" }),
@@ -2088,6 +2109,7 @@ export const proposalReviewSectionAssignments = pgTable(
   (t) => ({
     pk: primaryKey({ columns: [t.reviewId, t.userId, t.sectionId] }),
     sectionIdx: index("proposal_review_section_assignment_section_idx").on(t.reviewId, t.sectionId),
+    orgReviewIdx: index("proposal_review_section_assignment_org_review_idx").on(t.organizationId, t.reviewId),
   }),
 );
 
@@ -2096,6 +2118,9 @@ export const proposalReviewChecklistItems = pgTable(
   "proposal_review_checklist_item",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
     reviewId: uuid("review_id")
       .notNull()
       .references(() => proposalReviews.id, { onDelete: "cascade" }),
@@ -2109,6 +2134,7 @@ export const proposalReviewChecklistItems = pgTable(
   },
   (t) => ({
     uniqueIdx: uniqueIndex("proposal_review_checklist_item_unique_idx").on(t.reviewId, t.userId, t.itemKey),
+    orgReviewIdx: index("proposal_review_checklist_item_org_review_idx").on(t.organizationId, t.reviewId),
   }),
 );
 

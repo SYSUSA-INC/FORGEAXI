@@ -40,12 +40,12 @@ describe("BL-NAV-LIFECYCLE 6d-2 — Pipeline → Deliver", () => {
     await place(A, "writing", "gold_team");
     await place(B, "writing", "white_gloves");
     for (const color of ["pink", "red"] as const) {
-      const [r] = await db.insert(proposalReviews).values({ proposalId: A.proposalId, color, status: "complete", verdict: "pass" }).returning({ id: proposalReviews.id });
-      await db.insert(proposalReviewAssignments).values({ reviewId: r!.id, userId: A.userId, verdict: "pass", submittedAt: at("10") });
+      const [r] = await db.insert(proposalReviews).values({ organizationId: A.organizationId, proposalId: A.proposalId, color, status: "complete", verdict: "pass" }).returning({ id: proposalReviews.id });
+      await db.insert(proposalReviewAssignments).values({ organizationId: A.organizationId, reviewId: r!.id, userId: A.userId, verdict: "pass", submittedAt: at("10") });
     }
-    await db.insert(proposalReviews).values({ proposalId: A.proposalId, color: "gold", status: "in_progress" });
+    await db.insert(proposalReviews).values({ organizationId: A.organizationId, proposalId: A.proposalId, color: "gold", status: "in_progress" });
     // Tenant B's rounds must not count for A.
-    await db.insert(proposalReviews).values({ proposalId: B.proposalId, color: "green", status: "complete", verdict: "pass" });
+    await db.insert(proposalReviews).values({ organizationId: B.organizationId, proposalId: B.proposalId, color: "green", status: "complete", verdict: "pass" });
 
     const ready = await readyToDeliver(A.organizationId);
     expect(ready.map((r) => r.id)).toEqual([A.opportunityId]);

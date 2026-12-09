@@ -78,7 +78,7 @@ export default async function ReviewDetailPage({
     })
     .from(proposalReviewAssignments)
     .leftJoin(users, eq(users.id, proposalReviewAssignments.userId))
-    .where(eq(proposalReviewAssignments.reviewId, r.id));
+    .where(and(eq(proposalReviewAssignments.reviewId, r.id), eq(proposalReviewAssignments.organizationId, organizationId)));
 
   const sections = await db
     .select({
@@ -104,7 +104,7 @@ export default async function ReviewDetailPage({
     })
     .from(proposalReviewComments)
     .leftJoin(users, eq(users.id, proposalReviewComments.userId))
-    .where(eq(proposalReviewComments.reviewId, r.id))
+    .where(and(eq(proposalReviewComments.reviewId, r.id), eq(proposalReviewComments.organizationId, organizationId)))
     .orderBy(desc(proposalReviewComments.createdAt));
 
   // Slice 2 — which earlier round each carried comment came from, and the round this one carries.
@@ -116,10 +116,10 @@ export default async function ReviewDetailPage({
           .select({ id: proposalReviewComments.id, color: proposalReviews.color })
           .from(proposalReviewComments)
           .innerJoin(proposalReviews, eq(proposalReviews.id, proposalReviewComments.reviewId))
-          .where(inArray(proposalReviewComments.id, carriedIds));
+          .where(and(eq(proposalReviewComments.organizationId, organizationId), inArray(proposalReviewComments.id, carriedIds), eq(proposalReviews.organizationId, organizationId)));
   const carriedColor = new Map(carriedSources.map((s) => [s.id, REVIEW_COLOR_LABELS[s.color]] as const));
   const [carriedRound] = r.carriedFromReviewId
-    ? await db.select({ color: proposalReviews.color }).from(proposalReviews).where(eq(proposalReviews.id, r.carriedFromReviewId)).limit(1)
+    ? await db.select({ color: proposalReviews.color }).from(proposalReviews).where(and(eq(proposalReviews.id, r.carriedFromReviewId), eq(proposalReviews.organizationId, organizationId))).limit(1)
     : [];
 
   const reviewers = await listOrgReviewers();

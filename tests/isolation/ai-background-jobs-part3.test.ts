@@ -72,7 +72,7 @@ describe("BL-STAB-15 part 3a — Develop's AI buttons in the background", () => 
     harvest.mockReset().mockImplementation(async () => ({ ok: true, artifactId: "11111111-1111-4111-8111-111111111111", reused: false, candidateCount: 1, embeddedChunks: 7 }));
     automap.mockReset().mockResolvedValue(undefined);
     summarize.mockReset().mockImplementation(async () => ({ ok: true, stubbed: false, fallback: false, summary: { mustFix: ["a", "b"], nextSteps: ["c"] } }));
-    const [r] = await db.insert(proposalReviews).values({ proposalId: fx.orgA.proposalId, color: "pink" }).returning({ id: proposalReviews.id });
+    const [r] = await db.insert(proposalReviews).values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, color: "pink" }).returning({ id: proposalReviews.id });
     reviewId = r!.id;
   });
 
