@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { drillHref, windowStart } from "@/lib/pipeline-drill";
 import { firstPerStage } from "@/lib/pipeline-next";
+import { isHiddenExpired } from "@/lib/opportunity-expired";
 import { STAGE_LABELS } from "@/lib/opportunity-types";
 import { buildFunnelData, formatDollars } from "./funnel-stats";
 import { PipelineFilters } from "./PipelineFilters";
@@ -39,7 +40,7 @@ export default async function PipelinePage({
 
   // Tenant predicate stays inline with the statement (the isolation
   // checker reads it per statement); `and()` drops the undefined arm.
-  const rows = await db
+  const found = await db
     .select({
       id: opportunities.id,
       title: opportunities.title,
@@ -67,6 +68,10 @@ export default async function PipelinePage({
       ),
     );
 
+  // BL-PIPELINE-EXPIRED (owner, 2026-12-09: "Hide, keep the record") — an
+  // opportunity expired more than 7 days ago leaves this page and its
+  // counts; it stays in Opportunities and every report.
+  const rows = found.filter((r) => !isHiddenExpired(r));
   const data = buildFunnelData(rows);
 
   // BL-PIPELINE-FLOW — an opportunity just added from Scout lands here

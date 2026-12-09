@@ -370,8 +370,10 @@ An opportunity stores one of ten pipeline stages
 | Deliver | `submitted` | recording the outcome → `won`, `lost`, `no_bid` |
 | Measure | `won`, `lost`, `no_bid` | (end) |
 
-**Expired is a view too** (BL-EVAL-EXPIRED, PR #553). An opportunity
-at `identified` or `sources_sought` whose response date
+**Expired is a view too** (BL-EVAL-EXPIRED, PR #553; every stage
+before Submitted since BL-PIPELINE-EXPIRED, 2026-12-09). An opportunity
+at `identified`, `sources_sought`, `qualification`, `capture`,
+`pre_proposal` or `writing` (`EXPIRING_STAGES`) whose response date
 (`opportunity.response_due_date`) is before today, by UTC calendar
 day, is shown under **Expired** and not at its stage: an Expired tile
 on the Dashboard and the Opportunities list, an Expired panel on
@@ -379,8 +381,13 @@ Pipeline → Evaluate and Decide, a notice on the opportunity's own
 page. Nothing is stored and nothing is deleted: one function,
 `isExpired()` (`lib/opportunity-expired.ts`), works it out on each
 page load, so a date moved by an amendment or an edit brings the
-opportunity back. The later stages still show "past due" in place
-(open owner decision 27); the Pipeline funnel and the reports count an
+opportunity back. **On the Pipeline page and its stage pages only**,
+an expired opportunity is shown for 7 days after its date
+(`EXPIRED_SHOWN_DAYS`; `daysPastDue`) and then hidden
+(`isHiddenExpired`): left out of the funnel's counts, the stage lists
+and the stage pages' Expired panel; the Opportunities list, the
+Dashboard and the reports keep it (owner, 2026-12-09: "Hide, keep the
+record"). Nothing is stored for this either. The reports count an
 expired opportunity at its stored stage.
 
 Stage changes go through one function, `applyOpportunityStage()`
@@ -396,8 +403,8 @@ and full value, won; under it the submitted-of-entered value ratio and
 selected : submitted : won, all from `buildFunnelData` in
 `app/pipeline/funnel-stats.ts`; full value is `fullValueOf` in
 `lib/pipeline-drill.ts`) and, below it, each stage's first five opportunities in the page's
-time window (soonest due first; `lib/pipeline-next.ts`
-`firstPerStage`), with **See all N** when there are more (the same
+time window (soonest due first, then the expired ones, the most
+recently passed first; `lib/pipeline-next.ts` `firstPerStage`), with **See all N** when there are more (the same
 filtered list the band opens). Each row shows labelled columns
 (BL-PIPELINE-COLUMNS): Source (`pipelineSource` in `lib/pipeline-next.ts`
 from `opportunity.source`, `source_url` or the SAM.gov `notice_id`, and,
@@ -407,10 +414,11 @@ for `manual`, the creator's `user.name` or email through
 (`response_due_date`). Each row has the step to the next stage:
 **Move to Evaluate** (Identified → Evaluated), **Move to Qualify**,
 **Move to Capture**, **Move to Develop**, **Mark submitted**; a
-Submitted row's **Record outcome** opens the opportunity. The move is
+Submitted row's **Record outcome** opens the opportunity; an expired
+row has a red **Expired** tag instead (BL-PIPELINE-EXPIRED). The move is
 `movePipelineStageAction` (`app/pipeline/actions.ts`): it checks the
 stage the page saw is still the stored one (a second click never skips
-a stage), then calls `applyOpportunityStage()` with source
+a stage) and refuses an expired opportunity, then calls `applyOpportunityStage()` with source
 `pipeline_move` (audit `opportunity.advance_stage`, timeline note,
 rules). After a move the page reloads with `?moved=<id>`: the opportunity
 leads the list of the stage it is in now, marked "Moved to Evaluate"
@@ -1265,8 +1273,9 @@ company's record of who did what.
 
 - **The Dashboard's numbers** (BL-DASHBOARD-VISUAL, `lib/dashboard-charts.ts`, pure functions over the snapshot's rows), all for the whole company:
   - live pursuits: not won, lost, no-bid or expired; pipeline value: the
-    sum of their value-range midpoints; due in 30 days and overdue: by
-    UTC calendar day;
+    sum of their value-range midpoints; due in 30 days: by UTC calendar
+    day; overdue: the expired ones (BL-PIPELINE-EXPIRED: a Submitted
+    pursuit is past its date by design and never overdue);
   - pipeline by stage: the stage stats (count, value, past due) for
     Identified to Submitted and Expired;
   - value by stage: the live pursuits' midpoints by stage (writing

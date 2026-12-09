@@ -1,5 +1,6 @@
 import type { OpportunityStage } from "@/db/schema";
 import { canonicalStage } from "@/lib/opportunity-types";
+import { daysPastDue, isExpired } from "@/lib/opportunity-expired";
 import { normalizeSourceUrl, samNoticeUrl, sourceHost, sourceLabel } from "@/lib/opportunity-source";
 
 /**
@@ -94,11 +95,24 @@ export function pipelineSource(r: Pick<PipelineListRow, "source" | "sourceUrl" |
  * The first rows of each stage: soonest due first (no date last), then
  * newest. An opportunity just added from Scout or just moved (`pins`)
  * leads its stage so the person sees where it landed.
+ *
+ * BL-PIPELINE-EXPIRED (owner, 2026-12-09: "any expired opportunities
+ * should be moved down … the ones with the fewest days left until the
+ * due date at the top") — an expired row (`isExpired`) comes after every
+ * live one, the most recently passed first. The caller leaves out the
+ * ones hidden after 7 days (`isHiddenExpired`).
  */
-export function firstPerStage(rows: PipelineListRow[], pins: (string | null)[], size = PIPELINE_STAGE_LIST_SIZE): Map<OpportunityStage, PipelineListRow[]> {
+export function firstPerStage(rows: PipelineListRow[], pins: (string | null)[], size = PIPELINE_STAGE_LIST_SIZE, now: Date = new Date()): Map<OpportunityStage, PipelineListRow[]> {
   const pinned = new Set(pins.filter((p): p is string => !!p));
+  const expired = new Set(rows.filter((r) => isExpired(r, now)).map((r) => r.id));
   const sorted = [...rows].sort((a, b) => {
     if (pinned.has(a.id) !== pinned.has(b.id)) return pinned.has(a.id) ? -1 : 1;
+    if (expired.has(a.id) !== expired.has(b.id)) return expired.has(a.id) ? 1 : -1;
+    if (expired.has(a.id)) {
+      const diff = (daysPastDue(a.responseDueDate, now) ?? 0) - (daysPastDue(b.responseDueDate, now) ?? 0);
+      if (diff !== 0) return diff;
+      return b.createdAt.getTime() - a.createdAt.getTime();
+    }
     const ad = a.responseDueDate ? Date.parse(a.responseDueDate) : NaN;
     const bd = b.responseDueDate ? Date.parse(b.responseDueDate) : NaN;
     const aHas = !Number.isNaN(ad);

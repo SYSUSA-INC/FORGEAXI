@@ -33,20 +33,29 @@ export function daysFrom(now: Date, d: Date): number {
 
 export type DashboardHeadline = { active: number; pipelineValue: number; dueIn30: number; overdue: number };
 
-/** Live pursuits: not won, lost, no-bid or expired. Their full value, how many are due within 30 days, how many are overdue. */
+/**
+ * Live pursuits: not won, lost, no-bid or expired. Their full value, how
+ * many are due within 30 days, how many are overdue. BL-PIPELINE-EXPIRED
+ * (2026-12-09): every stage before Submitted now expires the day after
+ * its date, so Overdue counts the expired ones (the Expired bar's count);
+ * a Submitted pursuit is past its date by design and is never overdue.
+ */
 export function dashboardHeadline(rows: readonly Row[], now: Date): DashboardHeadline {
   let active = 0;
   let pipelineValue = 0;
   let dueIn30 = 0;
   let overdue = 0;
   for (const r of rows) {
-    if (CLOSED.has(r.stage) || isExpired(r, now)) continue;
+    if (CLOSED.has(r.stage)) continue;
+    if (isExpired(r, now)) {
+      overdue += 1;
+      continue;
+    }
     active += 1;
     pipelineValue += fullValueOf(r);
     if (!r.responseDueDate) continue;
     const d = daysFrom(now, r.responseDueDate);
-    if (d < 0) overdue += 1;
-    else if (d <= 30) dueIn30 += 1;
+    if (d >= 0 && d <= 30) dueIn30 += 1;
   }
   return { active, pipelineValue, dueIn30, overdue };
 }
@@ -55,7 +64,7 @@ export type DeadlineDot = { id: string; title: string; agency: string; stage: Op
 
 /**
  * The live pursuits with a response date from `pastDays` ago up to
- * `aheadDays` ahead, nearest first. Expired ones (Identified or Evaluated
+ * `aheadDays` ahead, nearest first. Expired ones (any stage before Submitted
  * past their date) are left out: they are counted on the Expired bar.
  */
 export function deadlineDots(rows: readonly Row[], now: Date, aheadDays = 90, pastDays = 14): DeadlineDot[] {

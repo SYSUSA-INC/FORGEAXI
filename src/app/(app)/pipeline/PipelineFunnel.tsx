@@ -4,6 +4,7 @@ import type { OpportunityStage } from "@/db/schema";
 import { drillHref, type PipelineWindow } from "@/lib/pipeline-drill";
 import { movedLabel, pipelineNextStep, pipelineSource, type PipelineListRow } from "@/lib/pipeline-next";
 import { StageMoveButton } from "./StageMoveButton";
+import { isExpired } from "@/lib/opportunity-expired";
 import {
   formatDollars,
   type FunnelData,
@@ -251,6 +252,8 @@ function StageList({
           </li>
           {rows.map((r) => {
             const step = pipelineNextStep(r.stage);
+            // BL-PIPELINE-EXPIRED (owner, 2026-12-09: "the button should say EXPIRED") — no move on a passed date.
+            const expired = isExpired(r);
             const added = r.id === addedId;
             const moved = r.id === movedId ? movedLabel(r.stage) : null;
             const src = pipelineSource(r);
@@ -283,7 +286,11 @@ function StageList({
                 <Cell label="Issue date">{dateOnly(r.releaseDate)}</Cell>
                 <Cell label="Close date">{dateOnly(r.responseDueDate)}</Cell>
                 <span className="flex basis-full pt-1 md:basis-auto md:justify-end md:pt-0">
-                  {step?.kind === "move" ? (
+                  {expired ? (
+                    <span className="whitespace-nowrap rounded border border-red/40 bg-red/10 px-2.5 py-1 font-mono text-[11px] uppercase tracking-widest text-red" title="The close date has passed. It leaves this page 7 days after that date and stays in Opportunities. If the customer moved the date, correct it on the opportunity.">
+                      Expired
+                    </span>
+                  ) : step?.kind === "move" ? (
                     <StageMoveButton opportunityId={r.id} from={r.stage} label={step.label} />
                   ) : step?.kind === "open" ? (
                     <Link href={`/opportunities/${r.id}`} className="aur-btn whitespace-nowrap px-2.5 py-1 text-[12px]">

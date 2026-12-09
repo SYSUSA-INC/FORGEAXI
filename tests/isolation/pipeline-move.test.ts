@@ -83,4 +83,15 @@ describe("BL-PIPELINE-FLOW — the Pipeline page's move button", () => {
     expect(await movePipelineStageAction(oppId, "submitted")).toMatchObject({ ok: false });
     expect(await stageOf()).toBe("submitted");
   });
+
+  it("BL-PIPELINE-EXPIRED: an expired opportunity is not moved on, even from a stale page", async () => {
+    actAs(fx.orgA);
+    await db.update(opportunities).set({ stage: "qualification", responseDueDate: new Date(Date.now() - 3 * 86_400_000) }).where(eq(opportunities.id, oppId));
+    const res = await movePipelineStageAction(oppId, "qualification");
+    expect(res).toMatchObject({ ok: false });
+    expect(await stageOf()).toBe("qualification");
+    // Corrected date: it moves on again.
+    await db.update(opportunities).set({ responseDueDate: new Date(Date.now() + 10 * 86_400_000) }).where(eq(opportunities.id, oppId));
+    expect(await movePipelineStageAction(oppId, "qualification")).toEqual({ ok: true, to: "capture" });
+  });
 });

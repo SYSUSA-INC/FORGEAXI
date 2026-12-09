@@ -22,7 +22,8 @@ const row = (id: string, stage: string, due: number | null, low = "", high = "",
 const rows = [
   row("cap", "capture", 10, "10M", "20M", new Date("2026-12-01T00:00:00Z")),
   row("dev", "writing", 40, "4M", "", new Date("2026-11-15T00:00:00Z")),
-  row("late", "qualification", -3, "1M", "1M", new Date("2026-06-02T00:00:00Z")),
+  row("late", "submitted", -3, "1M", "1M", new Date("2026-06-02T00:00:00Z")), // past its date by design: not overdue
+  row("qlate", "qualification", -3, "5M", "5M"), // expired: every stage before Submitted (BL-PIPELINE-EXPIRED)
   row("exp", "identified", -2, "9M", "9M"), // expired: Identified past its date
   row("far", "submitted", 120, "", ""),
   row("won", "won", -30, "6M", "8M", new Date("2025-11-30T00:00:00Z")),
@@ -37,7 +38,7 @@ describe("BL-DASHBOARD-VISUAL — the Dashboard's numbers", () => {
   });
 
   it("the headline counts live pursuits only, their value, due in 30 days and overdue", () => {
-    expect(dashboardHeadline(rows, now)).toEqual({ active: 4, pipelineValue: 15e6 + 4e6 + 1e6, dueIn30: 1, overdue: 1 });
+    expect(dashboardHeadline(rows, now)).toEqual({ active: 4, pipelineValue: 15e6 + 4e6 + 1e6, dueIn30: 1, overdue: 2 });
   });
 
   it("deadline dots: live pursuits from 14 days back to 90 ahead, nearest first, never expired or closed ones", () => {
@@ -58,17 +59,17 @@ describe("BL-DASHBOARD-VISUAL — the Dashboard's numbers", () => {
     expect(m).toHaveLength(12);
     expect(m[0]!.key).toBe("2026-01");
     expect(m[11]).toMatchObject({ key: "2026-12", label: "Dec" });
-    expect(m[11]!.count).toBe(5); // cap, exp, far, lost, nb
+    expect(m[11]!.count).toBe(6); // cap, exp, qlate, far, lost, nb
     expect(m[10]).toMatchObject({ key: "2026-11", count: 1, value: 4e6 });
     expect(m[5]).toMatchObject({ key: "2026-06", count: 1 });
-    expect(m.reduce((n, x) => n + x.count, 0)).toBe(7); // "won" (2025-11) is outside the window
+    expect(m.reduce((n, x) => n + x.count, 0)).toBe(8); // "won" (2025-11) is outside the window
   });
 
   it("value by stage: live pursuits only, writing counted as Developed, largest first, no empty slices", () => {
     expect(valueByStage(rows, now)).toEqual([
       { key: "capture", value: 15e6, count: 1 },
       { key: "pre_proposal", value: 4e6, count: 1 },
-      { key: "qualification", value: 1e6, count: 1 },
+      { key: "submitted", value: 1e6, count: 2 },
     ]);
   });
 });
