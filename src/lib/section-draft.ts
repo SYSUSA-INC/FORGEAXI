@@ -191,6 +191,7 @@ export async function prepareSectionDraft(input: {
         .from(complianceItems)
         .where(
           and(
+            eq(complianceItems.organizationId, organizationId),
             eq(complianceItems.proposalSectionId, input.sectionId),
             eq(complianceItems.proposalId, row.proposal.id),
             // BL-AIX Phase 0 — a row the team marked not applicable is not a "MUST address".

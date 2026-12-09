@@ -481,7 +481,7 @@ async function flagComplianceItems(input: {
   const items = await db
     .select({ id: complianceItems.id, number: complianceItems.number, requirementText: complianceItems.requirementText })
     .from(complianceItems)
-    .where(inArray(complianceItems.proposalId, props.map((p) => p.id)));
+    .where(and(inArray(complianceItems.proposalId, props.map((p) => p.id)), eq(complianceItems.organizationId, input.organizationId)));
   const refs = new Set(input.matches.map((m) => normalizeRef(m.ref)).filter(Boolean));
   const hit = items
     .filter(
@@ -494,7 +494,7 @@ async function flagComplianceItems(input: {
   await db
     .update(complianceItems)
     .set({ amendedByQaId: input.qaId, updatedAt: new Date() })
-    .where(inArray(complianceItems.id, hit));
+    .where(and(inArray(complianceItems.id, hit), eq(complianceItems.organizationId, input.organizationId)));
   return hit.length;
 }
 

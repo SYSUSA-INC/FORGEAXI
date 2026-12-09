@@ -206,6 +206,7 @@ async function gatherComplianceGapsForSection(
     .innerJoin(proposals, eq(proposals.id, complianceItems.proposalId))
     .where(
       and(
+        eq(complianceItems.organizationId, organizationId),
         eq(proposals.organizationId, organizationId),
         eq(complianceItems.proposalSectionId, sectionId),
       ),

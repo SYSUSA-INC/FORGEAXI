@@ -789,7 +789,7 @@ export async function renderComplianceCrosswalk(
       proposalSections,
       eq(proposalSections.id, complianceItems.proposalSectionId),
     )
-    .where(eq(complianceItems.proposalId, proposalId))
+    .where(and(eq(complianceItems.proposalId, proposalId), eq(complianceItems.organizationId, organizationId)))
     .orderBy(asc(complianceItems.ordering));
 
   const evidenceByItem = new Map<

@@ -39,6 +39,7 @@ export async function judgeSectionDraft(input: { organizationId: string; section
       .from(complianceItems)
       .where(
         and(
+          eq(complianceItems.organizationId, organizationId),
           eq(complianceItems.proposalId, row.proposalId),
           eq(complianceItems.proposalSectionId, input.sectionId),
           ne(complianceItems.status, "not_applicable"),

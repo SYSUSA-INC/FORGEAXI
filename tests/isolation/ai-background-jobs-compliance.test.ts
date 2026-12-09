@@ -66,7 +66,7 @@ describe("BL-STAB-15 part 3d — Run pre-flight in the background", () => {
       .returning({ id: proposalSections.id });
     const [i] = await db
       .insert(complianceItems)
-      .values({ proposalId: fx.orgA.proposalId, requirementText: "Describe the transition plan.", proposalSectionId: s!.id })
+      .values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, requirementText: "Describe the transition plan.", proposalSectionId: s!.id })
       .returning({ id: complianceItems.id });
     itemId = i!.id;
     ai.complete.mockReset().mockImplementation(async () => ({

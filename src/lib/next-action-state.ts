@@ -95,7 +95,7 @@ export async function loadPursuitState(organizationId: string, opportunityId: st
       db
         .select({ total: sql<number>`count(*)::int`, mapped: sql<number>`count(${complianceItems.proposalSectionId})::int` })
         .from(complianceItems)
-        .where(eq(complianceItems.proposalId, p.id)),
+        .where(and(eq(complianceItems.proposalId, p.id), eq(complianceItems.organizationId, organizationId))),
       db.select({ color: proposalReviews.color, status: proposalReviews.status, verdict: proposalReviews.verdict }).from(proposalReviews).where(and(eq(proposalReviews.proposalId, p.id), eq(proposalReviews.organizationId, organizationId))),
       db
         .select({ n: sql<number>`count(*)::int` })

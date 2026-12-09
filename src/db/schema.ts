@@ -2191,8 +2191,14 @@ export type ComplianceAIAssessment = {
   model: string;
 };
 
+// BL-TENANT-AUDIT part 2d-3 (drizzle/0210): `organization_id`, backfilled; a
+// trigger fills it from the proposal when an insert omits it and refuses
+// another company's.
 export const complianceItems = pgTable("compliance_item", {
   id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" }),
   proposalId: uuid("proposal_id")
     .notNull()
     .references(() => proposals.id, { onDelete: "cascade" }),
@@ -2230,6 +2236,7 @@ export const complianceItems = pgTable("compliance_item", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 }, (t) => ({
   proposalIdIdx: index("compliance_item_proposal_id_idx").on(t.proposalId),
+  orgProposalIdx: index("compliance_item_org_proposal_idx").on(t.organizationId, t.proposalId),
 }));
 
 export type ComplianceItem = typeof complianceItems.$inferSelect;

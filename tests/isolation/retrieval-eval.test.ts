@@ -49,8 +49,8 @@ describe("BL-AIX Phase 1h-1 — retrieval eval (runtime)", () => {
       .returning({ id: proposalSections.id });
     await db.insert(proposalOutcomes).values({ proposalId: a.proposalId, organizationId: a.organizationId, outcomeType: "won" });
     await db.insert(complianceItems).values([
-      { proposalId: a.proposalId, proposalSectionId: s1!.id, requirementText: "Describe the zerodowntime cutover of legacy payroll workloads and quartzline staging." },
-      { proposalId: a.proposalId, proposalSectionId: s2!.id, requirementText: "Describe marigold tier specialists and the helpdesk staffing model." },
+      { organizationId: a.organizationId, proposalId: a.proposalId, proposalSectionId: s1!.id, requirementText: "Describe the zerodowntime cutover of legacy payroll workloads and quartzline staging." },
+      { organizationId: a.organizationId, proposalId: a.proposalId, proposalSectionId: s2!.id, requirementText: "Describe marigold tier specialists and the helpdesk staffing model." },
     ]);
 
     // A's harvest carries only the first section's winning text.

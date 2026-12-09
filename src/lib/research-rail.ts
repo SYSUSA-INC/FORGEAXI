@@ -97,7 +97,7 @@ export async function gatherResearchForSection(input: {
         status: complianceItems.status,
       })
       .from(complianceItems)
-      .where(and(eq(complianceItems.proposalId, row.proposalId), eq(complianceItems.proposalSectionId, input.sectionId)))
+      .where(and(eq(complianceItems.organizationId, organizationId), eq(complianceItems.proposalId, row.proposalId), eq(complianceItems.proposalSectionId, input.sectionId)))
       .orderBy(asc(complianceItems.ordering))
       .limit(60),
     db

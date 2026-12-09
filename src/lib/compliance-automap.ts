@@ -92,7 +92,7 @@ export async function computeComplianceAutoMap(input: {
       proposalSectionId: complianceItems.proposalSectionId,
     })
     .from(complianceItems)
-    .where(eq(complianceItems.proposalId, proposalId))
+    .where(and(eq(complianceItems.proposalId, proposalId), eq(complianceItems.organizationId, organizationId)))
     .orderBy(asc(complianceItems.ordering));
   const items = input.unmappedOnly ? allItems.filter((it) => !it.proposalSectionId) : allItems;
 
@@ -251,7 +251,7 @@ export async function applyComplianceMappings(input: {
     const r = await db
       .update(complianceItems)
       .set({ proposalSectionId: m.sectionId, updatedAt: now })
-      .where(and(eq(complianceItems.id, m.itemId), eq(complianceItems.proposalId, proposalId)))
+      .where(and(eq(complianceItems.organizationId, organizationId), eq(complianceItems.id, m.itemId), eq(complianceItems.proposalId, proposalId)))
       .returning({ id: complianceItems.id });
     if (r.length > 0) applied += 1;
   }

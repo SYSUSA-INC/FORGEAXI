@@ -115,13 +115,14 @@ export async function createComplianceItemAction(
     const [maxOrder] = await db
       .select({ max: complianceItems.ordering })
       .from(complianceItems)
-      .where(eq(complianceItems.proposalId, proposalId))
+      .where(and(eq(complianceItems.proposalId, proposalId), eq(complianceItems.organizationId, organizationId)))
       .orderBy(desc(complianceItems.ordering))
       .limit(1);
 
     const [row] = await db
       .insert(complianceItems)
       .values({
+        organizationId,
         proposalId,
         category: input.category,
         number: input.number.trim(),
@@ -187,7 +188,7 @@ export async function updateComplianceItemAction(
 
   try {
     const [before] = isMaterialComplianceChange(Object.keys(input))
-      ? await db.select({ number: complianceItems.number, requirementText: complianceItems.requirementText }).from(complianceItems).where(and(eq(complianceItems.id, itemId), eq(complianceItems.proposalId, proposalId))).limit(1)
+      ? await db.select({ number: complianceItems.number, requirementText: complianceItems.requirementText }).from(complianceItems).where(and(eq(complianceItems.organizationId, organizationId), eq(complianceItems.id, itemId), eq(complianceItems.proposalId, proposalId))).limit(1)
       : [];
     const update: Record<string, unknown> = { updatedAt: new Date() };
     if (input.category !== undefined) update.category = input.category;
@@ -217,6 +218,7 @@ export async function updateComplianceItemAction(
       .set(update)
       .where(
         and(
+          eq(complianceItems.organizationId, organizationId),
           eq(complianceItems.id, itemId),
           eq(complianceItems.proposalId, proposalId),
         ),
@@ -256,6 +258,7 @@ export async function deleteComplianceItemAction(
     .delete(complianceItems)
     .where(
       and(
+        eq(complianceItems.organizationId, organizationId),
         eq(complianceItems.id, itemId),
         eq(complianceItems.proposalId, proposalId),
       ),
@@ -311,7 +314,7 @@ export async function bulkImportComplianceItemsAction(
   const [maxOrder] = await db
     .select({ max: complianceItems.ordering })
     .from(complianceItems)
-    .where(eq(complianceItems.proposalId, proposalId))
+    .where(and(eq(complianceItems.proposalId, proposalId), eq(complianceItems.organizationId, organizationId)))
     .orderBy(desc(complianceItems.ordering))
     .limit(1);
   let order = (maxOrder?.max ?? 0) + 1;
@@ -327,6 +330,7 @@ export async function bulkImportComplianceItemsAction(
 
   await db.insert(complianceItems).values(
     split.map((s) => ({
+      organizationId,
       proposalId,
       category: input.category,
       number: s.number,
@@ -400,6 +404,7 @@ export async function acceptComplianceAIAssessmentAction(
     .from(complianceItems)
     .where(
       and(
+        eq(complianceItems.organizationId, organizationId),
         eq(complianceItems.id, itemId),
         eq(complianceItems.proposalId, proposalId),
       ),
@@ -420,6 +425,7 @@ export async function acceptComplianceAIAssessmentAction(
     })
     .where(
       and(
+        eq(complianceItems.organizationId, organizationId),
         eq(complianceItems.id, itemId),
         eq(complianceItems.proposalId, proposalId),
       ),
@@ -462,6 +468,7 @@ export async function dismissComplianceAIAssessmentAction(
     })
     .where(
       and(
+        eq(complianceItems.organizationId, organizationId),
         eq(complianceItems.id, itemId),
         eq(complianceItems.proposalId, proposalId),
       ),
@@ -701,6 +708,7 @@ async function ownsComplianceItem(
     .innerJoin(proposals, eq(proposals.id, complianceItems.proposalId))
     .where(
       and(
+        eq(complianceItems.organizationId, organizationId),
         eq(complianceItems.id, itemId),
         eq(proposals.organizationId, organizationId),
       ),
@@ -921,7 +929,7 @@ export async function detachComplianceEvidenceAction(
   const [prow] = await db
     .select({ proposalId: complianceItems.proposalId })
     .from(complianceItems)
-    .where(eq(complianceItems.id, result[0].itemId))
+    .where(and(eq(complianceItems.id, result[0].itemId), eq(complianceItems.organizationId, organizationId)))
     .limit(1);
   if (prow) revalidatePath(`/proposals/${prow.proposalId}/compliance`);
 
