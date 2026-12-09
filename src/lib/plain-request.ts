@@ -9,7 +9,9 @@
  */
 export type PlainFailure = { ok: false; error: string };
 
-const FAILED = "It could not be reached just now. Try again.";
+/** What `requestAnswer` says when the route was not reached or did not answer; a screen may say more. */
+export const UNREACHED = "It could not be reached just now. Try again.";
+const FAILED = UNREACHED;
 
 export async function requestAnswer<T extends { ok: boolean }>(
   url: string,

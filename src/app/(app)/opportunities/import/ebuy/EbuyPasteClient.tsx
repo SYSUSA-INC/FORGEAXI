@@ -6,10 +6,8 @@ import { useRouter } from "next/navigation";
 import { ResultHead, ResultRow } from "@/components/scout/ResultRow";
 import { Panel } from "@/components/ui/Panel";
 import { StubModeBanner } from "@/components/ui/StubModeBanner";
-import {
-  createOpportunityFromEbuyAction,
-  parseEbuyTextAction,
-} from "./actions";
+import { requestAnswer } from "@/lib/plain-request";
+import { createOpportunityFromEbuyAction, type EbuyParseResult } from "./actions";
 import type { EbuyExtractionResult } from "@/lib/ai-prompts";
 import { PASTE_KEPT_CHARS, PASTE_MAX_CHARS, pasteRefusal } from "@/lib/action-body";
 
@@ -52,13 +50,8 @@ export function EbuyPasteClient() {
     const refusal = pasteRefusal(rawText, PASTE_MAX_CHARS, "Trim it to the RFQ body (upload a full RFP as a solicitation instead).");
     if (refusal) return setError(refusal);
     startParsing(async () => {
-      let res: Awaited<ReturnType<typeof parseEbuyTextAction>>;
-      try {
-        res = await parseEbuyTextAction(rawText);
-      } catch {
-        setError("ForgeAXI didn't answer. Try Extract again.");
-        return;
-      }
+      // BL-STAB-15 part 4b — a plain request, so the page is not held while the AI reads.
+      const res = await requestAnswer<EbuyParseResult>("/api/import/ebuy", { text: rawText });
       if (!res.ok) {
         setError(res.error);
         return;

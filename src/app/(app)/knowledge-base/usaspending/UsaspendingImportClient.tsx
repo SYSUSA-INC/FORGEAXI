@@ -3,10 +3,8 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Panel } from "@/components/ui/Panel";
-import {
-  importUsaspendingAwardsAction,
-  searchUsaspendingAction,
-} from "./actions";
+import { requestAnswer } from "@/lib/plain-request";
+import { importUsaspendingAwardsAction, type SearchResult } from "./actions";
 import type { UsaspendingAward } from "@/lib/usaspending";
 
 type Listed = UsaspendingAward & { alreadyImported: boolean };
@@ -27,7 +25,8 @@ export function UsaspendingImportClient() {
   useEffect(() => {
     let cancelled = false;
     startSearch(async () => {
-      const res = await searchUsaspendingAction();
+      // BL-STAB-15 part 4b — plain requests, so the page is not held while USAspending answers.
+      const res = await requestAnswer<SearchResult>("/api/knowledge-base/usaspending", {});
       if (cancelled) return;
       if (!res.ok) {
         setError(res.error);
@@ -49,7 +48,7 @@ export function UsaspendingImportClient() {
     setResults(null);
     setPicked(new Set());
     startSearch(async () => {
-      const res = await searchUsaspendingAction({
+      const res = await requestAnswer<SearchResult>("/api/knowledge-base/usaspending", {
         recipientName: recipient,
         includeIdv,
       });

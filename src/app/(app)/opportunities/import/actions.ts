@@ -24,6 +24,27 @@ export type ImportableOpportunity = FoundNotice & {
   recompete: RecompeteFlag | null;
 };
 
+/** BL-STAB-15 part 4b — what the import's Search answers (`POST /api/import/sam`). */
+export type SamSearchResult =
+  | {
+      ok: true;
+      opportunities: ImportableOpportunity[];
+      unchecked: ImportableOpportunity[];
+      counts: KeywordSearchCounts;
+      /** What the counts are about, for the results line (searchSummary). */
+      scope: { keyword: string | null; codes: string[]; days: number; copyThrough: string | null };
+      warning: string | null;
+      usedNaics: string[];
+      orgPrimaryNaics: string;
+      orgNaicsList: string[];
+    }
+  | { ok: false; error: string };
+
+/** BL-STAB-15 part 4b — what "Check 10 more" answers (`POST /api/import/sam/descriptions`). */
+export type SamDescriptionsResult =
+  | { ok: true; descriptions: Record<string, DescriptionState> }
+  | { ok: false; error: string };
+
 /** One SAM.gov request per code (BL-STAB-10): a search takes at most this many. */
 const MAX_SEARCH_CODES = 10;
 
@@ -42,21 +63,7 @@ export async function loadSamGovOpportunitiesAction(input?: {
   vehicleIds?: string[];
   /** SAM.gov notice type codes; none means the open ones. */
   noticeTypes?: string[];
-}): Promise<
-  | {
-      ok: true;
-      opportunities: ImportableOpportunity[];
-      unchecked: ImportableOpportunity[];
-      counts: KeywordSearchCounts;
-      /** What the counts are about, for the results line (searchSummary). */
-      scope: { keyword: string | null; codes: string[]; days: number; copyThrough: string | null };
-      warning: string | null;
-      usedNaics: string[];
-      orgPrimaryNaics: string;
-      orgNaicsList: string[];
-    }
-  | { ok: false; error: string }
-> {
+}): Promise<SamSearchResult> {
   await requireAuth();
   const { organizationId } = await requireCurrentOrg();
 
@@ -160,7 +167,7 @@ export async function loadSamGovOpportunitiesAction(input?: {
  */
 export async function readSamDescriptionsAction(
   noticeIds: string[],
-): Promise<{ ok: true; descriptions: Record<string, DescriptionState> } | { ok: false; error: string }> {
+): Promise<SamDescriptionsResult> {
   await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   const ids = (Array.isArray(noticeIds) ? noticeIds : [])
