@@ -4,7 +4,9 @@ import { listOpportunityAttachments, type OpportunityAttachment } from "@/lib/op
 import { safeQuery } from "@/lib/schema-resilience";
 import { formatBytes } from "@/lib/upload-client-logic";
 import { listOpenShareRequests, type OpenShareRequest } from "@/lib/file-share-requests";
-import { mayTickShare } from "@/lib/file-share-logic";
+import { mayBeProtected, mayManageProtection, mayTickShare } from "@/lib/file-share-logic";
+import { namedOnFiles, protectionTeam } from "@/lib/file-protect";
+import { AttachmentProtectMenu, type TeamPerson } from "./AttachmentProtectMenu";
 import { isOpportunityLead, leadNameForAccess } from "@/lib/opportunity-lead";
 
 import { AttachmentShareToggle, type PendingShareRequest } from "./AttachmentShareToggle";
@@ -22,7 +24,9 @@ const OPENS = /\.(pdf|png|jpe?g|gif|webp)$/i;
  * opportunity's partner users. BL-FILE-ACCESS part 1: a team lead or an
  * admin shares at once; anyone else's tick waits for a lead's approval.
  * Part 2a: a protected file (every pricing document) shows a lock and
- * no link to those who may not open it, and is never shared.
+ * no link to those who may not open it, and is never shared. Part 2b:
+ * leads, the pricing role and admins Protect a companion document, name
+ * who else opens it, and Unprotect it with a reason.
  */
 export async function OpportunityAttachmentsPanel({ opportunityId }: { opportunityId: string }) {
   // The tenant comes from the gate, not a prop (BL-TENANT-AUDIT).
@@ -37,6 +41,16 @@ export async function OpportunityAttachmentsPanel({ opportunityId }: { opportuni
     return r ? { id: r.id, requestedByName: r.requestedByName, note: r.note, mine: r.requestedByUserId === user.id } : null;
   };
   const askName = files.some((f) => f.locked) ? await safeQuery(() => leadNameForAccess({ organizationId, opportunityId }), "", { tag: "opportunity.lead-name" }) : "";
+  const manages = mayManageProtection({ role: user.role, isSuperadmin: user.isSuperadmin, isLead });
+  const protectable = manages ? files.filter((f) => f.kind === "document" && (f.protected || mayBeProtected(f.documentType))) : [];
+  const [team, named] = protectable.length
+    ? await Promise.all([
+        safeQuery(() => protectionTeam(organizationId), [] as TeamPerson[], { tag: "opportunity.protect-team" }),
+        safeQuery(() => namedOnFiles(organizationId, protectable.filter((f) => f.protected).map((f) => f.id)), new Map<string, string[]>(), { tag: "opportunity.protect-named" }),
+      ])
+    : [[] as TeamPerson[], new Map<string, string[]>()];
+  const protectFor = (f: OpportunityAttachment): ProtectProps | null =>
+    protectable.includes(f) ? { team, named: named.get(f.id) ?? [] } : null;
   const access = { canTick: isLead || mayTickShare(user.role), isLead, askName };
   const first = files.slice(0, SHOWN);
   const rest = files.slice(SHOWN);
@@ -51,7 +65,7 @@ export async function OpportunityAttachmentsPanel({ opportunityId }: { opportuni
         <>
           <ul className="divide-y divide-layer/10">
             {first.map((f) => (
-              <AttachmentRow key={`${f.kind}-${f.id}`} opportunityId={opportunityId} file={f} pending={pendingFor(f)} {...access} />
+              <AttachmentRow key={`${f.kind}-${f.id}`} opportunityId={opportunityId} file={f} pending={pendingFor(f)} protect={protectFor(f)} {...access} />
             ))}
           </ul>
           {rest.length ? (
@@ -59,7 +73,7 @@ export async function OpportunityAttachmentsPanel({ opportunityId }: { opportuni
               <summary className="cursor-pointer py-2 font-mono text-[11px] uppercase tracking-widest text-accent">Show {rest.length} more</summary>
               <ul className="divide-y divide-layer/10">
                 {rest.map((f) => (
-                  <AttachmentRow key={`${f.kind}-${f.id}`} opportunityId={opportunityId} file={f} pending={pendingFor(f)} {...access} />
+                  <AttachmentRow key={`${f.kind}-${f.id}`} opportunityId={opportunityId} file={f} pending={pendingFor(f)} protect={protectFor(f)} {...access} />
                 ))}
               </ul>
             </details>
@@ -70,7 +84,25 @@ export async function OpportunityAttachmentsPanel({ opportunityId }: { opportuni
   );
 }
 
-function AttachmentRow({ opportunityId, file, pending, canTick, isLead, askName }: { opportunityId: string; file: OpportunityAttachment; pending: PendingShareRequest | null; canTick: boolean; isLead: boolean; askName: string }) {
+type ProtectProps = { team: TeamPerson[]; named: string[] };
+
+function AttachmentRow({
+  opportunityId,
+  file,
+  pending,
+  protect,
+  canTick,
+  isLead,
+  askName,
+}: {
+  opportunityId: string;
+  file: OpportunityAttachment;
+  pending: PendingShareRequest | null;
+  protect: ProtectProps | null;
+  canTick: boolean;
+  isLead: boolean;
+  askName: string;
+}) {
   const href = `/api/opportunities/${opportunityId}/attachments/${file.kind}/${file.id}`;
   const opens = OPENS.test(file.fileName);
   const detail = [file.amendmentNumber ? `Amendment ${file.amendmentNumber}` : null, file.kind === "document" ? "Companion file" : null, file.origin, file.fileSize ? formatBytes(file.fileSize) : null, file.addedAt.toISOString().slice(0, 10)]
@@ -113,6 +145,7 @@ function AttachmentRow({ opportunityId, file, pending, canTick, isLead, askName 
         ) : (
           <AttachmentShareToggle opportunityId={opportunityId} kind={file.kind} fileId={file.id} shared={file.shared} canTick={canTick} isLead={isLead} pending={pending} />
         )}
+        {protect ? <AttachmentProtectMenu opportunityId={opportunityId} fileId={file.id} fileName={file.fileName} isProtected={file.protected} named={protect.named} team={protect.team} /> : null}
       </span>
     </li>
   );

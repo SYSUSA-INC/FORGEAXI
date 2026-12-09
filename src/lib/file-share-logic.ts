@@ -35,3 +35,25 @@ export function mayOpenProtected(i: { role: string | null; isSuperadmin: boolean
   if (i.role === "partner") return false;
   return i.isSuperadmin || i.role === "admin" || i.role === "pricing" || i.isLead || i.isNamed;
 }
+
+export const UNPROTECT_REASON_MIN = 3;
+export const UNPROTECT_REASON_MAX = 500;
+
+/**
+ * BL-FILE-ACCESS part 2b (design §5.3; owner, 2026-12-09: "Auto +
+ * leads/pricing/admins") — who protects, unprotects and names people:
+ * the opportunity's leads, the pricing role and admins. Never a partner.
+ */
+export function mayManageProtection(i: { role: string | null; isSuperadmin: boolean; isLead: boolean }): boolean {
+  if (i.role === "partner") return false;
+  return i.isSuperadmin || i.role === "admin" || i.role === "pricing" || i.isLead;
+}
+
+/**
+ * Which companion documents can be protected: any but a Q&A document.
+ * The government's questions and answers go to every bidder, and their
+ * pairs are already copied into the solicitation's Q&A.
+ */
+export function mayBeProtected(documentType: string): boolean {
+  return documentType !== "qa";
+}
