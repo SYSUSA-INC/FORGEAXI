@@ -9,6 +9,7 @@ import { applyOpportunityStage } from "@/lib/opportunity-stage";
 import { canonicalStage, STAGE_LABELS } from "@/lib/opportunity-types";
 import { pipelineNextStep } from "@/lib/pipeline-next";
 import { isExpired } from "@/lib/opportunity-expired";
+import { removeAddedByMistake } from "@/lib/scout-undo";
 
 /**
  * BL-PIPELINE-FLOW — the button beside an opportunity on the Pipeline
@@ -52,4 +53,24 @@ export async function movePipelineStageAction(
   revalidatePath(`/opportunities/${opportunityId}`);
   revalidatePath("/");
   return { ok: true, to: next.to };
+}
+
+/**
+ * BL-SCOUT-UNDO-ADD (owner, 2026-12-09; decided "Remove, back to Scout") —
+ * "Remove from pipeline" on an opportunity Scout added that has not moved
+ * on, and "Undo" on the Pipeline page's "Added to the pipeline" line. Any
+ * member, as adding is. Filed under Canceled pursuit, "Added by mistake";
+ * the find returns to Scout as not yet reviewed. Audited.
+ */
+export async function removeFromPipelineAction(opportunityId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const actor = await requireAuth();
+  const { organizationId } = await requireCurrentOrg();
+  const res = await removeAddedByMistake({ organizationId, opportunityId: String(opportunityId ?? ""), actor: { userId: actor.id, email: actor.email } });
+  if (!res.ok) return res;
+  revalidatePath("/pipeline");
+  revalidatePath("/pipeline/identify");
+  revalidatePath("/opportunities");
+  revalidatePath(`/opportunities/${opportunityId}`);
+  revalidatePath("/");
+  return { ok: true };
 }

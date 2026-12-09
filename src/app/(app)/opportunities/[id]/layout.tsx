@@ -13,6 +13,9 @@ import { opportunitySteps, stageRollup } from "@/lib/opportunity-steps";
 import { loadStepSignals } from "@/lib/opportunity-steps-store";
 import { OpportunitySteps } from "./OpportunitySteps";
 import { DeleteOpportunityButton } from "./DeleteOpportunityButton";
+import { RemoveFromPipelineButton } from "../../pipeline/RemoveFromPipelineButton";
+import { scoutUndoCandidate } from "@/lib/scout-undo";
+import { safeQuery } from "@/lib/schema-resilience";
 import { SendForReviewButton } from "./review/SendForReviewButton";
 import { withAlpha } from "@/lib/theme-colors";
 import { normalizeSourceUrl, sourceHost, sourceLabel } from "@/lib/opportunity-source";
@@ -55,6 +58,8 @@ export default async function OpportunityDetailLayout({
   const stageColor = STAGE_COLORS[opp.stage];
   const stageLabel = STAGE_LABELS[opp.stage];
   const sourceUrl = normalizeSourceUrl(opp.sourceUrl);
+  // BL-SCOUT-UNDO-ADD — added from Scout and not moved on since: it can go back to Scout.
+  const undoable = !!(await safeQuery(() => scoutUndoCandidate(organizationId, opp.id), null, { tag: "opportunity.scout.undo" }));
 
   return (
     <>
@@ -81,6 +86,7 @@ export default async function OpportunityDetailLayout({
               Back
             </Link>
             <SendForReviewButton opportunityId={opp.id} />
+            {undoable ? <RemoveFromPipelineButton opportunityId={opp.id} title={opp.title} variant="button" /> : null}
             <DeleteOpportunityButton id={opp.id} title={opp.title} />
           </>
         }
