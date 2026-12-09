@@ -35,7 +35,7 @@ export type ApplyOpportunityStageInput = {
   /** Free text for the activity row; gate decisions carry the reasoning. */
   reasoning?: string;
   /** Recorded on the activity and audit rows. */
-  source: "gate_decision" | "proposal_outcome" | "submission" | "pipeline_move";
+  source: "gate_decision" | "proposal_outcome" | "submission" | "pipeline_move" | "added_by_mistake";
 };
 
 export type ApplyOpportunityStageResult = {
@@ -116,6 +116,11 @@ export async function applyOpportunityStage(
       hasReasoning: reasoning.length > 0,
     },
   });
+
+  // BL-SCOUT-UNDO-ADD — an "Add to pipeline" taken back is filed as no
+  // bid, but it was never a pursuit: no "no bid" notifications, and no
+  // pursuit brief is graded by it.
+  if (input.source === "added_by_mistake") return { changed: true, from: current.stage, to: stage };
 
   // BL-13 — the rules engine. Best-effort: a dispatcher failure never
   // undoes a stage change that has already been recorded.

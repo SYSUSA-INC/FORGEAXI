@@ -1812,7 +1812,8 @@ export type ScoutDecideResult =
   | { ok: true; status: ScoutDecision; opportunityId: string | null }
   | { ok: false; error: string };
 
-function stageFor(noticeType: string): "identified" | "sources_sought" {
+/** The stage "Add to pipeline" puts a find at: Evaluated for a Sources Sought, RFI or Special Notice, else Identified. */
+export function stageFor(noticeType: string): "identified" | "sources_sought" {
   const t = noticeType.toLowerCase();
   return t.includes("sources sought") || t.includes("rfi") || t.includes("special notice")
     ? "sources_sought"

@@ -12,6 +12,9 @@ import { STAGE_LABELS } from "@/lib/opportunity-types";
 import { buildFunnelData, formatDollars } from "./funnel-stats";
 import { PipelineFilters } from "./PipelineFilters";
 import { PipelineFunnel } from "./PipelineFunnel";
+import { RemoveFromPipelineButton } from "./RemoveFromPipelineButton";
+import { scoutUndoCandidate } from "@/lib/scout-undo";
+import { safeQuery } from "@/lib/schema-resilience";
 
 export const dynamic = "force-dynamic";
 
@@ -78,6 +81,7 @@ export default async function PipelinePage({
   // (owner, 2026-12-03): it leads its stage's list and is named above.
   const addedId = typeof searchParams.added === "string" && /^[0-9a-f-]{36}$/i.test(searchParams.added) ? searchParams.added : null;
   const added = addedId ? rows.find((r) => r.id === addedId) ?? null : null;
+  const addedUndoable = added ? !!(await safeQuery(() => scoutUndoCandidate(organizationId, added.id), null, { tag: "pipeline.added.undo" })) : false;
   // …and one just moved a stage on stays in view, first in its new stage.
   const movedId = typeof searchParams.moved === "string" && /^[0-9a-f-]{36}$/i.test(searchParams.moved) ? searchParams.moved : null;
   const lists = Object.fromEntries(
@@ -186,6 +190,13 @@ export default async function PipelinePage({
       {added ? (
         <p role="status" className="mb-3 rounded-md border border-cobalt/30 bg-cobalt/5 px-4 py-2 font-body text-[13px] text-text">
           Added to the pipeline: <Link href={`/opportunities/${added.id}`} className="font-medium hover:underline">{added.title}</Link>, now at {STAGE_LABELS[added.stage]}.
+          {/* BL-SCOUT-UNDO-ADD — added by mistake: take it back to Scout. */}
+          {addedUndoable ? (
+            <>
+              {" "}
+              <RemoveFromPipelineButton opportunityId={added.id} title={added.title} variant="link" />
+            </>
+          ) : null}
         </p>
       ) : null}
 
