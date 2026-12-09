@@ -96,12 +96,12 @@ export async function loadPursuitState(organizationId: string, opportunityId: st
         .select({ total: sql<number>`count(*)::int`, mapped: sql<number>`count(${complianceItems.proposalSectionId})::int` })
         .from(complianceItems)
         .where(eq(complianceItems.proposalId, p.id)),
-      db.select({ color: proposalReviews.color, status: proposalReviews.status, verdict: proposalReviews.verdict }).from(proposalReviews).where(eq(proposalReviews.proposalId, p.id)),
+      db.select({ color: proposalReviews.color, status: proposalReviews.status, verdict: proposalReviews.verdict }).from(proposalReviews).where(and(eq(proposalReviews.proposalId, p.id), eq(proposalReviews.organizationId, organizationId))),
       db
         .select({ n: sql<number>`count(*)::int` })
         .from(proposalReviewComments)
         .innerJoin(proposalReviews, eq(proposalReviews.id, proposalReviewComments.reviewId))
-        .where(and(eq(proposalReviews.proposalId, p.id), eq(proposalReviewComments.resolved, false))),
+        .where(and(eq(proposalReviewComments.organizationId, organizationId), eq(proposalReviews.organizationId, organizationId), eq(proposalReviews.proposalId, p.id), eq(proposalReviewComments.resolved, false))),
       db
         .select({ at: proposalScanResults.generatedAt })
         .from(proposalScanResults)

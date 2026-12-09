@@ -124,7 +124,7 @@ async function nextReviewByProposal(organizationId: string, proposalIds: string[
     .select({ proposalId: proposalReviews.proposalId, color: proposalReviews.color, status: proposalReviews.status, dueDate: proposalReviews.dueDate })
     .from(proposalReviews)
     .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
-    .where(and(eq(proposals.organizationId, organizationId), inArray(proposalReviews.proposalId, proposalIds)))
+    .where(and(eq(proposalReviews.organizationId, organizationId), eq(proposals.organizationId, organizationId), inArray(proposalReviews.proposalId, proposalIds)))
     .orderBy(desc(proposalReviews.createdAt));
   for (const r of rows) if (!out.has(r.proposalId)) out.set(r.proposalId, { color: r.color, status: r.status, date: r.dueDate ? isoDay(r.dueDate) : null });
   return out;

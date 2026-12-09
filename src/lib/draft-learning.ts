@@ -116,6 +116,7 @@ export async function measureRetentionAtReview(input: {
     .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
     .where(
       and(
+        eq(proposalReviews.organizationId, input.organizationId),
         eq(proposalReviews.id, input.reviewId),
         eq(proposalReviews.proposalId, input.proposalId),
         eq(proposals.organizationId, input.organizationId),
@@ -169,6 +170,7 @@ export async function loadDraftRetention(input: { organizationId: string; propos
     .innerJoin(proposalReviews, eq(proposalReviews.id, sectionDraftRetentions.reviewId))
     .where(
       and(
+        eq(proposalReviews.organizationId, input.organizationId),
         eq(sectionDraftRetentions.organizationId, input.organizationId),
         eq(sectionDraftRetentions.proposalId, input.proposalId),
       ),
@@ -199,6 +201,8 @@ export async function reviewRoundsForAuthors(input: {
     .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
     .where(
       and(
+        eq(proposalReviewAssignments.organizationId, input.organizationId),
+        eq(proposalReviews.organizationId, input.organizationId),
         eq(proposals.organizationId, input.organizationId),
         eq(proposalReviews.proposalId, input.proposalId),
         inArray(proposalReviews.status, ["in_progress", "complete"]),

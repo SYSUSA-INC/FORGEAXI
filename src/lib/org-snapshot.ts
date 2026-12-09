@@ -154,6 +154,7 @@ export async function getOrganizationSnapshot(
       .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
       .where(
         and(
+          eq(proposalReviews.organizationId, organizationId),
           eq(proposals.organizationId, organizationId),
           eq(proposalReviews.status, "in_progress"),
         ),

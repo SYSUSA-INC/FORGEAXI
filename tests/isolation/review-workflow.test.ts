@@ -40,10 +40,10 @@ describe("BL-FB-X-COLOR-TEAM — review workflow", () => {
     secB = b!.id;
     const [rev] = await db
       .insert(proposalReviews)
-      .values({ proposalId: fx.orgA.proposalId, color: "red", status: "in_progress", checklist: REVIEW_CHECKLIST_TEMPLATES.red })
+      .values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, color: "red", status: "in_progress", checklist: REVIEW_CHECKLIST_TEMPLATES.red })
       .returning({ id: proposalReviews.id });
     reviewA = rev!.id;
-    await db.insert(proposalReviewAssignments).values({ reviewId: reviewA, userId: fx.orgA.userId });
+    await db.insert(proposalReviewAssignments).values({ organizationId: fx.orgA.organizationId, reviewId: reviewA, userId: fx.orgA.userId });
   });
 
   afterEach(async () => {

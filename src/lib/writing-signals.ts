@@ -113,6 +113,8 @@ async function loadReviewComments(
       .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
       .where(
         and(
+          eq(proposalReviewComments.organizationId, organizationId),
+          eq(proposalReviews.organizationId, organizationId),
           eq(proposals.organizationId, organizationId),
           eq(proposalReviews.proposalId, proposalId),
           eq(proposalReviewComments.sectionId, sectionId),

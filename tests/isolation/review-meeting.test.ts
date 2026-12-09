@@ -26,13 +26,13 @@ describe("BL-NAV-LIFECYCLE 5c — review meeting", () => {
 
   beforeEach(async () => {
     fx = await createTwoTenants("review-meeting");
-    const [a] = await db.insert(proposalReviews).values({ proposalId: fx.orgA.proposalId, color: "red", status: "in_progress" }).returning({ id: proposalReviews.id });
-    const [b] = await db.insert(proposalReviews).values({ proposalId: fx.orgB.proposalId, color: "pink", status: "in_progress" }).returning({ id: proposalReviews.id });
+    const [a] = await db.insert(proposalReviews).values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, color: "red", status: "in_progress" }).returning({ id: proposalReviews.id });
+    const [b] = await db.insert(proposalReviews).values({ organizationId: fx.orgB.organizationId, proposalId: fx.orgB.proposalId, color: "pink", status: "in_progress" }).returning({ id: proposalReviews.id });
     reviewA = a!.id;
     reviewB = b!.id;
     await db.insert(proposalReviewAssignments).values([
-      { reviewId: reviewA, userId: fx.orgA.userId },
-      { reviewId: reviewB, userId: fx.orgB.userId },
+      { organizationId: fx.orgA.organizationId, reviewId: reviewA, userId: fx.orgA.userId },
+      { organizationId: fx.orgB.organizationId, reviewId: reviewB, userId: fx.orgB.userId },
     ]);
   });
 

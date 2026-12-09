@@ -48,7 +48,7 @@ export async function getReviewMeeting(organizationId: string, reviewId: string)
     })
     .from(proposalReviews)
     .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
-    .where(and(eq(proposalReviews.id, reviewId), eq(proposals.organizationId, organizationId)))
+    .where(and(eq(proposalReviews.organizationId, organizationId), eq(proposalReviews.id, reviewId), eq(proposals.organizationId, organizationId)))
     .limit(1);
   return row ?? null;
 }
@@ -72,7 +72,7 @@ export async function setReviewMeeting(input: {
   const [round] = await db
     .select({ status: proposalReviews.status })
     .from(proposalReviews)
-    .where(eq(proposalReviews.id, input.reviewId))
+    .where(and(eq(proposalReviews.id, input.reviewId), eq(proposalReviews.organizationId, input.organizationId)))
     .limit(1);
   if (round && (round.status === "complete" || round.status === "cancelled")) {
     return { ok: false, error: "This round is closed, so its meeting can no longer be changed." };
@@ -87,7 +87,7 @@ export async function setReviewMeeting(input: {
       ...(!url.url || !at.at ? { meetingInvitesSentAt: null } : {}),
       updatedAt: new Date(),
     })
-    .where(eq(proposalReviews.id, input.reviewId));
+    .where(and(eq(proposalReviews.id, input.reviewId), eq(proposalReviews.organizationId, input.organizationId)));
   await recordAudit({
     organizationId: input.organizationId,
     actor: { userId: input.actor.userId, email: input.actor.email },
@@ -125,7 +125,7 @@ export async function deliverMeetingEmails(input: {
     })
     .from(proposalReviews)
     .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
-    .where(and(eq(proposalReviews.id, input.reviewId), eq(proposals.organizationId, input.organizationId)))
+    .where(and(eq(proposalReviews.organizationId, input.organizationId), eq(proposalReviews.id, input.reviewId), eq(proposals.organizationId, input.organizationId)))
     .limit(1);
   if (!round) return { ok: false, error: "Review not found." };
   if (!round.url || !round.at) return { ok: false, error: "Set a meeting link and a start time first." };
@@ -134,7 +134,7 @@ export async function deliverMeetingEmails(input: {
     .select({ userId: proposalReviewAssignments.userId, email: users.email })
     .from(proposalReviewAssignments)
     .innerJoin(users, eq(users.id, proposalReviewAssignments.userId))
-    .where(eq(proposalReviewAssignments.reviewId, round.id));
+    .where(and(eq(proposalReviewAssignments.reviewId, round.id), eq(proposalReviewAssignments.organizationId, input.organizationId)));
   if (reviewers.length === 0) return { ok: false, error: "No reviewers are on this round yet." };
 
   const scopes = await db
@@ -143,6 +143,7 @@ export async function deliverMeetingEmails(input: {
     .innerJoin(proposalSections, eq(proposalSections.id, proposalReviewSectionAssignments.sectionId))
     .where(
       and(
+        eq(proposalReviewSectionAssignments.organizationId, input.organizationId),
         eq(proposalReviewSectionAssignments.reviewId, round.id),
         inArray(proposalReviewSectionAssignments.userId, reviewers.map((r) => r.userId)),
       ),
@@ -199,7 +200,7 @@ export async function sendMeetingInvites(input: { organizationId: string; review
   const result = await deliverMeetingEmails({ organizationId: input.organizationId, reviewId: input.reviewId, kind: "invite", now });
   if (!result.ok) return result;
   if (result.sent > 0) {
-    await db.update(proposalReviews).set({ meetingInvitesSentAt: now, updatedAt: now }).where(eq(proposalReviews.id, input.reviewId));
+    await db.update(proposalReviews).set({ meetingInvitesSentAt: now, updatedAt: now }).where(and(eq(proposalReviews.id, input.reviewId), eq(proposalReviews.organizationId, input.organizationId)));
   }
   await recordAudit({
     organizationId: input.organizationId,

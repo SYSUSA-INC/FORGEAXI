@@ -67,6 +67,7 @@ async function assertReviewOwned(reviewId: string, organizationId: string) {
     .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
     .where(
       and(
+        eq(proposalReviews.organizationId, organizationId),
         eq(proposalReviews.id, reviewId),
         eq(proposals.organizationId, organizationId),
       ),
@@ -153,6 +154,7 @@ export async function startReviewAction(input: {
     const [review] = await db
       .insert(proposalReviews)
       .values({
+        organizationId,
         proposalId: input.proposalId,
         color: input.color,
         status: "in_progress",
@@ -166,6 +168,7 @@ export async function startReviewAction(input: {
     if (!review) return { ok: false, error: "Could not create review." };
 
     const assignmentRows = reviewerUserIds.map((uid) => ({
+      organizationId,
       reviewId: review.id,
       userId: uid,
       // The legacy single scope mirrors the first of the reviewer's sections.
@@ -173,7 +176,7 @@ export async function startReviewAction(input: {
     }));
     await db.insert(proposalReviewAssignments).values(assignmentRows);
     const scopeRows = reviewerUserIds.flatMap((uid) =>
-      (scopeByUser.get(uid) ?? []).map((sectionId) => ({ reviewId: review.id, userId: uid, sectionId })),
+      (scopeByUser.get(uid) ?? []).map((sectionId) => ({ organizationId, reviewId: review.id, userId: uid, sectionId })),
     );
     if (scopeRows.length > 0) {
       await db.insert(proposalReviewSectionAssignments).values(scopeRows).onConflictDoNothing();
@@ -308,6 +311,7 @@ export async function submitReviewerVerdictAction(input: {
     .from(proposalReviewAssignments)
     .where(
       and(
+        eq(proposalReviewAssignments.organizationId, organizationId),
         eq(proposalReviewAssignments.reviewId, input.reviewId),
         eq(proposalReviewAssignments.userId, actor.id),
       ),
@@ -326,6 +330,7 @@ export async function submitReviewerVerdictAction(input: {
     })
     .where(
       and(
+        eq(proposalReviewAssignments.organizationId, organizationId),
         eq(proposalReviewAssignments.reviewId, input.reviewId),
         eq(proposalReviewAssignments.userId, actor.id),
       ),
@@ -343,7 +348,7 @@ export async function submitReviewerVerdictAction(input: {
   const [review] = await db
     .select({ proposalId: proposalReviews.proposalId })
     .from(proposalReviews)
-    .where(eq(proposalReviews.id, input.reviewId))
+    .where(and(eq(proposalReviews.id, input.reviewId), eq(proposalReviews.organizationId, organizationId)))
     .limit(1);
   if (review) {
     revalidatePath(`/proposals/${review.proposalId}/reviews/${input.reviewId}`);
@@ -372,7 +377,7 @@ export async function closeReviewAction(input: {
     })
     .from(proposalReviews)
     .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
-    .where(and(eq(proposalReviews.id, input.reviewId), eq(proposals.organizationId, organizationId)))
+    .where(and(eq(proposalReviews.organizationId, organizationId), eq(proposalReviews.id, input.reviewId), eq(proposals.organizationId, organizationId)))
     .limit(1);
 
   const summary = input.summary.trim();
@@ -386,7 +391,7 @@ export async function closeReviewAction(input: {
       closedAt: new Date(),
       updatedAt: new Date(),
     })
-    .where(eq(proposalReviews.id, input.reviewId));
+    .where(and(eq(proposalReviews.id, input.reviewId), eq(proposalReviews.organizationId, organizationId)));
 
   await recordAudit({
     organizationId,
@@ -440,12 +445,12 @@ export async function cancelReviewAction(
   const [review] = await db
     .select({ proposalId: proposalReviews.proposalId })
     .from(proposalReviews)
-    .where(eq(proposalReviews.id, reviewId))
+    .where(and(eq(proposalReviews.id, reviewId), eq(proposalReviews.organizationId, organizationId)))
     .limit(1);
   await db
     .update(proposalReviews)
     .set({ status: "cancelled", closedAt: new Date(), updatedAt: new Date() })
-    .where(eq(proposalReviews.id, reviewId));
+    .where(and(eq(proposalReviews.id, reviewId), eq(proposalReviews.organizationId, organizationId)));
   await recordAudit({
     organizationId,
     actor: { userId: actor.id, email: actor.email },
@@ -488,6 +493,7 @@ export async function assignReviewerAction(input: {
   await db
     .insert(proposalReviewAssignments)
     .values({
+      organizationId,
       reviewId: input.reviewId,
       userId: input.userId,
       sectionId: input.sectionId ?? null,
@@ -512,7 +518,7 @@ export async function assignReviewerAction(input: {
       dueDate: proposalReviews.dueDate,
     })
     .from(proposalReviews)
-    .where(eq(proposalReviews.id, input.reviewId))
+    .where(and(eq(proposalReviews.id, input.reviewId), eq(proposalReviews.organizationId, organizationId)))
     .limit(1);
   if (review) {
     // BL-13 Phase E-2d — fire the rules engine. Default seeded rule
@@ -556,6 +562,7 @@ export async function unassignReviewerAction(input: {
     .delete(proposalReviewAssignments)
     .where(
       and(
+        eq(proposalReviewAssignments.organizationId, organizationId),
         eq(proposalReviewAssignments.reviewId, input.reviewId),
         eq(proposalReviewAssignments.userId, input.userId),
       ),
@@ -571,7 +578,7 @@ export async function unassignReviewerAction(input: {
   const [review] = await db
     .select({ proposalId: proposalReviews.proposalId })
     .from(proposalReviews)
-    .where(eq(proposalReviews.id, input.reviewId))
+    .where(and(eq(proposalReviews.id, input.reviewId), eq(proposalReviews.organizationId, organizationId)))
     .limit(1);
   if (review) {
     revalidatePath(`/proposals/${review.proposalId}/reviews/${input.reviewId}`);
@@ -657,6 +664,7 @@ export async function addReviewCommentAction(input: {
   const [row] = await db
     .insert(proposalReviewComments)
     .values({
+      organizationId,
       reviewId: input.reviewId,
       sectionId: input.sectionId ?? null,
       userId: actor.id,
@@ -687,7 +695,7 @@ export async function addReviewCommentAction(input: {
     })
     .from(proposalReviews)
     .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
-    .where(and(eq(proposalReviews.id, input.reviewId), eq(proposals.organizationId, organizationId)))
+    .where(and(eq(proposalReviews.organizationId, organizationId), eq(proposalReviews.id, input.reviewId), eq(proposals.organizationId, organizationId)))
     .limit(1);
 
   if (review && row) {
@@ -782,6 +790,8 @@ export async function deleteReviewCommentAction(
     .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
     .where(
       and(
+        eq(proposalReviewComments.organizationId, organizationId),
+        eq(proposalReviews.organizationId, organizationId),
         eq(proposalReviewComments.id, commentId),
         eq(proposals.organizationId, organizationId),
       ),
@@ -793,7 +803,7 @@ export async function deleteReviewCommentAction(
   }
   await db
     .delete(proposalReviewComments)
-    .where(eq(proposalReviewComments.id, commentId));
+    .where(and(eq(proposalReviewComments.id, commentId), eq(proposalReviewComments.organizationId, organizationId)));
   await recordAudit({
     organizationId,
     actor: { userId: actor.id, email: actor.email },
@@ -852,7 +862,7 @@ export async function listReviewsForProposal(proposalId: string) {
   const reviews = await db
     .select()
     .from(proposalReviews)
-    .where(eq(proposalReviews.proposalId, proposalId))
+    .where(and(eq(proposalReviews.proposalId, proposalId), eq(proposalReviews.organizationId, organizationId)))
     .orderBy(desc(proposalReviews.createdAt));
 
   const reviewIds = reviews.map((r) => r.id);
@@ -863,7 +873,7 @@ export async function listReviewsForProposal(proposalId: string) {
       : await db
           .select({ reviewId: proposalReviewComments.reviewId, n: count() })
           .from(proposalReviewComments)
-          .where(and(inArray(proposalReviewComments.reviewId, reviewIds), eq(proposalReviewComments.resolved, false)))
+          .where(and(eq(proposalReviewComments.organizationId, organizationId), inArray(proposalReviewComments.reviewId, reviewIds), eq(proposalReviewComments.resolved, false)))
           .groupBy(proposalReviewComments.reviewId);
   const openComments = Object.fromEntries(openRows.map((r) => [r.reviewId, Number(r.n)] as const));
   const assignments =
@@ -880,7 +890,7 @@ export async function listReviewsForProposal(proposalId: string) {
           })
           .from(proposalReviewAssignments)
           .leftJoin(users, eq(users.id, proposalReviewAssignments.userId))
-          .where(inArray(proposalReviewAssignments.reviewId, reviewIds));
+          .where(and(inArray(proposalReviewAssignments.reviewId, reviewIds), eq(proposalReviewAssignments.organizationId, organizationId)));
 
   return { reviews, assignments, openComments };
 }
@@ -906,7 +916,7 @@ export async function setRoundReminderCadenceAction(input: {
   const [row] = await db
     .update(proposalReviews)
     .set({ reminderDaysBefore: cadence?.daysBefore ?? null, reminderRepeatDays: cadence?.repeatDays ?? null })
-    .where(eq(proposalReviews.id, input.reviewId))
+    .where(and(eq(proposalReviews.id, input.reviewId), eq(proposalReviews.organizationId, organizationId)))
     .returning({ proposalId: proposalReviews.proposalId });
   if (!row) return { ok: false, error: "Review not found." };
   await recordAudit({

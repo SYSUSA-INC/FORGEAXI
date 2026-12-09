@@ -63,7 +63,7 @@ export async function summarizeReview(input: { organizationId: string; reviewId:
     })
     .from(proposalReviews)
     .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
-    .where(and(eq(proposalReviews.id, input.reviewId), eq(proposals.organizationId, organizationId)))
+    .where(and(eq(proposalReviews.organizationId, organizationId), eq(proposalReviews.id, input.reviewId), eq(proposals.organizationId, organizationId)))
     .limit(1);
   if (!review) return { ok: false, error: "Review not found." };
 
@@ -86,7 +86,7 @@ export async function summarizeReview(input: { organizationId: string; reviewId:
       })
       .from(proposalReviewComments)
       .leftJoin(users, eq(users.id, proposalReviewComments.userId))
-      .where(eq(proposalReviewComments.reviewId, review.id)),
+      .where(and(eq(proposalReviewComments.reviewId, review.id), eq(proposalReviewComments.organizationId, organizationId))),
     db
       .select({
         userId: proposalReviewAssignments.userId,
@@ -97,11 +97,11 @@ export async function summarizeReview(input: { organizationId: string; reviewId:
       })
       .from(proposalReviewAssignments)
       .leftJoin(users, eq(users.id, proposalReviewAssignments.userId))
-      .where(eq(proposalReviewAssignments.reviewId, review.id)),
+      .where(and(eq(proposalReviewAssignments.reviewId, review.id), eq(proposalReviewAssignments.organizationId, organizationId))),
     db
       .select({ userId: proposalReviewChecklistItems.userId, itemKey: proposalReviewChecklistItems.itemKey, checked: proposalReviewChecklistItems.checked })
       .from(proposalReviewChecklistItems)
-      .where(eq(proposalReviewChecklistItems.reviewId, review.id)),
+      .where(and(eq(proposalReviewChecklistItems.reviewId, review.id), eq(proposalReviewChecklistItems.organizationId, organizationId))),
   ]);
   if (comments.length === 0 && assignments.every((a) => !a.verdict)) {
     return { ok: false, error: "Nothing to summarise yet — the round has no comments or verdicts." };
@@ -185,7 +185,7 @@ export async function summarizeReview(input: { organizationId: string; reviewId:
   await db
     .update(proposalReviews)
     .set({ aiSummary: summary, aiSummaryAt: new Date(), updatedAt: new Date() })
-    .where(eq(proposalReviews.id, review.id));
+    .where(and(eq(proposalReviews.id, review.id), eq(proposalReviews.organizationId, organizationId)));
   await recordAudit({
     organizationId,
     actor: input.actor,

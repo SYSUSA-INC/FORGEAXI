@@ -38,6 +38,8 @@ export async function listOpenReviewCommentsBySection(input: {
     .leftJoin(users, eq(users.id, proposalReviewComments.userId))
     .where(
       and(
+        eq(proposalReviewComments.organizationId, organizationId),
+        eq(proposalReviews.organizationId, organizationId),
         eq(proposals.organizationId, organizationId),
         eq(proposalReviews.proposalId, input.proposalId),
         eq(proposalReviewComments.resolved, false),
@@ -57,7 +59,7 @@ export async function listOpenReviewCommentsBySection(input: {
       .from(proposalReviewComments)
       .innerJoin(proposalReviews, eq(proposalReviews.id, proposalReviewComments.reviewId))
       .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
-      .where(and(eq(proposals.organizationId, organizationId), inArray(proposalReviewComments.id, originIds)));
+      .where(and(eq(proposalReviewComments.organizationId, organizationId), eq(proposalReviews.organizationId, organizationId), eq(proposals.organizationId, organizationId), inArray(proposalReviewComments.id, originIds)));
     for (const o of originRows) origins.set(o.id, { reviewId: o.reviewId, color: o.color });
   }
 
@@ -95,14 +97,14 @@ export async function setReviewCommentResolved(input: {
     .from(proposalReviewComments)
     .innerJoin(proposalReviews, eq(proposalReviews.id, proposalReviewComments.reviewId))
     .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
-    .where(and(eq(proposalReviewComments.id, input.commentId), eq(proposals.organizationId, organizationId)))
+    .where(and(eq(proposalReviewComments.organizationId, organizationId), eq(proposalReviews.organizationId, organizationId), eq(proposalReviewComments.id, input.commentId), eq(proposals.organizationId, organizationId)))
     .limit(1);
   if (!row) return { ok: false, error: "Comment not found." };
 
   await db
     .update(proposalReviewComments)
     .set({ resolved: input.resolved })
-    .where(eq(proposalReviewComments.id, row.id));
+    .where(and(eq(proposalReviewComments.id, row.id), eq(proposalReviewComments.organizationId, organizationId)));
 
   await recordAudit({
     organizationId,

@@ -88,7 +88,7 @@ export async function draftLessonsForProposal(input: {
       .innerJoin(proposalReviews, eq(proposalReviews.id, proposalReviewComments.reviewId))
       .leftJoin(proposalSections, eq(proposalSections.id, proposalReviewComments.sectionId))
       // proposal_review carries no organization_id; the proposal above is org-owned.
-      .where(and(eq(proposalReviews.proposalId, proposalId), eq(proposalReviewComments.resolved, false)))
+      .where(and(eq(proposalReviewComments.organizationId, organizationId), eq(proposalReviews.organizationId, organizationId), eq(proposalReviews.proposalId, proposalId), eq(proposalReviewComments.resolved, false)))
       .orderBy(desc(proposalReviewComments.createdAt))
       .limit(20),
     db.select({ kind: proposalSections.kind }).from(proposalSections).where(eq(proposalSections.proposalId, proposalId)),

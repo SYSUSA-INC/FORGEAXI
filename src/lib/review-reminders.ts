@@ -31,10 +31,11 @@ export type ReviewReminderSummary = { reviewsDue: number; remindersDispatched: n
 const MAX_HORIZON_MS = REMINDER_CADENCE_LIMITS.daysBefore.max * 24 * 60 * 60 * 1000;
 
 export async function dispatchReviewDueReminders(now: Date = new Date()): Promise<ReviewReminderSummary> {
+  // isolation: a cross-company cron by design; every later statement uses the row's own organizationId.
   const rows = await db
     .select({
       id: proposalReviews.id,
-      organizationId: proposals.organizationId,
+      organizationId: proposalReviews.organizationId,
       proposalId: proposalReviews.proposalId,
       proposalTitle: proposals.title,
       color: proposalReviews.color,
@@ -46,8 +47,8 @@ export async function dispatchReviewDueReminders(now: Date = new Date()): Promis
       roundRepeatDays: proposalReviews.reminderRepeatDays,
     })
     .from(proposalReviews)
-    .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
-    .innerJoin(organizations, eq(organizations.id, proposals.organizationId))
+    .innerJoin(proposals, and(eq(proposals.id, proposalReviews.proposalId), eq(proposals.organizationId, proposalReviews.organizationId)))
+    .innerJoin(organizations, eq(organizations.id, proposalReviews.organizationId))
     .where(
       and(
         eq(proposalReviews.status, "in_progress"),
@@ -70,7 +71,7 @@ export async function dispatchReviewDueReminders(now: Date = new Date()): Promis
       const pending = await db
         .select({ userId: proposalReviewAssignments.userId })
         .from(proposalReviewAssignments)
-        .where(and(eq(proposalReviewAssignments.reviewId, row.id), isNull(proposalReviewAssignments.submittedAt)));
+        .where(and(eq(proposalReviewAssignments.organizationId, organizationId), eq(proposalReviewAssignments.reviewId, row.id), isNull(proposalReviewAssignments.submittedAt)));
       const pendingIds = pending.map((p) => p.userId);
       if (pendingIds.length > 0) {
         const dueIso = row.dueDate!.toISOString().slice(0, 10);
@@ -97,7 +98,7 @@ export async function dispatchReviewDueReminders(now: Date = new Date()): Promis
       await db
         .update(proposalReviews)
         .set({ dueReminderSentAt: now })
-        .where(eq(proposalReviews.id, row.id));
+        .where(and(eq(proposalReviews.id, row.id), eq(proposalReviews.organizationId, organizationId)));
     } catch (err) {
       summary.errors += 1;
       log.error("[review-reminders]", "dispatch failed", { reviewId: row.id, organizationId, error: err });
@@ -116,17 +117,18 @@ export type MeetingReminderSummary = { meetings: number; reminded: number; email
  * round handled through its own organization.
  */
 export async function dispatchMeetingReminders(now: Date = new Date()): Promise<MeetingReminderSummary> {
+  // isolation: a cross-company cron by design; every later statement uses the row's own organizationId.
   const rows = await db
     .select({
       id: proposalReviews.id,
-      organizationId: proposals.organizationId,
+      organizationId: proposalReviews.organizationId,
       url: proposalReviews.meetingUrl,
       at: proposalReviews.meetingAt,
       sentAt: proposalReviews.meetingReminderSentAt,
     })
     .from(proposalReviews)
-    .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
-    .innerJoin(organizations, eq(organizations.id, proposals.organizationId))
+    .innerJoin(proposals, and(eq(proposals.id, proposalReviews.proposalId), eq(proposals.organizationId, proposalReviews.organizationId)))
+    .innerJoin(organizations, eq(organizations.id, proposalReviews.organizationId))
     .where(
       and(
         eq(proposalReviews.status, "in_progress"),
@@ -145,7 +147,7 @@ export async function dispatchMeetingReminders(now: Date = new Date()): Promise<
       if (result.ok && result.sent > 0) {
         summary.reminded += 1;
         summary.emails += result.sent;
-        await db.update(proposalReviews).set({ meetingReminderSentAt: now }).where(eq(proposalReviews.id, row.id));
+        await db.update(proposalReviews).set({ meetingReminderSentAt: now }).where(and(eq(proposalReviews.id, row.id), eq(proposalReviews.organizationId, row.organizationId)));
       } else if (!result.ok) {
         summary.errors += 1;
       }

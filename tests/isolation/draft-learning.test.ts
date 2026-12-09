@@ -61,11 +61,12 @@ describe("BL-NAV-LIFECYCLE 5d-1 — draft learning", () => {
     return row!.id;
   };
   const startRound = async (proposalId: string, color: "pink" | "red", reviewerUserId: string, startedAt = new Date()) => {
+    const organizationId = proposalId === fx.orgB.proposalId ? fx.orgB.organizationId : fx.orgA.organizationId;
     const [review] = await db
       .insert(proposalReviews)
-      .values({ proposalId, color, status: "in_progress", startedAt })
+      .values({ organizationId, proposalId, color, status: "in_progress", startedAt })
       .returning({ id: proposalReviews.id });
-    await db.insert(proposalReviewAssignments).values({ reviewId: review!.id, userId: reviewerUserId });
+    await db.insert(proposalReviewAssignments).values({ organizationId, reviewId: review!.id, userId: reviewerUserId });
     return review!.id;
   };
 
@@ -145,8 +146,8 @@ describe("BL-NAV-LIFECYCLE 5d-1 — draft learning", () => {
     const pink = await startRound(fx.orgA.proposalId, "pink", fx.orgA.userId, new Date(Date.now() - 86_400_000));
     const red = await startRound(fx.orgA.proposalId, "red", fx.orgA.userId);
     // A scheduled round has not started: it never claims a suggestion.
-    const [scheduled] = await db.insert(proposalReviews).values({ proposalId: fx.orgA.proposalId, color: "gold", status: "scheduled" }).returning({ id: proposalReviews.id });
-    await db.insert(proposalReviewAssignments).values({ reviewId: scheduled!.id, userId: fx.orgA.userId });
+    const [scheduled] = await db.insert(proposalReviews).values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, color: "gold", status: "scheduled" }).returning({ id: proposalReviews.id });
+    await db.insert(proposalReviewAssignments).values({ organizationId: fx.orgA.organizationId, reviewId: scheduled!.id, userId: fx.orgA.userId });
 
     const rounds = await reviewRoundsForAuthors({ organizationId: orgA, proposalId: fx.orgA.proposalId, authorIds: [fx.orgA.userId, "forge-ai", ""] });
     expect(rounds.get(fx.orgA.userId)).toEqual({ reviewId: red, color: "red" });

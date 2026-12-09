@@ -340,7 +340,7 @@ export async function amendmentRecipients(organizationId: string, opportunityId:
         .select({ u: proposalReviewAssignments.userId })
         .from(proposalReviewAssignments)
         .innerJoin(proposalReviews, eq(proposalReviews.id, proposalReviewAssignments.reviewId))
-        .where(inArray(proposalReviews.proposalId, propIds)),
+        .where(and(eq(proposalReviewAssignments.organizationId, organizationId), inArray(proposalReviews.proposalId, propIds), eq(proposalReviews.organizationId, organizationId))),
     ]);
     for (const r of [...authors, ...reviewers]) if (r.u) ids.add(r.u);
   }

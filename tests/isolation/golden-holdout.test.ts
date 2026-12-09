@@ -49,8 +49,8 @@ describe("BL-AIX Phase 1c — golden-eval holdout (runtime)", () => {
       .returning({ id: proposalSections.id });
     sectionP = sp!.id;
 
-    const [review] = await db.insert(proposalReviews).values({ proposalId: fx.orgA.proposalId, color: "pink" }).returning({ id: proposalReviews.id });
-    await db.insert(proposalReviewComments).values({ reviewId: review!.id, sectionId: sectionP, userId: fx.orgA.userId, body: P_COMMENT });
+    const [review] = await db.insert(proposalReviews).values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, color: "pink" }).returning({ id: proposalReviews.id });
+    await db.insert(proposalReviewComments).values({ organizationId: fx.orgA.organizationId, reviewId: review!.id, sectionId: sectionP, userId: fx.orgA.userId, body: P_COMMENT });
     await db.insert(proposalDebriefs).values([
       { organizationId: org, proposalId: fx.orgA.proposalId, weaknesses: P_DEBRIEF },
       { organizationId: org, proposalId: proposalQ, weaknesses: "Price was eight percent above the awardee." },

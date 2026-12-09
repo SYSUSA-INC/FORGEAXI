@@ -143,7 +143,7 @@ export async function signoffFor(organizationId: string, proposalId: string): Pr
     .select({ id: proposalReviews.id, color: proposalReviews.color, status: proposalReviews.status, verdict: proposalReviews.verdict, createdAt: proposalReviews.createdAt })
     .from(proposalReviews)
     .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
-    .where(and(eq(proposals.organizationId, organizationId), eq(proposalReviews.proposalId, proposalId)));
+    .where(and(eq(proposalReviews.organizationId, organizationId), eq(proposals.organizationId, organizationId), eq(proposalReviews.proposalId, proposalId)));
   const ids = rounds.map((r) => r.id);
   const [assignments, ticks, exportGate] = await Promise.all([
     ids.length
@@ -152,7 +152,7 @@ export async function signoffFor(organizationId: string, proposalId: string): Pr
           .from(proposalReviewAssignments)
           .innerJoin(proposalReviews, eq(proposalReviews.id, proposalReviewAssignments.reviewId))
           .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
-          .where(and(eq(proposals.organizationId, organizationId), inArray(proposalReviewAssignments.reviewId, ids)))
+          .where(and(eq(proposalReviewAssignments.organizationId, organizationId), eq(proposalReviews.organizationId, organizationId), eq(proposals.organizationId, organizationId), inArray(proposalReviewAssignments.reviewId, ids)))
       : Promise.resolve([]),
     ids.length
       ? db
@@ -162,6 +162,8 @@ export async function signoffFor(organizationId: string, proposalId: string): Pr
           .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
           .where(
             and(
+              eq(proposalReviewChecklistItems.organizationId, organizationId),
+              eq(proposalReviews.organizationId, organizationId),
               eq(proposals.organizationId, organizationId),
               inArray(proposalReviewChecklistItems.reviewId, ids),
               eq(proposalReviewChecklistItems.itemKey, SUBMISSION_PACK_KEY),

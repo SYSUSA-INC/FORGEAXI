@@ -50,9 +50,9 @@ async function addRender(t: TenantFixture, bytes: Uint8Array): Promise<string> {
 /** Five colours, each closed as a pass with its one reviewer signed, and the submission pack ticked. */
 async function signOffAll(t: TenantFixture) {
   for (const color of SIGNOFF_COLORS) {
-    const [r] = await db.insert(proposalReviews).values({ proposalId: t.proposalId, color, status: "complete", verdict: "pass" }).returning({ id: proposalReviews.id });
-    await db.insert(proposalReviewAssignments).values({ reviewId: r!.id, userId: t.userId, verdict: "pass", submittedAt: NOW });
-    if (color === "white_gloves") await db.insert(proposalReviewChecklistItems).values({ reviewId: r!.id, userId: t.userId, itemKey: "submission_pack", checked: true });
+    const [r] = await db.insert(proposalReviews).values({ organizationId: t.organizationId, proposalId: t.proposalId, color, status: "complete", verdict: "pass" }).returning({ id: proposalReviews.id });
+    await db.insert(proposalReviewAssignments).values({ organizationId: t.organizationId, reviewId: r!.id, userId: t.userId, verdict: "pass", submittedAt: NOW });
+    if (color === "white_gloves") await db.insert(proposalReviewChecklistItems).values({ organizationId: t.organizationId, reviewId: r!.id, userId: t.userId, itemKey: "submission_pack", checked: true });
   }
 }
 
