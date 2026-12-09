@@ -5,19 +5,13 @@ import { requireAuth, requireCurrentOrg, requireOrgAdmin } from "@/lib/auth-help
 import { setAiBudget, setAiCaps, setAiFeatureRouting, setPrepareAhead, type AiControlResult } from "@/lib/ai-engine-control";
 import type { AiModelClass } from "@/lib/ai-routing";
 import { setResearchSettings } from "@/lib/research-store";
-import { runGoldenEval } from "@/lib/golden-eval";
+import { loadResourceJob, startAiJob, type StartAiJobResult } from "@/lib/ai-jobs";
+import { GOLDEN_EVAL_CASES, goldenEvalRoom } from "@/lib/ai-jobs-settings";
 import { runRetrievalEval } from "@/lib/retrieval-eval";
 import { recordAudit } from "@/lib/audit-log";
 import { rateGoldenDraft } from "@/lib/eval-ratings";
 import { cleanModelChoice } from "@/lib/model-choice";
 import type { JudgeScores } from "@/lib/draft-judge-logic";
-import {
-  enforceQuota,
-  ensureFeature,
-  FeatureGateError,
-  QuotaExceededError,
-  refundQuota,
-} from "@/lib/subscription-gates";
 import { log } from "@/lib/log";
 
 /**
@@ -122,69 +116,33 @@ export async function setPrepareAheadAction(input: { enabled: boolean }): Promis
 }
 
 /**
- * BL-AIP-5b — run the golden eval for this org: re-draft up to
- * `maxCases` sections of won proposals and score each against the text
- * that won. Org admins only. Two requests per case against the monthly
- * AI quota: the draft and (BL-AIX Phase 1h-2) the rubric judge; slots
- * not used are refunded. BL-AIX Phase 1i-2 — `candidateModel` drafts this
- * run on one of the listed models; the judge and every default stay put.
+ * BL-AIP-5b — re-draft up to three won sections and score them against
+ * the text that won. BL-STAB-15 part 5c — it runs as a background job
+ * (`golden_eval`, the work in `src/lib/ai-jobs-settings.ts`): this checks
+ * the admin role, the model choice and room for every request the run
+ * reserves, and returns as soon as the job is queued. Org admins only.
  */
-export async function runGoldenEvalAction(
-  maxCases = 3,
-  candidateModel?: string,
-): Promise<
-  | { ok: true; runId: string; caseCount: number; meanScore: number; stubbed: boolean }
-  | { ok: false; error: string }
-> {
+export async function startGoldenEvalAction(candidateModel?: string): Promise<StartAiJobResult> {
   const actor = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   await requireOrgAdmin(organizationId);
-
   const model = cleanModelChoice(candidateModel);
   if (model === null) return { ok: false, error: "That is not a model id." };
-  const cases = Math.max(1, Math.min(5, Math.floor(maxCases)));
-  let reserved = 0;
   try {
-    await ensureFeature(organizationId, "aiAutoDraft");
-    for (let i = 0; i < cases * 2; i++) {
-      await enforceQuota(organizationId, "aiRequestsPerMonth");
-      reserved += 1;
-    }
-  } catch (err) {
-    for (let i = 0; i < reserved; i++) await refundQuota(organizationId, "aiRequestsPerMonth");
-    if (err instanceof FeatureGateError || err instanceof QuotaExceededError) {
-      return { ok: false, error: err.message };
-    }
-    throw err;
-  }
-
-  try {
-    const res = await runGoldenEval({
+    const open = await loadResourceJob({ organizationId, userId: actor.id, kind: "golden_eval", resourceId: organizationId });
+    if (open?.open) return { ok: true, job: open, reused: true };
+    const refused = await goldenEvalRoom(organizationId, GOLDEN_EVAL_CASES);
+    if (refused) return { ok: false, error: refused };
+    return await startAiJob({
       organizationId,
       actor: { userId: actor.id, email: actor.email },
-      maxCases: cases,
-      model,
+      kind: "golden_eval",
+      resourceId: organizationId,
+      options: { cases: GOLDEN_EVAL_CASES, ...(model ? { model } : {}) },
     });
-    if (!res.ok) {
-      for (let i = 0; i < reserved; i++) await refundQuota(organizationId, "aiRequestsPerMonth");
-      return res;
-    }
-    // Drafts and judgements that never reached the model give their slot back.
-    for (let i = res.run.caseCount + res.judged; i < reserved; i++) {
-      await refundQuota(organizationId, "aiRequestsPerMonth");
-    }
-    revalidatePath("/settings/ai-engine");
-    return {
-      ok: true,
-      runId: res.run.id,
-      caseCount: res.run.caseCount,
-      meanScore: res.run.meanScore,
-      stubbed: res.run.stubbed,
-    };
   } catch (err) {
-    for (let i = 0; i < reserved; i++) await refundQuota(organizationId, "aiRequestsPerMonth");
-    log.error("[runGoldenEvalAction]", "error", { error: err });
-    return { ok: false, error: err instanceof Error ? err.message : "Eval failed." };
+    log.error("[startGoldenEvalAction]", "could not start", { error: err });
+    return { ok: false, error: "It could not be started just now. Try again." };
   }
 }
 

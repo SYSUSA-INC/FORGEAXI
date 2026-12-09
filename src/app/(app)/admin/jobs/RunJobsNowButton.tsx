@@ -2,9 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { runJobsNowAction } from "./actions";
+import { requestAnswer } from "@/lib/plain-request";
+import type { RunJobsNowResult } from "./actions";
 
-/** BL-AIP-4c — drain the job queue on demand (one cron tick). */
+/**
+ * BL-AIP-4c — drain the job queue on demand (one cron tick). BL-STAB-15
+ * part 5c — a plain request, so the page is not held while it runs.
+ */
 export function RunJobsNowButton() {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -20,7 +24,7 @@ export function RunJobsNowButton() {
         title="Recover stuck rows and run due jobs now, as the cron would"
         onClick={() =>
           startTransition(async () => {
-            const res = await runJobsNowAction();
+            const res = await requestAnswer<RunJobsNowResult>("/api/admin/jobs/run", {});
             if (!res.ok) {
               setNote(res.error);
               return;

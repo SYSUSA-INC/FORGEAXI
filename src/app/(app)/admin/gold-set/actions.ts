@@ -161,9 +161,10 @@ export async function searchGoldDocTextAction(input: { docId: string; query: str
  * budget allows; the page calls again until the whole text is read. Usage
  * is metered to the acting admin's own organisation.
  */
-export async function draftGoldAnnotationsAction(docId: string): Promise<
-  { ok: true; done: boolean; windowsDone: number; totalWindows: number; proposed: number } | { ok: false; error: string }
-> {
+/** BL-STAB-15 part 5c — what one draft step answers (`POST /api/admin/gold-set/[id]/draft`). */
+export type GoldDraftStepResult = { ok: true; done: boolean; windowsDone: number; totalWindows: number; proposed: number } | { ok: false; error: string };
+
+export async function draftGoldAnnotationsAction(docId: string): Promise<GoldDraftStepResult> {
   const actor = await requireSuperadmin();
   if (!actor.organizationId) {
     return { ok: false, error: "AI calls are metered to an organisation and your account has none. Use a platform admin account that belongs to one." };
@@ -203,9 +204,10 @@ export async function resetGoldDraftAction(docId: string): Promise<Done> {
  * documents. Start (or resume the running run), then step until done;
  * the page keeps calling. Metered to the acting admin's own organisation.
  */
-export async function runExtractionEvalAction(candidateModel?: string): Promise<
-  { ok: true; done: boolean; docsDone: number; docsTotal: number } | { ok: false; error: string }
-> {
+/** BL-STAB-15 part 5c — what one accuracy step answers (`POST /api/admin/gold-set/accuracy`). */
+export type ExtractionEvalStepResult = { ok: true; done: boolean; docsDone: number; docsTotal: number } | { ok: false; error: string };
+
+export async function runExtractionEvalAction(candidateModel?: string): Promise<ExtractionEvalStepResult> {
   const actor = await requireSuperadmin();
   if (!actor.organizationId) {
     return { ok: false, error: "AI calls are metered to an organisation and your account has none. Use a platform admin account that belongs to one." };

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { loadResourceJob } from "@/lib/ai-jobs";
 import { requireCurrentOrg } from "@/lib/auth-helpers";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { burnDown, featureRoutingRows } from "@/lib/ai-control";
@@ -68,7 +69,7 @@ export default async function AiEnginePage() {
 
   // BL-AIP-7c — the control panel's state and this month's usage;
   // BL-AIP-5b — golden eval history and the size of the golden set.
-  const [state, usage, runs, cases, retrievalRuns, research, members] = await Promise.all([
+  const [state, usage, runs, cases, retrievalRuns, research, members, evalJob] = await Promise.all([
     safeQuery<AiControlState>(() => getAiControlState({ organizationId }), EMPTY_STATE, { tag: "ai-engine.state" }),
     safeQuery<TenantAiUsage>(
       () => getTenantAiUsage({ organizationId, since: monthStart }),
@@ -81,6 +82,10 @@ export default async function AiEnginePage() {
     safeQuery<ResearchState>(() => getResearchState({ organizationId }), EMPTY_RESEARCH, { tag: "ai-engine.research" }),
     // BL-AI-COST part 2 — the members a company admin can give a limit.
     isAdmin ? safeQuery(() => listAiCapMembers({ organizationId }), [], { tag: "ai-engine.capMembers" }) : Promise.resolve([]),
+    // BL-STAB-15 part 5c — "Run eval" is a background job: its latest run.
+    isAdmin
+      ? safeQuery(() => loadResourceJob({ organizationId, userId: user.id, kind: "golden_eval", resourceId: organizationId }), null, { tag: "ai-engine.evalJob" })
+      : Promise.resolve(null),
   ]);
 
   // BL-AIX Phase 1h-2 — expert ratings of the listed runs and the judge's calibration.
@@ -193,6 +198,8 @@ export default async function AiEnginePage() {
           isAdmin={isAdmin}
           calibration={rated.calibration}
           myRatings={myRatings}
+          organizationId={organizationId}
+          evalJob={evalJob}
         />
       </div>
       <div className="mt-4">

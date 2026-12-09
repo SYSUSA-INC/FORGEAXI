@@ -498,6 +498,8 @@ const HANDLERS: Record<BackgroundJobKind, Handler> = {
   knowledge_embed_entries: async (job) => (await import("@/lib/ai-jobs-knowledge")).handleKnowledgeJob(job),
   knowledge_embed_artifacts: async (job) => (await import("@/lib/ai-jobs-knowledge")).handleKnowledgeJob(job),
   knowledge_approve_all: async (job) => (await import("@/lib/ai-jobs-knowledge")).handleKnowledgeJob(job),
+  company_model_build: async (job) => (await import("@/lib/ai-jobs-settings")).handleSettingsJob(job),
+  golden_eval: async (job) => (await import("@/lib/ai-jobs-settings")).handleSettingsJob(job),
 };
 
 /**

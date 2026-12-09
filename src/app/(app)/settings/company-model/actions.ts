@@ -4,16 +4,13 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { organizationModels, organizationModelVersions, organizations } from "@/db/schema";
-import { completeStructuredForTenant } from "@/lib/ai";
-import { PROMPT_VERSIONS } from "@/lib/ai-prompt-versions";
+import { aiPrecheck, loadResourceJob, startAiJob, type StartAiJobResult } from "@/lib/ai-jobs";
 import { recordAudit } from "@/lib/audit-log";
 import { requireCurrentOrg, requireOrgAdmin } from "@/lib/auth-helpers";
-import { acceptCompanyModel, companyModelBodySchema, keywordsNotSearched, sanitizeCompanyModelBody } from "@/lib/company-model";
-import { loadCompanyModelInputs } from "@/lib/company-model-inputs";
-import { buildCompanyModelPrompt } from "@/lib/company-model-prompt";
+import { keywordsNotSearched, sanitizeCompanyModelBody } from "@/lib/company-model";
+import { COMPANY_MODEL_BUILDS_PER_HOUR } from "@/lib/company-model-build";
 import { log } from "@/lib/log";
 import { enforceRateLimit } from "@/lib/rate-limit";
-import { enforceQuota, ensureFeature, FeatureGateError, QuotaExceededError, refundQuota } from "@/lib/subscription-gates";
 
 /**
  * BL-COMPANY-MODEL phase 1a — build, edit, approve and discard the
@@ -29,103 +26,29 @@ async function loadRow(organizationId: string) {
   return row ?? null;
 }
 
-export async function buildCompanyModelAction(): Promise<
-  { ok: true; registrationOnly: boolean; capabilities: number } | { ok: false; error: string }
-> {
+/**
+ * BL-STAB-15 part 5c — "Build the model" runs as a background job
+ * (`company_model_build`, the work in `src/lib/company-model-build.ts`);
+ * this checks the admin role, the plan and the 5-an-hour limit, and
+ * returns as soon as the job is queued. A second click while it runs
+ * joins the running job and does not count against the hourly limit.
+ */
+export async function startCompanyModelBuildAction(): Promise<StartAiJobResult> {
   const { organizationId } = await requireCurrentOrg();
   const user = await requireOrgAdmin(organizationId);
-
+  const actor = { userId: user.id, email: user.email };
   try {
-    await ensureFeature(organizationId, "aiAutoDraft");
-    await enforceQuota(organizationId, "aiRequestsPerMonth");
+    const open = await loadResourceJob({ organizationId, userId: user.id, kind: "company_model_build", resourceId: organizationId });
+    if (open?.open) return { ok: true, job: open, reused: true };
+    const refused = await aiPrecheck({ organizationId, userId: user.id, feature: "company_model" });
+    if (refused) return { ok: false, error: refused };
+    const limit = await enforceRateLimit({ key: `company-model:${organizationId}`, limit: COMPANY_MODEL_BUILDS_PER_HOUR, windowSeconds: 3600 });
+    if (!limit.ok) return { ok: false, error: `Model-building limit reached (5/hour). Retry in ${Math.ceil(limit.retryAfter / 60)} min.` };
+    return await startAiJob({ organizationId, actor, kind: "company_model_build", resourceId: organizationId });
   } catch (err) {
-    if (err instanceof FeatureGateError || err instanceof QuotaExceededError) return { ok: false, error: err.message };
-    throw err;
+    log.error("[startCompanyModelBuildAction]", "could not start", { error: err });
+    return { ok: false, error: "It could not be started just now. Try again." };
   }
-  const limit = await enforceRateLimit({ key: `company-model:${organizationId}`, limit: 5, windowSeconds: 3600 });
-  if (!limit.ok) {
-    await refundQuota(organizationId, "aiRequestsPerMonth");
-    return { ok: false, error: `Model-building limit reached (5/hour). Retry in ${Math.ceil(limit.retryAfter / 60)} min.` };
-  }
-
-  const inputs = await loadCompanyModelInputs(organizationId);
-  if (!inputs) {
-    await refundQuota(organizationId, "aiRequestsPerMonth");
-    return { ok: false, error: "Organization not found." };
-  }
-  const existing = await loadRow(organizationId);
-  const prompt = buildCompanyModelPrompt({
-    ...inputs.prompt,
-    approved: existing?.approved ? JSON.stringify(existing.approved, null, 1).slice(0, 8_000) : null,
-  });
-  // BL-AI-COST part 2 — a monthly limit refuses at the gateway: give the
-  // request back and say why.
-  let refused: string | null = null;
-  const res = await completeStructuredForTenant({
-    organizationId,
-    feature: "company_model",
-    schema: companyModelBodySchema,
-    toolName: "record_company_model",
-    toolDescription: "Record the company model: summary, capabilities with evidence ids, NAICS work, customers, differentiators, gaps, partners and keywords.",
-    system: prompt.system,
-    messages: prompt.messages,
-    maxTokens: 4000,
-    temperature: 0.2,
-    cacheSystem: true,
-  }).catch((err: unknown) => {
-    if (!(err instanceof QuotaExceededError)) throw err;
-    refused = err.message;
-    return null;
-  });
-  if (!res) {
-    await refundQuota(organizationId, "aiRequestsPerMonth");
-    return { ok: false, error: refused ?? "A monthly AI limit was reached." };
-  }
-  if (res.stubbed) {
-    await refundQuota(organizationId, "aiRequestsPerMonth");
-    return { ok: false, error: "AI provider is in stub mode — configure a provider to build the model." };
-  }
-  if (!res.data) {
-    await refundQuota(organizationId, "aiRequestsPerMonth");
-    log.warn("[buildCompanyModelAction]", "structured parse failed", { parseError: res.parseError, viaTool: res.viaTool });
-    return { ok: false, error: "AI returned an unexpected format. Try again." };
-  }
-
-  const draft = acceptCompanyModel({ parsed: res.data, allowedEvidence: inputs.allowedEvidence, naicsCodes: inputs.naicsCodes });
-  const now = new Date();
-  await db
-    .insert(organizationModels)
-    .values({
-      organizationId,
-      draft,
-      draftSources: inputs.sources,
-      draftGeneratedAt: now,
-      draftModel: res.model,
-      draftPromptVersion: PROMPT_VERSIONS.company_model,
-      draftEditedByUserId: null,
-      updatedAt: now,
-    })
-    .onConflictDoUpdate({
-      target: organizationModels.organizationId,
-      set: { draft, draftSources: inputs.sources, draftGeneratedAt: now, draftModel: res.model, draftPromptVersion: PROMPT_VERSIONS.company_model, draftEditedByUserId: null, updatedAt: now },
-    });
-  await recordAudit({
-    organizationId,
-    actor: { userId: user.id, email: user.email },
-    action: "organization.model.build",
-    resourceType: "organization",
-    resourceId: organizationId,
-    metadata: {
-      capabilities: draft.capabilities.length,
-      keywords: draft.keywords.length,
-      registrationOnly: inputs.sources.registrationOnly,
-      sources: { knowledge: inputs.sources.knowledgeEntryIds.length, pastPerformance: inputs.sources.pastPerformanceIds.length, proposals: inputs.sources.proposalIds.length, questionnaires: inputs.sources.questionnaireOpportunityIds.length },
-      revision: !!existing?.approved,
-      model: res.model,
-    },
-  });
-  revalidatePath(PAGE);
-  return { ok: true, registrationOnly: inputs.sources.registrationOnly, capabilities: draft.capabilities.length };
 }
 
 export async function saveCompanyModelDraftAction(input: { body: unknown }): Promise<Result> {

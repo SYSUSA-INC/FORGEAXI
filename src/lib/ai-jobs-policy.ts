@@ -45,6 +45,9 @@ export const AI_JOB_KINDS = [
   "knowledge_embed_artifacts",
   // BL-STAB-15 part 5b-2 (drizzle/0215).
   "knowledge_approve_all",
+  // BL-STAB-15 part 5c (drizzle/0216): Settings and AI Engine.
+  "company_model_build",
+  "golden_eval",
 ] as const;
 export type AiJobKind = (typeof AI_JOB_KINDS)[number];
 
@@ -120,11 +123,13 @@ const WHAT: Record<AiJobKind, string> = {
   knowledge_embed_entries: "Embedding the entries",
   knowledge_embed_artifacts: "Embedding the files",
   knowledge_approve_all: "Approve all",
+  company_model_build: "The company model draft",
+  golden_eval: "The draft-quality eval",
 };
 
 /** The record a kind's job acts on: its `resourceId` is that record's id. */
 export function aiJobResource(kind: AiJobKind): "opportunity" | "solicitation" | "organization" | "proposal" | "proposal_review" | "inbound_email" | "knowledge_artifact" {
-  if (kind === "pipeline_brief" || kind === "scout_run" || kind === "knowledge_reclassify" || kind === "knowledge_embed_entries" || kind === "knowledge_embed_artifacts") return "organization";
+  if (kind === "pipeline_brief" || kind === "scout_run" || kind === "knowledge_reclassify" || kind === "knowledge_embed_entries" || kind === "knowledge_embed_artifacts" || kind === "company_model_build" || kind === "golden_eval") return "organization";
   if (kind === "knowledge_extraction" || kind === "knowledge_embed" || kind === "knowledge_approve_all") return "knowledge_artifact";
   if (kind === "inbound_email_read") return "inbound_email";
   if (kind.startsWith("proposal_")) return "proposal";
@@ -184,6 +189,10 @@ export function aiJobHref(kind: AiJobKind, resourceId: string, parentId?: string
       return "/knowledge-base/import";
     case "knowledge_embed_entries":
       return "/knowledge-base";
+    case "company_model_build":
+      return "/settings/company-model";
+    case "golden_eval":
+      return "/settings/ai-engine";
     default:
       return `/opportunities/${resourceId}/capability`;
   }

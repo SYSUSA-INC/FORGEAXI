@@ -5318,6 +5318,9 @@ export const backgroundJobKindEnum = pgEnum("background_job_kind", [
   "knowledge_embed_artifacts",
   // BL-STAB-15 part 5b-2 — "Approve all N" (drizzle/0215).
   "knowledge_approve_all",
+  // BL-STAB-15 part 5c — Settings' "Build the model" and "Run eval" (drizzle/0216).
+  "company_model_build",
+  "golden_eval",
 ]);
 
 export const backgroundJobStatusEnum = pgEnum("background_job_status", [

@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { Panel } from "@/components/ui/Panel";
 import type { DocScore, RunSummary } from "@/lib/extraction-eval-logic";
 import { CANDIDATE_MODELS } from "@/lib/model-choice";
-import { runExtractionEvalAction } from "./actions";
+import { requestAnswer } from "@/lib/plain-request";
+import type { ExtractionEvalStepResult } from "./actions";
 
 export type EvalRunRow = {
   id: string;
@@ -25,7 +26,8 @@ const pct = (n: number | null | undefined) => (n === null || n === undefined ? "
 /**
  * BL-AIX Phase 1e-3 — extraction accuracy against the approved gold
  * documents, one row per run, keyed by the extraction and review prompt
- * versions and the model.
+ * versions and the model. BL-STAB-15 part 5c — each step is a plain
+ * request, so the page is not held while it scores.
  */
 export function AccuracyPanel({ runs, approvedDocs }: { runs: EvalRunRow[]; approvedDocs: number }) {
   const router = useRouter();
@@ -39,7 +41,7 @@ export function AccuracyPanel({ runs, approvedDocs }: { runs: EvalRunRow[]; appr
     setNote(null);
     startTransition(async () => {
       for (;;) {
-        const res = await runExtractionEvalAction(candidate);
+        const res = await requestAnswer<ExtractionEvalStepResult>("/api/admin/gold-set/accuracy", { model: candidate });
         if (!res.ok) {
           setNote(res.error);
           break;

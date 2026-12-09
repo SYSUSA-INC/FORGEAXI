@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { organizationModels, organizations } from "@/db/schema";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { loadResourceJob } from "@/lib/ai-jobs";
 import { requireCurrentOrg } from "@/lib/auth-helpers";
 import { loadCompanyModelInputs } from "@/lib/company-model-inputs";
 import { safeQuery } from "@/lib/schema-resilience";
@@ -21,7 +22,7 @@ export default async function CompanyModelPage() {
   const { user, organizationId } = await requireCurrentOrg();
   const canEdit = user.isSuperadmin || (!!user.role && ORG_ADMIN_ROLES.includes(user.role));
 
-  const [row, inputs, org] = await Promise.all([
+  const [row, inputs, org, buildJob] = await Promise.all([
     safeQuery(
       async () => (await db.select().from(organizationModels).where(eq(organizationModels.organizationId, organizationId)).limit(1))[0] ?? null,
       null,
@@ -33,6 +34,9 @@ export default async function CompanyModelPage() {
       null,
       { tag: "company-model.keywords" },
     ),
+    canEdit
+      ? safeQuery(() => loadResourceJob({ organizationId, userId: user.id, kind: "company_model_build", resourceId: organizationId }), null, { tag: "company-model.job" })
+      : Promise.resolve(null),
   ]);
 
   const view: CompanyModelView | null = row
@@ -60,7 +64,7 @@ export default async function CompanyModelPage() {
         title="Company model"
         subtitle="ForgeAXI's own account of what the company does, built from the profile, the Knowledge base, decided bids and answered capability matrices. An admin approves every version; the scout, the capability matrix and the drafter read the approved one."
       />
-      <CompanyModelPanel model={view} canEdit={canEdit} evidenceLabels={evidenceLabels} basis={basis} searchKeywords={org?.searchKeywords ?? []} />
+      <CompanyModelPanel model={view} canEdit={canEdit} evidenceLabels={evidenceLabels} basis={basis} searchKeywords={org?.searchKeywords ?? []} organizationId={organizationId} buildJob={buildJob} />
     </>
   );
 }
