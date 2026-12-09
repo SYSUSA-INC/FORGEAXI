@@ -2323,6 +2323,8 @@ export const notificationKindEnum = pgEnum("notification_kind", [
   "ai_job_finished",
   // BL-ACCESS-REQUEST phase 2b — a person asked to join the environment (drizzle/0199).
   "access_request",
+  // BL-FILE-ACCESS part 1 — a writer asks a team lead to share a file with partners (drizzle/0212).
+  "file_share_request",
 ]);
 
 export const notifications = pgTable("notification", {
@@ -4708,6 +4710,44 @@ export const accessRequests = pgTable(
 );
 
 export type AccessRequest = typeof accessRequests.$inferSelect;
+
+/**
+ * BL-FILE-ACCESS part 1 (drizzle/0212) — a proposal writer's tick on
+ * "Shared with partners" waits here for a team lead of the opportunity
+ * (docs/design/BL-FILE-ACCESS.md §4). `file_kind` + `file_id` name the
+ * file: a `solicitation` or a `solicitation_document`. One open request
+ * per file.
+ */
+export type FileShareRequestStatus = "open" | "approved" | "rejected" | "withdrawn";
+
+export const fileShareRequests = pgTable(
+  "file_share_request",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    opportunityId: uuid("opportunity_id")
+      .notNull()
+      .references(() => opportunities.id, { onDelete: "cascade" }),
+    fileKind: text("file_kind").$type<"solicitation" | "document">().notNull(),
+    fileId: uuid("file_id").notNull(),
+    requestedByUserId: text("requested_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    note: text("note").notNull().default(""),
+    status: text("status").$type<FileShareRequestStatus>().notNull().default("open"),
+    decidedByUserId: text("decided_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    decidedAt: timestamp("decided_at"),
+    decisionReason: text("decision_reason").notNull().default(""),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => ({
+    orgOppIdx: index("file_share_request_org_opp_idx").on(t.organizationId, t.opportunityId, t.status),
+    openUq: uniqueIndex("file_share_request_open_uq")
+      .on(t.organizationId, t.fileKind, t.fileId)
+      .where(sql`${t.status} = 'open'`),
+  }),
+);
 
 /**
  * BL-16 apiAccess — a workspace's API tokens for the read-only /api/v1
