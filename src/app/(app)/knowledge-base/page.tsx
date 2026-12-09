@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
+import { loadResourceJob } from "@/lib/ai-jobs";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import type { KnowledgeKind, KnowledgeOutcomeLabel } from "@/db/schema";
 import { listKnowledgeEntriesAction } from "./actions";
@@ -32,8 +33,9 @@ export default async function KnowledgeBasePage({
 }: {
   searchParams: { q?: string; kind?: string; outcome?: string };
 }) {
-  await requireAuth();
-  await requireCurrentOrg();
+  const user = await requireAuth();
+  const { organizationId } = await requireCurrentOrg();
+  const embedJob = await loadResourceJob({ organizationId, userId: user.id, kind: "knowledge_embed_entries", resourceId: organizationId });
 
   const kind =
     (searchParams.kind as KnowledgeKind | "all" | undefined) ?? "all";
@@ -63,7 +65,7 @@ export default async function KnowledgeBasePage({
         subtitle="Capabilities, past performance references, named personnel, and boilerplate text — searchable and tag-filtered. Used as grounding when the AI section drafter writes against your real assets."
         actions={
           <>
-            <EmbedMissingEntriesButton />
+            <EmbedMissingEntriesButton organizationId={organizationId} initialJob={embedJob} />
             <RescoreEntriesButton />
             <Link
               href="/knowledge-base/import"

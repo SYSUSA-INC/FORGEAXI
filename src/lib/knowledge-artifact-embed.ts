@@ -11,7 +11,7 @@
  */
 import "server-only";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { knowledgeArtifactChunks, knowledgeArtifacts } from "@/db/schema";
 import { embedBatch, vectorToPgLiteral } from "@/lib/embeddings";
@@ -134,4 +134,53 @@ export async function embedArtifact(input: {
   }
 
   return { ok: true, chunks: chunks.length, provider, model, stubbed };
+}
+
+/**
+ * "Embed missing": index every indexed artifact of the organization that
+ * has no chunks yet, one after another. BL-STAB-15 part 5b — moved out of
+ * the import page's server actions so it runs as a background job
+ * (`knowledge_embed_artifacts`).
+ */
+export async function reembedMissingArtifacts(organizationId: string): Promise<{ embedded: number; skipped: number }> {
+  const indexed = await db
+    .select({
+      id: knowledgeArtifacts.id,
+      rawTextLen: sql<number>`length(${knowledgeArtifacts.rawText})`,
+    })
+    .from(knowledgeArtifacts)
+    .where(
+      and(
+        eq(knowledgeArtifacts.organizationId, organizationId),
+        eq(knowledgeArtifacts.status, "indexed"),
+      ),
+    )
+    .orderBy(desc(knowledgeArtifacts.createdAt));
+
+  const counts = await db.execute(sql`
+    SELECT artifact_id, COUNT(*)::int AS n
+    FROM knowledge_artifact_chunk
+    WHERE organization_id = ${organizationId}
+    GROUP BY artifact_id
+  `);
+  const countsRows =
+    ((counts as unknown as {
+      rows?: { artifact_id: string; n: number }[];
+    }).rows ??
+      (counts as unknown as { artifact_id: string; n: number }[]));
+  const have = new Map(countsRows.map((r) => [r.artifact_id, r.n]));
+
+  let embedded = 0;
+  let skipped = 0;
+  for (const row of indexed) {
+    if ((have.get(row.id) ?? 0) > 0 || (row.rawTextLen ?? 0) === 0) {
+      skipped += 1;
+      continue;
+    }
+    const r = await embedArtifact({ organizationId, artifactId: row.id });
+    if (r.ok) embedded += 1;
+    else skipped += 1;
+  }
+
+  return { embedded, skipped };
 }

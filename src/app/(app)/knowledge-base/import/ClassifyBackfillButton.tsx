@@ -1,31 +1,29 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import {
-  runKnowledgeClassificationBackfillAction,
-  type ClassifyBackfillResult,
-} from "./actions";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import { useAiJob } from "@/components/ai-jobs/useAiJob";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
+import { startClassificationBackfillAction } from "./actions";
 
+/**
+ * "Reclassify": the AI classifier over up to 50 files still filed as
+ * "other". BL-STAB-15 part 5b — a background job: the click returns at
+ * once, the page stays free and the ribbon (and the line under the
+ * button) says how many were classified.
+ */
 export function ClassifyBackfillButton({
   candidateCount,
+  organizationId,
+  initialJob,
 }: {
   candidateCount: number;
+  organizationId: string;
+  initialJob: AiJobView | null;
 }) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [result, setResult] = useState<ClassifyBackfillResult | null>(null);
+  const job = useAiJob({ kind: "knowledge_reclassify", resourceId: organizationId, initial: initialJob });
+  const busy = job.starting || job.open;
 
-  function run() {
-    setResult(null);
-    startTransition(async () => {
-      const res = await runKnowledgeClassificationBackfillAction();
-      setResult(res);
-      if (res.ok) router.refresh();
-    });
-  }
-
-  if (candidateCount === 0 && !result) return null;
+  if (candidateCount === 0 && !job.job && !job.error) return null;
 
   return (
     <div className="rounded-md border border-violet/30 bg-violet/5 px-3 py-2">
@@ -42,26 +40,16 @@ export function ClassifyBackfillButton({
         </div>
         <button
           type="button"
-          onClick={run}
-          disabled={pending || candidateCount === 0}
+          onClick={() => job.start(() => startClassificationBackfillAction())}
+          disabled={busy || candidateCount === 0}
           className="aur-btn aur-btn-primary disabled:opacity-60"
         >
-          {pending ? "Classifying…" : "Reclassify"}
+          {job.starting ? "Starting…" : job.open ? "Classifying…" : "Reclassify"}
         </button>
       </div>
-
-      {result && result.ok ? (
-        <div className="mt-2 rounded border border-emerald-500/30 bg-emerald-500/5 px-2 py-1 font-mono text-[10px] text-emerald-300">
-          Processed {result.processed} · auto-applied {result.autoApplied} ·
-          low-confidence suggestions {result.lowConfidence} · skipped{" "}
-          {result.skipped}
-        </div>
-      ) : null}
-      {result && !result.ok ? (
-        <div className="mt-2 rounded border border-rose-500/30 bg-rose-500/5 px-2 py-1 font-mono text-[10px] text-rose-300">
-          {result.error}
-        </div>
-      ) : null}
+      <div className="mt-2">
+        <AiJobStatus job={job.job} error={job.error} align="left" />
+      </div>
     </div>
   );
 }

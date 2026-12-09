@@ -14,66 +14,35 @@ import {
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { recordAudit } from "@/lib/audit-log";
 import { embedKnowledgeEntry } from "@/lib/knowledge-entry-embed";
-import { runKnowledgeExtraction } from "@/lib/knowledge-extraction";
+import { startAiJob } from "@/lib/ai-jobs";
+import type { StartAiJobResult } from "@/lib/ai-jobs-policy";
 import { scoreKnowledgeEntry } from "@/lib/knowledge-quality";
 import { log } from "@/lib/log";
 
-export type StartExtractionResult =
-  | {
-      ok: true;
-      runId: string;
-      candidateCount: number;
-      stubbed: boolean;
-    }
-  | { ok: false; error: string };
-
 /**
- * Run a Brain extraction pass over an artifact. Inserts a new
- * extraction_run row, calls the AI gateway, materializes each
- * proposed candidate as a knowledge_extraction_candidate row with
- * decision=pending. Returns the run id + count.
+ * "Run extraction": a Brain extraction pass over an artifact. BL-STAB-15
+ * part 5b — a background job (`knowledge_extraction`, the run and its
+ * audit in `src/lib/ai-jobs-knowledge.ts`); this returns as soon as it is
+ * queued, and the ribbon says how many candidates it proposed.
  */
-export async function startKnowledgeExtractionAction(
-  artifactId: string,
-): Promise<StartExtractionResult> {
+export async function startKnowledgeExtractionAction(artifactId: string): Promise<StartAiJobResult> {
+  return startKnowledgeJob("knowledge_extraction", artifactId);
+}
+
+/** "Embed for search" on one artifact (BL-STAB-15 part 5b, job `knowledge_embed`). */
+export async function startArtifactEmbedAction(artifactId: string): Promise<StartAiJobResult> {
+  return startKnowledgeJob("knowledge_embed", artifactId);
+}
+
+async function startKnowledgeJob(kind: "knowledge_extraction" | "knowledge_embed", artifactId: string): Promise<StartAiJobResult> {
   const user = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
-
-  // BL-AIP-4 — the run itself (with candidate de-duplication) lives in
-  // src/lib/knowledge-extraction.ts so the brain-index cron shares it.
-  const res = await runKnowledgeExtraction({
-    organizationId,
-    artifactId,
-    startedByUserId: user.id,
-  });
-  if (!res.ok) return { ok: false, error: res.error };
-
-  await recordAudit({
-    organizationId,
-    actor: { userId: user.id, email: user.email },
-    action: "knowledge_extraction.run",
-    resourceType: "knowledge_extraction_run",
-    resourceId: res.runId,
-    metadata: {
-      artifactId,
-      candidateCount: res.candidateCount,
-      skippedDuplicates: res.skippedDuplicates,
-      provider: res.provider,
-      model: res.model,
-      stubbed: res.stubbed,
-    },
-  });
-
-  revalidatePath("/knowledge-base");
-  revalidatePath("/knowledge-base/import");
-  revalidatePath(`/knowledge-base/import/${artifactId}`);
-
-  return {
-    ok: true,
-    runId: res.runId,
-    candidateCount: res.candidateCount,
-    stubbed: res.stubbed,
-  };
+  try {
+    return await startAiJob({ organizationId, actor: { userId: user.id, email: user.email }, kind, resourceId: String(artifactId ?? "") });
+  } catch (err) {
+    log.error("[startKnowledgeJob]", "could not start", { kind, error: err });
+    return { ok: false, error: "It could not be started just now. Try again." };
+  }
 }
 
 export type CandidateRow = {

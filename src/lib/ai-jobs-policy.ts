@@ -37,6 +37,12 @@ export const AI_JOB_KINDS = [
   "inbound_email_read",
   // BL-CREATE-UPLOAD part 2 (drizzle/0200): Create's "Analyze".
   "solicitation_read",
+  // BL-STAB-15 part 5b (drizzle/0214): the knowledge base's long buttons.
+  "knowledge_extraction",
+  "knowledge_embed",
+  "knowledge_reclassify",
+  "knowledge_embed_entries",
+  "knowledge_embed_artifacts",
 ] as const;
 export type AiJobKind = (typeof AI_JOB_KINDS)[number];
 
@@ -106,11 +112,17 @@ const WHAT: Record<AiJobKind, string> = {
   scout_run: "The scout search",
   inbound_email_read: "The bid email read",
   solicitation_read: "The document read",
+  knowledge_extraction: "The Brain extraction",
+  knowledge_embed: "The search index",
+  knowledge_reclassify: "The reclassification",
+  knowledge_embed_entries: "Embedding the entries",
+  knowledge_embed_artifacts: "Embedding the files",
 };
 
 /** The record a kind's job acts on: its `resourceId` is that record's id. */
-export function aiJobResource(kind: AiJobKind): "opportunity" | "solicitation" | "organization" | "proposal" | "proposal_review" | "inbound_email" {
-  if (kind === "pipeline_brief" || kind === "scout_run") return "organization";
+export function aiJobResource(kind: AiJobKind): "opportunity" | "solicitation" | "organization" | "proposal" | "proposal_review" | "inbound_email" | "knowledge_artifact" {
+  if (kind === "pipeline_brief" || kind === "scout_run" || kind === "knowledge_reclassify" || kind === "knowledge_embed_entries" || kind === "knowledge_embed_artifacts") return "organization";
+  if (kind === "knowledge_extraction" || kind === "knowledge_embed") return "knowledge_artifact";
   if (kind === "inbound_email_read") return "inbound_email";
   if (kind.startsWith("proposal_")) return "proposal";
   if (kind === "review_summary") return "proposal_review";
@@ -160,6 +172,14 @@ export function aiJobHref(kind: AiJobKind, resourceId: string, parentId?: string
       return `/opportunities/${resourceId}/plan`;
     case "pipeline_brief":
       return "/intelligence";
+    case "knowledge_extraction":
+    case "knowledge_embed":
+      return `/knowledge-base/import/${resourceId}`;
+    case "knowledge_reclassify":
+    case "knowledge_embed_artifacts":
+      return "/knowledge-base/import";
+    case "knowledge_embed_entries":
+      return "/knowledge-base";
     default:
       return `/opportunities/${resourceId}/capability`;
   }

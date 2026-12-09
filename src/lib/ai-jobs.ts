@@ -19,7 +19,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { and, desc, eq, gte, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
-import { backgroundJobs, inboundEmails, notifications, opportunities, organizations, proposalReviews, proposals, solicitationReviews, solicitations, users, type BackgroundJob } from "@/db/schema";
+import { backgroundJobs, inboundEmails, knowledgeArtifacts, notifications, opportunities, organizations, proposalReviews, proposals, solicitationReviews, solicitations, users, type BackgroundJob } from "@/db/schema";
 import { getAIProviderStatus, refuseIfOverCap, runAsAiUser } from "@/lib/ai";
 import type { AiFeature } from "@/lib/ai-features";
 import {
@@ -82,6 +82,12 @@ const FEATURE: Record<AiJobKind, AiFeature | null> = {
   scout_run: null,
   inbound_email_read: "inbound_bids",
   solicitation_read: "solicitation_extract",
+  knowledge_extraction: "knowledge_extract",
+  // Embeddings are not checked against the plan at the click, as before.
+  knowledge_embed: null,
+  knowledge_reclassify: "knowledge_classify",
+  knowledge_embed_entries: null,
+  knowledge_embed_artifacts: null,
 };
 
 /** The record the job acts on, in this organization: its title, or why it cannot start. */
@@ -122,6 +128,17 @@ async function loadSubject(
       .where(and(eq(inboundEmails.id, resourceId), eq(inboundEmails.organizationId, organizationId)))
       .limit(1);
     return email && email.kind !== "proposal_reply" ? { id: email.id, title: email.subject || "(no subject)" } : { error: "Email not found." };
+  }
+  if (aiJobResource(kind) === "knowledge_artifact") {
+    const [a] = await db
+      .select({ id: knowledgeArtifacts.id, title: knowledgeArtifacts.title, fileName: knowledgeArtifacts.fileName, status: knowledgeArtifacts.status })
+      .from(knowledgeArtifacts)
+      .where(and(eq(knowledgeArtifacts.id, resourceId), eq(knowledgeArtifacts.organizationId, organizationId)))
+      .limit(1);
+    if (!a) return { error: "File not found." };
+    // What the run would refuse, said at the click.
+    if (a.status !== "indexed") return { error: "The file's text is not ready yet. Try again when it shows Indexed." };
+    return { id: a.id, title: a.title || a.fileName };
   }
   if (aiJobResource(kind) === "opportunity") {
     const [opp] = await db
