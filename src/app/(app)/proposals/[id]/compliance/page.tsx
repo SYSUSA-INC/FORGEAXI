@@ -87,7 +87,7 @@ export default async function ProposalCompliancePage({
       proposalSections,
       eq(proposalSections.id, complianceItems.proposalSectionId),
     )
-    .where(eq(complianceItems.proposalId, params.id))
+    .where(and(eq(complianceItems.proposalId, params.id), eq(complianceItems.organizationId, organizationId)))
     .orderBy(asc(complianceItems.ordering));
 
   const sections = await db

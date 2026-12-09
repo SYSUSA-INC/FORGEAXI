@@ -76,7 +76,7 @@ export async function seedComplianceItemsFromRequirements(input: {
       ordering: complianceItems.ordering,
     })
     .from(complianceItems)
-    .where(eq(complianceItems.proposalId, proposalId))
+    .where(and(eq(complianceItems.proposalId, proposalId), eq(complianceItems.organizationId, organizationId)))
     .orderBy(desc(complianceItems.ordering));
 
   const dismissed = await db
@@ -107,6 +107,7 @@ export async function seedComplianceItemsFromRequirements(input: {
     seen.add(key);
     existingTexts.push(r.text);
     values.push({
+      organizationId,
       proposalId,
       category: categoryFromRef(r.ref, r.text),
       number: (r.ref ?? "").slice(0, 64),

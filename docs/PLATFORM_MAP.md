@@ -191,8 +191,9 @@ such a query being merged.
   company's; the five review tables since migration 0209 (part 2d-2),
   with the same kind of trigger from the proposal
   (`forge_org_from_proposal`, for the round) and from the round
-  (`forge_org_from_review`, for its four children). `compliance_item`
-  and `proposal_section` follow (`docs/design/BL-TENANT-AUDIT_PART2D_S1.md`).
+  (`forge_org_from_review`, for its four children); `compliance_item`
+  since migration 0210 (part 2d-3, the proposal's trigger).
+  `proposal_section` follows (`docs/design/BL-TENANT-AUDIT_PART2D_S1.md`).
 - **A runtime check** also exists: 113 test files under
   `tests/isolation` run against a real database in the "Runtime
   isolation tests" gate, and the table `isolation_check_result` stores
@@ -1864,7 +1865,7 @@ and `organization` itself).
 | `solicitation_capability_matrix` | yes | An older matrix: each requirement against the company's evidence, with a win-probability range (see 8.9, item 15) |
 | `solicitation_question_set` | yes | AI-drafted clarification questions for the contracting officer |
 | `requirement_correction` | yes | A person's correction of an extracted requirement, kept for that company only |
-| `compliance_item` | via proposal | A row of the compliance matrix: the requirement, its status, owner, linked section, the AI pre-check |
+| `compliance_item` | yes (0210; was via proposal) | A row of the compliance matrix: the requirement, its status, owner, linked section, the AI pre-check |
 | `compliance_item_evidence` | yes | Evidence linked to a requirement |
 | `compliance_seed_dismissal` | yes | Requirements a person dismissed, so re-seeding skips them |
 

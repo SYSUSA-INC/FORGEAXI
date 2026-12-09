@@ -78,7 +78,7 @@ export async function getComplianceGateStatus(
   const rows = await db
     .select({ status: complianceItems.status })
     .from(complianceItems)
-    .where(eq(complianceItems.proposalId, proposalId));
+    .where(and(eq(complianceItems.proposalId, proposalId), eq(complianceItems.organizationId, organizationId)));
 
   // BL-AIP-5 — a draft that still says "[NEEDS CITATION]" is not done.
   const sections = await db

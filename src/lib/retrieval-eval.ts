@@ -144,6 +144,7 @@ export async function runRetrievalEval(input: {
     .innerJoin(proposals, eq(proposals.id, complianceItems.proposalId))
     .where(
       and(
+        eq(complianceItems.organizationId, organizationId),
         eq(proposals.organizationId, organizationId),
         inArray(complianceItems.proposalSectionId, cases.map((c) => c.sectionId)),
         ne(complianceItems.status, "not_applicable"),

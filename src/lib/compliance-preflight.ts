@@ -138,6 +138,7 @@ export async function runCompliancePreflight(input: {
     )
     .where(
       and(
+        eq(complianceItems.organizationId, organizationId),
         eq(complianceItems.proposalId, proposalId),
         isNotNull(complianceItems.proposalSectionId),
       ),
@@ -150,6 +151,7 @@ export async function runCompliancePreflight(input: {
     .from(complianceItems)
     .where(
       and(
+        eq(complianceItems.organizationId, organizationId),
         eq(complianceItems.proposalId, proposalId),
         // unmapped if proposalSectionId is null
         // (Drizzle exposes IS NULL via isNull but we already counted
@@ -160,7 +162,7 @@ export async function runCompliancePreflight(input: {
   const allCountRows = await db
     .select({ id: complianceItems.id, mapped: complianceItems.proposalSectionId })
     .from(complianceItems)
-    .where(eq(complianceItems.proposalId, proposalId));
+    .where(and(eq(complianceItems.proposalId, proposalId), eq(complianceItems.organizationId, organizationId)));
   const unmapped = allCountRows.filter((r) => !r.mapped).length;
 
   if (rows.length === 0) {
@@ -298,6 +300,7 @@ export async function runCompliancePreflight(input: {
         })
         .where(
           and(
+            eq(complianceItems.organizationId, organizationId),
             eq(complianceItems.id, v.itemId),
             eq(complianceItems.proposalId, proposalId),
             sql`(${complianceItems.aiAssessedAt} IS NULL OR ${complianceItems.aiAssessedAt} < now() - interval '5 seconds')`,

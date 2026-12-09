@@ -296,7 +296,7 @@ export async function computePwin(
     const items = await db
       .select({ status: complianceItems.status })
       .from(complianceItems)
-      .where(eq(complianceItems.proposalId, prop.id));
+      .where(and(eq(complianceItems.proposalId, prop.id), eq(complianceItems.organizationId, organizationId)));
     const applicable = items.filter((i) => i.status !== "not_applicable");
     const complete = applicable.filter((i) => i.status === "complete").length;
     readiness = {

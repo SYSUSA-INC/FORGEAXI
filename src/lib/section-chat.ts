@@ -120,6 +120,7 @@ export async function prepareSectionChat(input: {
         .from(complianceItems)
         .where(
           and(
+            eq(complianceItems.organizationId, organizationId),
             eq(complianceItems.proposalSectionId, input.sectionId),
             eq(complianceItems.proposalId, row.proposal.id),
             ne(complianceItems.status, "not_applicable"),

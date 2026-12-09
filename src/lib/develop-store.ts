@@ -102,7 +102,7 @@ async function readinessByProposal(organizationId: string, proposalIds: string[]
       .select({ proposalId: complianceItems.proposalId, mapped: isNotNull(complianceItems.proposalSectionId) })
       .from(complianceItems)
       .innerJoin(proposals, eq(proposals.id, complianceItems.proposalId))
-      .where(and(eq(proposals.organizationId, organizationId), inArray(complianceItems.proposalId, proposalIds))),
+      .where(and(eq(complianceItems.organizationId, organizationId), eq(proposals.organizationId, organizationId), inArray(complianceItems.proposalId, proposalIds))),
   ]);
   for (const id of proposalIds) {
     out.set(

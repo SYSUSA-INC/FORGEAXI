@@ -116,7 +116,7 @@ export async function runReviewPreflight(input: {
     })
     .from(complianceItems)
     // BL-AIX Phase 0 — rows marked not applicable are not reviewed against.
-    .where(and(eq(complianceItems.proposalId, proposalId), ne(complianceItems.status, "not_applicable")))
+    .where(and(eq(complianceItems.organizationId, organizationId), eq(complianceItems.proposalId, proposalId), ne(complianceItems.status, "not_applicable")))
     .orderBy(asc(complianceItems.ordering));
   const reqsBySection = new Map<string, { number: string; text: string }[]>();
   for (const m of mapped) {
@@ -133,7 +133,7 @@ export async function runReviewPreflight(input: {
     db
       .select({ number: complianceItems.number, text: complianceItems.requirementText })
       .from(complianceItems)
-      .where(and(eq(complianceItems.proposalId, proposalId), eq(complianceItems.category, "section_m"), ne(complianceItems.status, "not_applicable")))
+      .where(and(eq(complianceItems.organizationId, organizationId), eq(complianceItems.proposalId, proposalId), eq(complianceItems.category, "section_m"), ne(complianceItems.status, "not_applicable")))
       .orderBy(asc(complianceItems.ordering))
       .limit(15),
   ]);
