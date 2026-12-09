@@ -151,6 +151,8 @@ export async function planProposalFromSolicitation(input: {
                 sols.map((s) => s.id),
               ),
               eq(solicitationDocuments.parseStatus, "parsed"),
+              // BL-FILE-ACCESS part 2a — a protected document is left out of what the AI reads.
+              eq(solicitationDocuments.protected, false),
             ),
           );
   const structuredLm = describeLmForOutline(

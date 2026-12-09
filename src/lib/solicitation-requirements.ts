@@ -124,6 +124,7 @@ export async function mergeSolicitationRequirements(
       id: solicitationDocuments.id,
       extractedRequirements: solicitationDocuments.extractedRequirements,
       parseStatus: solicitationDocuments.parseStatus,
+      protected: solicitationDocuments.protected,
     })
     .from(solicitationDocuments)
     .where(
@@ -152,7 +153,9 @@ export async function mergeSolicitationRequirements(
   const merged = mergeWithCorrections({
     own: (parentRow.extractedRequirements ?? []) as ReviewedRequirement[],
     docs: docRows
-      .filter((d) => d.parseStatus === "parsed")
+      // BL-FILE-ACCESS part 2a (design §5.5) — a protected document's
+      // requirements stay out of the shared list, the matrix and the AI.
+      .filter((d) => d.parseStatus === "parsed" && !d.protected)
       .map((d) => ({ id: d.id, requirements: (d.extractedRequirements ?? []) as SourcedRequirement[] })),
     corrections: corrections.map((c) => ({
       docKey: c.docKey,

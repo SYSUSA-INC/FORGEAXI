@@ -88,7 +88,9 @@ export type AuthDenyReason =
   /** BL-ACCESS-REQUEST phase 3a — a partner user reached a screen or action outside the Partner workspace. */
   | "partner_user"
   /** BL-ACCESS-REQUEST phase 3a — a partner user asked for an opportunity they hold no grant for. */
-  | "no_partner_grant";
+  | "no_partner_grant"
+  /** BL-FILE-ACCESS part 2a — a protected file, and the user is not among those who may open it. */
+  | "protected_file";
 
 /**
  * BL-20 — record an authorization denial as a synthetic audit row.

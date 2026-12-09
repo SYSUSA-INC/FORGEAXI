@@ -228,7 +228,8 @@ export async function runSolicitationReview(
   const companionLm = await db
     .select({ lm: solicitationDocuments.lmStructure })
     .from(solicitationDocuments)
-    .where(and(eq(solicitationDocuments.solicitationId, solicitationId), eq(solicitationDocuments.organizationId, organizationId)))
+    // BL-FILE-ACCESS part 2a — a protected document is left out of what the AI reads.
+    .where(and(eq(solicitationDocuments.solicitationId, solicitationId), eq(solicitationDocuments.organizationId, organizationId), eq(solicitationDocuments.protected, false)))
     .orderBy(asc(solicitationDocuments.sortOrder), asc(solicitationDocuments.createdAt));
   const basis = buildReviewBasis({
     requirements: doc.extractedRequirements as ReviewedRequirement[],

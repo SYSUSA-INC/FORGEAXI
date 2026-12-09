@@ -37,6 +37,8 @@ export type SolicitationDocumentRow = {
   coverageWarnings: string[] | null;
   /** BL-AIX Phase 2b — the document's Sections L and M, when it has them. */
   lm: LmStructure | null;
+  /** BL-FILE-ACCESS part 2a — protected: its L/M is not shown or merged. */
+  protected: boolean;
   sortOrder: number;
   createdAt: string;
 };
@@ -79,6 +81,7 @@ export async function listSolicitationDocumentsAction(
       extractedRequirements: solicitationDocuments.extractedRequirements,
       extractionCoverage: solicitationDocuments.extractionCoverage,
       lmStructure: solicitationDocuments.lmStructure,
+      protected: solicitationDocuments.protected,
       sortOrder: solicitationDocuments.sortOrder,
       createdAt: solicitationDocuments.createdAt,
     })
@@ -104,7 +107,8 @@ export async function listSolicitationDocumentsAction(
     parseError: r.parseError,
     requirementCount: (r.extractedRequirements ?? []).length,
     coverageWarnings: describeCoverage(r.extractionCoverage),
-    lm: hasLm(r.lmStructure) ? r.lmStructure : null,
+    lm: !r.protected && hasLm(r.lmStructure) ? r.lmStructure : null,
+    protected: r.protected,
     sortOrder: r.sortOrder,
     createdAt: r.createdAt.toISOString(),
   }));
@@ -145,6 +149,7 @@ export async function addSolicitationDocumentFromUploadAction(
 
   const documentType: SolicitationDocumentType = isCompanionDocumentType(input?.documentType) ? input.documentType : "other";
   const sortOrder = Number.isSafeInteger(input?.sortOrder) ? Number(input.sortOrder) : 0;
+  const protectOnAdd = documentType === "pricing";
 
   const claim = await claimUpload({
     organizationId,
@@ -173,6 +178,8 @@ export async function addSolicitationDocumentFromUploadAction(
         parseStatus: "uploaded",
         uploadedByUserId: user.id,
         sortOrder,
+        // BL-FILE-ACCESS part 2a (design §5.3) — a pricing document is protected as it is added.
+        ...(protectOnAdd ? { protected: true, protectedAt: new Date() } : {}),
       })
       .onConflictDoNothing()
       .returning({ id: solicitationDocuments.id });
@@ -209,6 +216,16 @@ export async function addSolicitationDocumentFromUploadAction(
     resourceId: file.resourceId,
     metadata: { solicitationId, uploadId: file.uploadId, documentType, fileName: file.fileName, fileSize: file.size },
   });
+  if (created && protectOnAdd) {
+    await recordAudit({
+      organizationId,
+      actor: { userId: user.id, email: user.email },
+      action: "opportunity.attachment.protect",
+      resourceType: "solicitation_document",
+      resourceId: file.resourceId,
+      metadata: { kind: "document", fileId: file.resourceId, fileName: file.fileName, solicitationId, automatic: true },
+    });
+  }
 
   revalidatePath(`/solicitations/${solicitationId}`);
   return { ok: true, id: file.resourceId };

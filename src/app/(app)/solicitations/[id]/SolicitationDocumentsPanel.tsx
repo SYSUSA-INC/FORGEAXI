@@ -106,6 +106,7 @@ export function SolicitationDocumentsPanel({ solicitationId, initial, maxBytes }
                 parseError: "",
                 coverageWarnings: null,
                 lm: null,
+                protected: item.meta.documentType === "pricing",
                 requirementCount: 0,
                 sortOrder: 0,
                 createdAt: new Date().toISOString(),
@@ -276,6 +277,14 @@ export function SolicitationDocumentsPanel({ solicitationId, initial, maxBytes }
                 <span className="shrink-0 rounded border border-layer/15 bg-layer/[0.04] px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-muted">
                   {DOC_TYPE_LABELS[doc.documentType] ?? doc.documentType}
                 </span>
+                {doc.protected ? (
+                  <span
+                    title="Protected: opens only for admins, the pricing role and the opportunity's team leads. Its text stays out of the requirements and the AI."
+                    className="shrink-0 rounded border border-brass/30 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-brass"
+                  >
+                    Protected
+                  </span>
+                ) : null}
 
                 {/* File name + size */}
                 <div className="min-w-0 flex-1">

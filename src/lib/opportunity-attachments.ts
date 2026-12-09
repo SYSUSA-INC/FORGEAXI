@@ -1,9 +1,10 @@
 import "server-only";
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { solicitationDocuments, solicitations } from "@/db/schema";
 import { recordAudit } from "@/lib/audit-log";
 import { getVerifiedObject } from "@/lib/uploads";
+import { openableProtectedDocumentIds, type LeadCheckUser } from "@/lib/opportunity-lead";
 
 /**
  * BL-PIPELINE-FLOW part 2 (decision 4) — every document attachment of an
@@ -16,9 +17,16 @@ import { getVerifiedObject } from "@/lib/uploads";
  * BL-ACCESS-REQUEST phase 3b — each file carries "Shared with partners"
  * (off by default). `sharedOnly` limits a list or a read to those files:
  * the Partner workspace never asks for anything else.
+ *
+ * BL-FILE-ACCESS part 2a — a companion document can be protected (every
+ * pricing document is). A protected file never reaches a partner list
+ * or read, and opens for the team only when `mayOpenProtected` says so:
+ * pass the `viewer`; without one a protected file is locked.
  */
 
 export type AttachmentKind = "solicitation" | "document";
+
+export const PROTECTED_NOT_SHARED = "Protected files are never shared with partners.";
 
 export type OpportunityAttachment = {
   kind: AttachmentKind;
@@ -33,6 +41,10 @@ export type OpportunityAttachment = {
   addedAt: Date;
   /** Ticked "Shared with partners": the opportunity's partner users can open it. */
   shared: boolean;
+  /** BL-FILE-ACCESS part 2a — a protected companion document. */
+  protected: boolean;
+  /** Protected, and this viewer may not open it: name, size and a lock, no link. */
+  locked: boolean;
 };
 
 /** A solicitation row's `source`, in words. */
@@ -43,10 +55,11 @@ export function attachmentOrigin(source: string): string {
   return "Uploaded";
 }
 
-export async function listOpportunityAttachments(i: { organizationId: string; opportunityId: string; sharedOnly?: boolean }): Promise<OpportunityAttachment[]> {
+export async function listOpportunityAttachments(i: { organizationId: string; opportunityId: string; sharedOnly?: boolean; viewer?: LeadCheckUser }): Promise<OpportunityAttachment[]> {
   const { organizationId, opportunityId } = i;
   const solShared = i.sharedOnly ? eq(solicitations.sharedWithPartners, true) : undefined;
-  const docShared = i.sharedOnly ? eq(solicitationDocuments.sharedWithPartners, true) : undefined;
+  // Protection beats sharing (design §5.4): a partner never sees a protected file.
+  const docShared = i.sharedOnly ? and(eq(solicitationDocuments.sharedWithPartners, true), eq(solicitationDocuments.protected, false)) : undefined;
   const [sols, docs] = await Promise.all([
     db
       .select({
@@ -72,12 +85,15 @@ export async function listOpportunityAttachments(i: { organizationId: string; op
         source: solicitations.source,
         createdAt: solicitationDocuments.createdAt,
         shared: solicitationDocuments.sharedWithPartners,
+        protected: solicitationDocuments.protected,
       })
       .from(solicitationDocuments)
       .innerJoin(solicitations, and(eq(solicitations.id, solicitationDocuments.solicitationId), eq(solicitations.organizationId, organizationId)))
       .where(and(eq(solicitationDocuments.organizationId, organizationId), eq(solicitations.opportunityId, opportunityId), ne(solicitationDocuments.storagePath, ""), docShared))
       .orderBy(asc(solicitationDocuments.createdAt)),
   ]);
+  const protectedIds = docs.filter((d) => d.protected).map((d) => d.id);
+  const openable = i.viewer && protectedIds.length ? await openableProtectedDocumentIds({ organizationId, opportunityId, fileIds: protectedIds, user: i.viewer }) : new Set<string>();
   return [
     ...sols.map((s) => ({
       kind: "solicitation" as const,
@@ -89,6 +105,8 @@ export async function listOpportunityAttachments(i: { organizationId: string; op
       amendmentNumber: s.parentSolicitationId ? s.amendmentNumber || "—" : "",
       addedAt: s.createdAt,
       shared: s.shared,
+      protected: false,
+      locked: false,
     })),
     ...docs.map((d) => ({
       kind: "document" as const,
@@ -100,6 +118,8 @@ export async function listOpportunityAttachments(i: { organizationId: string; op
       amendmentNumber: "",
       addedAt: d.createdAt,
       shared: d.shared,
+      protected: d.protected,
+      locked: d.protected && !openable.has(d.id),
     })),
   ].sort((a, b) => a.addedAt.getTime() - b.addedAt.getTime());
 }
@@ -107,35 +127,43 @@ export async function listOpportunityAttachments(i: { organizationId: string; op
 /**
  * One attachment's stored bytes, only when it belongs to this
  * opportunity of this organization. Null when it does not (or no longer)
- * exists there; `gone` when the row is there but the file is not.
+ * exists there; `ok: false` when the row is there but the file is not;
+ * `locked` when it is protected and `viewer` may not open it (BL-FILE-
+ * ACCESS part 2a: the caller records the refusal).
  */
 export async function readOpportunityAttachment(i: {
   organizationId: string;
   opportunityId: string;
   kind: AttachmentKind;
   id: string;
-  /** The Partner workspace: only a file ticked "Shared with partners". */
+  /** The Partner workspace: only a file ticked "Shared with partners", never a protected one. */
   sharedOnly?: boolean;
-}): Promise<null | { fileName: string; ok: false } | { fileName: string; ok: true; bytes: Uint8Array }> {
+  /** Who is opening it: decides a protected document. Without one, a protected document is locked. */
+  viewer?: LeadCheckUser;
+}): Promise<null | { fileName: string; ok: false; locked?: true } | { fileName: string; ok: true; bytes: Uint8Array; protected: boolean }> {
   const { organizationId, opportunityId, id } = i;
   if (!/^[0-9a-f-]{36}$/i.test(id) || !/^[0-9a-f-]{36}$/i.test(opportunityId)) return null;
   const [row] =
     i.kind === "solicitation"
       ? await db
-          .select({ fileName: solicitations.fileName, storagePath: solicitations.storagePath })
+          .select({ fileName: solicitations.fileName, storagePath: solicitations.storagePath, protected: sql<boolean>`false` })
           .from(solicitations)
           .where(and(eq(solicitations.id, id), eq(solicitations.organizationId, organizationId), eq(solicitations.opportunityId, opportunityId), i.sharedOnly ? eq(solicitations.sharedWithPartners, true) : undefined))
           .limit(1)
       : await db
-          .select({ fileName: solicitationDocuments.fileName, storagePath: solicitationDocuments.storagePath })
+          .select({ fileName: solicitationDocuments.fileName, storagePath: solicitationDocuments.storagePath, protected: solicitationDocuments.protected })
           .from(solicitationDocuments)
           .innerJoin(solicitations, and(eq(solicitations.id, solicitationDocuments.solicitationId), eq(solicitations.organizationId, organizationId)))
-          .where(and(eq(solicitationDocuments.id, id), eq(solicitationDocuments.organizationId, organizationId), eq(solicitations.opportunityId, opportunityId), i.sharedOnly ? eq(solicitationDocuments.sharedWithPartners, true) : undefined))
+          .where(and(eq(solicitationDocuments.id, id), eq(solicitationDocuments.organizationId, organizationId), eq(solicitations.opportunityId, opportunityId), i.sharedOnly ? and(eq(solicitationDocuments.sharedWithPartners, true), eq(solicitationDocuments.protected, false)) : undefined))
           .limit(1);
   if (!row || !row.storagePath) return null;
   const fileName = row.fileName || "attachment";
+  if (row.protected) {
+    const may = i.viewer && !i.sharedOnly ? (await openableProtectedDocumentIds({ organizationId, opportunityId, fileIds: [id], user: i.viewer })).has(id) : false;
+    if (!may) return { fileName, ok: false, locked: true };
+  }
   const read = await getVerifiedObject({ organizationId, storagePath: row.storagePath });
-  return read.ok ? { fileName, ok: true, bytes: read.bytes } : { fileName, ok: false };
+  return read.ok ? { fileName, ok: true, bytes: read.bytes, protected: row.protected } : { fileName, ok: false };
 }
 
 /**
@@ -167,16 +195,18 @@ export async function setAttachmentShared(i: {
     fileName = row?.fileName;
   } else {
     const [owner] = await db
-      .select({ id: solicitationDocuments.id })
+      .select({ id: solicitationDocuments.id, protected: solicitationDocuments.protected })
       .from(solicitationDocuments)
       .innerJoin(solicitations, and(eq(solicitations.id, solicitationDocuments.solicitationId), eq(solicitations.organizationId, organizationId)))
       .where(and(eq(solicitationDocuments.id, id), eq(solicitationDocuments.organizationId, organizationId), eq(solicitations.opportunityId, opportunityId)))
       .limit(1);
+    // Protection beats sharing (BL-FILE-ACCESS §5.4): the statement itself refuses it.
+    if (owner?.protected && shared) return { ok: false, error: PROTECTED_NOT_SHARED };
     if (owner) {
       const [row] = await db
         .update(solicitationDocuments)
         .set({ sharedWithPartners: shared, updatedAt: now })
-        .where(and(eq(solicitationDocuments.id, owner.id), eq(solicitationDocuments.organizationId, organizationId)))
+        .where(and(eq(solicitationDocuments.id, owner.id), eq(solicitationDocuments.organizationId, organizationId), shared ? eq(solicitationDocuments.protected, false) : undefined))
         .returning({ fileName: solicitationDocuments.fileName });
       fileName = row?.fileName;
     }
