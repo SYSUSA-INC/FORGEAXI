@@ -3,7 +3,10 @@ import { requireCurrentOrg } from "@/lib/auth-helpers";
 import { listOpportunityAttachments, type OpportunityAttachment } from "@/lib/opportunity-attachments";
 import { safeQuery } from "@/lib/schema-resilience";
 import { formatBytes } from "@/lib/upload-client-logic";
-import { AttachmentShareToggle } from "./AttachmentShareToggle";
+import { listOpenShareRequests, type OpenShareRequest } from "@/lib/file-share-requests";
+import { mayTickShare } from "@/lib/file-share-logic";
+import { isOpportunityLead } from "@/lib/opportunity-lead";
+import { AttachmentShareToggle, type PendingShareRequest } from "./AttachmentShareToggle";
 
 const SHOWN = 8;
 const OPENS = /\.(pdf|png|jpe?g|gif|webp)$/i;
@@ -15,12 +18,22 @@ const OPENS = /\.(pdf|png|jpe?g|gif|webp)$/i;
  * picture opens in a new tab; any other file downloads. Each open is
  * audited by the route. BL-ACCESS-REQUEST phase 3b: each file has a
  * "Shared with partners" tick box (off by default) that opens it to the
- * opportunity's partner users.
+ * opportunity's partner users. BL-FILE-ACCESS part 1: a team lead or an
+ * admin shares at once; anyone else's tick waits for a lead's approval.
  */
 export async function OpportunityAttachmentsPanel({ opportunityId }: { opportunityId: string }) {
   // The tenant comes from the gate, not a prop (BL-TENANT-AUDIT).
-  const { organizationId } = await requireCurrentOrg();
-  const files = await safeQuery(() => listOpportunityAttachments({ organizationId, opportunityId }), [], { tag: "opportunity.attachments" });
+  const { organizationId, user } = await requireCurrentOrg();
+  const [files, requests, isLead] = await Promise.all([
+    safeQuery(() => listOpportunityAttachments({ organizationId, opportunityId }), [], { tag: "opportunity.attachments" }),
+    safeQuery(() => listOpenShareRequests({ organizationId, opportunityId }), [] as OpenShareRequest[], { tag: "opportunity.share-requests" }),
+    safeQuery(() => isOpportunityLead({ organizationId, opportunityId, user }), false, { tag: "opportunity.lead" }),
+  ]);
+  const pendingFor = (f: OpportunityAttachment): PendingShareRequest | null => {
+    const r = requests.find((q) => q.fileKind === f.kind && q.fileId === f.id);
+    return r ? { id: r.id, requestedByName: r.requestedByName, note: r.note, mine: r.requestedByUserId === user.id } : null;
+  };
+  const access = { canTick: isLead || mayTickShare(user.role), isLead };
   const first = files.slice(0, SHOWN);
   const rest = files.slice(SHOWN);
 
@@ -34,7 +47,7 @@ export async function OpportunityAttachmentsPanel({ opportunityId }: { opportuni
         <>
           <ul className="divide-y divide-layer/10">
             {first.map((f) => (
-              <AttachmentRow key={`${f.kind}-${f.id}`} opportunityId={opportunityId} file={f} />
+              <AttachmentRow key={`${f.kind}-${f.id}`} opportunityId={opportunityId} file={f} pending={pendingFor(f)} {...access} />
             ))}
           </ul>
           {rest.length ? (
@@ -42,7 +55,7 @@ export async function OpportunityAttachmentsPanel({ opportunityId }: { opportuni
               <summary className="cursor-pointer py-2 font-mono text-[11px] uppercase tracking-widest text-accent">Show {rest.length} more</summary>
               <ul className="divide-y divide-layer/10">
                 {rest.map((f) => (
-                  <AttachmentRow key={`${f.kind}-${f.id}`} opportunityId={opportunityId} file={f} />
+                  <AttachmentRow key={`${f.kind}-${f.id}`} opportunityId={opportunityId} file={f} pending={pendingFor(f)} {...access} />
                 ))}
               </ul>
             </details>
@@ -53,7 +66,7 @@ export async function OpportunityAttachmentsPanel({ opportunityId }: { opportuni
   );
 }
 
-function AttachmentRow({ opportunityId, file }: { opportunityId: string; file: OpportunityAttachment }) {
+function AttachmentRow({ opportunityId, file, pending, canTick, isLead }: { opportunityId: string; file: OpportunityAttachment; pending: PendingShareRequest | null; canTick: boolean; isLead: boolean }) {
   const href = `/api/opportunities/${opportunityId}/attachments/${file.kind}/${file.id}`;
   const opens = OPENS.test(file.fileName);
   const detail = [file.amendmentNumber ? `Amendment ${file.amendmentNumber}` : null, file.kind === "document" ? "Companion file" : null, file.origin, file.fileSize ? formatBytes(file.fileSize) : null, file.addedAt.toISOString().slice(0, 10)]
@@ -72,7 +85,7 @@ function AttachmentRow({ opportunityId, file }: { opportunityId: string; file: O
         <span>
           {detail} · {opens ? "Opens in a new tab" : "Downloads"}
         </span>
-        <AttachmentShareToggle opportunityId={opportunityId} kind={file.kind} fileId={file.id} shared={file.shared} />
+        <AttachmentShareToggle opportunityId={opportunityId} kind={file.kind} fileId={file.id} shared={file.shared} canTick={canTick} isLead={isLead} pending={pending} />
       </span>
     </li>
   );

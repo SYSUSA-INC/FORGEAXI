@@ -150,6 +150,9 @@ export async function setAttachmentShared(i: {
   id: string;
   shared: boolean;
   actor: { userId: string; email?: string | null };
+  /** BL-FILE-ACCESS part 1 — how the change came: a lead's own tick, an approved request, a writer's untick. */
+  via?: "lead" | "request" | "writer";
+  requestId?: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const { organizationId, opportunityId, id, shared } = i;
   if (!/^[0-9a-f-]{36}$/i.test(id) || !/^[0-9a-f-]{36}$/i.test(opportunityId)) return { ok: false, error: "File not found." };
@@ -185,7 +188,7 @@ export async function setAttachmentShared(i: {
     action: shared ? "opportunity.attachment.share" : "opportunity.attachment.unshare",
     resourceType: "opportunity",
     resourceId: opportunityId,
-    metadata: { kind: i.kind, fileId: id, fileName },
+    metadata: { kind: i.kind, fileId: id, fileName, ...(i.via ? { via: i.via } : {}), ...(i.requestId ? { requestId: i.requestId } : {}) },
   });
   return { ok: true };
 }
