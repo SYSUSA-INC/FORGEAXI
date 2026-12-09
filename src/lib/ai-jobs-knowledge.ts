@@ -1,7 +1,7 @@
 /**
  * BL-STAB-15 part 5b — the knowledge base's long buttons as background
  * jobs (`docs/design/BL-STAB-15_BACKGROUND_AI.md` §5 group 1): "Run
- * extraction" and "Embed for search" on a file, and
+ * extraction", "Embed for search" and "Approve all N" (part 5b-2) on a file, and
  * "Reclassify" and both "Embed missing" on the company's knowledge. Each
  * handler does what the button's server action did (the same run, writes
  * and audit entry) and returns the ribbon's words and link.
@@ -15,6 +15,7 @@ import { aiJobHref, isAiJobKind } from "@/lib/ai-jobs-policy";
 import { asJobError, jobActor, revalidate } from "@/lib/ai-jobs";
 import { recordAudit } from "@/lib/audit-log";
 import { JobPermanentError } from "@/lib/jobs";
+import { approveAllPendingForArtifact } from "@/lib/knowledge-approve";
 import { embedArtifact, reembedMissingArtifacts } from "@/lib/knowledge-artifact-embed";
 import { runClassificationBackfill } from "@/lib/knowledge-classify-backfill";
 import { backfillEntryEmbeddings } from "@/lib/knowledge-entry-embed";
@@ -62,6 +63,11 @@ export async function handleKnowledgeJob(job: BackgroundJob): Promise<{ message:
       if (!res.ok) throw new JobPermanentError(res.error);
       revalidate(filePages.slice(1));
       return { message: `${plural(res.chunks, "chunk")} indexed for search${res.stubbed ? " (stub)" : ""}.`, href };
+    }
+    case "knowledge_approve_all": {
+      const res = await approveAllPendingForArtifact({ organizationId, actor, artifactId: id });
+      revalidate(filePages);
+      return { message: res.pending === 0 ? "Nothing was waiting for approval." : `${plural(res.approved, "candidate")} approved into the knowledge base.`, href };
     }
     case "knowledge_reclassify": {
       const res = await runAsAiUser(actor.userId, () => runClassificationBackfill({ organizationId, actor })).catch(asJobError);

@@ -1,11 +1,13 @@
 /**
  * BL-STAB-15 part 5b — the knowledge base's long buttons run as
- * background jobs: "Run extraction" and "Embed for search" on a file; "Reclassify" and both "Embed missing" on the company's
+ * background jobs: "Run extraction", "Embed for search" and "Approve all
+ * N" on a file; "Reclassify" and both "Embed missing" on the company's
  * knowledge.
  *
  * Two tenants. Asserts: a click queues the job and returns before the
  * work runs; the job runs it for the session's organization and writes
- * the same audit entries as the buttons did; a file not yet indexed is refused at the click;
+ * the same audit entries as the buttons did; "Approve all" promotes every
+ * pending candidate; a file not yet indexed is refused at the click;
  * another tenant's file is not found; and the screens no longer call the
  * old server actions.
  */
@@ -19,6 +21,9 @@ import {
   backgroundJobs,
   knowledgeArtifactChunks,
   knowledgeArtifacts,
+  knowledgeEntries,
+  knowledgeExtractionCandidates,
+  knowledgeExtractionRuns,
 } from "@/db/schema";
 import { createTwoTenants, type TwoTenantFixture } from "../helpers/fixtures";
 
@@ -58,7 +63,7 @@ vi.mock("@/lib/knowledge-classify", async (orig) => ({
 
 // Loaded here, after the mocks: imported first by the job runner, it would get the real work.
 import "@/lib/ai-jobs-knowledge";
-import { startArtifactEmbedAction, startKnowledgeExtractionAction } from "@/app/(app)/knowledge-base/import/[id]/actions";
+import { startApproveAllAction, startArtifactEmbedAction, startKnowledgeExtractionAction } from "@/app/(app)/knowledge-base/import/[id]/actions";
 import { startClassificationBackfillAction } from "@/app/(app)/knowledge-base/import/actions";
 import { startReembedMissingAction } from "@/app/(app)/knowledge-base/import/embed-actions";
 import { startEntryEmbedBackfillAction } from "@/app/(app)/knowledge-base/actions";
@@ -124,6 +129,34 @@ describe("BL-STAB-15 part 5b — the knowledge base in the background", () => {
     expect((await jobRow(started.job.id)).result).toMatchObject({ message: "6 chunks indexed for search." });
   });
 
+  it("approves every pending candidate in one job, with the bulk audit entry", async () => {
+    const [run] = await db.insert(knowledgeExtractionRuns).values({ organizationId: fx.orgA.organizationId, artifactId }).returning({ id: knowledgeExtractionRuns.id });
+    await db.insert(knowledgeExtractionCandidates).values(
+      ["Help desk", "Network ops"].map((title) => ({
+        organizationId: fx.orgA.organizationId,
+        runId: run!.id,
+        artifactId,
+        kind: "capability" as const,
+        title,
+        body: `${title} for the Navy.`,
+      })),
+    );
+    const started = await startApproveAllAction(artifactId);
+    if (!started.ok) throw new Error(started.error);
+    await drain();
+    const left = await db
+      .select({ decision: knowledgeExtractionCandidates.decision })
+      .from(knowledgeExtractionCandidates)
+      .where(and(eq(knowledgeExtractionCandidates.artifactId, artifactId), eq(knowledgeExtractionCandidates.organizationId, fx.orgA.organizationId)));
+    expect(left.map((c) => c.decision)).toEqual(["approved", "approved"]);
+    const entries = await db.select({ createdByUserId: knowledgeEntries.createdByUserId }).from(knowledgeEntries).where(eq(knowledgeEntries.organizationId, fx.orgA.organizationId));
+    expect(entries).toHaveLength(2);
+    expect(entries.every((e) => e.createdByUserId === fx.orgA.userId)).toBe(true);
+    expect(await audits("knowledge_extraction.promote")).toHaveLength(2);
+    expect(await audits("knowledge_extraction.bulk_promote")).toEqual([{ metadata: { pending: 2, approved: 2 } }]);
+    expect((await jobRow(started.job.id)).result).toMatchObject({ message: "2 candidates approved into the knowledge base." });
+  });
+
   it("runs Reclassify and both Embed missing on the company's own knowledge", async () => {
     const other = await db
       .insert(knowledgeArtifacts)
@@ -153,13 +186,14 @@ describe("BL-STAB-15 part 5b — the knowledge base in the background", () => {
     expect(await startKnowledgeExtractionAction(waiting)).toEqual({ ok: false, error: "The file's text is not ready yet. Try again when it shows Indexed." });
     const theirs = await addArtifact(fx.orgB.organizationId);
     expect(await startArtifactEmbedAction(theirs)).toEqual({ ok: false, error: "File not found." });
+    expect(await startApproveAllAction(theirs)).toEqual({ ok: false, error: "File not found." });
     expect(background).toHaveLength(0);
   });
 
   it("no screen calls the old server actions any more", () => {
     const root = join(__dirname, "../../src/app/(app)/knowledge-base");
     const screens: [string, string[]][] = [
-      ["import/[id]/CandidateReviewClient.tsx", ["embedArtifactAction"]],
+      ["import/[id]/CandidateReviewClient.tsx", ["approveAllPendingForArtifactAction", "embedArtifactAction"]],
       ["import/ClassifyBackfillButton.tsx", ["runKnowledgeClassificationBackfillAction"]],
       ["import/SemanticSearchClient.tsx", ["reembedMissingArtifactsAction"]],
       ["EmbedMissingEntriesButton.tsx", ["backfillKnowledgeEntryEmbeddingsAction"]],

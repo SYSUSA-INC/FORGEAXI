@@ -21,7 +21,7 @@ import { log } from "@/lib/log";
  * fails when a newer file exists in drizzle/ (BL-TENANT-AUDIT 2026-09
  * found it pinned 24 migrations behind).
  */
-export const EXPECTED_LATEST_MIGRATION = "0214_knowledge_jobs.sql";
+export const EXPECTED_LATEST_MIGRATION = "0215_knowledge_approve_job.sql";
 
 let didCheck = false;
 

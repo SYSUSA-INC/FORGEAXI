@@ -8,10 +8,10 @@ import { useAiJob } from "@/components/ai-jobs/useAiJob";
 import { Panel } from "@/components/ui/Panel";
 import type { AiJobView } from "@/lib/ai-jobs-policy";
 import {
-  approveAllPendingForArtifactAction,
   approveCandidateAction,
   rejectCandidateAction,
   resetCandidateAction,
+  startApproveAllAction,
   startArtifactEmbedAction,
   startKnowledgeExtractionAction,
   type CandidateRow,
@@ -43,7 +43,7 @@ export function CandidateReviewClient({
   jobs,
 }: {
   /** BL-STAB-15 part 5b — the three background buttons' last runs. */
-  jobs: { extraction: AiJobView | null; embed: AiJobView | null };
+  jobs: { extraction: AiJobView | null; embed: AiJobView | null; approveAll: AiJobView | null };
   artifactId: string;
   artifactStatus: string;
   rawTextChars: number;
@@ -55,7 +55,9 @@ export function CandidateReviewClient({
   const [pending, startTransition] = useTransition();
   const extraction = useAiJob({ kind: "knowledge_extraction", resourceId: artifactId, initial: jobs.extraction });
   const embed = useAiJob({ kind: "knowledge_embed", resourceId: artifactId, initial: jobs.embed });
-  const jobBusy = [extraction, embed].some((j) => j.starting || j.open);
+  // BL-STAB-15 part 5b-2 — "Approve all N" is a job too: each approval embeds its entry.
+  const approveAllJob = useAiJob({ kind: "knowledge_approve_all", resourceId: artifactId, initial: jobs.approveAll });
+  const jobBusy = [extraction, embed, approveAllJob].some((j) => j.starting || j.open);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [filter, setFilter] = useState<
@@ -129,15 +131,7 @@ export function CandidateReviewClient({
     }
     setError(null);
     setNotice(null);
-    startTransition(async () => {
-      const res = await approveAllPendingForArtifactAction(artifactId);
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      setNotice(`Approved ${res.approved} candidate${res.approved === 1 ? "" : "s"}.`);
-      router.refresh();
-    });
+    void approveAllJob.start(() => startApproveAllAction(artifactId));
   }
 
   const canRun =
@@ -187,7 +181,7 @@ export function CandidateReviewClient({
               disabled={pending || jobBusy}
               className="aur-btn aur-btn-ghost disabled:opacity-60"
             >
-              Approve all {pendingCandidates.length}
+              {approveAllJob.open ? "Approving…" : `Approve all ${pendingCandidates.length}`}
             </button>
           ) : null}
           <button
@@ -203,7 +197,7 @@ export function CandidateReviewClient({
       }
     >
       <div className="space-y-1">
-        {[extraction, embed].map((j, i) => (
+        {[extraction, embed, approveAllJob].map((j, i) => (
           <AiJobStatus key={i} job={j.job} error={j.error} align="left" />
         ))}
       </div>

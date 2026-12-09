@@ -88,6 +88,8 @@ const FEATURE: Record<AiJobKind, AiFeature | null> = {
   knowledge_reclassify: "knowledge_classify",
   knowledge_embed_entries: null,
   knowledge_embed_artifacts: null,
+  // Approvals embed each entry; never checked against the plan at the click.
+  knowledge_approve_all: null,
 };
 
 /** The record the job acts on, in this organization: its title, or why it cannot start. */
@@ -137,7 +139,7 @@ async function loadSubject(
       .limit(1);
     if (!a) return { error: "File not found." };
     // What the run would refuse, said at the click.
-    if (a.status !== "indexed") return { error: "The file's text is not ready yet. Try again when it shows Indexed." };
+    if (kind !== "knowledge_approve_all" && a.status !== "indexed") return { error: "The file's text is not ready yet. Try again when it shows Indexed." };
     return { id: a.id, title: a.title || a.fileName };
   }
   if (aiJobResource(kind) === "opportunity") {
