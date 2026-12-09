@@ -24,3 +24,14 @@ export function shareTickOutcome(i: { role: string | null; lead: boolean; wantSh
   // Unsharing never waits: it only narrows access.
   return i.isShared ? "unshare" : "withdraw";
 }
+
+/**
+ * BL-FILE-ACCESS part 2a (design §5.2; owner, 2026-12-09: "Yes, leads
+ * open it") — who opens a protected file: admins and a super admin, the
+ * pricing role, the opportunity's team leads, and the people named on
+ * it. Partners never do. An unprotected file is the team's as before.
+ */
+export function mayOpenProtected(i: { role: string | null; isSuperadmin: boolean; isLead: boolean; isNamed: boolean }): boolean {
+  if (i.role === "partner") return false;
+  return i.isSuperadmin || i.role === "admin" || i.role === "pricing" || i.isLead || i.isNamed;
+}

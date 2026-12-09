@@ -2,7 +2,8 @@ import "server-only";
 
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { db } from "@/db";
-import { memberships, opportunities, proposals } from "@/db/schema";
+import { fileAccessGrants, memberships, opportunities, proposals, users } from "@/db/schema";
+import { mayOpenProtected } from "@/lib/file-share-logic";
 
 /**
  * BL-FILE-ACCESS part 1 (docs/design/BL-FILE-ACCESS.md §3; owner,
@@ -64,4 +65,50 @@ export async function isOpportunityLead(i: { organizationId: string; opportunity
   if (i.user.role === "partner") return false;
   if (i.user.isSuperadmin || i.user.role === "admin") return true;
   return isLeadOf(i.user, await opportunityLeadIds(i));
+}
+
+/**
+ * BL-FILE-ACCESS part 2a (design §5.2) — may this user open a protected
+ * companion document of this opportunity? Admins, a super admin, the
+ * pricing role, the opportunity's leads and the people named on the
+ * file. The caller has already found the file in this company and
+ * opportunity and knows it is protected.
+ */
+export async function mayOpenProtectedDocument(i: { organizationId: string; opportunityId: string; fileId: string; user: LeadCheckUser }): Promise<boolean> {
+  const { user } = i;
+  if (user.role === "partner") return false;
+  if (mayOpenProtected({ role: user.role, isSuperadmin: user.isSuperadmin, isLead: false, isNamed: false })) return true;
+  const [grant] = await db
+    .select({ userId: fileAccessGrants.userId })
+    .from(fileAccessGrants)
+    .where(and(eq(fileAccessGrants.organizationId, i.organizationId), eq(fileAccessGrants.fileKind, "document"), eq(fileAccessGrants.fileId, i.fileId), eq(fileAccessGrants.userId, user.id)))
+    .limit(1);
+  if (grant) return true;
+  return isLeadOf(user, await opportunityLeadIds(i));
+}
+
+/** The protected documents (of these) this user may open: one read of the grants, one of the leads. */
+export async function openableProtectedDocumentIds(i: { organizationId: string; opportunityId: string; fileIds: readonly string[]; user: LeadCheckUser }): Promise<Set<string>> {
+  const { user } = i;
+  if (i.fileIds.length === 0 || user.role === "partner") return new Set();
+  if (mayOpenProtected({ role: user.role, isSuperadmin: user.isSuperadmin, isLead: false, isNamed: false })) return new Set(i.fileIds);
+  if (isLeadOf(user, await opportunityLeadIds(i))) return new Set(i.fileIds);
+  const grants = await db
+    .select({ fileId: fileAccessGrants.fileId })
+    .from(fileAccessGrants)
+    .where(and(eq(fileAccessGrants.organizationId, i.organizationId), eq(fileAccessGrants.fileKind, "document"), inArray(fileAccessGrants.fileId, [...i.fileIds]), eq(fileAccessGrants.userId, user.id)));
+  return new Set(grants.map((g) => g.fileId));
+}
+
+/** The name a locked file tells people to ask: the first named lead, or "" (then "a team lead"). */
+export async function leadNameForAccess(i: { organizationId: string; opportunityId: string }): Promise<string> {
+  const ids = await opportunityLeadIds(i);
+  if (ids.length === 0) return "";
+  const rows = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    // isolation: `user` is global (no organization_id); the ids are this company's active members (opportunityLeadIds).
+    .where(inArray(users.id, ids));
+  const first = ids.map((id) => rows.find((r) => r.id === id)).find(Boolean);
+  return first?.name || first?.email || "";
 }

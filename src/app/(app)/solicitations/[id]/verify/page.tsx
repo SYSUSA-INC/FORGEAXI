@@ -45,7 +45,8 @@ export default async function VerifyRequirementsPage({ params }: { params: { id:
   const docs = await db
     .select({ id: solicitationDocuments.id, fileName: solicitationDocuments.fileName, rawText: solicitationDocuments.rawText })
     .from(solicitationDocuments)
-    .where(and(eq(solicitationDocuments.solicitationId, s.id), eq(solicitationDocuments.organizationId, organizationId)));
+    // BL-FILE-ACCESS part 2a — a protected document's text is never shown here.
+    .where(and(eq(solicitationDocuments.solicitationId, s.id), eq(solicitationDocuments.organizationId, organizationId), eq(solicitationDocuments.protected, false)));
   const docById = new Map(docs.map((d) => [d.id, d]));
 
   // Verdicts made on another solicitation of the opportunity (an amendment's base) show here too.

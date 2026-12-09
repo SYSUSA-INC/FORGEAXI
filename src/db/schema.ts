@@ -3247,6 +3247,12 @@ export const solicitationDocuments = pgTable(
     sortOrder: integer("sort_order").notNull().default(0),
     // BL-ACCESS-REQUEST phase 3b — open to the opportunity's partner users (drizzle/0203).
     sharedWithPartners: boolean("shared_with_partners").notNull().default(false),
+    // BL-FILE-ACCESS part 2a (drizzle/0213) — opens only for admins, the
+    // pricing role, the opportunity's leads and the people named in
+    // `file_access_grant`. Pricing documents are protected automatically.
+    protected: boolean("protected").notNull().default(false),
+    protectedAt: timestamp("protected_at", { withTimezone: true }),
+    protectedByUserId: text("protected_by_user_id").references(() => users.id, { onDelete: "set null" }),
     uploadedByUserId: text("uploaded_by_user_id").references(() => users.id, {
       onDelete: "set null",
     }),
@@ -4746,6 +4752,32 @@ export const fileShareRequests = pgTable(
     openUq: uniqueIndex("file_share_request_open_uq")
       .on(t.organizationId, t.fileKind, t.fileId)
       .where(sql`${t.status} = 'open'`),
+  }),
+);
+
+/**
+ * BL-FILE-ACCESS part 2a (drizzle/0213) — the people named on a
+ * protected file, besides admins, the pricing role and the
+ * opportunity's leads (docs/design/BL-FILE-ACCESS.md §5.2). `file_kind`
+ * is `document` (a `solicitation_document`) in this version.
+ */
+export const fileAccessGrants = pgTable(
+  "file_access_grant",
+  {
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    fileKind: text("file_kind").$type<"document">().notNull(),
+    fileId: uuid("file_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    grantedByUserId: text("granted_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    grantedAt: timestamp("granted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.fileKind, t.fileId, t.userId] }),
+    orgFileIdx: index("file_access_grant_org_file_idx").on(t.organizationId, t.fileKind, t.fileId),
   }),
 );
 

@@ -8,7 +8,7 @@ import { recordAudit } from "@/lib/audit-log";
 import { emailShell, sendEmailTracked } from "@/lib/email";
 import { log } from "@/lib/log";
 import { escapeHtml } from "@/lib/notification-email";
-import { listOpportunityAttachments, setAttachmentShared, type AttachmentKind } from "@/lib/opportunity-attachments";
+import { listOpportunityAttachments, PROTECTED_NOT_SHARED, setAttachmentShared, type AttachmentKind } from "@/lib/opportunity-attachments";
 import { isLeadOf, opportunityLeadIds, type LeadCheckUser } from "@/lib/opportunity-lead";
 import { SHARE_NOTE_MAX, SHARE_REASON_MAX, SHARE_REASON_MIN, shareTickOutcome } from "@/lib/file-share-logic";
 
@@ -55,6 +55,8 @@ export async function tickShareWithPartners(i: {
   const { organizationId, opportunityId, kind, fileId, user } = i;
   const file = await findFile(organizationId, opportunityId, kind, fileId);
   if (!file) return { ok: false, error: "File not found." };
+  // BL-FILE-ACCESS part 2a (design §5.4) — protection beats sharing: no share, no request.
+  if (file.protected && i.shared) return { ok: false, error: PROTECTED_NOT_SHARED };
   const lead = isLeadOf(user, user.isSuperadmin || user.role === "admin" ? [] : await opportunityLeadIds({ organizationId, opportunityId }));
   const outcome = shareTickOutcome({ role: user.role, lead, wantShared: i.shared, isShared: file.shared });
   const actor = { userId: user.id, email: user.email };
@@ -153,13 +155,14 @@ export async function decideShareRequest(i: {
   const reason = (i.reason ?? "").trim().slice(0, SHARE_REASON_MAX);
   if (i.decision === "rejected" && reason.length < SHARE_REASON_MIN) return { ok: false, error: "Say why, so the writer knows." };
   const [req] = await db
-    .select({ opportunityId: fileShareRequests.opportunityId, status: fileShareRequests.status })
+    .select({ opportunityId: fileShareRequests.opportunityId, status: fileShareRequests.status, fileKind: fileShareRequests.fileKind, fileId: fileShareRequests.fileId })
     .from(fileShareRequests)
     .where(and(eq(fileShareRequests.id, i.requestId), eq(fileShareRequests.organizationId, organizationId)))
     .limit(1);
   if (!req) return { ok: false, error: "Request not found." };
   const lead = isLeadOf(user, user.isSuperadmin || user.role === "admin" ? [] : await opportunityLeadIds({ organizationId, opportunityId: req.opportunityId }));
   if (!lead) return { ok: false, error: "Only a team lead of this opportunity can decide." };
+  if (i.decision === "approved" && (await findFile(organizationId, req.opportunityId, req.fileKind, req.fileId))?.protected) return { ok: false, error: PROTECTED_NOT_SHARED };
 
   const claimed = await decideClaim({ organizationId, requestId: i.requestId, decision: i.decision, userId: user.id, reason });
   if (!claimed) return { ok: false, error: "This request was already decided." };
