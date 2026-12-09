@@ -43,11 +43,11 @@ describe("BL-FB-GEN-VOICE — author voice", () => {
     const rows = await db
       .insert(proposalSections)
       .values([
-        { proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach", content: SECTION_TEXT, wordCount: 200, authorUserId: fx.orgA.userId },
-        { proposalId: fx.orgA.proposalId, kind: "management", title: "Management approach", content: SECTION_TEXT, wordCount: 200, authorUserId: fx.orgA.userId },
-        { proposalId: fx.orgA.proposalId, kind: "technical", title: "Unowned", content: SECTION_TEXT, wordCount: 200 },
+        { organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach", content: SECTION_TEXT, wordCount: 200, authorUserId: fx.orgA.userId },
+        { organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "management", title: "Management approach", content: SECTION_TEXT, wordCount: 200, authorUserId: fx.orgA.userId },
+        { organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "technical", title: "Unowned", content: SECTION_TEXT, wordCount: 200 },
         // Tenant B's section carries A's user id by accident of data: never read for A's profile.
-        { proposalId: fx.orgB.proposalId, kind: "technical", title: "B section", content: SECTION_TEXT.replace(/We /g, "They "), wordCount: 200, authorUserId: fx.orgA.userId },
+        { organizationId: fx.orgB.organizationId, proposalId: fx.orgB.proposalId, kind: "technical", title: "B section", content: SECTION_TEXT.replace(/We /g, "They "), wordCount: 200, authorUserId: fx.orgA.userId },
       ])
       .returning({ id: proposalSections.id, title: proposalSections.title });
     ownSection = rows.find((r) => r.title === "Technical approach")!.id;

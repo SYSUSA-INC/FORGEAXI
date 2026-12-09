@@ -135,6 +135,7 @@ export async function prepareSectionDraft(input: {
     )
     .where(
       and(
+        eq(proposalSections.organizationId, organizationId),
         eq(proposalSections.id, input.sectionId),
         eq(proposals.organizationId, organizationId),
       ),

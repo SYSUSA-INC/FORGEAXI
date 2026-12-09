@@ -49,6 +49,7 @@ export async function brainSuggestForSectionAction(
     )
     .where(
       and(
+        eq(proposalSections.organizationId, organizationId),
         eq(proposalSections.id, sectionId),
         eq(proposals.organizationId, organizationId),
       ),

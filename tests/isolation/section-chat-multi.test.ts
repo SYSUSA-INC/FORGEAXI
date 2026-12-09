@@ -34,7 +34,7 @@ describe("BL-FB-CHAT-MULTI — the team thread", () => {
     fx = await createTwoTenants("chat-multi");
     const [sec] = await db
       .insert(proposalSections)
-      .values({ proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach" })
+      .values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach" })
       .returning({ id: proposalSections.id });
     sectionA = sec!.id;
     teammate = `${fx.orgA.userId}-mate`;
@@ -144,7 +144,7 @@ describe("BL-FB-CHAT-MULTI — the team thread", () => {
     ]);
     expect(thread?.messages[1]!.replyTo).toMatchObject({ id: note.message.id, role: "note", content: "Lead with the outcome." });
     expect(thread?.messages[1]!.replyTo?.authorName).toContain("Test ");
-    const [secB] = await db.insert(proposalSections).values({ proposalId: fx.orgB.proposalId, kind: "technical", title: "B" }).returning({ id: proposalSections.id });
+    const [secB] = await db.insert(proposalSections).values({ organizationId: fx.orgB.organizationId, proposalId: fx.orgB.proposalId, kind: "technical", title: "B" }).returning({ id: proposalSections.id });
     const bNote = await appendSectionChatNote({ organizationId: fx.orgB.organizationId, sectionId: secB!.id, userId: fx.orgB.userId, content: "B's note", actor: { userId: fx.orgB.userId } });
     expect(bNote.ok).toBe(true);
     if (!bNote.ok) return;

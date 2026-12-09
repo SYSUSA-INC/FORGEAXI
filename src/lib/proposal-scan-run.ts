@@ -128,7 +128,7 @@ export async function runProposalScan(
       ordering: proposalSections.ordering,
     })
     .from(proposalSections)
-    .where(eq(proposalSections.proposalId, proposalId))
+    .where(and(eq(proposalSections.proposalId, proposalId), eq(proposalSections.organizationId, organizationId)))
     .orderBy(asc(proposalSections.ordering));
 
   // BL-AIP-5 — every requirement across the opportunity's solicitations

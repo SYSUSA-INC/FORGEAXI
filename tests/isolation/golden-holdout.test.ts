@@ -7,6 +7,7 @@
  * Q's snippet that copies P's winning text.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   proposalDebriefs,
@@ -43,8 +44,8 @@ describe("BL-AIX Phase 1c — golden-eval holdout (runtime)", () => {
     const [sp, sq] = await db
       .insert(proposalSections)
       .values([
-        { proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach", content: GOLDEN, wordCount: 32 },
-        { proposalId: proposalQ, kind: "technical", title: "Technical approach", content: "Other text.", wordCount: 2 },
+        { organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach", content: GOLDEN, wordCount: 32 },
+        { organizationId: sql`(SELECT organization_id FROM proposal WHERE id = ${proposalQ})`, proposalId: proposalQ, kind: "technical", title: "Technical approach", content: "Other text.", wordCount: 2 },
       ])
       .returning({ id: proposalSections.id });
     sectionP = sp!.id;

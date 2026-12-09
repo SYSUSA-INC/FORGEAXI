@@ -36,11 +36,12 @@ export type SectionOverdueSummary = {
 
 export async function dispatchSectionOverdue(now = new Date()): Promise<SectionOverdueSummary> {
   const todayIso = isoDay(now);
+  // isolation: a cross-company cron by design; every later statement uses the row's own organizationId.
   const rows = await db
     .select({
       id: proposalSections.id,
       proposalId: proposalSections.proposalId,
-      organizationId: proposals.organizationId,
+      organizationId: proposalSections.organizationId,
       opportunityId: proposals.opportunityId,
       proposalTitle: proposals.title,
       title: proposalSections.title,
@@ -51,7 +52,7 @@ export async function dispatchSectionOverdue(now = new Date()): Promise<SectionO
       dueDate: proposalSections.dueDate,
     })
     .from(proposalSections)
-    .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
+    .innerJoin(proposals, and(eq(proposals.id, proposalSections.proposalId), eq(proposals.organizationId, proposalSections.organizationId)))
     .where(and(isNotNull(proposalSections.authorUserId), isNotNull(proposalSections.dueDate), lt(proposalSections.dueDate, todayIso)));
 
   const summary: SectionOverdueSummary = { sectionsScanned: rows.length, remindersDispatched: 0, rulesMatched: 0, duplicatesSkipped: 0, errors: 0 };

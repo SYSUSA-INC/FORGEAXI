@@ -154,7 +154,7 @@ async function prepareDrafts(organizationId: string, proposalId: string, at: str
     .select({ id: proposalSections.id, wordCount: proposalSections.wordCount })
     .from(proposalSections)
     .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
-    .where(and(eq(proposalSections.proposalId, proposalId), eq(proposals.organizationId, organizationId), eq(proposalSections.status, "not_started")))
+    .where(and(eq(proposalSections.organizationId, organizationId), eq(proposalSections.proposalId, proposalId), eq(proposals.organizationId, organizationId), eq(proposalSections.status, "not_started")))
     .orderBy(asc(proposalSections.ordering));
   const sectionIds: string[] = [];
   let truncated = 0;
@@ -174,7 +174,7 @@ async function prepareDrafts(organizationId: string, proposalId: string, at: str
     await db
       .update(proposalSections)
       .set({ bodyDoc: doc, content: projectToPlain(doc), wordCount: countWords(doc), updatedAt: new Date() })
-      .where(and(eq(proposalSections.id, s.id), eq(proposalSections.proposalId, proposalId)));
+      .where(and(eq(proposalSections.organizationId, organizationId), eq(proposalSections.id, s.id), eq(proposalSections.proposalId, proposalId)));
     await recordAudit({
       organizationId,
       actor: FORGE_ACTOR,

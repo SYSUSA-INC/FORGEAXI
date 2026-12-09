@@ -1427,8 +1427,14 @@ export const pwinSnapshots = pgTable(
 export type PwinSnapshot = typeof pwinSnapshots.$inferSelect;
 export type NewPwinSnapshot = typeof pwinSnapshots.$inferInsert;
 
+// BL-TENANT-AUDIT part 2d-4 (drizzle/0211): `organization_id`, backfilled; a
+// trigger fills it from the proposal when an insert omits it and refuses
+// another company's.
 export const proposalSections = pgTable("proposal_section", {
   id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" }),
   proposalId: uuid("proposal_id")
     .notNull()
     .references(() => proposals.id, { onDelete: "cascade" }),
@@ -1462,6 +1468,7 @@ export const proposalSections = pgTable("proposal_section", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 }, (t) => ({
   proposalIdIdx: index("proposal_section_proposal_id_idx").on(t.proposalId),
+  orgProposalIdx: index("proposal_section_org_proposal_idx").on(t.organizationId, t.proposalId),
   dueDateIdx: index("proposal_section_due_date_idx").on(t.dueDate),
 }));
 

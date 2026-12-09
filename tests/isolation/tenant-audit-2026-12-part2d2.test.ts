@@ -111,7 +111,7 @@ describe("S-1 part 2d-2: the review tables carry their company", () => {
     ).rejects.toThrow();
     const [sectionB] = await db
       .insert(proposalSections)
-      .values({ proposalId: fx.orgB.proposalId, kind: "technical", title: "B section" })
+      .values({ organizationId: fx.orgB.organizationId, proposalId: fx.orgB.proposalId, kind: "technical", title: "B section" })
       .returning({ id: proposalSections.id });
     await expect(
       db.insert(proposalReviewSectionAssignments).values({ organizationId: fx.orgA.organizationId, reviewId: reviewB, userId: fx.orgA.userId, sectionId: sectionB!.id }),

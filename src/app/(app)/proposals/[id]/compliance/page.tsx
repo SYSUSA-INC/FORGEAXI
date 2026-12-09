@@ -87,7 +87,7 @@ export default async function ProposalCompliancePage({
       proposalSections,
       eq(proposalSections.id, complianceItems.proposalSectionId),
     )
-    .where(and(eq(complianceItems.proposalId, params.id), eq(complianceItems.organizationId, organizationId)))
+    .where(and(eq(proposalSections.organizationId, organizationId), eq(complianceItems.proposalId, params.id), eq(complianceItems.organizationId, organizationId)))
     .orderBy(asc(complianceItems.ordering));
 
   const sections = await db
@@ -97,7 +97,7 @@ export default async function ProposalCompliancePage({
       ordering: proposalSections.ordering,
     })
     .from(proposalSections)
-    .where(eq(proposalSections.proposalId, params.id))
+    .where(and(eq(proposalSections.proposalId, params.id), eq(proposalSections.organizationId, organizationId)))
     .orderBy(asc(proposalSections.ordering));
 
   // BL-FB-CM-EVIDENCE — load evidence for every item in this proposal.

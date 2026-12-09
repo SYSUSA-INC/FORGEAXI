@@ -91,7 +91,7 @@ export async function loadPursuitState(organizationId: string, opportunityId: st
   let proposalState: PursuitState["proposal"] = null;
   if (p) {
     const [sections, compliance, reviews, comments, scan, outcome, debrief] = await Promise.all([
-      db.select({ status: proposalSections.status, wordCount: proposalSections.wordCount, pageLimit: proposalSections.pageLimit, updatedAt: proposalSections.updatedAt }).from(proposalSections).where(eq(proposalSections.proposalId, p.id)),
+      db.select({ status: proposalSections.status, wordCount: proposalSections.wordCount, pageLimit: proposalSections.pageLimit, updatedAt: proposalSections.updatedAt }).from(proposalSections).where(and(eq(proposalSections.proposalId, p.id), eq(proposalSections.organizationId, organizationId))),
       db
         .select({ total: sql<number>`count(*)::int`, mapped: sql<number>`count(${complianceItems.proposalSectionId})::int` })
         .from(complianceItems)

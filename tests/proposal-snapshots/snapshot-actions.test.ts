@@ -31,7 +31,7 @@ import {
   it,
   vi,
 } from "vitest";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   auditLogs,
@@ -101,6 +101,7 @@ async function seedSection(opts: {
   const [row] = await db
     .insert(proposalSections)
     .values({
+      organizationId: sql`(SELECT organization_id FROM proposal WHERE id = ${opts.proposalId})`,
       proposalId: opts.proposalId,
       kind: "technical",
       title: `Section ${Math.random().toString(36).slice(2, 8)}`,

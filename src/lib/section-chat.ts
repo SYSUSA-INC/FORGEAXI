@@ -91,6 +91,7 @@ export async function prepareSectionChat(input: {
     )
     .where(
       and(
+        eq(proposalSections.organizationId, organizationId),
         eq(proposalSections.id, input.sectionId),
         eq(proposals.organizationId, organizationId),
       ),
@@ -354,6 +355,7 @@ export async function findSectionForOrg(input: {
     .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
     .where(
       and(
+        eq(proposalSections.organizationId, input.organizationId),
         eq(proposalSections.id, input.sectionId),
         eq(proposals.organizationId, input.organizationId),
       ),
@@ -428,7 +430,7 @@ export async function loadSectionChatThread(input: {
     .select({ chatNotesToModel: proposalSections.chatNotesToModel })
     .from(proposalSections)
     .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
-    .where(and(eq(proposalSections.id, input.sectionId), eq(proposals.organizationId, organizationId)))
+    .where(and(eq(proposalSections.organizationId, organizationId), eq(proposalSections.id, input.sectionId), eq(proposals.organizationId, organizationId)))
     .limit(1);
   if (!section) return null;
   const [read] = await db
@@ -511,7 +513,7 @@ export async function setSectionChatNotesToModel(input: {
   await db
     .update(proposalSections)
     .set({ chatNotesToModel: input.enabled, updatedAt: new Date() })
-    .where(eq(proposalSections.id, input.sectionId));
+    .where(and(eq(proposalSections.id, input.sectionId), eq(proposalSections.organizationId, organizationId)));
   await recordAudit({
     organizationId,
     actor: input.actor,
@@ -687,7 +689,7 @@ export async function notifySectionChatMentions(input: {
       .select({ title: proposalSections.title })
       .from(proposalSections)
       .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
-      .where(and(eq(proposalSections.id, input.sectionId), eq(proposals.organizationId, organizationId)))
+      .where(and(eq(proposalSections.organizationId, organizationId), eq(proposalSections.id, input.sectionId), eq(proposals.organizationId, organizationId)))
       .limit(1),
     db.select({ name: users.name, email: users.email }).from(users).where(eq(users.id, input.actorUserId)).limit(1),
   ]);

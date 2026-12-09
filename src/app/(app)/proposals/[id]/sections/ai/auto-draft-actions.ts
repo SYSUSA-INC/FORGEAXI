@@ -55,7 +55,7 @@ export async function listSectionsForAutoDraftAction(
       status: proposalSections.status,
     })
     .from(proposalSections)
-    .where(eq(proposalSections.proposalId, proposalId))
+    .where(and(eq(proposalSections.proposalId, proposalId), eq(proposalSections.organizationId, organizationId)))
     .orderBy(asc(proposalSections.ordering));
 
   return {

@@ -48,7 +48,7 @@ async function sectionForOrg(organizationId: string, sectionId: string): Promise
     .select({ proposalId: proposalSections.proposalId })
     .from(proposalSections)
     .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
-    .where(and(eq(proposalSections.id, sectionId), eq(proposals.organizationId, organizationId)))
+    .where(and(eq(proposalSections.organizationId, organizationId), eq(proposalSections.id, sectionId), eq(proposals.organizationId, organizationId)))
     .limit(1);
   return row ?? null;
 }

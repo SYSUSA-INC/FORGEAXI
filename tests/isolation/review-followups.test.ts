@@ -49,7 +49,7 @@ describe("BL-FB-X-COLOR-TEAM Slice 2 — round follow-ups", () => {
     });
     const [sec] = await db
       .insert(proposalSections)
-      .values({ proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach", ordering: 1 })
+      .values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach", ordering: 1 })
       .returning({ id: proposalSections.id });
     sectionA = sec!.id;
     const [pink] = await db

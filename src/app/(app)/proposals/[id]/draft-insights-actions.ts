@@ -180,7 +180,7 @@ export async function getDraftInsightsAction(
       .selectDistinct({ kind: proposalSections.kind })
       .from(proposalSections)
       .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
-      .where(and(eq(proposalSections.proposalId, proposalId), eq(proposals.organizationId, organizationId)));
+      .where(and(eq(proposalSections.organizationId, organizationId), eq(proposalSections.proposalId, proposalId), eq(proposals.organizationId, organizationId)));
     const styleNotes = await listStyleNotes({ organizationId, sectionKinds: sectionKindRows.map((r) => r.kind) });
 
     const tally = (type: string, decision: string) =>

@@ -191,7 +191,7 @@ async function partsCounts(organizationId: string, opportunityIds: string[]): Pr
     .select({ opportunityId: proposals.opportunityId, authorUserId: proposalSections.authorUserId, dueDate: proposalSections.dueDate })
     .from(proposalSections)
     .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
-    .where(and(eq(proposals.organizationId, organizationId), inArray(proposals.opportunityId, opportunityIds)));
+    .where(and(eq(proposalSections.organizationId, organizationId), eq(proposals.organizationId, organizationId), inArray(proposals.opportunityId, opportunityIds)));
   for (const id of opportunityIds) out.set(id, partsCount(rows.filter((r) => r.opportunityId === id)));
   return out;
 }

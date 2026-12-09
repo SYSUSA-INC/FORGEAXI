@@ -88,7 +88,7 @@ export async function listGoldenCases(input: {
       and(eq(opportunities.id, proposals.opportunityId), eq(opportunities.organizationId, proposals.organizationId)),
     )
     .where(
-      and(eq(proposals.organizationId, organizationId), gte(proposalSections.wordCount, GOLDEN_MIN_WORDS)),
+      and(eq(proposals.organizationId, organizationId), eq(proposalSections.organizationId, organizationId), gte(proposalSections.wordCount, GOLDEN_MIN_WORDS)),
     )
     .orderBy(desc(proposals.updatedAt), desc(proposalSections.wordCount))
     .limit(input.limit ?? 50);
@@ -146,7 +146,7 @@ export async function runGoldenEval(input: {
         .from(proposalSections)
         .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
         .where(
-          and(eq(proposalSections.id, c.sectionId), eq(proposals.organizationId, organizationId)),
+          and(eq(proposalSections.id, c.sectionId), eq(proposalSections.organizationId, organizationId), eq(proposals.organizationId, organizationId)),
         )
         .limit(1);
       if (!row) throw new Error("Section not found.");

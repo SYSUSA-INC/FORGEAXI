@@ -22,7 +22,7 @@ describe("BL-FB-CHAT-MULTI — who has a section open", () => {
     fx = await createTwoTenants("presence");
     const [s] = await db
       .insert(proposalSections)
-      .values({ proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach" })
+      .values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach" })
       .returning({ id: proposalSections.id });
     section = s!.id;
     await db.insert(users).values({ id: ben, name: "Ben Ortiz", email: `${ben}@presence.test`, emailVerified: new Date() });

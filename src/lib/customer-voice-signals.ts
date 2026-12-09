@@ -94,14 +94,14 @@ export async function setSectionCustomerVoice(input: {
     .select({ id: proposalSections.id, proposalId: proposalSections.proposalId })
     .from(proposalSections)
     .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
-    .where(and(eq(proposalSections.id, input.sectionId), eq(proposals.organizationId, organizationId)))
+    .where(and(eq(proposalSections.organizationId, organizationId), eq(proposalSections.id, input.sectionId), eq(proposals.organizationId, organizationId)))
     .limit(1);
   if (!row) return { ok: false, error: "Section not found." };
 
   await db
     .update(proposalSections)
     .set({ echoCustomerVoice: input.enabled, updatedAt: new Date() })
-    .where(eq(proposalSections.id, row.id));
+    .where(and(eq(proposalSections.id, row.id), eq(proposalSections.organizationId, organizationId)));
 
   await recordAudit({
     organizationId,

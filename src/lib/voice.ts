@@ -80,6 +80,7 @@ export async function rebuildVoiceProfile(input: { organizationId: string; userI
     .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
     .where(
       and(
+        eq(proposalSections.organizationId, organizationId),
         eq(proposals.organizationId, organizationId),
         eq(proposalSections.authorUserId, input.userId),
         gte(proposalSections.wordCount, VOICE_LIMITS.minSampleWords),
@@ -176,7 +177,7 @@ export async function refreshVoiceAfterSave(input: { organizationId: string; sec
     .select({ authorUserId: proposalSections.authorUserId })
     .from(proposalSections)
     .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
-    .where(and(eq(proposalSections.id, input.sectionId), eq(proposals.organizationId, organizationId)))
+    .where(and(eq(proposalSections.organizationId, organizationId), eq(proposalSections.id, input.sectionId), eq(proposals.organizationId, organizationId)))
     .limit(1);
   if (!section || section.authorUserId !== input.userId) return { refreshed: false, reason: "not_author" };
   const [profile] = await db
@@ -300,7 +301,7 @@ async function sectionAuthor(organizationId: string, sectionId: string): Promise
     .select({ authorUserId: proposalSections.authorUserId, kind: proposalSections.kind })
     .from(proposalSections)
     .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
-    .where(and(eq(proposalSections.id, sectionId), eq(proposals.organizationId, organizationId)))
+    .where(and(eq(proposalSections.organizationId, organizationId), eq(proposalSections.id, sectionId), eq(proposals.organizationId, organizationId)))
     .limit(1);
   return { found: !!section, authorUserId: section?.authorUserId ?? null, kind: section?.kind ?? null };
 }
@@ -390,7 +391,7 @@ export async function proposalVoices(input: { organizationId: string; proposalId
     .from(proposalSections)
     .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
     .innerJoin(users, eq(users.id, proposalSections.authorUserId))
-    .where(and(eq(proposalSections.proposalId, input.proposalId), eq(proposals.organizationId, organizationId)));
+    .where(and(eq(proposalSections.organizationId, organizationId), eq(proposalSections.proposalId, input.proposalId), eq(proposals.organizationId, organizationId)));
   const by = new Map<string, { name: string; texts: string[] }>();
   for (const r of rows) {
     if (!r.authorUserId) continue;

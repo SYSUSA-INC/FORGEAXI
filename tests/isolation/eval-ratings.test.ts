@@ -30,7 +30,7 @@ describe("BL-AIX Phase 1h-2 — draft judge and expert ratings (runtime)", () =>
     fx = await createTwoTenants("eval-ratings");
     const [s] = await db
       .insert(proposalSections)
-      .values({ proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical Approach", instructions: "Describe the migration.", content: "Won text.", wordCount: 2 })
+      .values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical Approach", instructions: "Describe the migration.", content: "Won text.", wordCount: 2 })
       .returning({ id: proposalSections.id });
     sectionId = s!.id;
     const results: GoldenCaseResult[] = [

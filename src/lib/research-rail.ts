@@ -84,7 +84,7 @@ export async function gatherResearchForSection(input: {
       opportunities,
       and(eq(opportunities.id, proposals.opportunityId), eq(opportunities.organizationId, proposals.organizationId)),
     )
-    .where(and(eq(proposalSections.id, input.sectionId), eq(proposals.organizationId, organizationId)))
+    .where(and(eq(proposalSections.organizationId, organizationId), eq(proposalSections.id, input.sectionId), eq(proposals.organizationId, organizationId)))
     .limit(1);
   if (!row) return null;
 

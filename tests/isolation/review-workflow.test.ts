@@ -27,15 +27,15 @@ describe("BL-FB-X-COLOR-TEAM — review workflow", () => {
     const a = await db
       .insert(proposalSections)
       .values([
-        { proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach", ordering: 1 },
-        { proposalId: fx.orgA.proposalId, kind: "management", title: "Management approach", ordering: 2 },
+        { organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach", ordering: 1 },
+        { organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "management", title: "Management approach", ordering: 2 },
       ])
       .returning({ id: proposalSections.id, ordering: proposalSections.ordering });
     secA1 = a.find((s) => s.ordering === 1)!.id;
     secA2 = a.find((s) => s.ordering === 2)!.id;
     const [b] = await db
       .insert(proposalSections)
-      .values({ proposalId: fx.orgB.proposalId, kind: "technical", title: "B technical", ordering: 1 })
+      .values({ organizationId: fx.orgB.organizationId, proposalId: fx.orgB.proposalId, kind: "technical", title: "B technical", ordering: 1 })
       .returning({ id: proposalSections.id });
     secB = b!.id;
     const [rev] = await db

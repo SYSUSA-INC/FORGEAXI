@@ -43,8 +43,8 @@ describe("BL-AIX Phase 1h-1 — retrieval eval (runtime)", () => {
     const [s1, s2] = await db
       .insert(proposalSections)
       .values([
-        { proposalId: a.proposalId, kind: "technical", title: "Cutover approach", content: IN_A, wordCount: 110, ordering: 1 },
-        { proposalId: a.proposalId, kind: "management", title: "Help desk staffing", content: ONLY_IN_B, wordCount: 110, ordering: 2 },
+        { organizationId: a.organizationId, proposalId: a.proposalId, kind: "technical", title: "Cutover approach", content: IN_A, wordCount: 110, ordering: 1 },
+        { organizationId: a.organizationId, proposalId: a.proposalId, kind: "management", title: "Help desk staffing", content: ONLY_IN_B, wordCount: 110, ordering: 2 },
       ])
       .returning({ id: proposalSections.id });
     await db.insert(proposalOutcomes).values({ proposalId: a.proposalId, organizationId: a.organizationId, outcomeType: "won" });

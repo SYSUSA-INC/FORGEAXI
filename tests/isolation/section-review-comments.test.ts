@@ -25,7 +25,7 @@ describe("BL-AIP-6b — review comments in the editor", () => {
     fx = await createTwoTenants("review-comments");
     const [sec] = await db
       .insert(proposalSections)
-      .values({ proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach" })
+      .values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach" })
       .returning({ id: proposalSections.id });
     sectionA = sec!.id;
     const [rev] = await db

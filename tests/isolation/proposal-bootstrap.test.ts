@@ -51,10 +51,11 @@ describe("BL-AIP-5b — applyProposalBootstrap", () => {
     fx = await createTwoTenants("bootstrap");
     // The template's seed: all empty, plus one section the author wrote.
     await db.insert(proposalSections).values([
-      { proposalId: fx.orgA.proposalId, kind: "executive_summary", title: "Executive Summary", ordering: 1 },
-      { proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical Approach", ordering: 2, pageLimit: 5 },
-      { proposalId: fx.orgA.proposalId, kind: "management", title: "Management Approach", ordering: 3 },
+      { organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "executive_summary", title: "Executive Summary", ordering: 1 },
+      { organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical Approach", ordering: 2, pageLimit: 5 },
+      { organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "management", title: "Management Approach", ordering: 3 },
       {
+        organizationId: fx.orgA.organizationId,
         proposalId: fx.orgA.proposalId,
         kind: "pricing",
         title: "Pricing Notes",

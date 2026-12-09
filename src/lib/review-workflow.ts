@@ -55,6 +55,7 @@ export async function ownedSectionIds(organizationId: string, proposalId: string
     .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
     .where(
       and(
+        eq(proposalSections.organizationId, organizationId),
         eq(proposals.organizationId, organizationId),
         eq(proposalSections.proposalId, proposalId),
         inArray(proposalSections.id, [...sectionIds]),

@@ -143,6 +143,7 @@ export async function deliverMeetingEmails(input: {
     .innerJoin(proposalSections, eq(proposalSections.id, proposalReviewSectionAssignments.sectionId))
     .where(
       and(
+        eq(proposalSections.organizationId, input.organizationId),
         eq(proposalReviewSectionAssignments.organizationId, input.organizationId),
         eq(proposalReviewSectionAssignments.reviewId, round.id),
         inArray(proposalReviewSectionAssignments.userId, reviewers.map((r) => r.userId)),

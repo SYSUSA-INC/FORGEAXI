@@ -103,7 +103,7 @@ export async function computeComplianceAutoMap(input: {
       kind: proposalSections.kind,
     })
     .from(proposalSections)
-    .where(eq(proposalSections.proposalId, proposalId))
+    .where(and(eq(proposalSections.proposalId, proposalId), eq(proposalSections.organizationId, organizationId)))
     .orderBy(asc(proposalSections.ordering));
 
   if (items.length === 0) {
@@ -237,7 +237,7 @@ export async function applyComplianceMappings(input: {
   const sectionRows = await db
     .select({ id: proposalSections.id })
     .from(proposalSections)
-    .where(eq(proposalSections.proposalId, proposalId));
+    .where(and(eq(proposalSections.proposalId, proposalId), eq(proposalSections.organizationId, organizationId)));
   const validIds = new Set(sectionRows.map((r) => r.id));
   for (const m of input.mappings) {
     if (!validIds.has(m.sectionId)) {

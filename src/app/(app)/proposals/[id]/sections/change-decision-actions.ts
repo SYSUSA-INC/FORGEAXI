@@ -66,6 +66,7 @@ export async function recordChangeDecisionsAction(input: {
     .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
     .where(
       and(
+        eq(proposalSections.organizationId, organizationId),
         eq(proposalSections.id, input.sectionId),
         eq(proposalSections.proposalId, input.proposalId),
         eq(proposals.organizationId, organizationId),
