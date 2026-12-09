@@ -11,7 +11,7 @@ import { answerMatrixLabel } from "@/lib/opportunity-steps";
 import { safeQuery } from "@/lib/schema-resilience";
 import type { StageListRow } from "./StageList";
 import { ExpiredList } from "./ExpiredList";
-import { isExpired } from "@/lib/opportunity-expired";
+import { isExpired, splitExpired } from "@/lib/opportunity-expired";
 import { SourceLink } from "@/components/opportunities/SourceLink";
 
 const DECISION_TONE = { go: "text-green", no_go: "text-red", partner: "text-indigo" } as const;
@@ -59,7 +59,7 @@ export async function EvaluateSection({ rows: stageRows, page, filter: asked }: 
     .filter((x) => matrixComplete({ questions: x.s?.questions ?? 0, answered: x.s?.answered ?? 0 }) === (page === "decide"));
   // BL-EVAL-EXPIRED — a passed response date takes the opportunity out of the list and its counts, into Expired below.
   const all = onPage.filter((x) => !isExpired(x.r));
-  const expired = onPage.filter((x) => isExpired(x.r)).map((x) => x.r);
+  const expired = splitExpired(onPage.map((x) => x.r)).expired;
   const rows = all.map((x) => x.r);
   const base = page === "decide" ? "/pipeline/decide" : "/pipeline/evaluate";
   const filters = filtersFor(page);

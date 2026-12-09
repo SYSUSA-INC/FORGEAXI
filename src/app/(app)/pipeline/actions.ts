@@ -8,6 +8,7 @@ import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { applyOpportunityStage } from "@/lib/opportunity-stage";
 import { canonicalStage, STAGE_LABELS } from "@/lib/opportunity-types";
 import { pipelineNextStep } from "@/lib/pipeline-next";
+import { isExpired } from "@/lib/opportunity-expired";
 
 /**
  * BL-PIPELINE-FLOW — the button beside an opportunity on the Pipeline
@@ -25,7 +26,7 @@ export async function movePipelineStageAction(
   const { organizationId } = await requireCurrentOrg();
 
   const [row] = await db
-    .select({ stage: opportunities.stage })
+    .select({ stage: opportunities.stage, responseDueDate: opportunities.responseDueDate })
     .from(opportunities)
     .where(and(eq(opportunities.id, String(opportunityId ?? "")), eq(opportunities.organizationId, organizationId)))
     .limit(1);
@@ -33,6 +34,8 @@ export async function movePipelineStageAction(
   if (canonicalStage(row.stage) !== canonicalStage(from)) {
     return { ok: false, error: `It is at ${STAGE_LABELS[row.stage]} now. The page has been refreshed.` };
   }
+  // BL-PIPELINE-EXPIRED — an expired opportunity shows "Expired", not a move; a stale page cannot move it either.
+  if (isExpired(row)) return { ok: false, error: "Its close date has passed, so it is expired. Correct the date on the opportunity to move it on." };
   const next = pipelineNextStep(row.stage);
   if (!next || next.kind !== "move") return { ok: false, error: "This stage has no next step here." };
 

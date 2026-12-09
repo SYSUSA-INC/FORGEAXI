@@ -113,7 +113,9 @@ export async function PipelineStagePage({ stageKey, searchParams }: { stageKey: 
 
   // BL-EVAL-EXPIRED — a passed response date takes the opportunity out of the stage's work, into Expired below it.
   // Evaluate and Decide share their rows, so that section does the split itself, after it knows which page each is on.
-  const { live: rows, expired } = splitExpired(allRows);
+  // BL-PIPELINE-EXPIRED — one expired more than 7 days ago is hidden here (and from the counts); it stays in Opportunities.
+  const { live: rows, expired, hidden } = splitExpired(allRows);
+  const shownRows = hidden.length === 0 ? allRows : allRows.filter((r) => !hidden.includes(r));
 
   const links: Record<string, { href: string; label: string }[]> = {
     develop: [{ href: "/proposals", label: "Proposals in flight" }, { href: "/proposals/new", label: "New proposal" }],
@@ -145,7 +147,7 @@ export async function PipelineStagePage({ stageKey, searchParams }: { stageKey: 
       />
       <LifecycleChevron current={stage.key} />
       {stage.key === "evaluate" || stage.key === "decide" ? (
-        <EvaluateSection rows={allRows} page={stage.key} filter={evaluateFilter(searchParams.filter)} />
+        <EvaluateSection rows={shownRows} page={stage.key} filter={evaluateFilter(searchParams.filter)} />
       ) : stage.key === "capture" ? (
         <CaptureSection rows={rows} />
       ) : stage.key === "plan" ? (

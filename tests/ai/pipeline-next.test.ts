@@ -33,6 +33,7 @@ describe("BL-PIPELINE-FLOW — the label after a move", () => {
 
 describe("BL-PIPELINE-FLOW — the first five per stage", () => {
   const at = (d: string) => new Date(d);
+  const now = at("2026-12-02T15:00:00Z");
   const row = (id: string, stage: OpportunityStage, due: string | null, created = "2026-12-01"): PipelineListRow => ({ id, title: id, agency: "", stage, responseDueDate: due, createdAt: at(created) });
 
   it("lists soonest due first, no date last, newest first among equals, at most five", () => {
@@ -45,7 +46,7 @@ describe("BL-PIPELINE-FLOW — the first five per stage", () => {
       row("mid2", "identified", "2027-01-05T00:00:00.000Z"),
       row("other", "capture", null),
     ];
-    const lists = firstPerStage(rows, []);
+    const lists = firstPerStage(rows, [], PIPELINE_STAGE_LIST_SIZE, now);
     expect(lists.get("identified")!.map((r) => r.id)).toEqual(["soon", "mid", "mid2", "late", "none-new"]);
     expect(lists.get("identified")).toHaveLength(PIPELINE_STAGE_LIST_SIZE);
     expect(lists.get("capture")!.map((r) => r.id)).toEqual(["other"]);
@@ -53,8 +54,22 @@ describe("BL-PIPELINE-FLOW — the first five per stage", () => {
 
   it("puts the one just added first in its stage, and folds Writing into Developed", () => {
     const rows = [row("a", "identified", "2026-12-10T00:00:00.000Z"), row("added", "identified", null), row("w", "writing", null)];
-    expect(firstPerStage(rows, ["added"]).get("identified")!.map((r) => r.id)).toEqual(["added", "a"]);
-    expect(firstPerStage(rows, [null]).get("pre_proposal")!.map((r) => r.id)).toEqual(["w"]);
+    expect(firstPerStage(rows, ["added"], PIPELINE_STAGE_LIST_SIZE, now).get("identified")!.map((r) => r.id)).toEqual(["added", "a"]);
+    expect(firstPerStage(rows, [null], PIPELINE_STAGE_LIST_SIZE, now).get("pre_proposal")!.map((r) => r.id)).toEqual(["w"]);
+  });
+
+  it("BL-PIPELINE-EXPIRED: lists expired rows after the live ones, the most recently passed first", () => {
+    const rows = [
+      row("old-expired", "qualification", "2026-11-26T00:00:00.000Z"),
+      row("no-date", "qualification", null),
+      row("just-expired", "qualification", "2026-12-01T00:00:00.000Z"),
+      row("due-today", "qualification", "2026-12-02T00:00:00.000Z"),
+      row("later", "qualification", "2026-12-20T00:00:00.000Z"),
+    ];
+    expect(firstPerStage(rows, [], PIPELINE_STAGE_LIST_SIZE, now).get("qualification")!.map((r) => r.id)).toEqual(["due-today", "later", "no-date", "just-expired", "old-expired"]);
+    // Five live rows fill the list: the expired one is not among the first five.
+    const many = [row("x", "identified", "2026-11-30T00:00:00.000Z"), ...["a", "b", "c", "d", "e"].map((id) => row(id, "identified", "2026-12-15T00:00:00.000Z"))];
+    expect(firstPerStage(many, [], PIPELINE_STAGE_LIST_SIZE, now).get("identified")!.map((r) => r.id)).not.toContain("x");
   });
 });
 

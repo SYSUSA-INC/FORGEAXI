@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EXPIRED_KEY, EXPIRING_STAGES, dateHasPassed, isExpired, splitExpired } from "@/lib/opportunity-expired";
+import { EXPIRED_KEY, EXPIRED_SHOWN_DAYS, EXPIRING_STAGES, dateHasPassed, daysPastDue, isExpired, isHiddenExpired, splitExpired } from "@/lib/opportunity-expired";
 import { buildStageStats } from "@/app/(app)/opportunities/stage-stats";
 
 const now = new Date("2026-12-02T15:00:00Z");
@@ -33,16 +33,50 @@ describe("BL-EVAL-EXPIRED: the one rule for expired", () => {
     expect(isExpired({ ...o, responseDueDate: new Date("2026-12-20T00:00:00Z") }, now)).toBe(false);
   });
 
-  it("splits a list in two and keeps the order", () => {
+  it("splits a list: live (order kept), expired within 7 days (most recently passed first), hidden", () => {
     const rows = [
       { id: "a", stage: "identified" as const, responseDueDate: "2026-11-01T00:00:00Z" },
       { id: "b", stage: "identified" as const, responseDueDate: "2026-12-09T00:00:00Z" },
       { id: "c", stage: "sources_sought" as const, responseDueDate: null },
-      { id: "d", stage: "sources_sought" as const, responseDueDate: "2026-10-01T00:00:00Z" },
+      { id: "d", stage: "capture" as const, responseDueDate: "2026-11-26T00:00:00Z" },
+      { id: "e", stage: "sources_sought" as const, responseDueDate: "2026-12-01T00:00:00Z" },
     ];
-    const { live, expired } = splitExpired(rows, now);
+    const { live, expired, hidden } = splitExpired(rows, now);
     expect(live.map((r) => r.id)).toEqual(["b", "c"]);
-    expect(expired.map((r) => r.id)).toEqual(["a", "d"]);
+    expect(expired.map((r) => r.id)).toEqual(["e", "d"]);
+    expect(hidden.map((r) => r.id)).toEqual(["a"]);
+  });
+});
+
+describe("BL-PIPELINE-EXPIRED: every stage before Submitted expires; hidden after 7 days", () => {
+  it("expires at every stage before Submitted (decision 27)", () => {
+    expect([...EXPIRING_STAGES].sort()).toEqual(["capture", "identified", "pre_proposal", "qualification", "sources_sought", "writing"]);
+  });
+
+  it("counts whole UTC days past the date", () => {
+    expect(daysPastDue("2026-12-02T00:00:00Z", now)).toBe(0);
+    expect(daysPastDue("2026-12-01T00:00:00Z", now)).toBe(1);
+    expect(daysPastDue("2026-12-05T00:00:00Z", now)).toBe(-3);
+    expect(daysPastDue(null, now)).toBeNull();
+    expect(daysPastDue("not a date", now)).toBeNull();
+  });
+
+  it("is shown for 7 days after the date, hidden from the 8th", () => {
+    expect(EXPIRED_SHOWN_DAYS).toBe(7);
+    const at = (due: string) => ({ stage: "qualification" as const, responseDueDate: due });
+    expect(isHiddenExpired(at("2026-12-01T00:00:00Z"), now)).toBe(false); // 1 day
+    expect(isHiddenExpired(at("2026-11-25T00:00:00Z"), now)).toBe(false); // 7 days
+    expect(isHiddenExpired(at("2026-11-24T00:00:00Z"), now)).toBe(true); // 8 days
+    // Never hidden when not expired: Submitted, or a date still ahead.
+    expect(isHiddenExpired({ stage: "submitted", responseDueDate: "2026-10-01T00:00:00Z" }, now)).toBe(false);
+    expect(isHiddenExpired(at("2026-12-20T00:00:00Z"), now)).toBe(false);
+  });
+
+  it("comes back when the date is corrected", () => {
+    const o = { stage: "capture" as const, responseDueDate: new Date("2026-10-01T00:00:00Z") };
+    expect(isHiddenExpired(o, now)).toBe(true);
+    expect(isHiddenExpired({ ...o, responseDueDate: new Date("2026-12-31T00:00:00Z") }, now)).toBe(false);
+    expect(isExpired({ ...o, responseDueDate: new Date("2026-12-31T00:00:00Z") }, now)).toBe(false);
   });
 });
 
