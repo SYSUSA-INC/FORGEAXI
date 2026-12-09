@@ -45,6 +45,8 @@ export type OpportunityAttachment = {
   protected: boolean;
   /** Protected, and this viewer may not open it: name, size and a lock, no link. */
   locked: boolean;
+  /** A companion document's type ("pricing", "qa", …); "" for a solicitation file. */
+  documentType: string;
 };
 
 /** A solicitation row's `source`, in words. */
@@ -86,6 +88,7 @@ export async function listOpportunityAttachments(i: { organizationId: string; op
         createdAt: solicitationDocuments.createdAt,
         shared: solicitationDocuments.sharedWithPartners,
         protected: solicitationDocuments.protected,
+        documentType: solicitationDocuments.documentType,
       })
       .from(solicitationDocuments)
       .innerJoin(solicitations, and(eq(solicitations.id, solicitationDocuments.solicitationId), eq(solicitations.organizationId, organizationId)))
@@ -107,6 +110,7 @@ export async function listOpportunityAttachments(i: { organizationId: string; op
       shared: s.shared,
       protected: false,
       locked: false,
+      documentType: "",
     })),
     ...docs.map((d) => ({
       kind: "document" as const,
@@ -120,6 +124,7 @@ export async function listOpportunityAttachments(i: { organizationId: string; op
       shared: d.shared,
       protected: d.protected,
       locked: d.protected && !openable.has(d.id),
+      documentType: d.documentType,
     })),
   ].sort((a, b) => a.addedAt.getTime() - b.addedAt.getTime());
 }
