@@ -4,7 +4,8 @@ import { useEffect, useState, useTransition } from "react";
 import { formatMoney } from "@/lib/customer-patterns";
 import { describeRecency } from "@/lib/crm-logic";
 import type { AgencyProcurementHistory } from "@/lib/crm-history";
-import { agencyHistoryAction, cachedAgencyHistoryAction } from "./actions";
+import { requestAnswer } from "@/lib/plain-request";
+import { cachedAgencyHistoryAction } from "./actions";
 
 type Loaded = Extract<AgencyProcurementHistory, { ok: true }>;
 
@@ -38,9 +39,10 @@ export function AgencyHistoryPanel({ agency, compact }: { agency: string; compac
   function load(force: boolean) {
     setError(null);
     startTransition(async () => {
-      const res = await agencyHistoryAction(agency, force);
+      // BL-STAB-15 part 5a — a plain request, so the page is not held while USAspending answers.
+      const res = await requestAnswer<AgencyProcurementHistory>("/api/contacts/agency-history", { agency, force });
       if (!res.ok) {
-        setDisabled(!!res.disabled);
+        setDisabled("disabled" in res && !!res.disabled);
         return setError(res.error);
       }
       setData(res);

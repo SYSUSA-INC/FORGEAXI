@@ -3,10 +3,11 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { StubModeBanner } from "@/components/ui/StubModeBanner";
+import { requestAnswer } from "@/lib/plain-request";
 import {
   reembedMissingArtifactsAction,
-  semanticSearchAction,
   type SearchHit,
+  type SearchResult,
 } from "./embed-actions";
 import { withAlpha, THEME } from "@/lib/theme-colors";
 
@@ -38,7 +39,8 @@ export function SemanticSearchClient({
       return;
     }
     startPending(async () => {
-      const res = await semanticSearchAction(query);
+      // BL-STAB-15 part 5a — a plain request, so the page is not held while it searches.
+      const res = await requestAnswer<SearchResult>("/api/knowledge-base/search", { query });
       if (!res.ok) {
         setError(res.error);
         return;

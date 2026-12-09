@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Panel } from "@/components/ui/Panel";
-import type { OnboardingState } from "@/lib/onboarding";
+import type { OnboardingState, ProposeResult } from "@/lib/onboarding";
 import {
   PROPOSAL_LIMITS,
   socioLabels,
@@ -16,8 +16,8 @@ import type { AiJobView } from "@/lib/ai-jobs-policy";
 import {
   applyOnboardingProposalAction,
   applySamGovOnboardingAction,
-  proposeOnboardingAction,
 } from "./getting-started-actions";
+import { requestAnswer } from "@/lib/plain-request";
 
 /**
  * BL-AIP-7d part ii — the Getting-started panel. Step 1 pulls the
@@ -68,7 +68,8 @@ export function GettingStartedClient({ state }: { state: OnboardingState }) {
     setBusy("propose");
     setError(null);
     try {
-      const res = await proposeOnboardingAction({ sbaDescriptions });
+      // BL-STAB-15 part 5a — a plain request, so the page is not held while the AI writes.
+      const res = await requestAnswer<ProposeResult>("/api/onboarding/propose", { sbaDescriptions });
       if (!res.ok) setError(res.error);
       else {
         setProposal(res.proposal);

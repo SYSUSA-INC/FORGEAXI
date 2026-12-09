@@ -240,16 +240,18 @@ export type ImportableSamEntity = SamEntitySearchResult & {
   alreadyImported: boolean;
 };
 
+/** BL-STAB-15 part 5a — what "Search SAM.gov" answers (`POST /api/companies/sam-search`). */
+export type SamCompanySearchResult =
+  | { ok: true; entities: ImportableSamEntity[]; totalRecords: number }
+  | { ok: false; error: string };
+
 export async function searchSamGovCompaniesAction(input: {
   name?: string;
   uei?: string;
   cage?: string;
   naics?: string;
   state?: string;
-}): Promise<
-  | { ok: true; entities: ImportableSamEntity[]; totalRecords: number }
-  | { ok: false; error: string }
-> {
+}): Promise<SamCompanySearchResult> {
   await requireAuth();
   const { organizationId } = await requireCurrentOrg();
 

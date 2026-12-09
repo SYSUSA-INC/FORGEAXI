@@ -194,9 +194,10 @@ export async function runGoldenEvalAction(
  * score whether their winning text comes back. Org admins only. No model
  * call: one query embedding per search, metered like any search.
  */
-export async function runRetrievalEvalAction(): Promise<
-  { ok: true; runId: string; caseCount: number } | { ok: false; error: string }
-> {
+/** BL-STAB-15 part 5a — what the retrieval check answers (`POST /api/settings/retrieval-eval`). */
+export type RetrievalEvalResult = { ok: true; runId: string; caseCount: number } | { ok: false; error: string };
+
+export async function runRetrievalEvalAction(): Promise<RetrievalEvalResult> {
   const actor = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   await requireOrgAdmin(organizationId);
