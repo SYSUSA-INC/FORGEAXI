@@ -71,7 +71,7 @@ export async function summarizeReview(input: { organizationId: string; reviewId:
     db
       .select({ id: proposalSections.id, title: proposalSections.title, ordering: proposalSections.ordering })
       .from(proposalSections)
-      .where(eq(proposalSections.proposalId, review.proposalId))
+      .where(and(eq(proposalSections.proposalId, review.proposalId), eq(proposalSections.organizationId, organizationId)))
       .orderBy(asc(proposalSections.ordering)),
     db
       .select({

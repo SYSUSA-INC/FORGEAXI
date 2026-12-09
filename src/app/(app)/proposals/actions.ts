@@ -241,6 +241,7 @@ export async function createProposalAction(input: {
 
     await db.insert(proposalSections).values(
       seedSections.map((s) => ({
+        organizationId,
         proposalId: row.id,
         kind: s.kind,
         title: s.title,
@@ -636,6 +637,7 @@ export async function saveSectionAction(input: {
         .from(proposalSections)
         .where(
           and(
+            eq(proposalSections.organizationId, organizationId),
             eq(proposalSections.id, input.sectionId),
             eq(proposalSections.proposalId, input.proposalId),
           ),
@@ -674,6 +676,7 @@ export async function saveSectionAction(input: {
       .set(update)
       .where(
         and(
+          eq(proposalSections.organizationId, organizationId),
           eq(proposalSections.id, input.sectionId),
           eq(proposalSections.proposalId, input.proposalId),
         ),
@@ -813,13 +816,14 @@ export async function addCustomSectionAction(input: {
   const [maxOrder] = await db
     .select({ max: proposalSections.ordering })
     .from(proposalSections)
-    .where(eq(proposalSections.proposalId, input.proposalId))
+    .where(and(eq(proposalSections.proposalId, input.proposalId), eq(proposalSections.organizationId, organizationId)))
     .orderBy(desc(proposalSections.ordering))
     .limit(1);
 
   const [row] = await db
     .insert(proposalSections)
     .values({
+      organizationId,
       proposalId: input.proposalId,
       kind: input.kind,
       title: input.title.trim(),
@@ -854,6 +858,7 @@ export async function removeSectionAction(
     .delete(proposalSections)
     .where(
       and(
+        eq(proposalSections.organizationId, organizationId),
         eq(proposalSections.id, sectionId),
         eq(proposalSections.proposalId, proposalId),
       ),

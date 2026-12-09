@@ -96,7 +96,7 @@ async function readinessByProposal(organizationId: string, proposalIds: string[]
       .select({ proposalId: proposalSections.proposalId, title: proposalSections.title, status: proposalSections.status, content: proposalSections.content, wordCount: proposalSections.wordCount })
       .from(proposalSections)
       .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
-      .where(and(eq(proposals.organizationId, organizationId), inArray(proposalSections.proposalId, proposalIds)))
+      .where(and(eq(proposalSections.organizationId, organizationId), eq(proposals.organizationId, organizationId), inArray(proposalSections.proposalId, proposalIds)))
       .orderBy(asc(proposalSections.ordering)),
     db
       .select({ proposalId: complianceItems.proposalId, mapped: isNotNull(complianceItems.proposalSectionId) })

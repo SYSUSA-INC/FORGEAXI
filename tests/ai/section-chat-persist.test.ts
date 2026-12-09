@@ -9,7 +9,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { proposalSections, sectionChatMessages } from "@/db/schema";
 import {
@@ -27,7 +27,7 @@ import {
 async function createSection(proposalId: string, title: string): Promise<string> {
   const [row] = await db
     .insert(proposalSections)
-    .values({ proposalId, kind: "technical", title })
+    .values({ organizationId: sql`(SELECT organization_id FROM proposal WHERE id = ${proposalId})`, proposalId, kind: "technical", title })
     .returning({ id: proposalSections.id });
   if (!row) throw new Error("section insert failed");
   return row.id;

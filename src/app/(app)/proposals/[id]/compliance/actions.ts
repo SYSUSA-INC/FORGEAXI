@@ -55,6 +55,7 @@ async function ownsProposal(id: string, organizationId: string) {
  * being injected into compliance item rows.
  */
 async function sectionBelongsToProposal(
+  organizationId: string,
   sectionId: string | null | undefined,
   proposalId: string,
 ): Promise<boolean> {
@@ -64,6 +65,7 @@ async function sectionBelongsToProposal(
     .from(proposalSections)
     .where(
       and(
+        eq(proposalSections.organizationId, organizationId),
         eq(proposalSections.id, sectionId),
         eq(proposalSections.proposalId, proposalId),
       ),
@@ -104,7 +106,7 @@ export async function createComplianceItemAction(
   if (!input.requirementText.trim()) {
     return { ok: false, error: "Requirement text is required." };
   }
-  if (!(await sectionBelongsToProposal(input.proposalSectionId, proposalId))) {
+  if (!(await sectionBelongsToProposal(organizationId, input.proposalSectionId, proposalId))) {
     return {
       ok: false,
       error: "Section does not belong to this proposal.",
@@ -178,7 +180,7 @@ export async function updateComplianceItemAction(
   }
   if (
     input.proposalSectionId !== undefined &&
-    !(await sectionBelongsToProposal(input.proposalSectionId, proposalId))
+    !(await sectionBelongsToProposal(organizationId, input.proposalSectionId, proposalId))
   ) {
     return {
       ok: false,
@@ -767,7 +769,7 @@ export async function listAvailableEvidenceAction(
       content: proposalSections.content,
     })
     .from(proposalSections)
-    .where(eq(proposalSections.proposalId, proposalId))
+    .where(and(eq(proposalSections.proposalId, proposalId), eq(proposalSections.organizationId, organizationId)))
     .orderBy(asc(proposalSections.ordering));
 
   // Break each section's plain text into paragraph-sized snippets so
@@ -828,7 +830,7 @@ export async function attachComplianceEvidenceAction(input: {
   // this org. For past_performance, the refId is the array entry's
   // stable id — no DB check possible, accept as-is.
   if (input.kind === "section_paragraph") {
-    if (!(await sectionBelongsToProposal(input.refId, input.proposalId))) {
+    if (!(await sectionBelongsToProposal(organizationId, input.refId, input.proposalId))) {
       return {
         ok: false,
         error: "Section does not belong to this proposal.",
@@ -949,6 +951,6 @@ export async function listProposalSectionsLite(proposalId: string) {
       ordering: proposalSections.ordering,
     })
     .from(proposalSections)
-    .where(eq(proposalSections.proposalId, proposalId))
+    .where(and(eq(proposalSections.proposalId, proposalId), eq(proposalSections.organizationId, organizationId)))
     .orderBy(asc(proposalSections.ordering));
 }

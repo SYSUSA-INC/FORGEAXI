@@ -82,7 +82,7 @@ export async function loadParts(input: { organizationId: string; opportunityId: 
     .from(proposalSections)
     .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
     .leftJoin(users, eq(users.id, proposalSections.authorUserId))
-    .where(and(eq(proposals.organizationId, organizationId), inArray(proposalSections.proposalId, props.map((p) => p.id))))
+    .where(and(eq(proposalSections.organizationId, organizationId), eq(proposals.organizationId, organizationId), inArray(proposalSections.proposalId, props.map((p) => p.id))))
     .orderBy(asc(proposalSections.proposalId), asc(proposalSections.ordering), asc(proposalSections.createdAt));
   const titles = new Map(props.map((p) => [p.id, p.title]));
   const parts: PartView[] = rows.map((r) => ({
@@ -107,7 +107,7 @@ async function partRow(organizationId: string, opportunityId: string, sectionId:
     .select({ id: proposalSections.id, proposalId: proposalSections.proposalId, title: proposalSections.title, authorUserId: proposalSections.authorUserId, dueDate: proposalSections.dueDate, proposalTitle: proposals.title })
     .from(proposalSections)
     .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
-    .where(and(eq(proposalSections.id, sectionId), eq(proposals.organizationId, organizationId), eq(proposals.opportunityId, opportunityId)))
+    .where(and(eq(proposalSections.organizationId, organizationId), eq(proposalSections.id, sectionId), eq(proposals.organizationId, organizationId), eq(proposals.opportunityId, opportunityId)))
     .limit(1);
   return row ?? null;
 }
@@ -126,7 +126,7 @@ export async function setPartOwner(input: { organizationId: string; opportunityI
     if (!members.some((m) => m.id === input.authorUserId)) return { ok: false, error: "That person is not an active member of this company." };
   }
   if ((row.authorUserId ?? null) === (input.authorUserId ?? null)) return { ok: true, id: row.id };
-  await db.update(proposalSections).set({ authorUserId: input.authorUserId, updatedAt: new Date() }).where(and(eq(proposalSections.id, row.id), eq(proposalSections.proposalId, row.proposalId)));
+  await db.update(proposalSections).set({ authorUserId: input.authorUserId, updatedAt: new Date() }).where(and(eq(proposalSections.organizationId, organizationId), eq(proposalSections.id, row.id), eq(proposalSections.proposalId, row.proposalId)));
   await recordAudit({
     organizationId,
     actor: input.actor,
@@ -157,7 +157,7 @@ export async function setPartDueDate(input: { organizationId: string; opportunit
   const row = await partRow(organizationId, opportunityId, input.sectionId);
   if (!row) return { ok: false, error: "That section is not on one of this opportunity's proposals." };
   if ((row.dueDate ?? null) === (input.dueDate ?? null)) return { ok: true, id: row.id };
-  await db.update(proposalSections).set({ dueDate: input.dueDate, updatedAt: new Date() }).where(and(eq(proposalSections.id, row.id), eq(proposalSections.proposalId, row.proposalId)));
+  await db.update(proposalSections).set({ dueDate: input.dueDate, updatedAt: new Date() }).where(and(eq(proposalSections.organizationId, organizationId), eq(proposalSections.id, row.id), eq(proposalSections.proposalId, row.proposalId)));
   await recordAudit({
     organizationId,
     actor: input.actor,

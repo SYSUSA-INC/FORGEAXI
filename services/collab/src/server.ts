@@ -151,9 +151,10 @@ async function writebackSection(
             word_count = $3,
             updated_at = now()
        FROM proposal p
-      WHERE ps.id             = $4
-        AND ps.proposal_id    = p.id
-        AND p.organization_id = $5`,
+      WHERE ps.id              = $4
+        AND ps.organization_id = $5
+        AND ps.proposal_id     = p.id
+        AND p.organization_id  = $5`,
     [JSON.stringify(bodyDoc), content, wordCount, sectionId, organizationId],
   );
 }

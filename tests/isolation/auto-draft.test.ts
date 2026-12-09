@@ -30,8 +30,8 @@ describe("BL-AIX Phase 0c — server-side auto-draft", () => {
     const rows = await db
       .insert(proposalSections)
       .values([
-        { proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach", ordering: 1 },
-        { proposalId: fx.orgA.proposalId, kind: "management", title: "Management plan", ordering: 2, content: "Already written. ".repeat(40), wordCount: 80 },
+        { organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach", ordering: 1 },
+        { organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "management", title: "Management plan", ordering: 2, content: "Already written. ".repeat(40), wordCount: 80 },
       ])
       .returning({ id: proposalSections.id });
     emptySection = rows[0]!.id;

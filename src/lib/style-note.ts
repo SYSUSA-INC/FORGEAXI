@@ -95,6 +95,7 @@ async function loadDrafts(organizationId: string, sectionKind: SectionKind, sinc
     .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
     .where(
       and(
+        eq(proposalSections.organizationId, organizationId),
         eq(proposalSectionSnapshots.organizationId, organizationId),
         eq(proposals.organizationId, organizationId),
         eq(proposalSectionSnapshots.kind, "ai_draft"),

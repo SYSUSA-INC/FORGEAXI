@@ -62,7 +62,7 @@ describe("BL-STAB-15 part 3d — Run pre-flight in the background", () => {
     for (const g of Object.values(gates)) g.mockReset().mockResolvedValue(undefined);
     const [s] = await db
       .insert(proposalSections)
-      .values({ proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach" })
+      .values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach" })
       .returning({ id: proposalSections.id });
     const [i] = await db
       .insert(complianceItems)

@@ -23,6 +23,7 @@ describe("BL-AIP-5b — golden eval set", () => {
     fx = await createTwoTenants("golden-eval");
     await db.insert(proposalSections).values([
       {
+        organizationId: fx.orgA.organizationId,
         proposalId: fx.orgA.proposalId,
         kind: "technical",
         title: "Technical Approach",
@@ -31,6 +32,7 @@ describe("BL-AIP-5b — golden eval set", () => {
         wordCount: GOLDEN_MIN_WORDS + 50,
       },
       {
+        organizationId: fx.orgA.organizationId,
         proposalId: fx.orgA.proposalId,
         kind: "executive_summary",
         title: "Executive Summary",
@@ -39,6 +41,7 @@ describe("BL-AIP-5b — golden eval set", () => {
         wordCount: GOLDEN_MIN_WORDS - 1,
       },
       {
+        organizationId: fx.orgB.organizationId,
         proposalId: fx.orgB.proposalId,
         kind: "technical",
         title: "B Technical",

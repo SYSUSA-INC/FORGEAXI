@@ -29,7 +29,7 @@ export async function judgeSectionDraft(input: { organizationId: string; section
     })
     .from(proposalSections)
     .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
-    .where(and(eq(proposalSections.id, input.sectionId), eq(proposals.organizationId, organizationId)))
+    .where(and(eq(proposalSections.organizationId, organizationId), eq(proposalSections.id, input.sectionId), eq(proposals.organizationId, organizationId)))
     .limit(1);
   if (!row) return null;
 

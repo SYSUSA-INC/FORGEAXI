@@ -70,6 +70,7 @@ async function loadOwnedSection(input: {
     .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
     .where(
       and(
+        eq(proposalSections.organizationId, input.organizationId),
         eq(proposalSections.id, input.sectionId),
         eq(proposalSections.proposalId, input.proposalId),
         eq(proposals.organizationId, input.organizationId),
@@ -306,6 +307,7 @@ export async function restoreSectionSnapshotAction(input: {
       })
       .where(
         and(
+          eq(proposalSections.organizationId, organizationId),
           eq(proposalSections.id, section.id),
           eq(proposalSections.proposalId, input.proposalId),
         ),

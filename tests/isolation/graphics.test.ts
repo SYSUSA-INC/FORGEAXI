@@ -35,12 +35,12 @@ describe("BL-FB-GEN-GRAPHICS — suggestSectionGraphics", () => {
     });
     const [a] = await db
       .insert(proposalSections)
-      .values({ proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical Approach", content: TEXT })
+      .values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical Approach", content: TEXT })
       .returning({ id: proposalSections.id });
     sectionA = a!.id;
     const [b] = await db
       .insert(proposalSections)
-      .values({ proposalId: fx.orgB.proposalId, kind: "technical", title: "Technical Approach", content: TEXT })
+      .values({ organizationId: fx.orgB.organizationId, proposalId: fx.orgB.proposalId, kind: "technical", title: "Technical Approach", content: TEXT })
       .returning({ id: proposalSections.id });
     sectionB = b!.id;
   });

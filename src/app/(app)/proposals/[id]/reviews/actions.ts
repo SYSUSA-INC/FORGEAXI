@@ -135,6 +135,7 @@ export async function startReviewAction(input: {
       .from(proposalSections)
       .where(
         and(
+          eq(proposalSections.organizationId, organizationId),
           eq(proposalSections.proposalId, input.proposalId),
           inArray(proposalSections.id, requestedSectionIds),
         ),
@@ -848,7 +849,7 @@ export async function listProposalSectionsForReview(proposalId: string) {
       ordering: proposalSections.ordering,
     })
     .from(proposalSections)
-    .where(eq(proposalSections.proposalId, proposalId))
+    .where(and(eq(proposalSections.proposalId, proposalId), eq(proposalSections.organizationId, organizationId)))
     .orderBy(proposalSections.ordering);
 }
 

@@ -87,7 +87,7 @@ export default async function ReviewDetailPage({
       ordering: proposalSections.ordering,
     })
     .from(proposalSections)
-    .where(eq(proposalSections.proposalId, params.id))
+    .where(and(eq(proposalSections.proposalId, params.id), eq(proposalSections.organizationId, organizationId)))
     .orderBy(asc(proposalSections.ordering));
 
   const commentRows = await db

@@ -50,6 +50,7 @@ export async function handleSectionAutoDraft(job: BackgroundJob): Promise<void> 
     .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
     .where(
       and(
+        eq(proposalSections.organizationId, organizationId),
         eq(proposalSections.id, job.resourceId),
         eq(proposalSections.proposalId, proposalId),
         eq(proposals.organizationId, organizationId),
@@ -116,7 +117,7 @@ export async function handleSectionAutoDraft(job: BackgroundJob): Promise<void> 
   await db
     .update(proposalSections)
     .set({ bodyDoc: doc, content: projectToPlain(doc), wordCount, status: "in_progress", updatedAt: new Date() })
-    .where(and(eq(proposalSections.id, section.id), eq(proposalSections.proposalId, proposalId)));
+    .where(and(eq(proposalSections.organizationId, organizationId), eq(proposalSections.id, section.id), eq(proposalSections.proposalId, proposalId)));
 
   // BL-NAV-LIFECYCLE 5d — the AI's own text, before anyone edits it. Best-effort:
   // the draft is already in the section and must not be retried over this.

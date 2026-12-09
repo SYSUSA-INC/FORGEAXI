@@ -44,9 +44,9 @@ describe("BL-NAV-LIFECYCLE 4b-2 — the parts, their due dates and the overdue n
     const rows = await db
       .insert(proposalSections)
       .values([
-        { proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach", ordering: 1 },
-        { proposalId: fx.orgA.proposalId, kind: "management", title: "Management plan", ordering: 2, status: "in_progress", content: "A first paragraph.", wordCount: 3 },
-        { proposalId: fx.orgB.proposalId, kind: "technical", title: "B's section", ordering: 1 },
+        { organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach", ordering: 1 },
+        { organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "management", title: "Management plan", ordering: 2, status: "in_progress", content: "A first paragraph.", wordCount: 3 },
+        { organizationId: fx.orgB.organizationId, proposalId: fx.orgB.proposalId, kind: "technical", title: "B's section", ordering: 1 },
       ])
       .returning({ id: proposalSections.id, title: proposalSections.title });
     techId = rows.find((r) => r.title === "Technical approach")!.id;

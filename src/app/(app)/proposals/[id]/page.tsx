@@ -66,7 +66,7 @@ export default async function ProposalOverviewPage({
       pageLimit: proposalSections.pageLimit,
     })
     .from(proposalSections)
-    .where(eq(proposalSections.proposalId, params.id));
+    .where(and(eq(proposalSections.proposalId, params.id), eq(proposalSections.organizationId, organizationId)));
 
   const team = await listProposalTeamCandidates();
   const totalWords = sections.reduce((a, s) => a + s.wordCount, 0);
