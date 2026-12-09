@@ -335,7 +335,7 @@ export async function amendmentRecipients(organizationId: string, opportunityId:
   const propIds = props.map((p) => p.id);
   if (propIds.length > 0) {
     const [authors, reviewers] = await Promise.all([
-      db.select({ u: proposalSections.authorUserId }).from(proposalSections).where(and(inArray(proposalSections.proposalId, propIds), isNotNull(proposalSections.authorUserId))),
+      db.select({ u: proposalSections.authorUserId }).from(proposalSections).where(and(eq(proposalSections.organizationId, organizationId), inArray(proposalSections.proposalId, propIds), isNotNull(proposalSections.authorUserId))),
       db
         .select({ u: proposalReviewAssignments.userId })
         .from(proposalReviewAssignments)

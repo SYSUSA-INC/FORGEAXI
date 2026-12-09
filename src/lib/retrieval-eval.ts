@@ -93,6 +93,7 @@ async function listRetrievalCases(organizationId: string, limit: number): Promis
     )
     .where(
       and(
+        eq(proposalSections.organizationId, organizationId),
         eq(proposals.organizationId, organizationId),
         inArray(proposals.id, ids),
         gte(proposalSections.wordCount, RETRIEVAL_MIN_WORDS),

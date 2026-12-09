@@ -72,7 +72,7 @@ describe("BL-SCOUT-AMEND — the amendment watch", () => {
     await db.update(opportunities).set({ solicitationNumber: SOLNUM, noticeId: "AW-0" }).where(eq(opportunities.id, fx.orgB.opportunityId));
     await db.update(proposals).set({ proposalManagerUserId: pm }).where(eq(proposals.id, fx.orgA.proposalId));
     // Someone of the other organization, wrongly set as a section author: never told.
-    await db.insert(proposalSections).values({ proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical", authorUserId: outsider });
+    await db.insert(proposalSections).values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical", authorUserId: outsider });
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: URL | string) => {

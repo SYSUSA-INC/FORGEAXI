@@ -250,7 +250,7 @@ export async function applyProposalBootstrap(input: {
       instructions: proposalSections.instructions,
     })
     .from(proposalSections)
-    .where(eq(proposalSections.proposalId, proposalId))
+    .where(and(eq(proposalSections.proposalId, proposalId), eq(proposalSections.organizationId, organizationId)))
     .orderBy(asc(proposalSections.ordering));
 
   const diff = planSectionsForRebuild(existing, plan.sections);
@@ -260,19 +260,20 @@ export async function applyProposalBootstrap(input: {
     await db
       .update(proposalSections)
       .set({ pageLimit: u.pageLimit, instructions: u.instructions, ordering: u.ordering, updatedAt: now })
-      .where(and(eq(proposalSections.id, u.id), eq(proposalSections.proposalId, proposalId)));
+      .where(and(eq(proposalSections.organizationId, organizationId), eq(proposalSections.id, u.id), eq(proposalSections.proposalId, proposalId)));
   }
   for (const k of diff.keep) {
     await db
       .update(proposalSections)
       .set({ ordering: k.ordering, updatedAt: now })
-      .where(and(eq(proposalSections.id, k.id), eq(proposalSections.proposalId, proposalId)));
+      .where(and(eq(proposalSections.organizationId, organizationId), eq(proposalSections.id, k.id), eq(proposalSections.proposalId, proposalId)));
   }
   if (diff.remove.length > 0) {
     await db
       .delete(proposalSections)
       .where(
         and(
+          eq(proposalSections.organizationId, organizationId),
           eq(proposalSections.proposalId, proposalId),
           inArray(proposalSections.id, diff.remove),
           eq(proposalSections.wordCount, 0),
@@ -282,6 +283,7 @@ export async function applyProposalBootstrap(input: {
   if (diff.insert.length > 0) {
     await db.insert(proposalSections).values(
       diff.insert.map((s) => ({
+        organizationId,
         proposalId,
         kind: s.kind,
         title: s.title,

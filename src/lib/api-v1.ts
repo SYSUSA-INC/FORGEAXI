@@ -201,7 +201,7 @@ export async function apiGetProposal(organizationId: string, id: string): Promis
     })
     .from(proposalSections)
     .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
-    .where(and(eq(proposalSections.proposalId, id), eq(proposals.organizationId, organizationId)))
+    .where(and(eq(proposalSections.organizationId, organizationId), eq(proposalSections.proposalId, id), eq(proposals.organizationId, organizationId)))
     .orderBy(asc(proposalSections.ordering));
   return { status: 200, body: { data: { ...apiProposal(row), sections: sections.map(apiSection) } } };
 }
@@ -230,7 +230,7 @@ export async function apiGetSection(organizationId: string, proposalId: string, 
     })
     .from(proposalSections)
     .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
-    .where(and(eq(proposalSections.id, sectionId), eq(proposalSections.proposalId, proposalId), eq(proposals.organizationId, organizationId)))
+    .where(and(eq(proposalSections.organizationId, organizationId), eq(proposalSections.id, sectionId), eq(proposalSections.proposalId, proposalId), eq(proposals.organizationId, organizationId)))
     .limit(1);
   if (!row) return notFound("section");
   return {

@@ -82,7 +82,7 @@ async function loadDraftsAndText(organizationId: string, proposalId: string) {
     .select({ id: proposalSections.id, kind: proposalSections.kind, bodyDoc: proposalSections.bodyDoc, content: proposalSections.content })
     .from(proposalSections)
     .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
-    .where(and(eq(proposalSections.proposalId, proposalId), eq(proposals.organizationId, organizationId)));
+    .where(and(eq(proposalSections.organizationId, organizationId), eq(proposalSections.proposalId, proposalId), eq(proposals.organizationId, organizationId)));
   const byId = new Map(sections.map((s) => [s.id, s]));
 
   return drafts.flatMap((draft) => {

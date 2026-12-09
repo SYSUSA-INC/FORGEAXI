@@ -172,7 +172,7 @@ export async function renderProposalPdf(
       updatedAt: proposalSections.updatedAt,
     })
     .from(proposalSections)
-    .where(eq(proposalSections.proposalId, proposalId))
+    .where(and(eq(proposalSections.proposalId, proposalId), eq(proposalSections.organizationId, organizationId)))
     .orderBy(asc(proposalSections.ordering));
 
   let template: typeof proposalTemplates.$inferSelect | null = null;
@@ -429,7 +429,7 @@ export async function renderProposalDocx(
   const sections = await db
     .select()
     .from(proposalSections)
-    .where(eq(proposalSections.proposalId, proposalId))
+    .where(and(eq(proposalSections.proposalId, proposalId), eq(proposalSections.organizationId, organizationId)))
     .orderBy(asc(proposalSections.ordering));
 
   // Pull template bytes from storage. If the storage provider is the
@@ -607,7 +607,7 @@ export async function renderProposalDocxAsPdf(
   const sections = await db
     .select()
     .from(proposalSections)
-    .where(eq(proposalSections.proposalId, proposalId))
+    .where(and(eq(proposalSections.proposalId, proposalId), eq(proposalSections.organizationId, organizationId)))
     .orderBy(asc(proposalSections.ordering));
 
   // Pull the template .docx bytes and render the proposal-as-docx.
@@ -789,7 +789,7 @@ export async function renderComplianceCrosswalk(
       proposalSections,
       eq(proposalSections.id, complianceItems.proposalSectionId),
     )
-    .where(and(eq(complianceItems.proposalId, proposalId), eq(complianceItems.organizationId, organizationId)))
+    .where(and(eq(proposalSections.organizationId, organizationId), eq(complianceItems.proposalId, proposalId), eq(complianceItems.organizationId, organizationId)))
     .orderBy(asc(complianceItems.ordering));
 
   const evidenceByItem = new Map<

@@ -32,7 +32,7 @@ describe("BL-FB-GEN-VOC — customer voice", () => {
     });
     const [sec] = await db
       .insert(proposalSections)
-      .values({ proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach" })
+      .values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach" })
       .returning({ id: proposalSections.id });
     sectionA = sec!.id;
   });

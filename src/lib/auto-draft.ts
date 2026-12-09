@@ -68,7 +68,7 @@ export async function startAutoDraft(input: {
   const sections = await db
     .select({ id: proposalSections.id, wordCount: proposalSections.wordCount })
     .from(proposalSections)
-    .where(eq(proposalSections.proposalId, proposal.id))
+    .where(and(eq(proposalSections.proposalId, proposal.id), eq(proposalSections.organizationId, organizationId)))
     .orderBy(asc(proposalSections.ordering));
   const targets = pickAutoDraftTargets(sections, input.overwrite);
   if (targets.length === 0) {
@@ -176,7 +176,7 @@ export async function autoDraftProgress(input: {
         .select({ id: proposalSections.id, title: proposalSections.title })
         .from(proposalSections)
         .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
-        .where(and(inArray(proposalSections.id, ids), eq(proposals.organizationId, input.organizationId)))
+        .where(and(eq(proposalSections.organizationId, input.organizationId), inArray(proposalSections.id, ids), eq(proposals.organizationId, input.organizationId)))
     : [];
   return { ...progress, titles: Object.fromEntries(titles.map((t) => [t.id, t.title])) };
 }

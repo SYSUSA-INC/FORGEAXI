@@ -9,7 +9,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { db } from "@/db";
 import { auditLogs, proposalSections, sectionChangeDecisions, sectionStyleNotes } from "@/db/schema";
@@ -34,7 +34,7 @@ describe("BL-NAV-LIFECYCLE 5d-2 — style notes", () => {
   const addSection = async (proposalId: string, text: string) => {
     const [row] = await db
       .insert(proposalSections)
-      .values({ proposalId, kind: "technical", title: "Technical", bodyDoc: fromPlainText(text), content: text })
+      .values({ organizationId: sql`(SELECT organization_id FROM proposal WHERE id = ${proposalId})`, proposalId, kind: "technical", title: "Technical", bodyDoc: fromPlainText(text), content: text })
       .returning({ id: proposalSections.id });
     return row!.id;
   };

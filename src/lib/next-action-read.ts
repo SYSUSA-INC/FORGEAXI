@@ -100,7 +100,7 @@ export async function nextActionStats(organizationId: string, since: Date | null
       .select({ n: sql<number>`count(*)::int` })
       .from(proposalSections)
       .innerJoin(proposals, eq(proposals.id, proposalSections.proposalId))
-      .where(and(eq(proposals.organizationId, organizationId), inArray(proposalSections.id, sectionIds), sql`${proposalSections.status} <> 'not_started'`));
+      .where(and(eq(proposalSections.organizationId, organizationId), eq(proposals.organizationId, organizationId), inArray(proposalSections.id, sectionIds), sql`${proposalSections.status} <> 'not_started'`));
     acceptedDrafts = taken[0]?.n ?? 0;
   }
   return { done: by.done ?? 0, dismissed: by.dismissed ?? 0, open: open?.n ?? 0, preparedDrafts: sectionIds.length, acceptedDrafts };

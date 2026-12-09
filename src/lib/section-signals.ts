@@ -109,6 +109,7 @@ export async function getSectionSignals(
     )
     .where(
       and(
+        eq(proposalSections.organizationId, organizationId),
         eq(proposalReviewAssignments.organizationId, organizationId),
         eq(proposalReviews.organizationId, organizationId),
         eq(proposals.organizationId, organizationId),
@@ -176,6 +177,7 @@ export async function getSectionSignals(
     .innerJoin(proposals, eq(proposals.id, proposalReviews.proposalId))
     .where(
       and(
+        eq(proposalSections.organizationId, organizationId),
         eq(proposalReviewAssignments.organizationId, organizationId),
         eq(proposalReviews.organizationId, organizationId),
         eq(proposals.organizationId, organizationId),

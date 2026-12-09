@@ -141,6 +141,7 @@ describe("BL-16 apiAccess — tokens and /api/v1", () => {
     const [mine] = await db
       .insert(proposalSections)
       .values({
+        organizationId: fx.orgA.organizationId,
         proposalId: fx.orgA.proposalId,
         kind: "technical",
         title: "Technical approach",
@@ -162,7 +163,7 @@ describe("BL-16 apiAccess — tokens and /api/v1", () => {
       .returning({ id: proposalSections.id });
     const [theirs] = await db
       .insert(proposalSections)
-      .values({ proposalId: fx.orgB.proposalId, kind: "management", title: "B's plan", content: "Secret plan." })
+      .values({ organizationId: fx.orgB.organizationId, proposalId: fx.orgB.proposalId, kind: "management", title: "B's plan", content: "Secret plan." })
       .returning({ id: proposalSections.id });
 
     const ctx = (id: string, sectionId: string) => ({ params: { id, sectionId } });

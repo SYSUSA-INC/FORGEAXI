@@ -105,7 +105,7 @@ export async function runReviewPreflight(input: {
       content: proposalSections.content,
     })
     .from(proposalSections)
-    .where(eq(proposalSections.proposalId, proposalId))
+    .where(and(eq(proposalSections.proposalId, proposalId), eq(proposalSections.organizationId, organizationId)))
     .orderBy(asc(proposalSections.ordering));
 
   const mapped = await db

@@ -82,7 +82,7 @@ export async function harvestProposal(input: {
   const sections = await db
     .select()
     .from(proposalSections)
-    .where(eq(proposalSections.proposalId, proposalId))
+    .where(and(eq(proposalSections.proposalId, proposalId), eq(proposalSections.organizationId, organizationId)))
     .orderBy(asc(proposalSections.ordering));
   if (sections.length === 0) {
     return { ok: false, error: "Proposal has no sections to harvest. Author content first." };

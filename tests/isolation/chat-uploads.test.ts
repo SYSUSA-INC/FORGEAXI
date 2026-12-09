@@ -63,8 +63,8 @@ describe("BL-STAB-2f — chat attachments from direct uploads (runtime)", () => 
     sessionUserStub.id = fx.orgA.userId;
     sessionUserStub.organizationId = fx.orgA.organizationId;
     plans = await withUploadPlans(fx);
-    const [a] = await db.insert(proposalSections).values({ proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach" }).returning({ id: proposalSections.id });
-    const [b] = await db.insert(proposalSections).values({ proposalId: fx.orgB.proposalId, kind: "technical", title: "Technical approach" }).returning({ id: proposalSections.id });
+    const [a] = await db.insert(proposalSections).values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach" }).returning({ id: proposalSections.id });
+    const [b] = await db.insert(proposalSections).values({ organizationId: fx.orgB.organizationId, proposalId: fx.orgB.proposalId, kind: "technical", title: "Technical approach" }).returning({ id: proposalSections.id });
     sectionA = a!.id;
     sectionB = b!.id;
   });
@@ -115,7 +115,7 @@ describe("BL-STAB-2f — chat attachments from direct uploads (runtime)", () => 
     expect(await rowsIn(sectionA)).toHaveLength(1);
     expect(await attachAudits()).toHaveLength(1);
     // The same upload named for another section's conversation is not shown there.
-    const [other] = await db.insert(proposalSections).values({ proposalId: fx.orgA.proposalId, kind: "management", title: "Management" }).returning({ id: proposalSections.id });
+    const [other] = await db.insert(proposalSections).values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "management", title: "Management" }).returning({ id: proposalSections.id });
     expect(await attachChatDocumentAction({ sectionId: other!.id, uploadId })).toMatchObject({ ok: false, error: expect.stringMatching(/not in this conversation/) });
     // Removed since: asking again doesn't bring it back.
     await db.delete(sectionChatAttachments).where(and(eq(sectionChatAttachments.organizationId, org()), eq(sectionChatAttachments.id, res.attachment.id)));

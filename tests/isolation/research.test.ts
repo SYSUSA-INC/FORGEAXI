@@ -248,7 +248,7 @@ describe("BL-NAV-LIFECYCLE 5b — web research", () => {
 
   it("queues the research step before the section drafts only when it can run", async () => {
     const orgA = fx.orgA.organizationId;
-    await db.insert(proposalSections).values({ proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach", ordering: 1 });
+    await db.insert(proposalSections).values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach", ordering: 1 });
     const start = () => startAutoDraft({ organizationId: orgA, proposalId: fx.orgA.proposalId, userId: fx.orgA.userId, overwrite: false, kick: false });
     const researchJobs = () => db.select({ id: backgroundJobs.id }).from(backgroundJobs).where(and(eq(backgroundJobs.organizationId, orgA), eq(backgroundJobs.kind, "proposal_research")));
 

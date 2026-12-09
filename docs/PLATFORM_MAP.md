@@ -192,8 +192,9 @@ such a query being merged.
   with the same kind of trigger from the proposal
   (`forge_org_from_proposal`, for the round) and from the round
   (`forge_org_from_review`, for its four children); `compliance_item`
-  since migration 0210 (part 2d-3, the proposal's trigger).
-  `proposal_section` follows (`docs/design/BL-TENANT-AUDIT_PART2D_S1.md`).
+  since migration 0210 (part 2d-3) and `proposal_section` since
+  migration 0211 (part 2d-4), both with the proposal's trigger; with
+  that all ten have it (`docs/design/BL-TENANT-AUDIT_PART2D_S1.md`).
 - **A runtime check** also exists: 113 test files under
   `tests/isolation` run against a real database in the "Runtime
   isolation tests" gate, and the table `isolation_check_result` stores
@@ -1874,7 +1875,7 @@ and `organization` itself).
 | Table | Company? | What it holds |
 |---|---|---|
 | `proposal` | yes | A proposal: stage, managers, win themes, the outline plan, scan state |
-| `proposal_section` | via proposal | A section: its text (plain and as an editor document), kind, status, page limit, due date |
+| `proposal_section` | yes (0211; was via proposal) | A section: its text (plain and as an editor document), kind, status, page limit, due date |
 | `proposal_section_snapshot` | yes | Saved versions of a section (manual, automatic, before an AI draft) |
 | `proposal_scan_result` | yes | The latest AI health scan (one per proposal) |
 | `proposal_research_source` | yes | The public web sources one research run gathered, numbered for citation |

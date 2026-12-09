@@ -88,7 +88,7 @@ export async function getComplianceGateStatus(
       content: proposalSections.content,
     })
     .from(proposalSections)
-    .where(eq(proposalSections.proposalId, proposalId));
+    .where(and(eq(proposalSections.proposalId, proposalId), eq(proposalSections.organizationId, organizationId)));
   let needsCitationCount = 0;
   const needsCitationSections: string[] = [];
   for (const s of sections) {

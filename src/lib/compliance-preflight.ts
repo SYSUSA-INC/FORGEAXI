@@ -138,6 +138,7 @@ export async function runCompliancePreflight(input: {
     )
     .where(
       and(
+        eq(proposalSections.organizationId, organizationId),
         eq(complianceItems.organizationId, organizationId),
         eq(complianceItems.proposalId, proposalId),
         isNotNull(complianceItems.proposalSectionId),

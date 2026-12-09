@@ -32,7 +32,7 @@ describe("BL-FB-CHAT-UPLOAD — chat attachments", () => {
     fx = await createTwoTenants("chat-attach");
     const [sec] = await db
       .insert(proposalSections)
-      .values({ proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach" })
+      .values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical approach" })
       .returning({ id: proposalSections.id });
     sectionA = sec!.id;
   });

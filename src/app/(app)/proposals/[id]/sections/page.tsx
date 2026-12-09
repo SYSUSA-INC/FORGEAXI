@@ -64,7 +64,7 @@ export default async function ProposalSectionsPage({
     })
     .from(proposalSections)
     .leftJoin(users, eq(users.id, proposalSections.authorUserId))
-    .where(eq(proposalSections.proposalId, params.id))
+    .where(and(eq(proposalSections.proposalId, params.id), eq(proposalSections.organizationId, organizationId)))
     .orderBy(asc(proposalSections.ordering));
 
   const team = await listProposalTeamCandidates();

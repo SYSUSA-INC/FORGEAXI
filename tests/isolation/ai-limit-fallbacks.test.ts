@@ -83,7 +83,7 @@ describe("BL-AI-COST part 2b — a monthly limit is said, not hidden behind a fa
   it("Suggest graphics keeps the rule-based diagrams and says the limit", async () => {
     const [s] = await db
       .insert(proposalSections)
-      .values({ proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical Approach", content: TEXT })
+      .values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical Approach", content: TEXT })
       .returning({ id: proposalSections.id });
     const res = await suggestSectionGraphics({ organizationId: fx.orgA.organizationId, sectionId: s!.id, actor: actor() });
     expect(res.ok).toBe(true);
@@ -106,7 +106,7 @@ describe("BL-AI-COST part 2b — a monthly limit is said, not hidden behind a fa
   });
 
   it("compliance auto-map returns the limit instead of 'no usable mappings'", async () => {
-    await db.insert(proposalSections).values({ proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical Approach", content: TEXT });
+    await db.insert(proposalSections).values({ organizationId: fx.orgA.organizationId, proposalId: fx.orgA.proposalId, kind: "technical", title: "Technical Approach", content: TEXT });
     await db.insert(complianceItems).values({
       organizationId: fx.orgA.organizationId,
       proposalId: fx.orgA.proposalId,
