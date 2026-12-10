@@ -9,7 +9,6 @@ import {
   opportunityCompetitors,
   opportunityEvaluations,
   type OpportunityActivityKind,
-  type OpportunityStage,
 } from "@/db/schema";
 import { recordAudit } from "@/lib/audit-log";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
@@ -108,31 +107,41 @@ export async function deleteActivityAction(
   return { ok: true };
 }
 
-export async function setStageWithLogAction(
+/**
+ * BL-STAB-14b item 4 (owner, 2026-12-10) — the Evaluation tab's gate no
+ * longer moves an opportunity to any stage: a stage moves by the
+ * Pipeline's Move and Decide. What is left is walking away after Decide:
+ * No bid or Lost, with a reason, checked here and kept in the audit entry
+ * (convention 16).
+ */
+export async function closeOpportunityAction(
   opportunityId: string,
-  newStage: OpportunityStage,
+  outcome: "no_bid" | "lost",
   reasoning: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const actor = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
+  if (outcome !== "no_bid" && outcome !== "lost") return { ok: false, error: "Choose No bid or Lost." };
+  const reason = String(reasoning ?? "").trim();
+  if (reason.length < 10) return { ok: false, error: "Say why, in a sentence (10 characters at least)." };
   if (!(await ownsOpportunity(opportunityId, organizationId))) {
     return { ok: false, error: "Opportunity not found." };
   }
 
   // BL-AIP-1 — one write path for stage changes: activity row, audit,
-  // and the BL-13 rules event. Until now the gate decision skipped the
-  // rules engine, so "notify me when we no-bid" rules never fired.
+  // and the BL-13 rules event.
   await applyOpportunityStage({
     organizationId,
     opportunityId,
-    stage: newStage,
+    stage: outcome,
     actor: { userId: actor.id, email: actor.email },
-    reasoning,
+    reasoning: reason,
     source: "gate_decision",
   });
 
   revalidatePath(`/opportunities/${opportunityId}`);
   revalidatePath("/opportunities");
+  revalidatePath("/pipeline");
   revalidatePath("/");
   return { ok: true };
 }

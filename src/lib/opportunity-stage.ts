@@ -114,6 +114,8 @@ export async function applyOpportunityStage(
       toStage: stage,
       source: input.source,
       hasReasoning: reasoning.length > 0,
+      // Convention 16 — the reason a person gave for a gate decision (walking away) is kept with it.
+      ...(isGate && reasoning ? { reason: reasoning.slice(0, 2000) } : {}),
     },
   });
 

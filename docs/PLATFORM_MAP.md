@@ -2637,9 +2637,13 @@ to the section that has the detail.
     `qualification`, without the decision record, the gap check or the
     notification rules, and the stage update looks the opportunity up
     by its id alone. The public submit action has no rate limit.
-25. **The older "Gate decision" panel** lets any member set any stage;
-    the reason is required only in the browser, and it is kept in the
-    timeline note but not in the audit entry (convention 16).
+25. **The older "Gate decision" panel** let any member set any stage;
+    since BL-STAB-14b item 4 (2026-12-10) it is **Walk away**: only No
+    bid or Lost (`closeOpportunityAction`), a reason of 10 characters
+    checked on the server and kept in the audit entry's `reason`. The
+    opportunity form has no stage field: create starts at `identified`
+    or `sources_sought`, and an edit never writes the stage. The unused
+    `setOpportunityStageAction` is removed.
 26. **A proposal's stage can be set to anything by any member**, in
     any order, except "submitted". Nothing was seen stopping a move to
     "awarded" or "lost" without an outcome.

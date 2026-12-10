@@ -83,7 +83,7 @@ export default async function OpportunityEvaluationPage({
         {inEvaluate || history.length > 0 ? (
           <DecisionPanel opportunityId={params.id} history={history} partners={suggestions} gaps={gaps} naics={opp.naicsCode} canDecide={inEvaluate || opp.stage === "qualification"} />
         ) : null}
-        {inEvaluate ? null : <GateDecisionPanel opportunityId={params.id} currentStage={opp.stage} />}
+        {inEvaluate || opp.stage === "won" || opp.stage === "lost" || opp.stage === "no_bid" ? null : <GateDecisionPanel opportunityId={params.id} />}
         {/* BL-LESSONS-LOOP 4b — confirmed lessons from bids like this one. */}
         <LessonsThatApplyPanel agency={opp.agency} naicsCode={opp.naicsCode} />
       </div>
