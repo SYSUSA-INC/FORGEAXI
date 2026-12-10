@@ -2,7 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import { useAiJob } from "@/components/ai-jobs/useAiJob";
 import { Panel } from "@/components/ui/Panel";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
 import {
   CAPABILITY_STRENGTHS,
   COMPANY_MODEL_LIMITS,
@@ -12,7 +15,7 @@ import {
   type CompanyModelBody,
 } from "@/lib/company-model";
 import { changedSections } from "@/lib/company-model-staleness";
-import { adoptCompanyModelKeywordsAction, approveCompanyModelAction, buildCompanyModelAction, discardCompanyModelDraftAction, saveCompanyModelDraftAction } from "./actions";
+import { adoptCompanyModelKeywordsAction, approveCompanyModelAction, discardCompanyModelDraftAction, startCompanyModelBuildAction, saveCompanyModelDraftAction } from "./actions";
 
 export type CompanyModelView = {
   draft: CompanyModelBody | null;
@@ -35,6 +38,8 @@ export function CompanyModelPanel({
   evidenceLabels,
   basis,
   searchKeywords,
+  organizationId,
+  buildJob,
 }: {
   model: CompanyModelView | null;
   canEdit: boolean;
@@ -42,6 +47,9 @@ export function CompanyModelPanel({
   basis: Basis;
   /** Settings → scout keywords, to show which of the model's keywords are not searched yet. */
   searchKeywords: string[];
+  organizationId: string;
+  /** BL-STAB-15 part 5c — the company's latest "Build the model" job. */
+  buildJob: AiJobView | null;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -76,22 +84,15 @@ export function CompanyModelPanel({
     });
   }
 
+  // BL-STAB-15 part 5c — the build runs in the background: the click
+  // returns at once, the page stays free and refreshes with the draft.
+  const job = useAiJob({ kind: "company_model_build", resourceId: organizationId, initial: buildJob });
+  const building = job.starting || job.open;
+
   function build() {
     setError(null);
     setNotice(null);
-    startTransition(async () => {
-      const res = await buildCompanyModelAction();
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      setNotice(
-        res.registrationOnly
-          ? "Drafted from the registration alone: add past performance, knowledge entries or an answered capability matrix and rebuild for a grounded model."
-          : `Drafted ${res.capabilities} capabilities from the evidence. Correct anything, then approve.`,
-      );
-      router.refresh();
-    });
+    void job.start(() => startCompanyModelBuildAction());
   }
 
   const basisLine = `${basis.knowledge} knowledge entries · ${basis.pastPerformance} past performances · ${basis.bids} decided bids · ${basis.answers} confirmed answers`;
@@ -134,8 +135,8 @@ export function CompanyModelPanel({
                   </button>
                 </>
               ) : (
-                <button type="button" className="aur-btn aur-btn-primary" disabled={pending} onClick={build} title={`Reads: ${basisLine}`}>
-                  {pending ? "Building…" : approved ? "Rebuild from the evidence" : "Build the model"}
+                <button type="button" className="aur-btn aur-btn-primary" disabled={pending || building} onClick={build} title={`Reads: ${basisLine}`}>
+                  {job.starting ? "Starting…" : job.open ? "Building…" : approved ? "Rebuild from the evidence" : "Build the model"}
                 </button>
               )}
             </div>
@@ -151,6 +152,11 @@ export function CompanyModelPanel({
           <p className="mb-3 font-body text-[13px] text-brass">Changed since approval: {model.staleReasons.join("; ")}.</p>
         ) : null}
         {error ? <p className="mb-3 font-body text-[13px] text-rose">{error}</p> : null}
+        {canEdit && (job.job || job.error) ? (
+          <div className="mb-3">
+            <AiJobStatus job={job.job} error={job.error} align="left" />
+          </div>
+        ) : null}
         {notice ? <p className="mb-3 font-body text-[13px] text-green">{notice}</p> : null}
 
         {draft ? (

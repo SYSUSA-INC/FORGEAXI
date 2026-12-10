@@ -15,9 +15,10 @@ import { probeCorsForOrigin, probeStorage, uploadOrigins, type CorsProbe, type S
  * drain the queue without waiting fifteen minutes). Platform-wide by
  * design; the audit row lands on the superadmin's current org.
  */
-export async function runJobsNowAction(): Promise<
-  { ok: true; summary: JobsCronSummary } | { ok: false; error: string }
-> {
+/** BL-STAB-15 part 5c — what "Run due jobs now" answers (`POST /api/admin/jobs/run`). */
+export type RunJobsNowResult = { ok: true; summary: JobsCronSummary } | { ok: false; error: string };
+
+export async function runJobsNowAction(): Promise<RunJobsNowResult> {
   const actor = await requireSuperadmin();
   try {
     const summary = await runJobsCron({ maxJobs: 5 });

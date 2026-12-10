@@ -1,13 +1,15 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import { useAiJob } from "@/components/ai-jobs/useAiJob";
 import { Panel } from "@/components/ui/Panel";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
 import type { JudgeScores } from "@/lib/draft-judge-logic";
 import type { GoldenCaseResult } from "@/lib/golden-holdout";
 import type { JudgeCalibration } from "@/lib/eval-ratings";
 import { CANDIDATE_MODELS } from "@/lib/model-choice";
-import { runGoldenEvalAction } from "./actions";
+import { startGoldenEvalAction } from "./actions";
 import { RateDraft } from "./RateDraft";
 
 /** Keyed `${runId}:${sectionId}`. */
@@ -36,6 +38,8 @@ export function GoldenEvalPanel({
   isAdmin,
   calibration,
   myRatings,
+  organizationId,
+  evalJob,
 }: {
   runs: EvalRunRow[];
   goldenCases: number;
@@ -43,27 +47,20 @@ export function GoldenEvalPanel({
   isAdmin: boolean;
   calibration: JudgeCalibration;
   myRatings: MyRatings;
+  organizationId: string;
+  /** BL-STAB-15 part 5c — the company's latest "Run eval" job. */
+  evalJob: AiJobView | null;
 }) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [note, setNote] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [candidate, setCandidate] = useState("");
 
+  // BL-STAB-15 part 5c — the eval runs in the background: the click
+  // returns at once and the page refreshes with the new run.
+  const job = useAiJob({ kind: "golden_eval", resourceId: organizationId, initial: evalJob });
+  const pending = job.starting || job.open;
+
   function run() {
-    setNote("");
-    startTransition(async () => {
-      const res = await runGoldenEvalAction(3, candidate);
-      if (!res.ok) {
-        setNote(res.error);
-        return;
-      }
-      setNote(
-        `Run recorded: ${res.caseCount} case${res.caseCount === 1 ? "" : "s"}, mean ${pct(res.meanScore)}` +
-          (res.stubbed ? " (stub provider — not meaningful)" : ""),
-      );
-      router.refresh();
-    });
+    void job.start(() => startGoldenEvalAction(candidate));
   }
 
   return (
@@ -93,7 +90,7 @@ export function GoldenEvalPanel({
               onClick={run}
               title="Re-draft up to three won sections from the solicitation context, score them against the text that won and have the rubric judge score them. Up to six AI requests."
             >
-              {pending ? "Drafting…" : "Run eval (3 cases)"}
+              {job.starting ? "Starting…" : job.open ? "Drafting…" : "Run eval (3 cases)"}
             </button>
           </span>
         ) : null
@@ -111,7 +108,11 @@ export function GoldenEvalPanel({
         context that could contain the answer and are not comparable.
       </p>
       <CalibrationLine calibration={calibration} />
-      {note ? <p className="mb-3 font-mono text-[11px] text-text">{note}</p> : null}
+      {isAdmin && (job.job || job.error) ? (
+        <div className="mb-3">
+          <AiJobStatus job={job.job} error={job.error} align="left" />
+        </div>
+      ) : null}
       {runs.length === 0 ? (
         <p className="font-mono text-[11px] text-muted">
           {goldenCases === 0

@@ -4,12 +4,15 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Panel } from "@/components/ui/Panel";
 import type { GoldAiDraftState } from "@/db/schema";
-import { draftGoldAnnotationsAction, resetGoldDraftAction } from "../actions";
+import { requestAnswer } from "@/lib/plain-request";
+import { resetGoldDraftAction, type GoldDraftStepResult } from "../actions";
 
 /**
  * BL-AIX Phase 1e-2 — draft this document's annotations with AI. Each call
  * reads as many windows as fit in its budget; the panel keeps calling until
  * the whole text is read. Closing the page pauses it; "Continue" resumes.
+ * BL-STAB-15 part 5c — each step is a plain request, so the page is not
+ * held while it reads.
  */
 export function AiDraftPanel({ docId, state, approved }: { docId: string; state: GoldAiDraftState; approved: boolean }) {
   const router = useRouter();
@@ -21,7 +24,7 @@ export function AiDraftPanel({ docId, state, approved }: { docId: string; state:
     setError(null);
     startTransition(async () => {
       for (;;) {
-        const res = await draftGoldAnnotationsAction(docId);
+        const res = await requestAnswer<GoldDraftStepResult>(`/api/admin/gold-set/${encodeURIComponent(docId)}/draft`, {});
         if (!res.ok) {
           setError(res.error);
           break;

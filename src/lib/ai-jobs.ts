@@ -90,6 +90,9 @@ const FEATURE: Record<AiJobKind, AiFeature | null> = {
   knowledge_embed_artifacts: null,
   // Approvals embed each entry; never checked against the plan at the click.
   knowledge_approve_all: null,
+  company_model_build: "company_model",
+  // The eval drafts sections: checked as the drafter is.
+  golden_eval: "section_draft",
 };
 
 /** The record the job acts on, in this organization: its title, or why it cannot start. */
