@@ -35,6 +35,7 @@ This manual covers what each role can do and where to find the trail ForgeAXI le
 
 A short tour of what arrived recently; each line points to the section that explains it.
 
+- **A stage moves only by Move and Decide** (December 2026) — the opportunity form no longer has a **Stage** field (a new one starts at Identify, or Evaluate for a Sources Sought, RFI or Special Notice; editing never moves it), and the Evaluation tab's **Gate decision** is now **Walk away**: from Capture on it closes the pursuit as **No bid** or **Lost** with a reason, which is kept in the Audit Log. To move a pursuit on, use **Move** on the Pipeline page; the Go / No-Go call is **Decide** (§5.4).
 - **The Dashboard leads to the Pipeline** (December 2026) — a stage on the Dashboard's charts now opens that stage's page under **Pipeline** (Identify and Evaluate open the Pipeline page itself), **Next actions** links to **Pipeline →**, and an opportunity's **Back to Pipeline** returns there. The older full list of opportunities is still at `/opportunities`, and the Dashboard's **Expired** opens its Expired view (§5.1).
 - **Stages carry the lifecycle's names** (December 2026) — every screen now names an opportunity's stage as the lifecycle does: **Identify**, **Evaluate** (or **Decide** once its capability matrix is complete), **Capture**, **Plan**, **Develop**, **Submitted**, **Won**, **Lost** and **No bid**, where it used to say Identified, Evaluated, Qualified, Captured, Developed, Closed-Won and Archived. Nothing about the opportunities themselves changed (§5.0).
 
@@ -710,7 +711,7 @@ Each run also removes waiting finds that no longer fit — outside your codes, p
 Fill in:
 - **Title** (required) — a short name like "Army NETCENTS-2 App Services task order"
 - **Agency / Office** — customer agency and sub-command
-- **Stage** — default Identified
+- **Stage** — not a field: a new opportunity starts at Identify (Evaluate for a Sources Sought, RFI or Special Notice), and it moves on only by **Move** on the Pipeline page and **Decide** (December 2026)
 - **PWin %** — your estimate (0–100)
 - **Owner** — a team member to be accountable
 - **Solicitation number** / **SAM.gov Notice ID**
@@ -911,12 +912,11 @@ A qualification scorecard with 5 weighted dimensions (0–100 sliders):
 
 A live **Rollup score** with a verdict label — **Strong pursue** (≥70), **Watch** (50–69), or **Consider no-bid** (<50). Add a rationale and click **Save evaluation**. The save is stamped with your user id and a timestamp, so anyone reviewing the deal later can see who scored it that way and when.
 
-While the opportunity is in Evaluate (Identified or Evaluated), the right side shows the **Decision** panel instead: GO, NO-GO or PARTNER, with the decisions so far (§5.3.1). From Capture on, the **Gate decision** panel moves it along, with the decision history above it. The gate panel lets you:
-- **Advance stage** to any non-closed stage
-- **Declare no-bid** (stage → Archived · No bid)
-- **Record as lost** (stage → Lost)
+While the opportunity is in Evaluate (Identified or Evaluated), the right side shows the **Decision** panel instead: GO, NO-GO or PARTNER, with the decisions so far (§5.3.1). From Capture on, the **Walk away** panel (until December 2026 the **Gate decision** panel, which could also move a pursuit to any stage) closes it, with the decision history above it:
+- **No bid** (stage → No bid)
+- **Lost** (stage → Lost)
 
-Each gate decision **requires a reasoning note**. The note becomes a permanent entry on the Activity timeline, attributed to you. This is the trail you'll lean on at quarterly pipeline reviews when somebody asks "why did we walk away from this one?" — open the opportunity, scroll Activity, read the note. No tribal knowledge.
+Moving a pursuit on is **Move** on the Pipeline page. Walking away **requires a reason** of a sentence (10 characters at least), checked by ForgeAXI and kept in the Audit Log entry as well as the Activity timeline. The note becomes a permanent entry on the Activity timeline, attributed to you. This is the trail you'll lean on at quarterly pipeline reviews when somebody asks "why did we walk away from this one?" — open the opportunity, scroll Activity, read the note. No tribal knowledge.
 
 Capture and Admin roles can take gate decisions. Other roles see the panel but the buttons are disabled.
 

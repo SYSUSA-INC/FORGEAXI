@@ -14,7 +14,6 @@ import {
 } from "@/db/schema";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { recordAudit } from "@/lib/audit-log";
-import { dispatchTriggerEvent } from "@/lib/notification-dispatcher";
 import { log } from "@/lib/log";
 import { isOpportunitySource, normalizeSourceUrl, samNoticeUrl, sourceUrlProblem } from "@/lib/opportunity-source";
 import { notTeamMembers, teamMemberWhere } from "@/lib/team-members";
@@ -74,12 +73,22 @@ function parseDate(v: string | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+function withoutStage<T extends { stage: unknown }>(row: T): Omit<T, "stage"> {
+  const { stage: _stage, ...rest } = row;
+  return rest;
+}
+
+/** A new opportunity starts at Identify or Evaluate (a Sources Sought, RFI or Special Notice); later stages are reached by Move and Decide (BL-STAB-14b item 4). */
+function entryStage(stage: OpportunityStage | undefined): OpportunityStage {
+  return stage === "sources_sought" ? "sources_sought" : "identified";
+}
+
 function toRow(input: OpportunityInput) {
   return {
     title: input.title.trim(),
     agency: input.agency?.trim() ?? "",
     office: input.office?.trim() ?? "",
-    stage: input.stage ?? "identified",
+    stage: entryStage(input.stage),
     solicitationNumber: input.solicitationNumber?.trim() ?? "",
     noticeId: input.noticeId?.trim() ?? "",
     valueLow: input.valueLow?.trim() ?? "",
@@ -170,7 +179,7 @@ export async function createOpportunityAction(
       action: "opportunity.create",
       resourceType: "opportunity",
       resourceId: row.id,
-      metadata: { title: input.title, stage: input.stage ?? "identified", from: source ? "document" : "hand", solicitationId: source?.id ?? null },
+      metadata: { title: input.title, stage: entryStage(input.stage), from: source ? "document" : "hand", solicitationId: source?.id ?? null },
     });
 
     revalidatePath("/opportunities");
@@ -204,7 +213,8 @@ export async function updateOpportunityAction(
   try {
     await db
       .update(opportunities)
-      .set({ ...toRow(input), ...sourceFields(input), ...marketFields(input), updatedAt: new Date() })
+      // BL-STAB-14b item 4 — editing never moves the stage: only the Pipeline's Move and Decide do.
+      .set({ ...withoutStage(toRow(input)), ...sourceFields(input), ...marketFields(input), updatedAt: new Date() })
       .where(
         and(
           eq(opportunities.id, id),
@@ -228,65 +238,6 @@ export async function updateOpportunityAction(
     return {
       ok: false,
       error: err instanceof Error ? err.message : "Update failed.",
-    };
-  }
-}
-
-export async function setOpportunityStageAction(
-  id: string,
-  stage: OpportunityStage,
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  const actor = await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
-
-  try {
-    await db
-      .update(opportunities)
-      .set({ stage, updatedAt: new Date() })
-      .where(
-        and(
-          eq(opportunities.id, id),
-          eq(opportunities.organizationId, organizationId),
-        ),
-      );
-    await recordAudit({
-      organizationId,
-      actor: { userId: actor.id, email: actor.email },
-      action: "opportunity.advance_stage",
-      resourceType: "opportunity",
-      resourceId: id,
-      metadata: { stage },
-    });
-
-    // BL-13 — fire the rules engine. Maps the terminal stages to the
-    // narrower closed-state events so rules can target won / lost /
-    // no-bid independently of the general "advanced" event.
-    const terminalKind =
-      stage === "won"
-        ? "opportunity_won"
-        : stage === "lost"
-          ? "opportunity_lost"
-          : stage === "no_bid"
-            ? "opportunity_no_bid"
-            : null;
-    await dispatchTriggerEvent({
-      organizationId,
-      kind: terminalKind ?? "opportunity_advanced",
-      payload: { opportunityId: id, stage },
-      subject: `Opportunity advanced to ${stage}`,
-      linkPath: `/opportunities/${id}`,
-      actorUserId: actor.id,
-    });
-
-    revalidatePath("/opportunities");
-    revalidatePath(`/opportunities/${id}`);
-    revalidatePath("/");
-    return { ok: true };
-  } catch (err) {
-    log.error("[setOpportunityStageAction]", "error", { error: err });
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : "Stage change failed.",
     };
   }
 }

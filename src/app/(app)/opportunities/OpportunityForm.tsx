@@ -8,7 +8,6 @@ import type { OpportunityStage } from "@/db/schema";
 import {
   CONTRACT_TYPES,
   SET_ASIDES,
-  STAGES,
 } from "@/lib/opportunity-types";
 import { OPPORTUNITY_SOURCES, sourceUrlProblem } from "@/lib/opportunity-source";
 import {
@@ -54,7 +53,8 @@ export function OpportunityForm({
   const [title, setTitle] = useState(initial?.title ?? "");
   const [agency, setAgency] = useState(initial?.agency ?? "");
   const [office, setOffice] = useState(initial?.office ?? "");
-  const [stage, setStage] = useState<OpportunityStage>(
+  // BL-STAB-14b item 4 — no stage picker: a new one starts where the review put it, and a stage moves only by Move and Decide.
+  const [stage] = useState<OpportunityStage>(
     (initial?.stage as OpportunityStage) ?? "identified",
   );
   const [solicitationNumber, setSolicitationNumber] = useState(
@@ -192,19 +192,6 @@ export function OpportunityForm({
       </div>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <Field label="Stage">
-          <select
-            className="aur-input"
-            value={stage}
-            onChange={(e) => setStage(e.target.value as OpportunityStage)}
-          >
-            {STAGES.map((s) => (
-              <option key={s.key} value={s.key}>
-                {s.shortLabel} · {s.label}
-              </option>
-            ))}
-          </select>
-        </Field>
         <Field label="Probability of win (PWin %)">
           <input
             className="aur-input"

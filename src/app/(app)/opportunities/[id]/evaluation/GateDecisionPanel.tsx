@@ -3,47 +3,31 @@
 import { FormEvent, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Panel } from "@/components/ui/Panel";
-import type { OpportunityStage } from "@/db/schema";
-import { STAGES } from "@/lib/opportunity-types";
-import { setStageWithLogAction } from "../evaluation-actions";
+import { closeOpportunityAction } from "../evaluation-actions";
 
-type Decision = "advance" | "no_bid" | "lost";
+type Outcome = "no_bid" | "lost";
 
-export function GateDecisionPanel({
-  opportunityId,
-  currentStage,
-}: {
-  opportunityId: string;
-  currentStage: OpportunityStage;
-}) {
+/**
+ * BL-STAB-14b item 4 (owner, 2026-12-10) — from Capture on, the only
+ * stage change here is walking away: No bid or Lost, with the reason.
+ * Moving on is the Pipeline's Move button; the Go / No-Go call is Decide.
+ */
+export function GateDecisionPanel({ opportunityId }: { opportunityId: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [reasoning, setReasoning] = useState("");
-  const [decision, setDecision] = useState<Decision>("advance");
-  const [targetStage, setTargetStage] = useState<OpportunityStage>(() =>
-    nextStage(currentStage),
-  );
+  const [outcome, setOutcome] = useState<Outcome>("no_bid");
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    const nextStageKey: OpportunityStage =
-      decision === "no_bid"
-        ? "no_bid"
-        : decision === "lost"
-          ? "lost"
-          : targetStage;
-    if (!reasoning.trim()) {
-      setError("Enter the reason for the decision.");
+    if (reasoning.trim().length < 10) {
+      setError("Say why, in a sentence (10 characters at least).");
       return;
     }
     startTransition(async () => {
-      const res = await setStageWithLogAction(
-        opportunityId,
-        nextStageKey,
-        reasoning,
-      );
+      const res = await closeOpportunityAction(opportunityId, outcome, reasoning);
       if (!res.ok) return setError(res.error);
       setReasoning("");
       router.refresh();
@@ -51,86 +35,34 @@ export function GateDecisionPanel({
   }
 
   return (
-    <Panel title="Gate decision" eyebrow="Advance, no-bid, or loss">
+    <Panel title="Walk away" eyebrow="No bid or lost">
+      <p className="mb-3 font-body text-[12px] leading-[1.5] text-muted">
+        To move this pursuit on, use <strong>Move</strong> on the Pipeline page. Here you close it: a no-bid, or a loss before an outcome was recorded.
+      </p>
       <form className="flex flex-col gap-3" onSubmit={onSubmit}>
         <div>
-          <label className="aur-label">Decision</label>
-          <select
-            className="aur-input"
-            value={decision}
-            onChange={(e) => setDecision(e.target.value as Decision)}
-          >
-            <option value="advance">Advance stage</option>
-            <option value="no_bid">Declare no-bid</option>
-            <option value="lost">Record as lost</option>
+          <label className="aur-label">Close as</label>
+          <select className="aur-input" value={outcome} onChange={(e) => setOutcome(e.target.value as Outcome)}>
+            <option value="no_bid">No bid</option>
+            <option value="lost">Lost</option>
           </select>
         </div>
-
-        {decision === "advance" ? (
-          <div>
-            <label className="aur-label">Move to stage</label>
-            <select
-              className="aur-input"
-              value={targetStage}
-              onChange={(e) => setTargetStage(e.target.value as OpportunityStage)}
-            >
-              {STAGES.filter(
-                (s) =>
-                  s.phase !== "closed" ||
-                  s.key === "won" ||
-                  s.key === currentStage,
-              ).map((s) => (
-                <option key={s.key} value={s.key}>
-                  {s.shortLabel} · {s.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : null}
-
         <div>
-          <label className="aur-label">Reasoning</label>
+          <label className="aur-label">Reason</label>
           <textarea
             className="aur-input min-h-[100px] resize-y"
             value={reasoning}
             onChange={(e) => setReasoning(e.target.value)}
-            placeholder="Why this decision? Who approved? What changed?"
+            placeholder="Why are we walking away? Who approved?"
           />
         </div>
-
         {error ? (
-          <div className="rounded-md border border-rose/40 bg-rose/10 px-3 py-2 font-mono text-[11px] text-rose">
-            {error}
-          </div>
+          <div className="rounded-md border border-rose/40 bg-rose/10 px-3 py-2 font-mono text-[11px] text-rose">{error}</div>
         ) : null}
-
-        <button
-          type="submit"
-          disabled={pending}
-          className={`aur-btn py-2.5 text-sm disabled:opacity-60 ${
-            decision === "no_bid" || decision === "lost"
-              ? "aur-btn-danger"
-              : "aur-btn-primary"
-          }`}
-        >
-          {pending ? "Saving…" : "Record decision"}
+        <button type="submit" disabled={pending} className="aur-btn aur-btn-danger py-2.5 text-sm disabled:opacity-60">
+          {pending ? "Saving…" : "Close the pursuit"}
         </button>
       </form>
     </Panel>
   );
-}
-
-function nextStage(current: OpportunityStage): OpportunityStage {
-  const order: OpportunityStage[] = [
-    "identified",
-    "sources_sought",
-    "qualification",
-    "capture",
-    "pre_proposal",
-    "submitted",
-    "won",
-  ];
-  const idx = order.indexOf(current);
-  if (idx === -1 || idx === order.length - 1) return current;
-  return order[idx + 1]!;
 }
