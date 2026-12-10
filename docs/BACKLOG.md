@@ -471,6 +471,7 @@ the log complete as it goes.
 | 2026-12-10 (71) | (none new; session 71 took up BL-SCOUT-PORTAL-LOGIN phase 1 as handed over) | BL-SCOUT-PORTAL-LOGIN | Phase 1 split in two to stay under 1,500 lines: part 1a built in PR #625, stacked on PR #624; migration 0217. Starting allowances (Bronze 2, Silver 5, Gold 10, Platinum 25, custom 0) are placeholders for the owner to change on the plans screen |
 | 2026-12-10 (71) | (none new) | BL-SCOUT-PORTAL-LOGIN | Part 1b built in PR #626, stacked on PR #625; migration 0218. Phase 1 complete |
 | 2026-12-10 (72) | merged (PR #622, PR #623) | BL-STAB-15 | Parts 5b-2 and 5c shipped (migrations 0215, 0216) |
+| 2026-12-10 (74) | "whats going on here, Scout shows empty" (with a screenshot: Not yet reviewed (21), an empty list) | BL-STAB-20 (new) | Answered in chat: the list failed to load because the database is behind the code (migration 0220's new column); the step is Admin → Migrations. A notice instead of "Nothing here" offered |
 | 2026-12-10 (73) | (none new) | BL-SCOUT-PORTAL-LOGIN | Part 3b (the pause for a code, the admins' inbox alert, the code box; migration 0221) built in PR #630, stacked on PR #629. Phase 3 complete |
 | 2026-12-10 (73) | (none new; session 73 took up BL-SCOUT-PORTAL-LOGIN phase 3 as handed over) | BL-SCOUT-PORTAL-LOGIN | Phase 3 split in two: part 3a (the browser moved to Browserless's Session API, driven from the server, so it can be kept open while a person types a code; no migration) built in PR #629, stacked on PR #628. Not asked: the approach is technical (Browserless's reconnect window, 5 minutes at most, is shorter than the 10 minutes decided); the plan must include the Session API (told the owner) |
 | 2026-12-10 (72) | (none new) | BL-SCOUT-PORTAL-LOGIN | Part 2b (reading into Scout, Read now, the nightly read) built in PR #628, stacked on PR #627; migration 0220. Phase 2 complete |
@@ -6593,6 +6594,15 @@ caps; the manuals; and the phases.
   scroll), and at 1,100 pixels (stacked). Screenshots sent. **Not
   tested:** production data; the SAM.gov search, eBuy and GSA tabs in
   a browser (same component; typecheck and lint only).
+
+### BL-STAB-20 — Scout showed an empty list under "Not yet reviewed (21)"
+**Priority:** P0  ·  **Effort:** S  ·  **Status:** 🔎 diagnosed (session FORGE AXI 74, 2026-12-10); the cause is an operator step; a code change offered, not asked
+
+**Ask (owner, 2026-12-10, with a screenshot of Scout).** "whats going on here, Scout shows empty". The screenshot: Found 77 · shown 30 · 0 recommended · 47 AI skips; the tab Not yet reviewed (21) selected; the list says "Nothing here. The scout runs every night; Search above runs it now."; last run 12/8/2026.
+
+**Diagnosis (read from the code).** The page asks the database twice: once to count the waiting finds (by recommendation) and once to load them. The counts came back (77 waiting: 47 Skip, 21 not yet reviewed, so 9 Pursue or Watch); the list came back empty, so Recommended reads 0 although nine are waiting. The count reads named columns only; the list reads every column of `scout_candidate`, including `portal_id`, which migration 0220 (BL-SCOUT-PORTAL-LOGIN part 2b, PR #628, merged 2026-12-10) added. When the database is behind the code, that read fails with "column does not exist", and `safeQuery` turns that error, and only that kind, into an empty list (it logs "DB is behind deployed code" under the tag `scout.new`). The Rejected tab's list and the nightly scout read the same columns, which fits the last run being 12/8. **Step (super admin):** Admin → Migrations, apply what is pending (0217 to 0220 for main as of PR #629), then reload Scout. The boot-time auto-apply should have done this; if it did not, the deploy's logs show why (a lock held, the 8-second budget, or `DISABLE_AUTO_MIGRATE`).
+
+**Offered, not asked:** Scout saying "The list could not be loaded: the database is behind the code" instead of "Nothing here" when its counts and its list disagree.
 
 ### BL-PLATFORM-MAP — One document of what the platform does and how it is built
 **Priority:** P1  ·  **Effort:** L  ·  **Status:** ✅ written, parts 1 to 3 (PR #550, #552, #554)
