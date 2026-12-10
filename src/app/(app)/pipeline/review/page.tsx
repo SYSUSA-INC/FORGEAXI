@@ -5,22 +5,17 @@ import { opportunities, solicitations } from "@/db/schema";
 import { Panel } from "@/components/ui/Panel";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
-import { detailsFrom } from "@/lib/solicitation-details";
 import { loadResourceJob } from "@/lib/ai-jobs";
 import { listOpportunityOwners } from "@/app/(app)/opportunities/actions";
-import { OpportunityForm, type InitialOpportunity } from "@/app/(app)/opportunities/OpportunityForm";
+import { OpportunityForm } from "@/app/(app)/opportunities/OpportunityForm";
 import { ParseWaiter } from "../ParseWaiter";
 import { ReadAgainButton } from "./ReadAgainButton";
-import { fieldsRead, READABLE_FIELDS } from "./review-logic";
+import { fieldsRead, initialFromDocument, READABLE_FIELDS } from "./review-logic";
 
 export const dynamic = "force-dynamic";
 
 const BACK = { backHref: "/pipeline/identify?tab=create", backLabel: "Back to uploaded documents" };
 const TITLE = "Information Review and Validation";
-
-function day(d: Date | null): string {
-  return d ? d.toISOString().slice(0, 10) : "";
-}
 
 /**
  * BL-REVIEW-PAGE (owner, 2026-12-04, session 55) — "Information Review and
@@ -103,28 +98,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: { fro
     );
   }
 
-  const read = detailsFrom(doc.extractedDetails);
-  const initial: InitialOpportunity = {
-    title: doc.title || doc.fileName.replace(/\.[^.]+$/, ""),
-    agency: doc.agency,
-    office: doc.office,
-    solicitationNumber: doc.solicitationNumber,
-    noticeId: doc.noticeId || read.noticeId,
-    sourceUrl: read.sourceUrl,
-    valueLow: read.valueLow,
-    valueHigh: read.valueHigh,
-    naicsCode: doc.naicsCode,
-    pscCode: read.pscCode,
-    setAside: doc.setAside,
-    contractType: read.contractType,
-    placeOfPerformance: read.placeOfPerformance,
-    incumbent: read.incumbent,
-    description: read.description,
-    responseDueDate: day(doc.responseDueDate),
-    releaseDate: day(doc.postedDate) || read.releaseDate,
-    awardDate: read.awardDate,
-    stage: "identified",
-  };
+  const initial = initialFromDocument(doc);
 
   // Already in the pipeline? The same solicitation number or SAM.gov notice id.
   const number = doc.solicitationNumber.trim();

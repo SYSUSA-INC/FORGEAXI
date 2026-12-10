@@ -2,8 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
-  convertToOpportunityAction,
   deleteSolicitationAction,
   reparseSolicitationAction,
 } from "../actions";
@@ -46,15 +46,6 @@ export function SolicitationActions({
     });
   }
 
-  function convert() {
-    setError(null);
-    startTransition(async () => {
-      const res = await convertToOpportunityAction(id);
-      if (!res.ok) return setError(res.error);
-      router.push(`/opportunities/${res.opportunityId}`);
-    });
-  }
-
   function remove() {
     if (!window.confirm("Delete this solicitation? This cannot be undone."))
       return;
@@ -91,14 +82,15 @@ export function SolicitationActions({
           Open opportunity
         </a>
       ) : (
-        <button
-          type="button"
-          onClick={convert}
-          disabled={pending}
+        // BL-STAB-14b item 7 — converting opens the Review page, as Create does:
+        // what was read, the already-in-pipeline warning, then Move to pipeline.
+        <Link
+          href={`/pipeline/review?from=${id}`}
           className="aur-btn aur-btn-primary"
+          title="Review what was read from this document, then move it to the pipeline"
         >
-          {pending ? "Converting…" : "Convert to opportunity"}
-        </button>
+          Convert to opportunity
+        </Link>
       )}
       <button
         type="button"

@@ -18,7 +18,7 @@ import { db } from "@/db";
 import { auditLogs, solicitations } from "@/db/schema";
 import { getStorageProvider } from "@/lib/storage";
 import { GET } from "@/app/api/solicitations/[id]/file/route";
-import { fieldsRead, READABLE_FIELDS } from "@/app/(app)/pipeline/review/review-logic";
+import { fieldsRead, initialFromDocument, READABLE_FIELDS } from "@/app/(app)/pipeline/review/review-logic";
 import { createTwoTenants, type TwoTenantFixture } from "../helpers/fixtures";
 
 const PDF = new TextEncoder().encode("%PDF-1.7\nRequest for Proposals CVWA-2026-114\n");
@@ -78,5 +78,29 @@ describe("BL-REVIEW-PAGE — fields read", () => {
     expect(READABLE_FIELDS).toBe(18);
     expect(fieldsRead({ title: "CMMS", agency: "Clearwater", valueHigh: "$1.2M", responseDueDate: "2027-01-15", pWin: 40, stage: "identified", ownerUserId: "u1" })).toBe(4);
     expect(fieldsRead({ title: "  ", description: "" })).toBe(0);
+  });
+
+  // BL-STAB-14b item 7 — the Review page is the only way a document becomes an opportunity.
+  it("starts the form from the document, with the SAM.gov link from the notice id when none was read", () => {
+    const initial = initialFromDocument({
+      title: "",
+      fileName: "CMMS RFP.pdf",
+      agency: "Clearwater",
+      office: "",
+      solicitationNumber: "CVWA-2026-114",
+      noticeId: "8c2f61a9d04b4e7fa3b5c9e1d7f20a64",
+      naicsCode: "541512",
+      setAside: "",
+      responseDueDate: new Date("2027-01-15T00:00:00Z"),
+      postedDate: null,
+      extractedDetails: null,
+    });
+    expect(initial).toMatchObject({
+      title: "CMMS RFP",
+      solicitationNumber: "CVWA-2026-114",
+      sourceUrl: "https://sam.gov/opp/8c2f61a9d04b4e7fa3b5c9e1d7f20a64/view",
+      responseDueDate: "2027-01-15",
+      stage: "identified",
+    });
   });
 });

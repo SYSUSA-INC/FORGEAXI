@@ -2,9 +2,10 @@
  * BL-EXTRACT-FIELDS — a document's details travel from the read to the
  * opportunity. With the model mocked: reading a document keeps every
  * field it states on the solicitation (`extracted_details`, migration
- * 0201), cleaned and filled from the text; "Create opportunity" on the
- * document's page puts them on the opportunity; another tenant's
- * document is refused.
+ * 0201), cleaned and filled from the text; the Review page's form
+ * starts from them and "Move to pipeline" puts them on the opportunity
+ * (BL-STAB-14b item 7: the document page's "Convert to opportunity"
+ * opens that page); another tenant's document is refused.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
@@ -24,7 +25,8 @@ vi.mock("@/lib/auth-helpers", () => ({
   getSessionUser: async () => session.user,
 }));
 
-import { convertToOpportunityAction } from "@/app/(app)/solicitations/actions";
+import { createOpportunityAction } from "@/app/(app)/opportunities/actions";
+import { initialFromDocument } from "@/app/(app)/pipeline/review/review-logic";
 
 const sam = loadSamples().find((s) => s.name === "sam-sources-sought")!;
 
@@ -97,16 +99,19 @@ describe("BL-EXTRACT-FIELDS — the details are kept and reach the opportunity (
   it("puts them on the opportunity created from the document, and refuses another tenant", async () => {
     const id = await readDocument();
 
+    const [doc] = await db.select().from(solicitations).where(and(eq(solicitations.organizationId, org()), eq(solicitations.id, id)));
+    const initial = initialFromDocument(doc!);
+
     session.user.id = fx.orgB.userId;
     session.user.organizationId = fx.orgB.organizationId;
-    expect(await convertToOpportunityAction(id)).toMatchObject({ ok: false });
+    expect(await createOpportunityAction({ ...initial, ownerUserId: null }, { solicitationId: id })).toMatchObject({ ok: false });
 
     session.user.id = fx.orgA.userId;
     session.user.organizationId = fx.orgA.organizationId;
-    const res = await convertToOpportunityAction(id);
+    const res = await createOpportunityAction({ ...initial, ownerUserId: fx.orgA.userId }, { solicitationId: id });
     expect(res.ok).toBe(true);
     if (!res.ok) return;
-    const [opp] = await db.select().from(opportunities).where(and(eq(opportunities.organizationId, org()), eq(opportunities.id, res.opportunityId)));
+    const [opp] = await db.select().from(opportunities).where(and(eq(opportunities.organizationId, org()), eq(opportunities.id, res.id)));
     expect(opp).toMatchObject({
       noticeId: "8c2f61a9d04b4e7fa3b5c9e1d7f20a64",
       sourceUrl: "https://sam.gov/opp/8c2f61a9d04b4e7fa3b5c9e1d7f20a64/view",
