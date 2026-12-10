@@ -23,7 +23,7 @@ export default async function SecuritySettingsPage({ searchParams }: { searchPar
     <>
       <PageHeader
         eyebrow="Settings"
-        title="Security"
+        title="My sign-in"
         subtitle="Two-step sign-in: a passkey or an authenticator app, and recovery codes for when you lose them."
         meta={[
           { label: "Authenticators", value: String(status.factors.length) },

@@ -41,7 +41,7 @@ export async function AnalyzeSection({ opportunityId }: { opportunityId: string 
         {body ? (
           <>
             <p className="font-mono text-[12px] text-text">
-              {body.pwin ? `PWin ${body.pwin.pwin}%` : "PWin not scored"}
+              {body.pwin ? `ForgeAXI's estimate ${body.pwin.pwin}%` : "No estimate yet"}
               {call ? ` · ${call}` : ""}
             </p>
             <p className="mt-2 line-clamp-3 font-body text-[13px] leading-[1.5] text-muted">{body.summary}</p>

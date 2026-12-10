@@ -33,7 +33,7 @@ export async function PwinPanel({
 
   return (
     <Panel
-      title="Probability of win"
+      title="ForgeAXI's estimate"
       eyebrow={`Model ${est.modelVersion} · ${calibration.applied ? "calibrated to this org" : "uncalibrated"}`}
       actions={
         <ApplyPwinButton
@@ -56,7 +56,7 @@ export async function PwinPanel({
               {conf.label}
             </span>
             <span className="font-mono text-[10px] text-muted">
-              Record: {manualPwin}%
+              Your PWin: {manualPwin}%
               {delta !== 0 ? (
                 <span className={delta > 0 ? " text-emerald-300" : " text-rose"}>
                   {" "}

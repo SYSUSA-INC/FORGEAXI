@@ -40,8 +40,8 @@ export default async function ConfirmEmailPage({ searchParams }: { searchParams:
   }
 
   const messages: Record<Exclude<typeof state, "success">, string> = {
-    invalid: "This link is invalid, already used, or the change was cancelled. Request the change again from Settings → Security.",
-    stale: "This link expired: a change of address is good for 24 hours. Request it again from Settings → Security.",
+    invalid: "This link is invalid, already used, or the change was cancelled. Request the change again from Settings → My sign-in.",
+    stale: "This link expired: a change of address is good for 24 hours. Request it again from Settings → My sign-in.",
     taken: "That address was taken by another account in the meantime. Request the change again with a different address.",
     missing: "Missing token or email. Use the link sent to your new inbox.",
   };

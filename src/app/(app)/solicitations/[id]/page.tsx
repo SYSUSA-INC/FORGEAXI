@@ -349,6 +349,7 @@ export default async function SolicitationDetail({
           qaCheckedAt={s.qaCheckedAt ? s.qaCheckedAt.toISOString() : null}
           sam={await getSamKeyStatus(organizationId).then((k) => ({ usable: k.usable, notice: samKeyNotice(k) }))}
           initial={qa}
+          opportunityId={s.opportunityId}
         />
       </div>
 
@@ -510,7 +511,7 @@ export default async function SolicitationDetail({
                             /* BL-FB-SOL-QA — a contracting-officer answer refines this clause */
                             <span
                               className="rounded border border-amber-400/40 bg-amber-400/10 px-1 py-0.5 font-mono text-[10px] uppercase tracking-widest text-amber-200"
-                              title="A contracting-officer answer refines this requirement — see Q&A above"
+                              title="An answer the agency released refines this requirement — see Answers the agency released above"
                             >
                               amended by Q&A
                             </span>

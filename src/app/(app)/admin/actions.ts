@@ -199,7 +199,7 @@ export async function forcePasswordResetAction(
  * every factor and recovery code removed, every open session ended,
  * the person emailed with the reason, `user.mfa.reset` in the audit
  * log. Their password is untouched; they enrol again at the next
- * sign-in. Not for your own account (Settings → Security does that
+ * sign-in. Not for your own account (Settings → My sign-in does that
  * with a current code).
  */
 export async function resetUserMfaAction(
@@ -207,7 +207,7 @@ export async function resetUserMfaAction(
   reasonInput: string,
 ): Promise<{ ok: true; factors: number; emailSent: boolean; warning?: string } | { ok: false; error: string }> {
   const actor = await requireSuperadmin();
-  if (userId === actor.id) return { ok: false, error: "Reset your own two-step sign-in from Settings → Security." };
+  if (userId === actor.id) return { ok: false, error: "Reset your own two-step sign-in from Settings → My sign-in." };
   const reason = cleanResetReason(reasonInput);
   if (!reason.ok) return reason;
 

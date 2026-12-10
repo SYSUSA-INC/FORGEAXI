@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Panel } from "@/components/ui/Panel";
 import { SamKeyNotice } from "@/components/ui/SamKeyNotice";
@@ -20,8 +21,11 @@ export function QaPanel({
   qaCheckedAt,
   sam,
   initial,
+  opportunityId = null,
 }: {
   solicitationId: string;
+  /** BL-STAB-14b renames: named as on the opportunity's Questionnaire tab, which shows the same answers. */
+  opportunityId?: string | null;
   noticeId: string;
   qaCheckedAt: string | null;
   /** BL-STAB-7d — whether a key is usable, and what holds SAM.gov up for this company. */
@@ -92,10 +96,15 @@ export function QaPanel({
 
   return (
     <Panel
-      title="Q&A from the contracting officer"
+      title="Answers the agency released"
       eyebrow={`${describeQa(initial.length, refs.size)}${qaCheckedAt ? ` · SAM.gov checked ${qaCheckedAt.slice(0, 10)}` : noticeId ? " · not checked yet" : ""}`}
       actions={
         <div className="flex items-center gap-2">
+          {opportunityId ? (
+            <Link href={`/opportunities/${opportunityId}/questionnaire`} className="aur-btn aur-btn-ghost">
+              Open the Questionnaire tab
+            </Link>
+          ) : null}
           <button
             type="button"
             onClick={poll}

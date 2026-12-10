@@ -764,7 +764,7 @@ export async function sendMfaRecoveryLinkEmail(opts: { to: string; url: string; 
       <a href="${opts.url}" style="display:inline-block;padding:14px 24px;border-radius:3px;background:${EMAIL_HEX.accent};color:${EMAIL_HEX.card};text-decoration:none;font-weight:700;font-size:14px;letter-spacing:0.02em;">Continue signing in</a>
     </p>
     <p style="margin:0 0 12px 0;font-size:14px;line-height:1.55;color:${EMAIL_HEX.muted};">
-      Once you are in, ForgeAXI takes you to Settings → Security to replace what you lost.
+      Once you are in, ForgeAXI takes you to Settings → My sign-in to replace what you lost.
     </p>
     <p style="margin:24px 0 0 0;font-size:12px;color:${EMAIL_HEX.muted};">
       Did not ask for this? Someone has your password. Change it now, and tell your administrator.
@@ -835,7 +835,7 @@ export async function sendEmailChangeNoticeEmail(opts: { to: string; newEmail: s
     : `Someone signed in to your ForgeAXI account and asked to move it to <strong style="color:${EMAIL_HEX.ink};">${escapeHtml(opts.newEmail)}</strong>. Nothing changes until that inbox confirms within 24 hours. If this was you, there is nothing to do.`;
   const action = opts.confirmed
     ? "If this was not you, contact your administrator at once: they can reset your two-step sign-in and your password."
-    : `If this was not you, cancel it under Settings → Security (${url}) and change your password.`;
+    : `If this was not you, cancel it under Settings → My sign-in (${url}) and change your password.`;
   const body = `
     <h1 style="font-size:20px;font-weight:600;margin:0 0 12px 0;color:${EMAIL_HEX.ink};">${headline}</h1>
     <p style="margin:0 0 20px 0;font-size:14px;line-height:1.55;color:${EMAIL_HEX.muted};">${line}</p>

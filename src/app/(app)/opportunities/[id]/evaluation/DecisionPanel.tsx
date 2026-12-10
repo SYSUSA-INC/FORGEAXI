@@ -144,7 +144,7 @@ export function DecisionPanel({ opportunityId, history, partners, gaps, naics, c
             <li key={h.at} className="font-mono text-[11px] text-muted">
               <span className={`mr-2 inline-block rounded border px-1.5 py-0.5 text-[10px] uppercase tracking-widest ${TONE[h.decision]}`}>{DECISION_LABELS[h.decision]}</span>
               {new Date(h.at).toLocaleString()} · {h.by ?? "someone"}
-              {h.pwin !== null ? ` · PWin ${h.pwin}%` : ""}
+              {h.pwin !== null ? ` · your PWin ${h.pwin}%` : ""}
               {h.coverage !== null ? ` · coverage ${Math.round(h.coverage * 100)}%` : ""}
               {h.category ? ` · ${NO_GO_CATEGORIES.find((c) => c.key === h.category)?.label ?? h.category}` : ""}
               {h.reason ? <span className="block pl-1 font-body text-[12px] text-text">{h.reason}</span> : null}

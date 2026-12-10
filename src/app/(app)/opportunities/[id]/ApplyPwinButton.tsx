@@ -40,7 +40,7 @@ export function ApplyPwinButton({
         }}
         className="aur-btn aur-btn-ghost disabled:opacity-60"
       >
-        {pending ? "Applying…" : same ? "Record matches model" : `Set PWin to ${modelPwin}%`}
+        {pending ? "Applying…" : same ? "Your PWin matches the estimate" : `Set your PWin to ${modelPwin}%`}
       </button>
       {error ? (
         <span className="font-mono text-[10px] text-rose">{error}</span>
