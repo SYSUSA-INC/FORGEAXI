@@ -2325,6 +2325,8 @@ export const notificationKindEnum = pgEnum("notification_kind", [
   "access_request",
   // BL-FILE-ACCESS part 1 — a writer asks a team lead to share a file with partners (drizzle/0212).
   "file_share_request",
+  // BL-SCOUT-PORTAL-LOGIN part 3b — a portal asks for a one-time sign-in code (drizzle/0221).
+  "portal_code",
 ]);
 
 export const notifications = pgTable("notification", {
@@ -5831,6 +5833,13 @@ export const organizationPortals = pgTable(
     listUrl: text("list_url"),
     listUrlSource: text("list_url_source").$type<"found" | "admin">(),
     listUrlSetAt: timestamp("list_url_set_at", { withTimezone: true }),
+    // Part 3b (drizzle/0221): a browser kept open while an admin types a one-time
+    // code: where to reach it (encrypted), when the wait began and ends, and
+    // whether the sign-in was a test or a read. Never the code.
+    codeBrowserCiphertext: text("code_browser_ciphertext"),
+    codeAskedAt: timestamp("code_asked_at", { withTimezone: true }),
+    codeExpiresAt: timestamp("code_expires_at", { withTimezone: true }),
+    codeMode: text("code_mode").$type<"test" | "read">(),
     // Part 1b (drizzle/0218) — the portal's written permission, filed from an upload.
     permissionStorageKey: text("permission_storage_key"),
     permissionFileName: text("permission_file_name"),

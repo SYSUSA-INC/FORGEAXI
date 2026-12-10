@@ -3,6 +3,7 @@ import { sweepAccessRequests } from "@/lib/access-request-admin";
 import { collectAiBatches } from "@/lib/ai-batch-queue";
 import { queueMissingParse, runJobsCron } from "@/lib/jobs";
 import { log } from "@/lib/log";
+import { sweepPortalCodeWaits } from "@/lib/portal-code";
 import { verifyCronAuth } from "@/lib/cron-auth";
 import { sweepUploads } from "@/lib/uploads";
 
@@ -49,9 +50,14 @@ export async function GET(req: NextRequest) {
       log.error("[jobs-cron]", "access request sweep failed", { error: err });
       return null;
     });
+    // BL-SCOUT-PORTAL-LOGIN part 3b: a portal's page kept 10 minutes for a code no one typed is stopped.
+    const portalCodes = await sweepPortalCodeWaits().catch((err) => {
+      log.error("[jobs-cron]", "portal code sweep failed", { error: err });
+      return null;
+    });
     const result = await runJobsCron({ budgetMs: 165_000 });
-    log.info("[jobs-cron]", "tick complete", { ...result, batches, uploads, accessRequests });
-    return NextResponse.json({ ok: true, ...result, batches, uploads, accessRequests });
+    log.info("[jobs-cron]", "tick complete", { ...result, batches, uploads, accessRequests, portalCodes });
+    return NextResponse.json({ ok: true, ...result, batches, uploads, accessRequests, portalCodes });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     log.error("[jobs-cron]", "cron run failed", { error: message });

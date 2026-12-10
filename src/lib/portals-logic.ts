@@ -52,6 +52,8 @@ export type PortalView = {
   /** The page that lists its open opportunities (part 2b), and who set it. */
   listUrl: string | null;
   listUrlSource: "found" | "admin" | null;
+  /** Part 3b: while the portal waits for a one-time code, until when its page waits. */
+  codeExpiresAt: string | null;
   /** The written permission on file (part 1b), when there is one. */
   permissionFileName: string | null;
   permissionUploadedAt: string | null;

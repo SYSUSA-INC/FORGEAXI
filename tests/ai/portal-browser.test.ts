@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const steps = vi.hoisted(() => ({ run: vi.fn(), connect: vi.fn(), close: vi.fn() }));
 
-vi.mock("@/lib/portal-browser-script", () => ({ portalSignInSteps: steps.run }));
+vi.mock("@/lib/portal-browser-script", () => ({ portalSignInSteps: steps.run, portalCodeSteps: steps.run, portalGatherSteps: steps.run }));
 vi.mock("playwright-core", () => ({
   chromium: {
     connectOverCDP: (url: string, opts: unknown) => {
@@ -24,6 +24,8 @@ vi.mock("playwright-core", () => ({
 import {
   closePortalBrowser,
   openPortalBrowser,
+  runPortalCode,
+  runPortalGather,
   PORTAL_BROWSER_DEFAULT_BASE,
   PortalBrowserTimeout,
   PortalBrowserUnavailable,
@@ -114,7 +116,8 @@ describe("a sign-in", () => {
     steps.run.mockResolvedValueOnce({ outcome: "signed_in", message: "" });
     const report = await runPortalSignIn(input);
     expect(report).toEqual({ outcome: "signed_in", message: "" });
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body).ttl).toBe(4 * 60_000);
+    // Long enough to wait for a code and read after it (part 3b); Browserless bills the time used, and it is stopped at once.
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).ttl).toBe(18 * 60_000);
     expect(steps.connect.mock.calls[0][0]).toBe(`${SESSION.connect}?token=key-123`);
     const [, , stepsInput] = steps.run.mock.calls[0];
     expect(stepsInput).toMatchObject({ signInUrl: input.signInUrl, mode: "test", budgetMs: 150_000 });
@@ -141,5 +144,42 @@ describe("a sign-in", () => {
     expect(await result).toBeInstanceOf(PortalBrowserTimeout);
     expect(steps.close).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[1][1].method).toBe("DELETE");
+  });
+
+  it("keeps the browser open at the code page when the portal asks for a code it can be typed into (part 3b)", async () => {
+    fetchMock.mockReturnValueOnce(answer(200, SESSION));
+    steps.run.mockResolvedValueOnce({ outcome: "code_asked", message: "", codeBox: true });
+    const report = await runPortalSignIn(input);
+    expect(report.keptBrowser).toEqual({ connect: `${SESSION.connect}?token=key-123`, stop: `${SESSION.stop}?token=key-123` });
+    // Disconnected, not stopped.
+    expect(steps.close).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops the browser when the code can't be typed anywhere", async () => {
+    fetchMock.mockReturnValueOnce(answer(200, SESSION)).mockReturnValueOnce(answer(200, {}));
+    steps.run.mockResolvedValueOnce({ outcome: "code_asked", message: "", codeBox: false });
+    const report = await runPortalSignIn(input);
+    expect(report.keptBrowser).toBeUndefined();
+    expect(fetchMock.mock.calls[1][1].method).toBe("DELETE");
+  });
+});
+
+describe("a code and the read after it (part 3b)", () => {
+  const handle = { connect: "wss://x/c?token=key-123", stop: "https://x/session/s1?token=key-123" };
+
+  it("types the code in the kept browser and leaves it open for the caller", async () => {
+    steps.run.mockResolvedValueOnce({ outcome: "signed_in", message: "" });
+    expect(await runPortalCode(handle, "123456")).toEqual({ outcome: "signed_in", message: "" });
+    expect(steps.connect.mock.calls[0][0]).toBe(handle.connect);
+    expect(steps.run.mock.calls[0][2]).toEqual({ code: "123456", budgetMs: 75_000 });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("gathers in the kept browser and leaves stopping it to the caller", async () => {
+    steps.run.mockResolvedValueOnce({ pages: [] });
+    expect(await runPortalGather(handle, { listUrl: null, maxPages: 20 })).toEqual({ pages: [] });
+    expect(steps.run.mock.calls[0][2]).toEqual({ listUrl: null, maxPages: 20, budgetMs: 150_000 });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

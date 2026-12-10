@@ -8,7 +8,18 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { callInPage, INSPECT_PORTAL_PAGE, MARK_NEXT_PAGE, SNAPSHOT_PAGE } from "@/lib/portal-browser-script";
-import { decodeCookies, MAX_COOKIES, parseBrowserReport, scrubSecrets, signInEffect, signInRefusal } from "@/lib/portal-read-logic";
+import {
+  codeEffect,
+  decodeBrowserHandle,
+  decodeCookies,
+  MAX_COOKIES,
+  normalizeCode,
+  parseBrowserReport,
+  parseCodeReport,
+  scrubSecrets,
+  signInEffect,
+  signInRefusal,
+} from "@/lib/portal-read-logic";
 
 const cookie = (name: string, value = "v") => ({ name, value, domain: "bids.example.gov", path: "/" });
 
@@ -119,5 +130,40 @@ describe("the browser steps (run from the server since part 3a)", () => {
     expect(source).not.toMatch(/2captcha|anticaptcha|capsolver|webdriver/i);
     expect(source).toContain('done("captcha")');
     expect(readFileSync(join(process.cwd(), "src/lib/portal-browser.ts"), "utf8")).toContain("stealth: false");
+  });
+});
+
+describe("one-time codes (part 3b)", () => {
+  it("takes a code as typed, spaces out, and refuses what can't be one", () => {
+    expect(normalizeCode(" 123 456 ")).toBe("123456");
+    expect(normalizeCode("AB-12cd")).toBe("AB-12cd");
+    for (const bad of ["12", "1234567890123", "12;drop", "", null, 123456]) expect(normalizeCode(bad)).toBeNull();
+  });
+
+  it("checks what typing a code did, and takes the code out of the portal's words", () => {
+    expect(parseCodeReport({ outcome: "code_refused", message: "Code 654321 is wrong" }, ["654321"])).toMatchObject({ outcome: "code_refused", message: "Code •••• is wrong" });
+    // A sign-in's outcomes are not a code's, and the other way round.
+    expect(parseCodeReport({ outcome: "no_form", message: "" }, []).outcome).toBe("error");
+    expect(parseBrowserReport({ outcome: "code_refused", message: "" }, []).outcome).toBe("error");
+  });
+
+  it("keeps the page waiting on a mistyped code, goes on after the right one, and closes it otherwise", () => {
+    expect(codeEffect("signed_in", "", "eVA")).toMatchObject({ status: "ready", cookies: "replace", ok: true, continue: true, keepWaiting: false });
+    expect(codeEffect("code_refused", "Wrong code", "eVA")).toMatchObject({ status: "waiting_code", cookies: "keep", ok: false, keepWaiting: true });
+    expect(codeEffect("code_refused", "Wrong code", "eVA").answer).toContain("“Wrong code”");
+    expect(codeEffect("failed", "", "eVA")).toMatchObject({ status: "needs_attention", cookies: "drop", keepWaiting: false, continue: false });
+    expect(codeEffect("captcha", "", "eVA")).toMatchObject({ status: "manual", cookies: "drop" });
+    for (const o of ["code_gone", "timeout", "error"] as const) expect(codeEffect(o, "", "eVA")).toMatchObject({ status: "ready", cookies: "keep", keepWaiting: false, continue: false });
+  });
+
+  it("reads back a kept browser's handle only in its shape", () => {
+    const h = { connect: "wss://x/c?token=k", stop: "https://x/session/s1?token=k" };
+    expect(decodeBrowserHandle(JSON.stringify(h))).toEqual(h);
+    expect(decodeBrowserHandle(JSON.stringify({ connect: "javascript:1", stop: h.stop }))).toBeNull();
+    expect(decodeBrowserHandle("not json")).toBeNull();
+  });
+
+  it("a code with no box to type it in still needs an admin", () => {
+    expect(signInEffect("code_asked", "", "eVA")).toMatchObject({ status: "needs_attention", failed: true });
   });
 });
