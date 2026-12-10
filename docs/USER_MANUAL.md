@@ -35,6 +35,7 @@ This manual covers what each role can do and where to find the trail ForgeAXI le
 
 A short tour of what arrived recently; each line points to the section that explains it.
 
+- **One past-performance list** (December 2026) — the past performance typed in **Settings → Past performance** has been copied into the **Knowledge base**, and every place that uses past performance now reads the Knowledge base: drafting a section, the company model, **Suggest answers** on the Capability tab, the compliance evidence picker, and the Scout's fit (so awards you imported from USAspending now count there too). A contract is no longer offered or cited twice. See [Knowledge base](#8-knowledge-base).
 - **Saved searches show when they last ran** (December 2026) — on **Intelligence → Saved searches**, **Last run** now changes each time you run one of your own searches (it never did before). The ⌘K shortcuts and Getting started's links go straight to the current pages (Identify's Scout and Create tabs, the Review page); old bookmarks still redirect.
 - **Clearer names** (December 2026) — on an opportunity, the PWin you set is **Your PWin** (in the header and the decision history) and the model's number is **ForgeAXI's estimate**; its button reads **Set your PWin to N%**. The two Security pages are now **My sign-in** (Settings: your own two-step sign-in) and **Members' sign-in** (Administration: the admin's view of everyone's). On a solicitation document's page, the agency's Q&A panel is **Answers the agency released** and the questionnaire is **Questions to send**, as on the opportunity's Questionnaire tab, with a link to it.
 - **One team per opportunity** (December 2026) — the team on an opportunity's **Plan** tab is now its only team. A document that belongs to the opportunity shows that team read-only on its page, with **Edit on the Plan tab**; its key-date reminders, Q&A answers and amendment alerts go to everyone on it. A document's earlier team was copied onto the plan once. A document not yet on an opportunity keeps its own Team panel. See §5.3.3.
@@ -503,6 +504,8 @@ Chip selector pre-populated with civilian (GSA MAS, CIO-SP4, etc.) and DoD (SEWP
 ### 4.10 Past performance
 
 Add rows with customer, contract name, value, period start/end, description. Used as evidence in proposals.
+
+Since December 2026 the **Knowledge base** holds the company's one past-performance list, and drafting, the company model, **Suggest answers**, the compliance evidence picker and the Scout's fit read it, not this panel. The rows here were copied there once (title "customer · contract", the description as its text, the other fields kept with it). Rows added here now are not read; add or import past performance in the Knowledge base instead (this panel becomes a read-only view of that list in the next release).
 
 ### 4.11 Search keywords
 

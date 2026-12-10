@@ -1827,7 +1827,7 @@ and `organization` itself).
 
 | Table | Company? | What it holds |
 |---|---|---|
-| `organization` | the company itself | Profile: UEI, CAGE, NAICS and PSC codes, socio-economic flags, contract vehicles, past performance, house style, email domains, audit retention days (default 365), ITAR flag. Disabled by `disabled_at` |
+| `organization` | the company itself | Profile: UEI, CAGE, NAICS and PSC codes, socio-economic flags, contract vehicles, past performance (`past_performance`: kept, copied once into the Knowledge base by migration 0224 and read by no screen or AI step since BL-STAB-14b item 9a, apart from the super admin's export and Settings until item 9b), house style, email domains, audit retention days (default 365), ITAR flag. Disabled by `disabled_at` |
 | `membership` | yes | A user's role and status in one company; US-person attestation |
 | `allowlist` | yes | Pending invitations: email, role, used or revoked, ITAR attestation, platform approval for an outside email domain |
 | `organization_model` | yes | The "company model": the platform's written account of what the company does, as an AI draft and as the approved text. One per company |
@@ -1945,7 +1945,7 @@ and `organization` itself).
 
 | Table | Company? | What it holds |
 |---|---|---|
-| `knowledge_entry` | yes | A reusable piece of knowledge: a capability, past performance, a person, boilerplate; tags, outcome label, quality score, and its embedding for search by meaning. Archived by `archived_at` |
+| `knowledge_entry` | yes | A reusable piece of knowledge: a capability, past performance, a person, boilerplate; tags, outcome label, quality score, and its embedding for search by meaning. Archived by `archived_at`. The kind past_performance is the company's one past-performance list (BL-STAB-14b item 9a, `lib/past-performance.ts`): drafting, the company model, Suggest answers, the compliance evidence dock and Scout fit read it, cited as `pp:<ref>` (a record copied from Settings keeps its old id in `metadata.settingsId`) |
 | `knowledge_entry_version` | yes | Its history |
 | `knowledge_artifact` | yes | A source file in the library (old proposal, RFP, CPARS, résumé, …): its text (up to 500 KB) and AI classification. Archived by `archived_at` |
 | `knowledge_artifact_chunk` | yes | That text cut into pieces of about 2,000 characters, each with an embedding |
@@ -2881,7 +2881,11 @@ to the section that has the detail.
      notification emails in `lib/email.ts`; the search-pack ledger's
      reader; four certification types the registry never pulls; the
      AI judge on a real draft (it runs only inside the check); the
-     checks themselves, which change nothing in the product.
+     checks themselves, which change nothing in the product. The
+     Settings past-performance list (`organization.past_performance`)
+     joined this list with BL-STAB-14b item 9a: copied once into the
+     Knowledge base (migration 0224) and no longer read by drafting, the
+     company model, Suggest answers, the evidence dock or Scout fit.
 106. **More parallel paths:** three searches of the knowledge base
      (text, vector, hybrid); entries created four ways, each doing a
      different part of the work; two ways to set up a new company at

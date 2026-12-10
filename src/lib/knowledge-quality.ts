@@ -126,13 +126,22 @@ function scoreKindSpecific(
   switch (kind) {
     case "past_performance": {
       let s = 0;
-      // Year reference (any 19xx / 20xx in the body or a `year` key in metadata).
-      if (/(19|20)\d{2}/.test(body) || stringField(metadata, "year")) s += 0.4;
+      // Year reference (any 19xx / 20xx in the body, or a year or start date
+      // in metadata: Settings' copy keeps periodStart, the USAspending import startDate).
+      if (
+        /(19|20)\d{2}/.test(body) ||
+        stringField(metadata, "year") ||
+        stringField(metadata, "periodStart") ||
+        stringField(metadata, "startDate")
+      ) {
+        s += 0.4;
+      }
       // Award value mentioned.
       if (
         /\$[\d,]+|\b(award|contract|value)\b/i.test(body) ||
         stringField(metadata, "value") ||
-        stringField(metadata, "awardValue")
+        stringField(metadata, "awardValue") ||
+        stringField(metadata, "amount")
       ) {
         s += 0.3;
       }
@@ -140,6 +149,7 @@ function scoreKindSpecific(
       if (
         stringField(metadata, "agency") ||
         stringField(metadata, "customer") ||
+        stringField(metadata, "awardingAgency") ||
         /\b(agency|customer|client|government|federal)\b/i.test(body)
       ) {
         s += 0.3;

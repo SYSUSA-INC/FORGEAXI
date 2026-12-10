@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { ComplianceEvidenceKind } from "@/db/schema";
@@ -192,11 +193,10 @@ export function EvidenceDock({
                 {activeTab === "past_performance" ? (
                   available.pastPerformance.length === 0 ? (
                     <div className="font-mono text-[10px] text-muted">
-                      No past performance entries on this org yet. Add some
-                      under{" "}
-                      <code className="text-text">
-                        /settings/organization
-                      </code>
+                      No past performance yet. Add or import it in the{" "}
+                      <Link href="/knowledge-base" className="text-text underline">
+                        Knowledge base
+                      </Link>
                       .
                     </div>
                   ) : (

@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { knowledgeEntries, opportunityCapabilityMatrices, organizationModels, organizations, proposalOutcomes } from "@/db/schema";
 import { computeStaleReasons, QUESTIONNAIRE_STALE_MIN_ANSWERS } from "@/lib/company-model-staleness";
 import { log } from "@/lib/log";
+import { listPastPerformance } from "@/lib/past-performance";
 
 /**
  * BL-COMPANY-MODEL phase 1b — the nightly step: for every approved model,
@@ -22,7 +23,6 @@ export async function refreshCompanyModelStaleness(opts: { limit?: number } = {}
       staleReasons: organizationModels.staleReasons,
       naicsList: organizations.naicsList,
       primaryNaics: organizations.primaryNaics,
-      pastPerformance: organizations.pastPerformance,
     })
     .from(organizationModels)
     .innerJoin(organizations, eq(organizations.id, organizationModels.organizationId))
@@ -34,7 +34,7 @@ export async function refreshCompanyModelStaleness(opts: { limit?: number } = {}
   for (const row of rows) {
     const since = row.approvedAt!;
     try {
-      const [[outcomes], [entries], matrices] = await Promise.all([
+      const [[outcomes], [entries], matrices, pastPerformance] = await Promise.all([
         db
           .select({ n: sql<number>`count(*)::int` })
           .from(proposalOutcomes)
@@ -47,12 +47,14 @@ export async function refreshCompanyModelStaleness(opts: { limit?: number } = {}
           .select({ answers: opportunityCapabilityMatrices.answers })
           .from(opportunityCapabilityMatrices)
           .where(and(eq(opportunityCapabilityMatrices.organizationId, row.organizationId), gt(opportunityCapabilityMatrices.updatedAt, since))),
+        // BL-STAB-14b item 9a — the Knowledge base's past-performance entries, by the ref a build keeps.
+        listPastPerformance(row.organizationId, { limit: 60 }),
       ]);
       const reasons = computeStaleReasons(row.approvedSources, {
         outcomesSince: outcomes?.n ?? 0,
         questionnairesSince: matrices.filter((m) => Object.keys(m.answers).length >= QUESTIONNAIRE_STALE_MIN_ANSWERS).length,
         capabilityEntriesSince: entries?.n ?? 0,
-        currentPastPerformanceIds: row.pastPerformance.map((p) => p.id),
+        currentPastPerformanceIds: pastPerformance.map((p) => p.ref),
         currentNaicsCodes: [row.primaryNaics, ...row.naicsList].map((c) => c.replace(/\D/g, "")).filter(Boolean),
       });
       if (reasons.length > 0) stale += 1;

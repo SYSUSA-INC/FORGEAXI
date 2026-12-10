@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { db } from "@/db";
-import { knowledgeEntries, opportunities, opportunityCapabilityMatrices, opportunityPartners, organizations, solicitationCapabilityMatrices, solicitationReviews, solicitations } from "@/db/schema";
+import { knowledgeEntries, opportunities, opportunityCapabilityMatrices, opportunityPartners, solicitationCapabilityMatrices, solicitationReviews, solicitations } from "@/db/schema";
 import { completeStructuredForTenant } from "@/lib/ai";
 import { recordAudit } from "@/lib/audit-log";
 import { buildCapabilityQuestionsPrompt } from "@/lib/capability-matrix-prompt";
@@ -13,6 +13,7 @@ import { modelCapabilityRef } from "@/lib/company-model";
 import { getApprovedCompanyModel } from "@/lib/company-model-read";
 import { log } from "@/lib/log";
 import { selectKnowledgeForMatrix } from "@/lib/matrix-knowledge";
+import { listPastPerformance, pastPerformanceLabel } from "@/lib/past-performance";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { loadOpportunityRequirements } from "@/lib/solicitation-requirements";
 import { enforceQuota, ensureFeature, FeatureGateError, QuotaExceededError, refundQuota } from "@/lib/subscription-gates";
@@ -336,17 +337,25 @@ export async function suggestCapabilityAnswers(input: {
   let fromAi: Record<string, (typeof fromMatrix)[string]> = {};
   let aiSkipped: string | null = null;
   if (left.length > 0) {
-    const [org] = await db
-      .select({ pastPerformance: organizations.pastPerformance })
-      .from(organizations)
-      .where(eq(organizations.id, organizationId))
-      .limit(1);
-    const pastPerformance = org?.pastPerformance ?? [];
-    const knowledge = await selectKnowledgeForMatrix({
+    // BL-STAB-14b item 9a — past performance is the Knowledge base's entries of
+    // that kind, cited as pp:<ref> (a copied Settings record keeps its old id);
+    // they are left out of the knowledge list so none is cited twice.
+    const pastPerformance = (await listPastPerformance(organizationId, { limit: 60 })).map((p) => ({
+      id: p.ref,
+      customer: p.customer || p.title,
+      contract: p.contract,
+      value: p.value,
+      periodStart: p.periodStart,
+      periodEnd: p.periodEnd,
+      description: p.description,
+      label: pastPerformanceLabel(p),
+    }));
+    const selected = await selectKnowledgeForMatrix({
       organizationId,
       query: [`Opportunity: ${opp.title}`, ...left.map((q) => q.text)].join("\n"),
       limit: CAPABILITY_SUGGESTION_KNOWLEDGE_LIMIT,
     });
+    const knowledge = { ...selected, entries: selected.entries.filter((e) => e.kind !== "past_performance") };
     // BL-COMPANY-MODEL 1c — the approved model's capabilities are evidence too.
     const model = await getApprovedCompanyModel(organizationId);
     const companyCapabilities = (model?.body.capabilities ?? []).map((c) => ({ ref: modelCapabilityRef(c.name), name: c.name, description: c.description, strength: c.strength }));
@@ -363,7 +372,7 @@ export async function suggestCapabilityAnswers(input: {
       const prompt = buildCapabilitySuggestionsPrompt({
         opportunity: opp,
         questions: left,
-        pastPerformance,
+        pastPerformance: pastPerformance.map(({ label: _label, ...p }) => p),
         knowledgeEntries: knowledge.entries,
         companyCapabilities,
       });
@@ -397,7 +406,7 @@ export async function suggestCapabilityAnswers(input: {
         aiSkipped = "AI returned an unexpected format";
       } else {
         const allowed = new Map<string, AllowedSource>();
-        for (const p of pastPerformance) allowed.set(`pp:${p.id}`, { kind: "past_performance", label: `${p.customer} — ${p.contract}`.trim() });
+        for (const p of pastPerformance) allowed.set(`pp:${p.id}`, { kind: "past_performance", label: p.label });
         for (const e of knowledge.entries) allowed.set(`knowledge:${e.id}`, { kind: "knowledge", label: e.title });
         for (const c of companyCapabilities) allowed.set(`model:${c.ref}`, { kind: "model", label: `Company model: ${c.name}` });
         fromAi = acceptAiSuggestions({ parsed: res.data, questions: left, allowed, now });
