@@ -17,6 +17,10 @@ const nextConfig = {
     outputFileTracingIncludes: {
       "/**/*": ["./drizzle/*.sql"],
     },
+    // The portal sign-in drives a browser on Browserless with Playwright
+    // (src/lib/portal-browser.ts, BL-SCOUT-PORTAL-LOGIN part 3a). Kept out of
+    // the bundle and loaded from node_modules, as Next does for Puppeteer.
+    serverComponentsExternalPackages: ["playwright-core"],
   },
 };
 

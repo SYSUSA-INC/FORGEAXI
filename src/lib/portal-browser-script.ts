@@ -1,10 +1,15 @@
 /**
- * BL-SCOUT-PORTAL-LOGIN part 2a — what runs inside the browser on
- * Browserless when ForgeAXI signs in to a company's procurement portal
- * (`docs/design/BL-SCOUT-PORTAL-LOGIN.md` §6). No imports and no
- * database: `INSPECT_PORTAL_PAGE` runs in the page itself (sent as
- * text), and `PORTAL_SIGN_IN_SCRIPT` is the function Browserless runs
- * with Puppeteer. `src/lib/portal-browser.ts` sends both.
+ * BL-SCOUT-PORTAL-LOGIN part 2a, moved in part 3a — what ForgeAXI does in
+ * the browser when it signs in to a company's procurement portal
+ * (`docs/design/BL-SCOUT-PORTAL-LOGIN.md` §6). The browser runs on
+ * Browserless; since part 3a ForgeAXI drives it from the server over the
+ * DevTools protocol (Playwright), so the same browser can later be kept
+ * open while a person types a one-time code (§7). No database here:
+ * `src/lib/portal-browser.ts` opens the browser and calls `portalSignInSteps`.
+ * What runs inside the portal's page (`INSPECT_PORTAL_PAGE`, `SNAPSHOT_PAGE`,
+ * `MARK_NEXT_PAGE`) is plain JavaScript text on purpose: a compiled
+ * function's source can carry the compiler's helpers, which the page does
+ * not have.
  *
  * The rules it keeps (decision 3, the owner's rule on passwords):
  * - a "not a robot" check or a CAPTCHA stops it (outcome `captcha`);
@@ -16,9 +21,11 @@
  *   and the cookies to keep; on a read (part 2b) also the pages' text and
  *   links: the kept list followed page by page (at most 20, a pause
  *   between pages), or, while the list is not known, the page after the
- *   sign-in and up to 3 of its links that look like the list. Never the username or password: the server
- *   scrubs the report again before anything is stored or shown.
+ *   sign-in and up to 3 of its links that look like the list. Never the
+ *   username or password: the server scrubs the report again before
+ *   anything is stored or shown.
  */
+import type { BrowserContext, Page } from "playwright-core";
 
 /** What the page shows, as `INSPECT_PORTAL_PAGE` reads it. */
 export type PortalPageSeen = {
@@ -107,137 +114,171 @@ export const INSPECT_PORTAL_PAGE = `function (mode) {
   return { password: !!passwordBox, username: !!usernameBox, captcha: captcha, code: code, signOut: !!signOutLink, error: error };
 }`;
 
-/**
- * The function Browserless runs (its `/function` API, CommonJS form).
- * `context` carries the sign-in address, the username and password, the
- * kept cookies, the mode and the time left; `__INSPECT__` is replaced by
- * `INSPECT_PORTAL_PAGE` when it is sent.
- */
-export const PORTAL_SIGN_IN_SCRIPT = `
-module.exports = async ({ page, context }) => {
-  const inspect = __INSPECT__;
-  const deadline = Date.now() + Math.max(10000, Number(context.budgetMs) || 150000);
-  const left = (cap) => Math.max(1000, Math.min(cap, deadline - Date.now()));
-  const done = (outcome, message, extra) => ({
-    data: Object.assign({ outcome: outcome, message: String(message || "").slice(0, 300) }, extra || {}),
-    type: "application/json",
+
+/** A read's snapshot of one page: its address, title, text and links. */
+export const SNAPSHOT_PAGE = `function (cap) {
+  var links = Array.prototype.slice.call(document.querySelectorAll("a[href]")).slice(0, 300).map(function (a) {
+    return { text: (a.innerText || a.getAttribute("aria-label") || "").trim().replace(/\\s+/g, " ").slice(0, 200), href: a.href };
   });
-  const settle = async () => {
-    await page.waitForNavigation({ waitUntil: "networkidle2", timeout: left(30000) }).catch(() => null);
-    await new Promise((r) => setTimeout(r, 1500));
+  return { url: location.href, title: document.title.slice(0, 200), text: ((document.body && document.body.innerText) || "").slice(0, cap), links: links };
+}`;
+
+/** Tags the list's "next page" link or button with `data-forge-next`; false when there is none. */
+export const MARK_NEXT_PAGE = `function () {
+  var els = Array.prototype.slice.call(document.querySelectorAll("a, button"));
+  var el = els.filter(function (e) {
+    if (e.disabled || e.getAttribute("aria-disabled") === "true" || /disabled/.test(e.className || "")) return false;
+    var t = (e.innerText || e.getAttribute("aria-label") || e.getAttribute("title") || "").trim();
+    return e.getAttribute("rel") === "next" || /^(next( page)?|\u203a|\u00bb|>)$/i.test(t);
+  })[0];
+  if (!el) return false;
+  el.setAttribute("data-forge-next", "1");
+  return true;
+}`;
+
+/** Calls one of the in-page functions above in the page with a JSON argument. */
+export function callInPage(fn: string, arg?: unknown): string {
+  return `(${fn})(${arg === undefined ? "" : JSON.stringify(arg)})`;
+}
+
+export type PortalStepsInput = {
+  signInUrl: string;
+  username: string;
+  password: string;
+  cookies: Array<Record<string, unknown>>;
+  mode: "test" | "read";
+  /** A read: the kept list's address, or null to look for it. */
+  listUrl?: string | null;
+  maxPages?: number;
+  /** How long the steps may take, after which they stop themselves. */
+  budgetMs: number;
+};
+
+/** The unchecked report; `parseBrowserReport` and `parseGathered` check and scrub it. */
+export type PortalStepsReport = { outcome: string; message: string } & Record<string, unknown>;
+
+type PageSnapshot = { url: string; title: string; text: string; links: Array<{ text: string; href: string }> };
+
+/** Playwright wants a session cookie without `expires`, and a known `sameSite`. */
+function toPlaywrightCookie(c: Record<string, unknown>) {
+  const out: Record<string, unknown> = { name: c.name, value: c.value, domain: c.domain, path: c.path || "/" };
+  if (typeof c.expires === "number" && c.expires > 0) out.expires = c.expires;
+  if (typeof c.httpOnly === "boolean") out.httpOnly = c.httpOnly;
+  if (typeof c.secure === "boolean") out.secure = c.secure;
+  if (c.sameSite === "Strict" || c.sameSite === "Lax" || c.sameSite === "None") out.sameSite = c.sameSite;
+  return out as unknown as Parameters<BrowserContext["addCookies"]>[0][number];
+}
+
+/**
+ * Sign in once on `page` and report. Called by `src/lib/portal-browser.ts`
+ * with a page of a browser on Browserless; tests of the server mock that
+ * module, and this one is checked against real pages in a local browser.
+ */
+export async function portalSignInSteps(page: Page, context: BrowserContext, input: PortalStepsInput): Promise<PortalStepsReport> {
+  const deadline = Date.now() + Math.max(10_000, input.budgetMs);
+  const left = (cap: number) => Math.max(1000, Math.min(cap, deadline - Date.now()));
+  const done = (outcome: string, message?: string, extra?: Record<string, unknown>): PortalStepsReport => ({
+    outcome,
+    message: String(message || "").slice(0, 300),
+    ...(extra ?? {}),
+  });
+  const inspect = (mode: "mark" | "check") => page.evaluate(callInPage(INSPECT_PORTAL_PAGE, mode)) as Promise<PortalPageSeen>;
+  const snapshot = (cap: number) => page.evaluate(callInPage(SNAPSHOT_PAGE, cap)) as Promise<PageSnapshot>;
+  const pause = () => page.waitForTimeout(1500);
+  // A click that may navigate: wait for the next page (or for the page to go quiet) and a moment more.
+  const settleAfter = async (act: () => Promise<unknown>) => {
+    const navigated = page.waitForEvent("framenavigated", { timeout: left(8000) }).catch(() => null);
+    await act();
+    await navigated;
+    await page.waitForLoadState("networkidle", { timeout: left(30_000) }).catch(() => null);
+    await page.waitForTimeout(1500);
   };
-  const cookies = async () => {
-    try {
-      const client = await page.target().createCDPSession();
-      const all = await client.send("Network.getAllCookies");
-      return all.cookies || [];
-    } catch (e) {
-      return await page.cookies().catch(() => []);
-    }
+  const submit = async () => {
+    if (await page.locator("[data-forge-submit]").count()) await page.locator("[data-forge-submit]").first().click({ timeout: left(15_000) });
+    else await page.keyboard.press("Enter");
   };
-  const kept = Array.isArray(context.cookies) ? context.cookies : [];
-  // Part 2b — what a read gathers once signed in: the page's text and links, nothing typed.
-  const snapshot = async (cap) =>
-    page.evaluate((cap) => {
-      const links = Array.prototype.slice.call(document.querySelectorAll("a[href]")).slice(0, 300).map((a) => ({
-        text: (a.innerText || a.getAttribute("aria-label") || "").trim().replace(/\\s+/g, " ").slice(0, 200),
-        href: a.href,
-      }));
-      return { url: location.href, title: document.title.slice(0, 200), text: ((document.body && document.body.innerText) || "").slice(0, cap), links: links };
-    }, cap);
-  const pause = () => new Promise((r) => setTimeout(r, 1500));
-  const gather = async () => {
-    const max = Math.max(1, Math.min(20, Number(context.maxPages) || 20));
-    if (context.listUrl) {
-      await page.goto(context.listUrl, { waitUntil: "networkidle2", timeout: left(45000) });
-      const pages = [];
-      for (let i = 0; i < max && deadline - Date.now() > 15000; i++) {
-        const seen = await page.evaluate(inspect, "check");
-        if (seen.password) return { pages: pages, listSignIn: true };
-        pages.push(await snapshot(30000));
-        const next = await page.evaluate(() => {
-          const els = Array.prototype.slice.call(document.querySelectorAll("a, button"));
-          const el = els.find((e) => {
-            if (e.disabled || e.getAttribute("aria-disabled") === "true" || /disabled/.test(e.className || "")) return false;
-            const t = (e.innerText || e.getAttribute("aria-label") || e.getAttribute("title") || "").trim();
-            return e.getAttribute("rel") === "next" || /^(next( page)?|›|»|>)$/i.test(t);
-          });
-          if (!el) return false;
-          el.setAttribute("data-forge-next", "1");
-          return true;
-        });
+  const typeInto = async (selector: string, value: string) => {
+    const box = page.locator(selector).first();
+    await box.fill("", { timeout: left(15_000) });
+    await box.pressSequentially(value, { timeout: left(30_000) });
+  };
+  const cookies = async () => (await context.cookies().catch(() => [])) as unknown[];
+  const kept = Array.isArray(input.cookies) ? input.cookies : [];
+
+  // Part 2b — what a read gathers once signed in: the pages' text and links, nothing typed.
+  const gather = async (): Promise<Record<string, unknown>> => {
+    const max = Math.max(1, Math.min(20, Number(input.maxPages) || 20));
+    if (input.listUrl) {
+      await page.goto(input.listUrl, { waitUntil: "networkidle", timeout: left(45_000) });
+      const pages: PageSnapshot[] = [];
+      for (let i = 0; i < max && deadline - Date.now() > 15_000; i++) {
+        const seen = await inspect("check");
+        if (seen.password) return { pages, listSignIn: true };
+        pages.push(await snapshot(30_000));
+        const next = (await page.evaluate(callInPage(MARK_NEXT_PAGE))) as boolean;
         if (!next) break;
         await pause();
-        await page.click("[data-forge-next]");
-        await settle();
+        await settleAfter(() => page.locator("[data-forge-next]").first().click({ timeout: left(15_000) }));
       }
-      return { pages: pages };
+      return { pages };
     }
-    const landing = await snapshot(10000);
-    const words = /opportunit|solicitation|\\bbids?\\b|rfp|rfq|procurement|sourcing|events?\\b|contracts?\\b|tenders?/i;
-    const seenHref = {};
-    const picks = landing.links.filter((l) => {
-      if (!/^https?:/i.test(l.href) || seenHref[l.href] || /log ?out|sign ?out|help|faq|contact|privacy/i.test(l.text + " " + l.href)) return false;
-      seenHref[l.href] = true;
-      return words.test(l.text) || words.test(l.href);
-    }).slice(0, 3);
-    const candidates = [];
+    const landing = await snapshot(10_000);
+    const words = /opportunit|solicitation|\bbids?\b|rfp|rfq|procurement|sourcing|events?\b|contracts?\b|tenders?/i;
+    const seenHref = new Set<string>();
+    const picks = landing.links
+      .filter((l) => {
+        if (!/^https?:/i.test(l.href) || seenHref.has(l.href) || /log ?out|sign ?out|help|faq|contact|privacy/i.test(`${l.text} ${l.href}`)) return false;
+        seenHref.add(l.href);
+        return words.test(l.text) || words.test(l.href);
+      })
+      .slice(0, 3);
+    const candidates: PageSnapshot[] = [];
     for (const l of picks) {
-      if (deadline - Date.now() < 20000) break;
+      if (deadline - Date.now() < 20_000) break;
       await pause();
-      await page.goto(l.href, { waitUntil: "networkidle2", timeout: left(30000) }).catch(() => null);
-      candidates.push(await snapshot(20000));
+      await page.goto(l.href, { waitUntil: "networkidle", timeout: left(30_000) }).catch(() => null);
+      candidates.push(await snapshot(20_000));
     }
-    return { landing: landing, candidates: candidates };
+    return { landing, candidates };
   };
+
   try {
-    if (kept.length) await page.setCookie.apply(page, kept).catch(() => null);
-    await page.goto(context.signInUrl, { waitUntil: "networkidle2", timeout: left(45000) });
-    let seen = await page.evaluate(inspect, "mark");
-    if (seen.captcha) return done("captcha", "");
+    if (kept.length) await context.addCookies(kept.map(toPlaywrightCookie)).catch(() => null);
+    await page.goto(input.signInUrl, { waitUntil: "networkidle", timeout: left(45_000) });
+    let seen = await inspect("mark");
+    if (seen.captcha) return done("captcha");
     if (!seen.password && !seen.username) {
       if (kept.length) {
-        const read = context.mode === "read" ? await gather() : {};
-        return done("signed_in", "", Object.assign({ cookies: await cookies(), usedCookies: true }, read));
+        const read = input.mode === "read" ? await gather() : {};
+        return done("signed_in", "", { cookies: await cookies(), usedCookies: true, ...read });
       }
-      return done(seen.code ? "code_asked" : "no_form", "");
+      return done(seen.code ? "code_asked" : "no_form");
     }
     if (!seen.password && seen.username) {
-      await page.type("[data-forge-user]", context.username);
-      if (await page.$("[data-forge-submit]")) await page.click("[data-forge-submit]");
-      else await page.keyboard.press("Enter");
-      await settle();
-      seen = await page.evaluate(inspect, "mark");
-      if (seen.captcha) return done("captcha", "");
-      if (seen.code) return done("code_asked", "");
+      await typeInto("[data-forge-user]", input.username);
+      await settleAfter(submit);
+      seen = await inspect("mark");
+      if (seen.captcha) return done("captcha");
+      if (seen.code) return done("code_asked");
       if (!seen.password) return done("no_form", seen.error);
     } else if (seen.username) {
-      await page.$eval("[data-forge-user]", (el) => { el.value = ""; });
-      await page.type("[data-forge-user]", context.username);
+      await typeInto("[data-forge-user]", input.username);
     }
-    await page.type("[data-forge-pass]", context.password);
-    if (await page.$("[data-forge-submit]")) await page.click("[data-forge-submit]");
-    else await page.keyboard.press("Enter");
-    await settle();
-    seen = await page.evaluate(inspect, "mark");
-    if (seen.captcha) return done("captcha", "");
-    if (seen.code) return done("code_asked", "");
+    await typeInto("[data-forge-pass]", input.password);
+    await settleAfter(submit);
+    seen = await inspect("mark");
+    if (seen.captcha) return done("captcha");
+    if (seen.code) return done("code_asked");
     if (seen.password) return done("failed", seen.error);
     const jar = await cookies();
-    if (context.mode === "test" && seen.signOut) {
-      await page.click("[data-forge-signout]").catch(() => null);
-      await new Promise((r) => setTimeout(r, 1000));
+    if (input.mode === "test" && seen.signOut) {
+      await page.locator("[data-forge-signout]").first().click({ timeout: left(10_000) }).catch(() => null);
+      await page.waitForTimeout(1000);
     }
-    const read = context.mode === "read" ? await gather() : {};
-    return done("signed_in", "", Object.assign({ cookies: jar }, read));
+    const read = input.mode === "read" ? await gather() : {};
+    return done("signed_in", "", { cookies: jar, ...read });
   } catch (e) {
-    const msg = String((e && e.message) || e || "");
-    return done(/timeout|timed out/i.test(msg) ? "timeout" : "error", msg);
+    const msg = String((e as Error)?.message || e || "");
+    return done(/timeout|timed out/i.test(msg) ? "timeout" : "error", "");
   }
-};
-`;
-
-/** The script with the page inspector in place, as sent to Browserless. */
-export function portalSignInCode(): string {
-  return PORTAL_SIGN_IN_SCRIPT.replace("__INSPECT__", INSPECT_PORTAL_PAGE);
 }
