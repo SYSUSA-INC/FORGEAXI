@@ -196,7 +196,9 @@ async function runMigrationsOn(
           await conn.execute(sql.raw(`RELEASE SAVEPOINT ${sp}`));
           stmtsRun += 1;
         } catch (err) {
-          const code = (err as { code?: string }).code;
+          // drizzle wraps the driver's error, so the Postgres code is on `cause` (BL-STAB-20: a fresh database failed at 0015's "already exists").
+          const e = err as { code?: string; cause?: { code?: string } };
+          const code = e.code ?? e.cause?.code;
           if (code && DUPLICATE_PG_CODES.has(code)) {
             await conn
               .execute(sql.raw(`ROLLBACK TO SAVEPOINT ${sp}`))

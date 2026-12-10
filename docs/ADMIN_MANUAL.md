@@ -871,6 +871,8 @@ node scripts/apply-schema.mjs
 
 The script is idempotent — it skips anything already applied and only runs new migrations.
 
+**Applied while the site is built (BL-STAB-20, 2026-12-10).** A production deploy applies the pending migrations before the new version goes live: `npm run build` runs `scripts/migrate-on-build.ts` before `next build`. If a migration fails, or another server copy holds the migration lock for two minutes, the deploy stops and the version already live keeps serving; the build log says why under `[build-migrate]`. A migration that drops or changes existing data is never applied automatically: the build goes on, names it, and it is applied on `/admin/migrations`. Preview builds never apply migrations, since a pull request not yet merged must not change a shared database. `DISABLE_AUTO_MIGRATE=1` turns this off along with the start-up apply; `FORGE_BUILD_MIGRATE=1` or `0` forces it on or off for one environment. The start-up apply stays as a fallback; before this change it could be cut off (its snapshot can outlast its 8-second wait), which on 2026-12-10 left migrations 0217 to 0220 pending and Scout's list empty.
+
 From the app: **Platform admin → Operations → Database migrations** (`/admin/migrations`) lists what is pending on the connected database and syncs it, with the same idempotent runner. A page that fails with `relation … does not exist` or `column … does not exist` right after a deploy almost always means a migration below is still pending.
 
 Recent migrations and what each one backs:

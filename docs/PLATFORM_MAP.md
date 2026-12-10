@@ -299,7 +299,9 @@ staging refuse uploads in that state. A proxy mode
 1. Checks the required settings (`DATABASE_URL`, `AUTH_SECRET`); in
    production a missing one stops the boot.
 2. **Applies any new database migrations** (7.3), under a lock so two
-   instances cannot both do it, within 8 seconds.
+   instances cannot both do it, within 8 seconds. Since BL-STAB-20 the
+   production build has already applied them, so this finds nothing
+   pending unless the build skipped them.
 3. Checks the database matches what the code expects.
 4. Compares the environment's name with a marker stored in the
    database, so a production build cannot run against a preview
@@ -2476,9 +2478,14 @@ pull request at a time; the owner merges.
   keeps a ledger (`_forge_migration`: file name and SHA-256), applies
   new files in order, each in one transaction, and stops if a file
   already applied has been edited.
-- **Production.** No workflow applies migrations. The new version
-  applies them itself at start-up, after taking a Neon snapshot when
-  `NEON_API_KEY` is set. **Destructive statements** (dropping a table,
+- **Production.** No workflow applies migrations. Since BL-STAB-20
+  (2026-12-10) the production build applies them before the new version
+  goes live (`scripts/migrate-on-build.ts`, rules in
+  `src/lib/build-migrate.ts`, run by `npm run build` with `tsx`): the same
+  runner, lock and Neon snapshot as at start-up; a failure, or the lock
+  held for two minutes, stops the deploy; preview builds skip it. The
+  new version also tries at start-up, as a fallback, after taking a Neon
+  snapshot when `NEON_API_KEY` is set. **Destructive statements** (dropping a table,
   column or type, truncating, changing a column's type) are refused at
   start-up and must be applied by platform staff on
   `/admin/migrations`. `DISABLE_AUTO_MIGRATE=1` turns the automatic
