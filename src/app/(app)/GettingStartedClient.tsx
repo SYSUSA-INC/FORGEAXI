@@ -41,6 +41,7 @@ export function GettingStartedClient({ state }: { state: OnboardingState }) {
     entryId: string | null;
     keywords: string[];
     extraNaics: string[];
+    agenciesAdded: string[];
     scoutJob: AiJobView | null;
     scoutError: string | null;
   } | null>(null);
@@ -87,7 +88,7 @@ export function GettingStartedClient({ state }: { state: OnboardingState }) {
     try {
       const res = await applyOnboardingProposalAction(proposal, runScout);
       if (!res.ok) setError(res.error);
-      else setSaved({ entryId: res.entryId, keywords: res.keywords, extraNaics: res.extraNaics, scoutJob: "scoutJob" in res ? res.scoutJob : null, scoutError: "scoutError" in res ? res.scoutError : null });
+      else setSaved({ entryId: res.entryId, keywords: res.keywords, extraNaics: res.extraNaics, agenciesAdded: res.agenciesAdded, scoutJob: "scoutJob" in res ? res.scoutJob : null, scoutError: "scoutError" in res ? res.scoutError : null });
     } finally {
       setBusy(null);
     }
@@ -278,7 +279,7 @@ export function GettingStartedClient({ state }: { state: OnboardingState }) {
                         </li>
                       ))}
                     </ul>
-                    <span className="mt-1 block font-mono text-[10px] text-subtle">Kept with the capability statement for the Brain and the briefs.</span>
+                    <span className="mt-1 block font-mono text-[10px] text-subtle">Added to the Scout&apos;s Focus agencies, so its finds from them rank first, and kept with the capability statement for the Brain and the briefs. An agency on your Leave-out list is not added.</span>
                   </div>
                 ) : null}
 
@@ -381,7 +382,7 @@ function SavedSummary({
   saved,
   onDone,
 }: {
-  saved: { entryId: string | null; keywords: string[]; extraNaics: string[]; scoutJob: AiJobView | null; scoutError: string | null };
+  saved: { entryId: string | null; keywords: string[]; extraNaics: string[]; agenciesAdded: string[]; scoutJob: AiJobView | null; scoutError: string | null };
   onDone: () => void;
 }) {
   return (
@@ -402,6 +403,15 @@ function SavedSummary({
             {saved.extraNaics.length ? ` and ${saved.extraNaics.length} extra NAICS` : ""} —{" "}
             <Link href="/opportunities/scout" className="text-teal underline">
               open the Scout
+            </Link>
+            .
+          </li>
+        ) : null}
+        {saved.agenciesAdded.length ? (
+          <li>
+            Scout&apos;s Focus agencies: {saved.agenciesAdded.length} added ({saved.agenciesAdded.join("; ")}) —{" "}
+            <Link href="/opportunities/scout" className="text-teal underline">
+              review them
             </Link>
             .
           </li>

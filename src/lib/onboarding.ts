@@ -38,6 +38,7 @@ import {
 import { fetchSamGovByUei } from "@/lib/samgov";
 import { getSamKeyStatus, resolveSamCredential } from "@/lib/samgov-key";
 import { getScoutProfile, saveScoutProfile } from "@/lib/scout";
+import { focusAgencyOf } from "@/lib/scout-logic";
 import {
   enforceQuota,
   ensureFeature,
@@ -275,6 +276,9 @@ export type ApplyOnboardingResult =
       entryId: string | null;
       keywords: string[];
       extraNaics: string[];
+      /** Scout's Focus agencies after the save, and the ones this save added. */
+      focusAgencies: string[];
+      agenciesAdded: string[];
     }
   | { ok: false; error: string };
 
@@ -298,21 +302,31 @@ export async function applyOnboardingProposal(input: {
   }
 
   // Scout profile — merged with what is already there, never replacing it.
+  // BL-STAB-14b item 5: the target agencies join Scout's Focus agencies,
+  // unless the company has put that agency on its Leave-out list.
   let keywords: string[] = [];
   let extraNaics: string[] = [];
-  if (proposal.scoutKeywords.length > 0 || proposal.extraNaics.length > 0) {
+  let focusAgencies: string[] = [];
+  let agenciesAdded: string[] = [];
+  if (proposal.scoutKeywords.length > 0 || proposal.extraNaics.length > 0 || proposal.targetAgencies.length > 0) {
     const current = await getScoutProfile({ organizationId });
+    const newAgencies = proposal.targetAgencies
+      .map((a) => a.name)
+      .filter((name) => !focusAgencyOf(name, current.excludedAgencies));
     const saved = await saveScoutProfile({
       organizationId,
       patch: {
         enabled: true,
         keywords: [...current.keywords, ...proposal.scoutKeywords],
         extraNaics: [...current.extraNaics, ...proposal.extraNaics],
+        focusAgencies: [...current.focusAgencies, ...newAgencies],
       },
       actor: input.actor,
     });
     keywords = saved.keywords;
     extraNaics = saved.extraNaics;
+    focusAgencies = saved.focusAgencies;
+    agenciesAdded = saved.focusAgencies.filter((a) => !current.focusAgencies.includes(a));
   }
 
   // The capability statement becomes a knowledge entry the Brain can cite.
@@ -364,9 +378,10 @@ export async function applyOnboardingProposal(input: {
       keywords: proposal.scoutKeywords,
       extraNaics: proposal.extraNaics,
       agencies: proposal.targetAgencies.map((a) => a.name),
+      agenciesAdded,
       runScout: input.runScout,
     },
   });
 
-  return { ok: true, entryId, keywords, extraNaics };
+  return { ok: true, entryId, keywords, extraNaics, focusAgencies, agenciesAdded };
 }
