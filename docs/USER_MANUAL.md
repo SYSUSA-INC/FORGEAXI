@@ -35,6 +35,8 @@ This manual covers what each role can do and where to find the trail ForgeAXI le
 
 A short tour of what arrived recently; each line points to the section that explains it.
 
+- **Stages carry the lifecycle's names** (December 2026) — every screen now names an opportunity's stage as the lifecycle does: **Identify**, **Evaluate** (or **Decide** once its capability matrix is complete), **Capture**, **Plan**, **Develop**, **Submitted**, **Won**, **Lost** and **No bid**, where it used to say Identified, Evaluated, Qualified, Captured, Developed, Closed-Won and Archived. Nothing about the opportunities themselves changed (§5.0).
+
 - **Portals that ask for a sign-in code** (December 2026) — when a portal asks for a one-time code after the password, ForgeAXI keeps its page open for 10 minutes and tells every company admin in the inbox: "<portal> asks for a sign-in code. Enter it to continue." An admin types the code into the box on the portal's row under **Settings → Portals** and the sign-in, or the read, goes on. The code is never kept. See Admin Manual §2.11a.
 - **Finds from your procurement portals** (December 2026) — the portals your admins add under **Settings → Portals** are now read: once a night after the Scout, and on **Read now**. Their open opportunities land in Scout with the source **Portal**, skipping anything already found from SAM.gov, a bid email or another portal. Add one to the pipeline like any other find; its source reads "Procurement portal (signed in)". See the Admin Manual §2.11a.
 - **Test a portal's sign-in** (December 2026) — on **Settings → Portals**, admins can click **Test sign-in**: ForgeAXI signs in to the portal once, in the background, and says how it went. A refused sign-in stops the portal until the password is saved again (a password is never tried twice), and a "not a robot" check marks it Manual. Each portal shows when it last signed in. Reading portals into Scout comes next. See the Admin Manual §2.11a.
@@ -574,18 +576,19 @@ Each opportunity carries `market` (federal, state, local, k12, higher_ed, commer
 
 ### 5.0 The stages
 
-An opportunity moves through six active stages and ends in one of three closed states. Since BL-PIPE-STAGES (2026-10-24) they carry the names of the reference funnel:
+An opportunity moves through six active stages and ends in one of three closed states. Since December 2026 (BL-STAB-14b) they carry the lifecycle's names, the same as the chevron at the top of an opportunity; the step is the stage's place on the lifecycle:
 
-| Code | Stage | What it means |
-|---|---|---|
-| S1 | **Identified** | On the watchlist; not yet looked at |
-| S2 | **Evaluated** | Market research done (sources sought, RFI, industry day) |
-| S3 | **Qualified** | Passed the bid / no-bid gate |
-| S4 | **Captured** | Positioning, teaming and the capture plan |
-| S5 | **Developed** | The proposal is being planned and written (the former Pre-proposal and Writing stages, now one) |
-| S6 | **Submitted** | Proposal in, waiting on the award |
-| W | **Closed-Won** | Awarded to you |
-| L / NB | **Archived** | Lost, or declared a no-bid. ForgeAXI keeps which of the two it was: the win rate counts won against lost, and no-bids are left out |
+| Step | Stage | What it means | Called until December 2026 |
+|---|---|---|---|
+| 1 | **Identify** | On the watchlist; not yet looked at | Identified |
+| 2 | **Evaluate** | Being analysed: the documents, the capability matrix | Evaluated |
+| 3 | **Decide** | The same stored stage as Evaluate, once the capability matrix is complete: ready for Go / No-Go | Evaluated |
+| 4 | **Capture** | Passed the bid / no-bid decision: positioning and teaming | Qualified |
+| 5 | **Plan** | The team, the RACI and the schedule | Captured |
+| 6 | **Develop** | The proposal is being written (the former Pre-proposal and Writing stages, now one) | Developed |
+| 7 | **Submitted** | Proposal in, waiting on the award | Submitted |
+| W | **Won** | Awarded to you | Closed-Won |
+| L / NB | **Lost**, **No bid** | Lost, or declared a no-bid. ForgeAXI keeps which of the two it was: the win rate counts won against lost, and no-bids are left out | Archived · Lost, Archived · No bid |
 
 Saved links, API responses and exports use the stored keys (`identified`, `sources_sought`, `qualification`, `capture`, `pre_proposal`, `submitted`, `won`, `lost`, `no_bid`), which did not change.
 
@@ -597,10 +600,10 @@ Go to **Opportunities** in the sidebar.
 
 ![Opportunities list](docs/images/opportunities-list.png)
 
-The page leads with a **10-widget grid** of stage tiles — one per active stage (S1 through S6, spelled out as "Stage 1"… "Stage 6") plus the three closed states (Closed-Won / Archived · Lost / Archived · No bid). Each tile shows:
+The page leads with a **10-widget grid** of stage tiles — one per active stage (marked with its lifecycle step, spelled out as "Step 1"… "Step 7") plus the three closed states (Won / Lost / No bid). Each tile shows:
 
 - The count of opportunities in that stage
-- The descriptive label ("Evaluated", "Qualified", etc.)
+- The stage's name ("Evaluate", "Capture", etc.)
 - A **value range** — sum of `valueLow` to sum of `valueHigh` across the stage, formatted compactly (`$250k – $5M`). Tiles where every entry has no value range hide the line.
 - A due-date hint — "due in 3 days" / "due today" for the soonest upcoming response date, or a red **N past due** badge if responses are stale
 - An "Everything" tile at the start that clears the filter
@@ -746,7 +749,7 @@ A row on Decide that has not been analysed keeps its **Analyze** button. The fil
 **Analyze** opens the opportunity's **Analysis** tab (BL-NAV-LIFECYCLE 2c). **Run the analysis** does three things in one go: the calibrated PWin model scores the opportunity with its factors (no AI), the AI pursuit brief is reused if it is fresh or written, and one AI request writes the **Analysis Report**: the call (Pursue, Watch or Consider no-bid) and why, the win probability with each factor and its weight, fit, competition, risks, what would raise PWin, and what ForgeAXI read. It uses one AI request for the report (counted against your plan's monthly AI requests; one that fails is not counted), and one more for the pursuit brief when the brief has to be written. Each run is kept as a dated version (**Run the analysis again** adds the next; earlier ones stay), printable from **Print or save as PDF**, and shows on the Overview's **Reports** line. On a deployment with no AI provider the report is written from ForgeAXI's facts alone and says so. **It runs in the background** (BL-STAB-15): the button reads **Analyzing…** and the line under it says it is running and when it started; you can go to any other page meanwhile. When it is done the tab shows the new report, and on any other page a ribbon at the top says so with **View →** (and your inbox has the same message). A run that fails is run once more at once; if that fails too, the ribbon and the tab say it didn't finish and why, and the request is not counted when the AI never answered. A colleague who opens the tab while it runs sees **Running — started by** your name, and their click joins your run. Once analysed, the Evaluate row shows the report's PWin and call. **Capability Matrix** opens the capability matrix on the opportunity's **Capability** tab, answered Yes, Partial with a percentage, or No (§5.4); once built, the row shows its coverage. The filters above the list are **All**, **Needs analysis**, **Needs matrix** and **Ready to decide**, each with its count.
 
 **The decision.** **Decide** opens the **Decision** panel on the opportunity's Evaluation tab, which takes the place of the gate panel while the opportunity is in Evaluate. Choose one:
-- **GO** moves the opportunity to Capture (Qualified), on its way to Plan. A note is optional.
+- **GO** moves the opportunity to Capture, on its way to Plan. A note is optional.
 - **NO-GO** closes it as **No bid**, which also stops ForgeAXI watching SAM.gov for its amendments. Choose why (scope isn't ours, no capacity or staff, can't win on price, competition or incumbent too strong, not enough time, no customer relationship, can't meet a requirement or set-aside, other) and say it in your own words, at least 20 characters. It can't be saved without both.
 - **PARTNER** moves it to Capture (Qualified) as needing a partner. The panel lists the companies in your **Companies** marked teaming partner or subcontractor, those working under the opportunity's NAICS code first, each with why it is listed. **Find more partners** opens Company search with the opportunity's NAICS code filled in. The partners you consider and choose are kept on the opportunity's Partners tab (§5.3.2).
 

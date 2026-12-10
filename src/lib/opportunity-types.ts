@@ -1,6 +1,13 @@
 import type { OpportunityStage } from "@/db/schema";
 import { THEME } from "@/lib/theme-colors";
 
+/**
+ * BL-STAB-14b item 2 / BL-NAV-LIFECYCLE phase 9 (owner, 2026-12-10:
+ * "Identify and Evaluate") — every screen shows the lifecycle's names.
+ * The stored keys are unchanged. `shortLabel` is the stage's step on the
+ * lifecycle (Decide, step 3, shares `sources_sought` with Evaluate and
+ * is shown where the capability matrix is known to be complete).
+ */
 export const STAGES: {
   key: OpportunityStage;
   label: string;
@@ -10,63 +17,63 @@ export const STAGES: {
 }[] = [
   {
     key: "identified",
-    label: "Identified",
-    shortLabel: "S1",
+    label: "Identify",
+    shortLabel: "1",
     phase: "capture",
     color: THEME.cobaltLight,
   },
   {
     key: "sources_sought",
-    label: "Evaluated",
-    shortLabel: "S2",
+    label: "Evaluate",
+    shortLabel: "2",
     phase: "capture",
     color: THEME.cobaltLight,
   },
   {
     key: "qualification",
-    label: "Qualified",
-    shortLabel: "S3",
+    label: "Capture",
+    shortLabel: "4",
     phase: "capture",
     color: THEME.cobalt,
   },
   {
     key: "capture",
-    label: "Captured",
-    shortLabel: "S4",
+    label: "Plan",
+    shortLabel: "5",
     phase: "capture",
     color: THEME.green,
   },
   {
     key: "pre_proposal",
-    label: "Developed",
-    shortLabel: "S5",
+    label: "Develop",
+    shortLabel: "6",
     phase: "proposal",
     color: THEME.indigo,
   },
   {
     key: "submitted",
     label: "Submitted",
-    shortLabel: "S6",
+    shortLabel: "7",
     phase: "proposal",
     color: THEME.plumDeep,
   },
   {
     key: "won",
-    label: "Closed-Won",
+    label: "Won",
     shortLabel: "W",
     phase: "closed",
     color: THEME.green,
   },
   {
     key: "lost",
-    label: "Archived · Lost",
+    label: "Lost",
     shortLabel: "L",
     phase: "closed",
     color: THEME.red,
   },
   {
     key: "no_bid",
-    label: "Archived · No bid",
+    label: "No bid",
     shortLabel: "NB",
     phase: "closed",
     color: THEME.subtle,
@@ -76,7 +83,8 @@ export const STAGES: {
 /**
  * BL-PIPE-STAGES (owner, 2026-10-24) — the stages read as the reference
  * funnel: Identified · Evaluated · Qualified · Captured · Developed ·
- * Submitted · Closed-Won · Archived. The stored keys are unchanged, so
+ * Submitted · Closed-Won · Archived (renamed to the lifecycle's names by
+ * BL-STAB-14b item 2, 2026-12-10). The stored keys are unchanged, so
  * the API, stage history and imports keep working. "writing" merged
  * into "pre_proposal" (Developed): migration 0134 moved the rows, the
  * enum value stays, and `canonicalStage` folds any straggler.
@@ -87,7 +95,7 @@ export function canonicalStage(stage: OpportunityStage): OpportunityStage {
 
 export const STAGE_LABELS = {
   ...Object.fromEntries(STAGES.map((s) => [s.key, s.label])),
-  writing: "Developed",
+  writing: "Develop",
 } as Record<OpportunityStage, string>;
 
 export const STAGE_COLORS = {

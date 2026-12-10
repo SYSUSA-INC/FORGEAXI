@@ -200,7 +200,7 @@ function HorizontalFunnel({
           </dd>
         </div>
         <div className="flex flex-col items-center gap-x-2 sm:flex-row sm:items-baseline">
-          <dt title="Selected: reached Qualified and not decided no-bid. Submitted: reached Submitted (submitted, won or lost).">Selected : submitted : won</dt>
+          <dt title="Selected: reached Capture and not decided no-bid. Submitted: reached Submitted (submitted, won or lost).">Selected : submitted : won</dt>
           <dd className="tabular-nums text-text">
             {data.selectedCount} : {data.submittedCount} : {data.wonCount}
             <span className="whitespace-nowrap text-muted"> · {pct(data.wonCount, data.submittedCount)} of submitted won</span>
