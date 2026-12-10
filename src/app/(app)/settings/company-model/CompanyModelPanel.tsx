@@ -45,7 +45,7 @@ export function CompanyModelPanel({
   canEdit: boolean;
   evidenceLabels: Record<string, string>;
   basis: Basis;
-  /** Settings → scout keywords, to show which of the model's keywords are not searched yet. */
+  /** The Scout's keywords (the one list), to show which of the model's keywords are not searched yet. */
   searchKeywords: string[];
   organizationId: string;
   /** BL-STAB-15 part 5c — the company's latest "Build the model" job. */
@@ -176,7 +176,7 @@ export function CompanyModelPanel({
           eyebrow={`${missingKeywords.length} from the approved model`}
           actions={
             canEdit ? (
-              <button type="button" className="aur-btn" disabled={pending} onClick={() => run("Keywords added to Settings → Search keywords; the next scout run uses them.", adoptCompanyModelKeywordsAction)}>
+              <button type="button" className="aur-btn" disabled={pending} onClick={() => run("Added to the Scout's keywords, up to its limit of 10; the next Scout search uses them.", adoptCompanyModelKeywordsAction)}>
                 Add to scout keywords
               </button>
             ) : null
@@ -368,7 +368,7 @@ function DraftEditor({
         disabled={disabled}
         onChange={(rows) => set("partners", rows.map(([name, covers]) => ({ name, covers })))}
       />
-      {lines("Keywords", "keywords", L.keywords, "One per line; once approved, an admin can add them to Settings → scout keywords")}
+      {lines("Keywords", "keywords", L.keywords, "One per line; once approved, an admin can add them to the Scout's keywords")}
     </div>
   );
 }
