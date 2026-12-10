@@ -35,6 +35,7 @@ This manual covers what each role can do and where to find the trail ForgeAXI le
 
 A short tour of what arrived recently; each line points to the section that explains it.
 
+- **The Dashboard leads to the Pipeline** (December 2026) — a stage on the Dashboard's charts now opens that stage's page under **Pipeline** (Identify and Evaluate open the Pipeline page itself), **Next actions** links to **Pipeline →**, and an opportunity's **Back to Pipeline** returns there. The older full list of opportunities is still at `/opportunities`, and the Dashboard's **Expired** opens its Expired view (§5.1).
 - **Stages carry the lifecycle's names** (December 2026) — every screen now names an opportunity's stage as the lifecycle does: **Identify**, **Evaluate** (or **Decide** once its capability matrix is complete), **Capture**, **Plan**, **Develop**, **Submitted**, **Won**, **Lost** and **No bid**, where it used to say Identified, Evaluated, Qualified, Captured, Developed, Closed-Won and Archived. Nothing about the opportunities themselves changed (§5.0).
 
 - **Portals that ask for a sign-in code** (December 2026) — when a portal asks for a one-time code after the password, ForgeAXI keeps its page open for 10 minutes and tells every company admin in the inbox: "<portal> asks for a sign-in code. Enter it to continue." An admin types the code into the box on the portal's row under **Settings → Portals** and the sign-in, or the read, goes on. The code is never kept. See Admin Manual §2.11a.
@@ -594,7 +595,7 @@ Saved links, API responses and exports use the stored keys (`identified`, `sourc
 
 **Opportunities** are pursuits you're tracking — from identification through submission. Each opportunity has a single named **owner**: the person accountable for advancing it through the stage gates. Capture and Admin roles can change the owner; everyone else can view it. Every meaningful change to an opportunity gets a row on its **Activity** timeline (§5.4) so the audit trail tells you not only the current state but how it got there.
 
-Go to **Opportunities** in the sidebar.
+The full list of opportunities is no longer in the menu: the **Pipeline** and its stage pages (§5.0) list the same opportunities. It is still at `/opportunities`, and the Dashboard's **Expired** opens it on its Expired view.
 
 ### 5.1 List view
 

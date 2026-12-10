@@ -83,8 +83,8 @@ export default async function OpportunityDetailLayout({
         }
         actions={
           <>
-            <Link href="/opportunities" className="aur-link">
-              Back
+            <Link href="/pipeline" className="aur-link">
+              Back to Pipeline
             </Link>
             <SendForReviewButton opportunityId={opp.id} />
             {undoable ? <RemoveFromPipelineButton opportunityId={opp.id} title={opp.title} variant="button" /> : null}

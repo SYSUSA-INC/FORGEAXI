@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LIFECYCLE, lifecycleForOpportunity, lifecycleForProposal, lifecycleIndex, lifecycleStage } from "@/lib/lifecycle";
+import { LIFECYCLE, lifecycleForOpportunity, lifecycleForProposal, lifecycleIndex, lifecycleStage, pipelineHrefForStage } from "@/lib/lifecycle";
 import { STAGES } from "@/lib/opportunity-types";
 
 /** BL-NAV-LIFECYCLE — the stages (eight since BL-NAV-DECIDE), their pages, and where a pursuit sits. */
@@ -50,5 +50,23 @@ describe("lifecycle", () => {
     for (const s of ["draft", "pink_team", "red_team", "gold_team"]) expect(lifecycleForProposal(s)).toBe("develop");
     for (const s of ["white_gloves", "submitted"]) expect(lifecycleForProposal(s)).toBe("deliver");
     for (const s of ["awarded", "lost", "no_bid", "archived"]) expect(lifecycleForProposal(s)).toBe("measure");
+  });
+});
+
+describe("BL-STAB-14b item 3 — pipelineHrefForStage", () => {
+  it("sends each stored stage to its lifecycle page, not the older list", () => {
+    expect(pipelineHrefForStage("identified")).toBe("/pipeline");
+    expect(pipelineHrefForStage("sources_sought")).toBe("/pipeline");
+    expect(pipelineHrefForStage("qualification")).toBe("/pipeline/capture");
+    expect(pipelineHrefForStage("capture")).toBe("/pipeline/plan");
+    expect(pipelineHrefForStage("pre_proposal")).toBe("/pipeline/develop");
+    expect(pipelineHrefForStage("writing")).toBe("/pipeline/develop");
+    expect(pipelineHrefForStage("submitted")).toBe("/pipeline/deliver");
+    expect(pipelineHrefForStage("won")).toBe("/pipeline/measure");
+    expect(pipelineHrefForStage("no_bid")).toBe("/pipeline/measure");
+  });
+  it("keeps Expired on the full list, and anything unknown on the Pipeline page", () => {
+    expect(pipelineHrefForStage("expired")).toBe("/opportunities?stage=expired");
+    expect(pipelineHrefForStage("nonsense")).toBe("/pipeline");
   });
 });

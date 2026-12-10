@@ -95,6 +95,21 @@ export function lifecycleIndex(key: LifecycleKey): number {
 }
 
 /**
+ * BL-STAB-14b item 3 (owner, 2026-12-10) — where a link about a stored
+ * stage goes: its lifecycle stage page, so the Dashboard and the
+ * opportunity page lead to the Pipeline instead of the older
+ * Opportunities list. Identified and Evaluated go to the Pipeline page,
+ * which shows Evaluate and Decide together (a stored stage alone does not
+ * say which of the two an opportunity is under). Expired keeps the full
+ * list's Expired view: after 7 days an expired one leaves the Pipeline.
+ */
+export function pipelineHrefForStage(stage: string): string {
+  if (stage === "expired") return "/opportunities?stage=expired";
+  if (stage === "identified" || stage === "sources_sought") return "/pipeline";
+  return LIFECYCLE.find((s) => (s.lists as readonly string[]).includes(stage))?.href ?? "/pipeline";
+}
+
+/**
  * Where an opportunity's pipeline stage sits on the lifecycle (the stored
  * keys predate the chevron). `matrixComplete` tells Evaluate from Decide.
  */
