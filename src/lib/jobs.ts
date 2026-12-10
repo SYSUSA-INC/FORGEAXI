@@ -500,6 +500,8 @@ const HANDLERS: Record<BackgroundJobKind, Handler> = {
   knowledge_approve_all: async (job) => (await import("@/lib/ai-jobs-knowledge")).handleKnowledgeJob(job),
   company_model_build: async (job) => (await import("@/lib/ai-jobs-settings")).handleSettingsJob(job),
   golden_eval: async (job) => (await import("@/lib/ai-jobs-settings")).handleSettingsJob(job),
+  // BL-SCOUT-PORTAL-LOGIN part 2a — loaded when run: portal-read starts its jobs through ai-jobs.
+  portal_read: async (job) => (await import("@/lib/portal-read")).handlePortalRead(job),
 };
 
 /**
