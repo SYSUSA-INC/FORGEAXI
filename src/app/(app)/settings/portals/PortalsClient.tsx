@@ -113,7 +113,11 @@ function PortalRow({ portal, canEdit, job: initialJob }: { portal: PortalView; c
   const [kind, setKind] = useState(portal.kind);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+  // Part 3b: the portal's page waits 10 minutes for a one-time code.
+  const waitsUntil = portal.status === "waiting_code" && portal.codeExpiresAt ? new Date(portal.codeExpiresAt) : null;
+  const waitingForCode = waitsUntil !== null && waitsUntil.getTime() > Date.now();
 
   function upload(file: File) {
     run(async () => {
@@ -165,6 +169,35 @@ function PortalRow({ portal, canEdit, job: initialJob }: { portal: PortalView; c
         <span className={`rounded border px-2 py-0.5 font-mono text-[10px] uppercase tracking-widest ${STATUS_TONE[portal.status]}`}>{PORTAL_STATUS_LABELS[portal.status]}</span>
       </div>
       {portal.statusDetail ? <p className="mt-1 font-body text-[12px] text-text">{portal.statusDetail}</p> : null}
+      {canEdit && waitingForCode && waitsUntil ? (
+        <form
+          className="mt-2 flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(() => requestAnswer<Result>(`/api/settings/portals/${portal.id}/code`, { code }), () => setCode(""));
+          }}
+        >
+          <input
+            className="aur-input w-40 font-mono"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="Sign-in code"
+            aria-label={`Sign-in code for ${portal.name}`}
+            autoComplete="one-time-code"
+            maxLength={20}
+            disabled={pending}
+          />
+          <button type="submit" className="aur-btn aur-btn-primary" disabled={pending || code.trim().length < 4}>
+            {pending ? "Typing the code…" : "Enter code"}
+          </button>
+          <span className="font-mono text-[11px] text-subtle" suppressHydrationWarning>
+            The portal&apos;s page waits until {waitsUntil.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. The code is never kept.
+          </span>
+        </form>
+      ) : null}
+      {canEdit && portal.status === "waiting_code" && !waitingForCode ? (
+        <p className="mt-1 font-body text-[12px] text-muted">The 10 minutes to type the code are over. The portal waits for its next read.</p>
+      ) : null}
       {portal.listUrl ? (
         <p className="mt-1 truncate font-body text-[12px] text-muted">
           List: <span className="font-mono text-[11px]">{portal.listUrl}</span> ({portal.listUrlSource === "admin" ? "set by an admin" : "found by ForgeAXI"})

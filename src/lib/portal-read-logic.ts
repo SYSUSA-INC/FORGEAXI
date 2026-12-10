@@ -13,6 +13,16 @@ export const PORTAL_READ_TIMEOUT_MS = 3 * 60_000;
 /** A person's sign-ins (Test sign-in, and Read now later) a portal a day (design §8: at most 4). */
 export const PORTAL_SIGN_INS_PER_DAY = 4;
 
+/**
+ * Part 3b — one-time codes (design §7): the portal's page waits 10 minutes
+ * for an admin to type the code; the browser lives long enough for the
+ * sign-in, the wait, the code and a read (3 + 10 + 2 + 3 minutes); a code
+ * may be typed 3 times in 15 minutes (a mistyped code, not a retried one).
+ */
+export const PORTAL_CODE_WAIT_MS = 10 * 60_000;
+export const PORTAL_CODE_BROWSER_TTL_MS = 18 * 60_000;
+export const PORTAL_CODE_TRIES = 3;
+
 export type SignInOutcome = "signed_in" | "failed" | "code_asked" | "captcha" | "no_form" | "timeout" | "error";
 
 export type PortalCookie = {
@@ -43,8 +53,11 @@ const cookieSchema = z.object({
   sameSite: z.enum(["Strict", "Lax", "None"]).optional().catch(undefined),
 });
 
+const SIGN_IN_OUTCOMES = ["signed_in", "failed", "code_asked", "captcha", "no_form", "timeout", "error"] as const;
+const CODE_OUTCOMES = ["signed_in", "code_refused", "code_gone", "failed", "captcha", "timeout", "error"] as const;
+
 const reportSchema = z.object({
-  outcome: z.enum(["signed_in", "failed", "code_asked", "captcha", "no_form", "timeout", "error"]),
+  outcome: z.string(),
   message: z.string().catch(""),
   cookies: z.array(z.unknown()).optional().catch(undefined),
   usedCookies: z.boolean().optional().catch(undefined),
@@ -66,8 +79,22 @@ export function scrubSecrets(text: string, secrets: string[]): string {
  * the username); a session-expired page's cookies are dropped past the caps.
  */
 export function parseBrowserReport(raw: unknown, secrets: string[]): BrowserReport {
+  return parseReport(raw, secrets, SIGN_IN_OUTCOMES);
+}
+
+/** Part 3b — what typing a code did, checked like a sign-in's report; the code is a secret too. */
+export type CodeOutcome = (typeof CODE_OUTCOMES)[number];
+export type CodeReport = { outcome: CodeOutcome; message: string; cookies: PortalCookie[]; usedCookies: boolean };
+
+export function parseCodeReport(raw: unknown, secrets: string[]): CodeReport {
+  return parseReport(raw, secrets, CODE_OUTCOMES);
+}
+
+function parseReport<O extends string>(raw: unknown, secrets: string[], outcomes: readonly O[]): { outcome: O; message: string; cookies: PortalCookie[]; usedCookies: boolean } {
   const parsed = reportSchema.safeParse(raw);
-  if (!parsed.success) return { outcome: "error", message: "The browser's answer could not be read.", cookies: [], usedCookies: false };
+  if (!parsed.success || !(outcomes as readonly string[]).includes(parsed.data.outcome)) {
+    return { outcome: "error" as O, message: "The browser's answer could not be read.", cookies: [], usedCookies: false };
+  }
   const message = scrubSecrets(parsed.data.message.replace(/\s+/g, " ").trim(), secrets).slice(0, 300);
   const cookies: PortalCookie[] = [];
   let bytes = 0;
@@ -81,7 +108,7 @@ export function parseBrowserReport(raw: unknown, secrets: string[]): BrowserRepo
     cookies.push(ok.data);
     bytes += size;
   }
-  return { outcome: parsed.data.outcome, message, cookies, usedCookies: parsed.data.usedCookies === true };
+  return { outcome: parsed.data.outcome as O, message, cookies, usedCookies: parsed.data.usedCookies === true };
 }
 
 /** Kept cookies as stored (encrypted) and read back; anything unreadable is no cookies. */
@@ -143,11 +170,12 @@ export function signInEffect(
         failed: true,
       };
     case "code_asked":
+      // A code with a box to type it in pauses the read instead (part 3b, `codeWaitEffect`); this is one without.
       return {
         status: "needs_attention",
-        statusDetail: "The portal asks for a one-time sign-in code. Typing a code into ForgeAXI comes in a later step; until then this portal can't be read.",
+        statusDetail: "The portal asks for a one-time sign-in code, but its page has no box ForgeAXI can type the code into. Check the sign-in address, or read this portal by hand.",
         cookies: "drop",
-        ribbon: `${portalName} asks for a one-time sign-in code.`,
+        ribbon: `${portalName} asks for a one-time sign-in code ForgeAXI can't type in.`,
         failed: true,
       };
     case "captcha":
@@ -183,5 +211,99 @@ export function signInEffect(
         ribbon: `The sign-in to ${portalName} could not be run just now. Nothing was sent to the portal more than once.`,
         failed: true,
       };
+  }
+}
+
+/** Normalises a typed code (spaces taken out); null when it can't be a code. */
+export function normalizeCode(input: unknown): string | null {
+  if (typeof input !== "string") return null;
+  const code = input.replace(/\s+/g, "");
+  return /^[A-Za-z0-9-]{4,12}$/.test(code) ? code : null;
+}
+
+/** Part 3b — a sign-in paused for a code: the portal's words and the ribbon's line. */
+export function codeWaitEffect(portalName: string): { statusDetail: string; ribbon: string; subject: string; body: string } {
+  return {
+    statusDetail: "The portal asks for a one-time sign-in code. An admin can type it here within 10 minutes; the portal's page waits for it.",
+    ribbon: `${portalName} asks for a sign-in code. Enter it to continue.`,
+    subject: `${portalName} asks for a sign-in code`,
+    body: `${portalName} asks for a sign-in code. Enter it to continue: Settings → Portals. The portal's page waits 10 minutes; the code is never kept.`,
+  };
+}
+
+/**
+ * Part 3b — what typing a code did to the portal. `keepWaiting`: the page
+ * still waits (a mistyped code). `continue`: signed in; a read goes on.
+ * Anything else closes the browser, and the portal waits for its next
+ * read (`ready`), stops for an admin (`needs_attention`), or is read by a
+ * person (`manual`). Nothing here types a code twice.
+ */
+export function codeEffect(
+  outcome: CodeOutcome,
+  message: string,
+  portalName: string,
+): { status: PortalStatus; statusDetail: string; cookies: "replace" | "drop" | "keep"; answer: string; ok: boolean; keepWaiting: boolean; continue: boolean } {
+  const said = message ? ` The portal said: “${message}”` : "";
+  switch (outcome) {
+    case "signed_in":
+      return { status: "ready", statusDetail: "", cookies: "replace", answer: `Signed in to ${portalName} with the code.`, ok: true, keepWaiting: false, continue: true };
+    case "code_refused":
+      return {
+        status: "waiting_code",
+        statusDetail: codeWaitEffect(portalName).statusDetail,
+        cookies: "keep",
+        answer: `${portalName} did not take that code.${said} Check it and type it again.`,
+        ok: false,
+        keepWaiting: true,
+        continue: false,
+      };
+    case "failed":
+      return {
+        status: "needs_attention",
+        statusDetail: `After the code the portal asked for the password again.${said} It will not be tried again until an admin saves the password again or tries it.`,
+        cookies: "drop",
+        answer: `${portalName} asked for the password again after the code. It is stopped until an admin acts.`,
+        ok: false,
+        keepWaiting: false,
+        continue: false,
+      };
+    case "captcha":
+      return {
+        status: "manual",
+        statusDetail: "After the code the portal showed a “not a robot” check. ForgeAXI never gets past one, so this portal is read by a person.",
+        cookies: "drop",
+        answer: `${portalName} showed a “not a robot” check, so it is marked Manual.`,
+        ok: false,
+        keepWaiting: false,
+        continue: false,
+      };
+    case "code_gone":
+    case "timeout":
+    case "error":
+    default:
+      return {
+        status: "ready",
+        statusDetail: "The code could not be typed: the portal's page had moved on or did not answer. The portal waits for its next read.",
+        cookies: "keep",
+        answer: `The code could not be typed into ${portalName}: its page had moved on or did not answer. It waits for its next read.`,
+        ok: false,
+        keepWaiting: false,
+        continue: false,
+      };
+  }
+}
+
+/** Part 3b — the portal's words when no code came in 10 minutes. */
+export const CODE_EXPIRED_DETAIL = "No code was typed within 10 minutes, so the portal's page was closed. The portal waits for its next read.";
+
+/** Part 3b — a kept browser's handle as stored (encrypted) and read back; null when unreadable. */
+export function decodeBrowserHandle(json: string): { connect: string; stop: string } | null {
+  try {
+    const v = JSON.parse(json) as { connect?: unknown; stop?: unknown };
+    if (typeof v.connect !== "string" || typeof v.stop !== "string") return null;
+    if (!/^wss?:\/\//i.test(v.connect) || !/^https?:\/\//i.test(v.stop)) return null;
+    return { connect: v.connect, stop: v.stop };
+  } catch {
+    return null;
   }
 }

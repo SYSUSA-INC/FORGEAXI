@@ -80,6 +80,7 @@ export async function listPortals(organizationId: string, opts: { admin: boolean
       lastSignInOutcome: r.lastSignInOutcome ?? null,
       listUrl: r.listUrl ?? null,
       listUrlSource: r.listUrlSource ?? null,
+      codeExpiresAt: r.status === "waiting_code" && r.codeExpiresAt ? r.codeExpiresAt.toISOString() : null,
       permissionFileName: r.permissionFileName,
       permissionUploadedAt: r.permissionUploadedAt?.toISOString() ?? null,
       createdAt: r.createdAt.toISOString(),

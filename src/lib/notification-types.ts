@@ -17,6 +17,7 @@ export const NOTIFICATION_KIND_LABELS: Record<NotificationKind, string> = {
   ai_job_finished: "AI work finished",
   access_request: "Access request",
   file_share_request: "Share request",
+  portal_code: "Portal sign-in code",
 };
 
 export const NOTIFICATION_KIND_ICONS: Record<NotificationKind, string> = {
@@ -35,6 +36,7 @@ export const NOTIFICATION_KIND_ICONS: Record<NotificationKind, string> = {
   ai_job_finished: "◆",
   access_request: "+",
   file_share_request: "⇄",
+  portal_code: "⌨",
 };
 
 export const NOTIFICATION_KIND_COLORS: Record<NotificationKind, string> = {
@@ -62,4 +64,6 @@ export const NOTIFICATION_KIND_COLORS: Record<NotificationKind, string> = {
   access_request: THEME.brass,
   // Attention: a file waits for a team lead before partners see it.
   file_share_request: THEME.brass,
+  // Attention: an admin is needed within 10 minutes.
+  portal_code: THEME.brass,
 };

@@ -8,13 +8,24 @@ import { recordAudit } from "@/lib/audit-log";
 import { enqueueJob, JobPermanentError } from "@/lib/jobs";
 import { ensureFeature } from "@/lib/subscription-gates";
 import { log } from "@/lib/log";
-import { PortalBrowserTimeout, portalBrowserConfigured, runPortalSignIn } from "@/lib/portal-browser";
+import {
+  closePortalBrowser,
+  PortalBrowserTimeout,
+  portalBrowserConfigured,
+  runPortalGather,
+  runPortalSignIn,
+  type PortalBrowserHandle,
+} from "@/lib/portal-browser";
+import { notifyAdminsOfCode } from "@/lib/portal-code-notify";
 import { parseGathered } from "@/lib/portal-list-logic";
 import { readPortalList } from "@/lib/portal-list-read";
 import { runAsAiUser } from "@/lib/ai";
 import {
+  codeWaitEffect,
+  decodeBrowserHandle,
   decodeCookies,
   parseBrowserReport,
+  PORTAL_CODE_WAIT_MS,
   PORTAL_SIGN_INS_PER_DAY,
   signInEffect,
   signInRefusal,
@@ -66,6 +77,7 @@ async function loadPortal(organizationId: string, portalId: string) {
       cookiesCiphertext: organizationPortals.cookiesCiphertext,
       keyId: organizationPortals.keyId,
       listUrl: organizationPortals.listUrl,
+      codeBrowserCiphertext: organizationPortals.codeBrowserCiphertext,
     })
     .from(organizationPortals)
     .where(and(eq(organizationPortals.organizationId, organizationId), eq(organizationPortals.id, portalId), isNull(organizationPortals.removedAt)))
@@ -154,7 +166,7 @@ async function actorOf(job: BackgroundJob): Promise<{ userId: string | null; ema
 /** The job. Whatever happens, it is not run again on its own. */
 export async function handlePortalRead(job: BackgroundJob): Promise<{ message: string; href: string }> {
   try {
-    return await signIn(job);
+    return job.payload?.resume === true ? await resumeRead(job) : await signIn(job);
   } catch (err) {
     if (err instanceof JobPermanentError) throw err;
     log.error("[portal-read]", "sign-in job failed", { jobId: job.id, organizationId: job.organizationId, error: err instanceof Error ? err.name : "unknown" });
@@ -212,6 +224,11 @@ async function signIn(job: BackgroundJob): Promise<{ message: string; href: stri
         : { outcome: "error", message: "", cookies: [], usedCookies: false };
   }
 
+  const keptBrowser = (raw as { keptBrowser?: PortalBrowserHandle } | null)?.keptBrowser ?? null;
+  if (report.outcome === "code_asked" && keptBrowser) {
+    return pauseForCode({ job, portal, mode, by, keptBrowser, usedCookies: report.usedCookies, ctx });
+  }
+
   const effect = signInEffect(report.outcome, report.message, portal.name);
   const now = new Date();
   const cookies =
@@ -248,15 +265,133 @@ async function signIn(job: BackgroundJob): Promise<{ message: string; href: stri
     revalidate(["/settings/portals"]);
     throw new JobPermanentError(effect.ribbon);
   }
-  if (mode === "read") {
-    const gathered = parseGathered(raw, [username, password]);
-    const actor = await actorOf(job);
-    const res = await runAsAiUser(actor.userId, () =>
-      readPortalList({ organizationId, portal: { id: portal.id, name: portal.name, listUrl: portal.listUrl }, gathered, jobId: job.id, actor, by, startedAt }),
-    );
-    revalidate(["/settings/portals", "/pipeline/identify", "/opportunities/scout"]);
-    return { message: res.message, href: res.created > 0 ? "/pipeline/identify?tab=scout" : href };
-  }
+  if (mode === "read") return finishRead({ job, portal, raw, secrets: [username, password], by, startedAt });
   revalidate(["/settings/portals"]);
   return { message: effect.ribbon, href };
+}
+
+/** A read's last step: what the browser gathered, scrubbed, read into Scout by `lib/portal-list-read.ts`. */
+async function finishRead(input: {
+  job: BackgroundJob;
+  portal: { id: string; name: string; listUrl: string | null };
+  raw: unknown;
+  secrets: string[];
+  by: "person" | "schedule";
+  startedAt: Date;
+}): Promise<{ message: string; href: string }> {
+  const { job, portal, by, startedAt } = input;
+  const gathered = parseGathered(input.raw, input.secrets);
+  const actor = await actorOf(job);
+  const res = await runAsAiUser(actor.userId, () =>
+    readPortalList({ organizationId: job.organizationId, portal: { id: portal.id, name: portal.name, listUrl: portal.listUrl }, gathered, jobId: job.id, actor, by, startedAt }),
+  );
+  revalidate(["/settings/portals", "/pipeline/identify", "/opportunities/scout"]);
+  return { message: res.message, href: res.created > 0 ? "/pipeline/identify?tab=scout" : aiJobHref("portal_read", portal.id) };
+}
+
+/**
+ * Part 3b — the portal asked for a one-time code and its page has a box
+ * for it: the browser stays open at that page (its handle kept encrypted
+ * on the portal), the portal waits 10 minutes for an admin to type the
+ * code (`lib/portal-code.ts`), and every company admin is told in the
+ * inbox. The job ends here; nothing is retried.
+ */
+async function pauseForCode(input: {
+  job: BackgroundJob;
+  portal: { id: string; name: string; passwordCiphertext: string | null };
+  mode: "test" | "read";
+  by: "person" | "schedule";
+  keptBrowser: PortalBrowserHandle;
+  usedCookies: boolean;
+  ctx: { purpose: typeof PURPOSE; organizationId: string; subject: string };
+}): Promise<{ message: string; href: string }> {
+  const { job, portal, mode, by, keptBrowser, ctx } = input;
+  const organizationId = job.organizationId;
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + PORTAL_CODE_WAIT_MS);
+  const wait = codeWaitEffect(portal.name);
+  // A password changed while the browser ran is the admin's newer word: then the page is not kept.
+  const saved = await db
+    .update(organizationPortals)
+    .set({
+      status: "waiting_code",
+      statusDetail: wait.statusDetail,
+      lastSignInAt: now,
+      lastSignInOutcome: "code_asked",
+      codeBrowserCiphertext: encryptSecret(JSON.stringify(keptBrowser), ctx).ciphertext,
+      codeAskedAt: now,
+      codeExpiresAt: expiresAt,
+      codeMode: mode,
+      updatedAt: now,
+    })
+    .where(and(eq(organizationPortals.organizationId, organizationId), eq(organizationPortals.id, portal.id), isNull(organizationPortals.removedAt), eq(organizationPortals.passwordCiphertext, portal.passwordCiphertext!)))
+    .returning({ id: organizationPortals.id });
+  await recordAudit({
+    organizationId,
+    actor: await actorOf(job),
+    action: "portal.credential_used",
+    resourceType: "organization_portal",
+    resourceId: portal.id,
+    metadata: { jobId: job.id, mode, by, outcome: "code_asked", onKeptCookies: input.usedCookies, cookiesKept: 0, waitingForCode: saved.length > 0 },
+  });
+  if (!saved.length) {
+    await closePortalBrowser(keptBrowser);
+    throw new JobPermanentError(`${portal.name}: its password was changed during the sign-in. Try again.`);
+  }
+  await notifyAdminsOfCode({ organizationId, portalId: portal.id, subject: wait.subject, body: wait.body });
+  revalidate(["/settings/portals"]);
+  return { message: wait.ribbon, href: "/settings/portals" };
+}
+
+/**
+ * Part 3b — a read that goes on after an admin typed the code
+ * (`lib/portal-code.ts` queues it, payload `resume`): it takes the kept
+ * browser, already signed in, gathers the list there, stops the browser,
+ * and reads the list as any read does. No password is typed.
+ */
+async function resumeRead(job: BackgroundJob): Promise<{ message: string; href: string }> {
+  const organizationId = job.organizationId;
+  const portalId = job.resourceId;
+  const by = job.requestedByUserId ? "person" : "schedule";
+  const portal = await loadPortal(organizationId, portalId);
+  if (!portal) throw new JobPermanentError("That portal was removed.");
+  const closed = `${portal.name}: its page closed before the read. Click Read now to sign in again.`;
+  if (!portal.codeBrowserCiphertext) throw new JobPermanentError(closed);
+  const claimed = await db
+    .update(organizationPortals)
+    .set({ codeBrowserCiphertext: null, codeAskedAt: null, codeExpiresAt: null, codeMode: null, updatedAt: new Date() })
+    .where(and(eq(organizationPortals.organizationId, organizationId), eq(organizationPortals.id, portalId), eq(organizationPortals.codeBrowserCiphertext, portal.codeBrowserCiphertext)))
+    .returning({ id: organizationPortals.id });
+  if (!claimed.length) throw new JobPermanentError(closed);
+  const ctx = { purpose: PURPOSE, organizationId, subject: portalId };
+  let handle: PortalBrowserHandle | null = null;
+  try {
+    handle = decodeBrowserHandle(decryptSecret(portal.codeBrowserCiphertext, ctx));
+  } catch {
+    handle = null;
+  }
+  if (!handle) throw new JobPermanentError(closed);
+  // The username and password are read only to take them out of what the pages show.
+  const secrets: string[] = [];
+  try {
+    if (hasReadablePassword(portal)) secrets.push(decryptSecret(portal.usernameCiphertext!, ctx), decryptSecret(portal.passwordCiphertext!, ctx));
+  } catch {
+    // Nothing to take out.
+  }
+  const startedAt = new Date();
+  let raw: unknown;
+  try {
+    raw = await runPortalGather(handle, { listUrl: portal.listUrl, maxPages: 20 });
+  } catch (err) {
+    const timeout = err instanceof PortalBrowserTimeout;
+    await db
+      .update(organizationPortals)
+      .set({ statusDetail: timeout ? "The portal did not answer within 3 minutes. It is not tried again at once." : "The read after the code could not be run just now.", updatedAt: new Date() })
+      .where(scoped(organizationId, portalId));
+    revalidate(["/settings/portals"]);
+    throw new JobPermanentError(timeout ? `${portal.name} did not answer within 3 minutes.` : `The read of ${portal.name} could not be run just now.`);
+  } finally {
+    await closePortalBrowser(handle);
+  }
+  return finishRead({ job, portal, raw, secrets, by, startedAt });
 }

@@ -1,6 +1,6 @@
 import "server-only";
-import { portalSignInSteps, type PortalStepsReport } from "@/lib/portal-browser-script";
-import { PORTAL_READ_TIMEOUT_MS, type PortalCookie } from "@/lib/portal-read-logic";
+import { portalCodeSteps, portalGatherSteps, portalSignInSteps, type PortalStepsReport } from "@/lib/portal-browser-script";
+import { PORTAL_CODE_BROWSER_TTL_MS, PORTAL_READ_TIMEOUT_MS, type PortalCookie } from "@/lib/portal-read-logic";
 
 /**
  * BL-SCOUT-PORTAL-LOGIN part 2a, moved in part 3a — the browser a portal is
@@ -124,11 +124,19 @@ export async function withPortalPage<T>(
   }
 }
 
+/** How long typing a code may take, and the steps' own budget inside it. */
+const CODE_TIMEOUT_MS = 90_000;
+
 /**
  * Sign in once and report: the outcome, the page's own words when it
  * refused, and the cookies to keep (and on a read, what it gathered). The
- * answer is unchecked here; `parseBrowserReport` checks and scrubs it. The
- * browser is opened for this sign-in and stopped after it.
+ * answer is unchecked here; `parseBrowserReport` checks and scrubs it.
+ *
+ * The browser is opened for this sign-in and stopped after it, except when
+ * the portal asks for a one-time code and its page has a box for it (part
+ * 3b): then the browser is left open, at the code page, and its handle is
+ * returned as `keptBrowser`. Whoever receives it must stop it
+ * (`closePortalBrowser`); Browserless ends it at its time to live anyway.
  */
 export async function runPortalSignIn(input: {
   signInUrl: string;
@@ -139,15 +147,37 @@ export async function runPortalSignIn(input: {
   /** A read (part 2b): the kept list's address, or null to look for it. */
   listUrl?: string | null;
   maxPages?: number;
-}): Promise<PortalStepsReport> {
-  // The browser lives a minute past the sign-in's own limit, then Browserless ends it.
-  const handle = await openPortalBrowser(PORTAL_READ_TIMEOUT_MS + 60_000);
+}): Promise<PortalStepsReport & { keptBrowser?: PortalBrowserHandle }> {
+  // The browser lives long enough to wait for a code and read after it.
+  const handle = await openPortalBrowser(PORTAL_CODE_BROWSER_TTL_MS);
+  let keep = false;
   try {
-    return await withPortalPage(handle, PORTAL_READ_TIMEOUT_MS, (page, context) =>
+    const report = await withPortalPage(handle, PORTAL_READ_TIMEOUT_MS, (page, context) =>
       // The steps stop themselves 30 seconds before the sign-in's limit.
       portalSignInSteps(page, context, { ...input, budgetMs: PORTAL_READ_TIMEOUT_MS - 30_000 }),
     );
+    if (report.outcome === "code_asked" && report.codeBox === true) {
+      keep = true;
+      return { ...report, keptBrowser: handle };
+    }
+    return report;
   } finally {
-    await closePortalBrowser(handle);
+    if (!keep) await closePortalBrowser(handle);
   }
+}
+
+/**
+ * Part 3b — type a person's code into the page a sign-in left waiting.
+ * The browser is not stopped here: the caller stops it, or hands it to the
+ * read that follows.
+ */
+export async function runPortalCode(handle: PortalBrowserHandle, code: string): Promise<PortalStepsReport> {
+  return withPortalPage(handle, CODE_TIMEOUT_MS, (page, context) => portalCodeSteps(page, context, { code, budgetMs: CODE_TIMEOUT_MS - 15_000 }));
+}
+
+/** Part 3b — a read's gathering in a browser signed in with a code. The caller stops the browser. */
+export async function runPortalGather(handle: PortalBrowserHandle, input: { listUrl: string | null; maxPages: number }): Promise<Record<string, unknown>> {
+  return withPortalPage(handle, PORTAL_READ_TIMEOUT_MS, (page, context) =>
+    portalGatherSteps(page, context, { ...input, budgetMs: PORTAL_READ_TIMEOUT_MS - 30_000 }),
+  );
 }

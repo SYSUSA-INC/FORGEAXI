@@ -5,6 +5,7 @@ import { requireAuth, requireCurrentOrg, requireOrgAdmin } from "@/lib/auth-help
 import { log } from "@/lib/log";
 import type { StartAiJobResult } from "@/lib/ai-jobs-policy";
 import { startPortalSignIn } from "@/lib/portal-read";
+import { enterPortalCode } from "@/lib/portal-code";
 import { claimUpload, finishClaim, releaseClaim, releaseStoredFile } from "@/lib/uploads";
 import {
   createPortal,
@@ -103,6 +104,23 @@ export async function startPortalSignInAction(input: { portalId: string; read?: 
   } catch (err) {
     log.error("[startPortalSignInAction]", "could not start", { error: err instanceof Error ? err.name : "unknown" });
     return { ok: false, error: "It could not be started just now. Try again." };
+  }
+}
+
+/**
+ * Part 3b — an admin types the one-time code a portal asked for. Posted
+ * through a plain request (`/api/settings/portals/[id]/code`): typing it
+ * waits on the portal's page for up to 90 seconds, never on the AI (a read
+ * after it is a background job). The code is not kept anywhere.
+ */
+export async function enterPortalCodeAction(input: { portalId: string; code: string }): Promise<PortalResult> {
+  const gate = await adminGate();
+  if (!gate.ok) return gate;
+  try {
+    return await enterPortalCode({ organizationId: gate.organizationId, actor: gate.actor, portalId: id(input?.portalId), code: input?.code });
+  } catch (err) {
+    log.error("[enterPortalCodeAction]", "could not type the code", { error: err instanceof Error ? err.name : "unknown" });
+    return { ok: false, error: "The code could not be typed just now." };
   }
 }
 
