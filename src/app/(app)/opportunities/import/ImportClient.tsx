@@ -19,11 +19,12 @@ import {
   type KeywordSearchCounts,
   type NoticeTypeCode,
 } from "@/lib/samgov-match";
+import { UNREACHED, requestAnswer } from "@/lib/plain-request";
 import {
   importSamGovOpportunitiesAction,
-  loadSamGovOpportunitiesAction,
-  readSamDescriptionsAction,
   type ImportableOpportunity,
+  type SamDescriptionsResult,
+  type SamSearchResult,
 } from "./actions";
 
 /** BL-STAB-10 — a search's counts and scope, and the keyword and vehicle names its results were checked against. */
@@ -77,16 +78,17 @@ export function ImportClient({ defaultNaics, autoSearch }: { defaultNaics: strin
       anyOf: Array.from(vehicleIds).map((id) => GSA_VEHICLES.find((v) => v.id === id)?.keyword ?? "").filter(Boolean),
     };
     startLoading(async () => {
-      const res = await loadSamGovOpportunitiesAction({
+      // BL-STAB-15 part 4b — a plain request, so the page is not held while SAM.gov answers.
+      const res = await requestAnswer<SamSearchResult>("/api/import/sam", {
         naicsCodes: parsedNaics(),
         keyword: query.keyword || undefined,
         postedDaysBack,
         gsaOnly,
         vehicleIds: Array.from(vehicleIds),
         noticeTypes: Array.from(noticeTypes),
-      }).catch(() => ({ ok: false as const, error: "The search didn't finish. SAM.gov may be slow: try fewer NAICS codes or a shorter window." }));
+      });
       if (!res.ok) {
-        setError(res.error);
+        setError(res.error === UNREACHED ? "The search didn't finish. SAM.gov may be slow: try fewer NAICS codes or a shorter window." : res.error);
         return;
       }
       setResults(res.opportunities);
@@ -101,8 +103,8 @@ export function ImportClient({ defaultNaics, autoSearch }: { defaultNaics: strin
     const batch = unchecked.slice(0, 10);
     setError(null);
     startChecking(async () => {
-      const res = await readSamDescriptionsAction(batch.map((o) => o.noticeId)).catch(() => ({ ok: false as const, error: "The check didn't finish. Try again in a minute." }));
-      if (!res.ok) return setError(res.error);
+      const res = await requestAnswer<SamDescriptionsResult>("/api/import/sam/descriptions", { noticeIds: batch.map((o) => o.noticeId) });
+      if (!res.ok) return setError(res.error === UNREACHED ? "The check didn't finish. Try again in a minute." : res.error);
       const q = parseKeyword(searchInfo.query.keyword, searchInfo.query.anyOf);
       const found: ImportableOpportunity[] = [];
       const counts = { ...searchInfo.counts };

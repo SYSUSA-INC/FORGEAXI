@@ -10,10 +10,8 @@ import { UploadQueue } from "@/components/uploads/UploadQueue";
 import { useUploadQueue } from "@/components/uploads/useUploadQueue";
 import { PASTE_KEPT_CHARS, PASTE_MAX_CHARS, pasteRefusal } from "@/lib/action-body";
 import { acceptFor, formatLimit } from "@/lib/upload-policy";
-import {
-  createOpportunityFromGsaAction,
-  parseGsaTextAction,
-} from "./actions";
+import { requestAnswer } from "@/lib/plain-request";
+import { createOpportunityFromGsaAction, type GsaParseResult } from "./actions";
 import { GSA_MAX_ATTACHMENTS } from "./gsa-constants";
 import type { GsaExtractionResult } from "@/lib/ai-prompts";
 
@@ -71,13 +69,8 @@ export function GsaPasteClient({ maxBytes }: { maxBytes: number }) {
     const refusal = pasteRefusal(rawText, PASTE_MAX_CHARS, "Trim it to the email body (upload a full RFP as a solicitation instead).");
     if (refusal) return setError(refusal);
     startParse(async () => {
-      let res: Awaited<ReturnType<typeof parseGsaTextAction>>;
-      try {
-        res = await parseGsaTextAction(rawText);
-      } catch {
-        setError("ForgeAXI didn't answer. Try Extract again.");
-        return;
-      }
+      // BL-STAB-15 part 4b — a plain request, so the page is not held while the AI reads.
+      const res = await requestAnswer<GsaParseResult>("/api/import/gsa", { text: rawText });
       if (!res.ok) {
         setError(res.error);
         return;

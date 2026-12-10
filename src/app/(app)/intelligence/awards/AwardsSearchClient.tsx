@@ -12,9 +12,10 @@ import {
 } from "@/lib/usaspending";
 import { normalizeFirmName } from "@/lib/sba-8a";
 import { AwardRow, internalIdFromAward } from "./AwardRow";
+import { requestAnswer } from "@/lib/plain-request";
 import {
   lookupSba8aChipsAction,
-  searchAwardsIntelAction,
+  type AwardsIntelSearchResult,
   type Sba8aChipWire,
 } from "./actions";
 import {
@@ -158,7 +159,8 @@ export function AwardsSearchClient({
     setWatchedAwardIds(new Set());
     setSba8aIndex(new Map());
     startSearch(async () => {
-      const res = await searchAwardsIntelAction({
+      // BL-STAB-15 part 4b — a plain request, so the page is not held while USAspending answers.
+      const res = await requestAnswer<AwardsIntelSearchResult>("/api/intelligence/awards", {
         ...buildCriteria(),
         limit: 100,
       });
