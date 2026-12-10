@@ -51,6 +51,40 @@ coupling** CI gate (`.github/workflows/pr-quality.yml`).
    refuses to proceed if the hash drifts. To fix a bug in an already-
    applied migration, write a new follow-up.
 
+## Applied while the site is built (BL-STAB-20, 2026-12-10)
+
+**Lives in:** `scripts/migrate-on-build.ts` (run by `npm run build` before
+`next build`) and `src/lib/build-migrate.ts` (the rules, tested in
+`tests/ai/build-migrate.test.ts`).
+
+A production build (`VERCEL_ENV=production`) applies pending migrations
+with `tryAutoApplyMigrations`, the same runner, destructive-op refusal,
+advisory lock and Neon snapshot as the boot-time apply below, before the
+new version goes live. The old version keeps serving meanwhile, which is
+safe because automatic migrations are additive only.
+
+| Outcome | The build |
+|---|---|
+| Applied, or nothing pending | goes on |
+| A destructive migration pending | goes on, names it; apply it on `/admin/migrations` |
+| Lock held by another copy | tries again every 10 s, 12 times, then stops the deploy |
+| Apply failed | stops the deploy; the live version keeps serving |
+
+Preview and local builds skip it (a pull request's migrations must never
+reach a shared database). `DISABLE_AUTO_MIGRATE=1` skips it;
+`FORGE_BUILD_MIGRATE=1` or `0` forces it on or off.
+
+Why (owner, 2026-12-10, "the database has been automatically syncing;
+why didnt it do so"): the boot-time apply below waits at most 8 s, and
+its Neon snapshot can take longer; Vercel then stops the copy's work
+after it answers, which can cut the apply off and leave the lock held.
+Migrations 0217 to 0220 stayed pending and Scout's list read empty until
+they were applied by hand. The boot-time apply stays as the fallback.
+
+The same change fixed the runner's "already exists" skip: drizzle wraps
+the driver's error, so the Postgres code is read from `cause` as well
+(`tests/isolation/migration-runner-duplicates.test.ts`).
+
 ## Auto-apply on deploy
 
 **Lives in:** `src/instrumentation.ts` → `register()`
