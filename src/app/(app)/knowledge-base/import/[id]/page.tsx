@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
+import { loadResourceJob } from "@/lib/ai-jobs";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { getArtifactWithCandidatesAction } from "./actions";
 import { CandidateReviewClient } from "./CandidateReviewClient";
@@ -15,10 +16,14 @@ export default async function ArtifactDetailPage({
 }) {
   // The action re-gates and org-scopes; the gate is repeated here so the
   // route's protection is visible in the route file (BL-TENANT-AUDIT 2026-09).
-  await requireAuth();
-  await requireCurrentOrg();
+  const user = await requireAuth();
+  const { organizationId } = await requireCurrentOrg();
   const data = await getArtifactWithCandidatesAction(params.id);
   if (!data) notFound();
+  // BL-STAB-15 part 5b — the file's background buttons and how their last runs went.
+  const job = (kind: "knowledge_extraction" | "knowledge_embed") =>
+    loadResourceJob({ organizationId, userId: user.id, kind, resourceId: data.artifact.id });
+  const [extractionJob, embedJob] = await Promise.all([job("knowledge_extraction"), job("knowledge_embed")]);
 
   const { artifact, candidates, runs } = data;
   const pending = candidates.filter((c) => c.decision === "pending").length;
@@ -64,6 +69,7 @@ export default async function ArtifactDetailPage({
         candidates={candidates}
         lastRun={lastRun}
         rejectedCount={rejected}
+        jobs={{ extraction: extractionJob, embed: embedJob }}
       />
 
       <div className="mt-4">

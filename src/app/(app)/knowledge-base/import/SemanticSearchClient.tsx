@@ -2,18 +2,21 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import { useAiJob } from "@/components/ai-jobs/useAiJob";
 import { StubModeBanner } from "@/components/ui/StubModeBanner";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
 import { requestAnswer } from "@/lib/plain-request";
-import {
-  reembedMissingArtifactsAction,
-  type SearchHit,
-  type SearchResult,
-} from "./embed-actions";
+import { startReembedMissingAction, type SearchHit, type SearchResult } from "./embed-actions";
 import { withAlpha, THEME } from "@/lib/theme-colors";
 
 export function SemanticSearchClient({
   initialStatus,
+  organizationId,
+  initialReembedJob,
 }: {
+  organizationId: string;
+  initialReembedJob: AiJobView | null;
   initialStatus: {
     chunkCount: number;
     artifactCount: number;
@@ -26,13 +29,12 @@ export function SemanticSearchClient({
   const [hits, setHits] = useState<SearchHit[] | null>(null);
   const [searchStubbed, setSearchStubbed] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [reembedNotice, setReembedNotice] = useState<string | null>(null);
   const [pending, startPending] = useTransition();
-  const [reembedPending, startReembed] = useTransition();
+  // BL-STAB-15 part 5b — "Embed missing" is a background job with the ribbon.
+  const reembed = useAiJob({ kind: "knowledge_embed_artifacts", resourceId: organizationId, initial: initialReembedJob });
 
   function search() {
     setError(null);
-    setReembedNotice(null);
     setHits(null);
     if (query.trim().length < 3) {
       setError("Type at least 3 characters.");
@@ -47,23 +49,6 @@ export function SemanticSearchClient({
       }
       setHits(res.hits);
       setSearchStubbed(res.stubbed);
-    });
-  }
-
-  function reembedMissing() {
-    setError(null);
-    setReembedNotice(null);
-    startReembed(async () => {
-      const res = await reembedMissingArtifactsAction();
-      if (!("ok" in res) || !res.ok) {
-        setError("error" in res ? res.error : "Re-embed failed.");
-        return;
-      }
-      setReembedNotice(
-        `Re-embed complete — ${res.embedded} artifact${
-          res.embedded === 1 ? "" : "s"
-        } indexed${res.skipped > 0 ? `, ${res.skipped} skipped` : ""}.`,
-      );
     });
   }
 
@@ -110,23 +95,21 @@ export function SemanticSearchClient({
         </button>
         <button
           type="button"
-          onClick={reembedMissing}
-          disabled={reembedPending}
+          onClick={() => reembed.start(() => startReembedMissingAction())}
+          disabled={reembed.starting || reembed.open}
           className="aur-btn aur-btn-ghost disabled:opacity-60"
           title="Embed any indexed artifacts that don't yet have chunks. Safe to run repeatedly."
         >
-          {reembedPending ? "Embedding…" : "Embed missing"}
+          {reembed.starting ? "Starting…" : reembed.open ? "Embedding…" : "Embed missing"}
         </button>
+      </div>
+      <div className="mt-2">
+        <AiJobStatus job={reembed.job} error={reembed.error} align="left" />
       </div>
 
       {error ? (
         <div className="mt-3 rounded-md border border-rose/40 bg-rose/10 px-3 py-2 font-mono text-[11px] text-rose">
           {error}
-        </div>
-      ) : null}
-      {reembedNotice ? (
-        <div className="mt-3 rounded-md border border-emerald-400/40 bg-emerald-400/10 px-3 py-2 font-mono text-[11px] text-emerald">
-          {reembedNotice}
         </div>
       ) : null}
 

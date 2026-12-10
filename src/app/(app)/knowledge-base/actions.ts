@@ -14,10 +14,7 @@ import {
   requireOrgAdmin,
 } from "@/lib/auth-helpers";
 import { recordAudit } from "@/lib/audit-log";
-import {
-  backfillEntryEmbeddings,
-  embedKnowledgeEntry,
-} from "@/lib/knowledge-entry-embed";
+import { embedKnowledgeEntry } from "@/lib/knowledge-entry-embed";
 import { scoreKnowledgeEntry } from "@/lib/knowledge-quality";
 import {
   listEntryVersions,
@@ -26,6 +23,8 @@ import {
   type EntryVersionView,
 } from "@/lib/entry-versions";
 import { log } from "@/lib/log";
+import { startAiJob } from "@/lib/ai-jobs";
+import type { StartAiJobResult } from "@/lib/ai-jobs-policy";
 
 const KINDS: KnowledgeKind[] = [
   "capability",
@@ -458,31 +457,18 @@ function dedupTags(tags: string[]): string[] {
 /**
  * Phase 10f: backfill embeddings for every entry in the org that
  * doesn't yet have one. Safe to run repeatedly. Used by the
- * "Embed missing entries" button in the corpus header.
+ * "Embed missing entries" button in the corpus header. BL-STAB-15 part
+ * 5b — a background job (`knowledge_embed_entries`); this returns as
+ * soon as it is queued, and the job writes the same audit entry.
  */
-export async function backfillKnowledgeEntryEmbeddingsAction(): Promise<
-  | { ok: true; embedded: number; skipped: number }
-  | { ok: false; error: string }
-> {
+export async function startEntryEmbedBackfillAction(): Promise<StartAiJobResult> {
   const actor = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   try {
-    const result = await backfillEntryEmbeddings(organizationId);
-    await recordAudit({
-      organizationId,
-      actor: { userId: actor.id, email: actor.email },
-      action: "knowledge_entry.backfill_embeddings",
-      resourceType: "knowledge_entry",
-      metadata: { embedded: result.embedded, skipped: result.skipped },
-    });
-    revalidatePath("/knowledge-base");
-    return { ok: true, ...result };
+    return await startAiJob({ organizationId, actor: { userId: actor.id, email: actor.email }, kind: "knowledge_embed_entries", resourceId: organizationId });
   } catch (err) {
-    log.error("[backfillKnowledgeEntryEmbeddingsAction]", "error", { error: err });
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : "Backfill failed.",
-    };
+    log.error("[startEntryEmbedBackfillAction]", "could not start", { error: err });
+    return { ok: false, error: "It could not be started just now. Try again." };
   }
 }
 

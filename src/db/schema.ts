@@ -5310,6 +5310,12 @@ export const backgroundJobKindEnum = pgEnum("background_job_kind", [
   "inbound_email_read",
   // BL-CREATE-UPLOAD part 2 — Create's "Analyze" (drizzle/0200).
   "solicitation_read",
+  // BL-STAB-15 part 5b — the knowledge base's long buttons (drizzle/0214).
+  "knowledge_extraction",
+  "knowledge_embed",
+  "knowledge_reclassify",
+  "knowledge_embed_entries",
+  "knowledge_embed_artifacts",
 ]);
 
 export const backgroundJobStatusEnum = pgEnum("background_job_status", [

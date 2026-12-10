@@ -16,10 +16,8 @@ import {
 import { recordAudit } from "@/lib/audit-log";
 import { getStorageProvider } from "@/lib/storage";
 import { detectFormat, type ExtractFormat } from "@/lib/text-extract";
-import {
-  classifyArtifactKind,
-  CLASSIFY_CONFIDENCE_THRESHOLD,
-} from "@/lib/knowledge-classify";
+import { startAiJob } from "@/lib/ai-jobs";
+import type { StartAiJobResult } from "@/lib/ai-jobs-policy";
 import { hasAnyJob, runDurable } from "@/lib/jobs";
 import { claimUpload, finishClaim, inlineBytesForMemoryMode, releaseClaim, releaseOrphanedClaims, releaseStoredFile } from "@/lib/uploads";
 import { log } from "@/lib/log";
@@ -516,34 +514,6 @@ export async function reextractArtifactTextAction(
 }
 
 /**
- * BL-10 Phase B-2 — one-off classifier backfill.
- *
- * For each artifact in the caller's org that has `kind='other'`
- * (the heuristic catch-all) AND has no AI suggestion yet AND has
- * extracted text to classify, runs the classifier and stores the
- * result. High-confidence suggestions (>= threshold) auto-apply
- * `kind`; lower-confidence ones surface in the import UI as
- * accept-able pills (Phase B-1's row UI).
- *
- * Idempotent — skips artifacts that already have an
- * `ai_suggested_kind`. Org admin gate; not superadmin since this
- * is a per-tenant operation. Best-effort per artifact: one failure
- * doesn't block the rest.
- *
- * Returns a summary so the caller can surface "processed N,
- * auto-applied M" in the UI.
- */
-export type ClassifyBackfillResult =
-  | {
-      ok: true;
-      processed: number;
-      autoApplied: number;
-      lowConfidence: number;
-      skipped: number;
-    }
-  | { ok: false; error: string };
-
-/**
  * BL-10 Phase B-2 — count classifier-eligible artifacts.
  *
  * Surfaces a "N candidates" line on the import page so admins know
@@ -568,93 +538,21 @@ export async function countClassifyBackfillCandidatesAction(): Promise<number> {
   return Number(row?.n ?? 0);
 }
 
-export async function runKnowledgeClassificationBackfillAction(): Promise<ClassifyBackfillResult> {
+/**
+ * BL-STAB-15 part 5b — "Reclassify" runs as a background job
+ * (`knowledge_reclassify`, the work in `src/lib/knowledge-classify-backfill.ts`);
+ * this returns as soon as it is queued. Org admins only, as before.
+ */
+export async function startClassificationBackfillAction(): Promise<StartAiJobResult> {
   const actor = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   await requireOrgAdmin(organizationId);
-
-  const candidates = await db
-    .select({
-      id: knowledgeArtifacts.id,
-      fileName: knowledgeArtifacts.fileName,
-      contentType: knowledgeArtifacts.contentType,
-      rawText: knowledgeArtifacts.rawText,
-    })
-    .from(knowledgeArtifacts)
-    .where(
-      and(
-        eq(knowledgeArtifacts.organizationId, organizationId),
-        eq(knowledgeArtifacts.kind, "other"),
-        isNull(knowledgeArtifacts.aiSuggestedKind),
-        ne(knowledgeArtifacts.rawText, ""),
-        // Hard upper bound — keeps a single call from running away
-        // on enormous corpora. Admin can re-trigger to drain the rest.
-        sql`length(${knowledgeArtifacts.rawText}) > 0`,
-      ),
-    )
-    .limit(50);
-
-  let processed = 0;
-  let autoApplied = 0;
-  let lowConfidence = 0;
-  let skipped = 0;
-
-  for (const c of candidates) {
-    try {
-      const classified = await classifyArtifactKind({
-        organizationId,
-        fileName: c.fileName,
-        contentType: c.contentType,
-        rawText: c.rawText,
-      });
-      if (!classified.ok || classified.stubbed) {
-        skipped += 1;
-        continue;
-      }
-      const shouldApply =
-        classified.confidence >= CLASSIFY_CONFIDENCE_THRESHOLD;
-      await db
-        .update(knowledgeArtifacts)
-        .set({
-          ...(shouldApply ? { kind: classified.kind } : {}),
-          aiSuggestedKind: classified.kind,
-          aiClassificationConfidence: classified.confidence,
-          aiClassificationReasoning: classified.reasoning,
-          updatedAt: new Date(),
-        })
-        .where(
-          and(
-            eq(knowledgeArtifacts.id, c.id),
-            eq(knowledgeArtifacts.organizationId, organizationId),
-          ),
-        );
-      processed += 1;
-      if (shouldApply) {
-        autoApplied += 1;
-      } else {
-        lowConfidence += 1;
-      }
-    } catch (err) {
-      log.error("[runKnowledgeClassificationBackfill]", "row failed", {
-        error: err,
-        artifactId: c.id,
-        organizationId,
-      });
-      skipped += 1;
-    }
+  try {
+    return await startAiJob({ organizationId, actor: { userId: actor.id, email: actor.email }, kind: "knowledge_reclassify", resourceId: organizationId });
+  } catch (err) {
+    log.error("[startClassificationBackfillAction]", "could not start", { error: err });
+    return { ok: false, error: "It could not be started just now. Try again." };
   }
-
-  // C-16 (BL-TENANT-AUDIT part 2c): one audit row per run, with counts.
-  await recordAudit({
-    organizationId,
-    actor: { userId: actor.id, email: actor.email },
-    action: "knowledge_artifact.classification_backfill",
-    resourceType: "knowledge_artifact",
-    metadata: { processed, autoApplied, lowConfidence, skipped },
-  });
-
-  revalidatePath("/knowledge-base/import");
-  return { ok: true, processed, autoApplied, lowConfidence, skipped };
 }
 
 // ────────────────────────────────────────────────────────────────────────────

@@ -3,17 +3,20 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import { useAiJob } from "@/components/ai-jobs/useAiJob";
 import { Panel } from "@/components/ui/Panel";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
 import {
   approveAllPendingForArtifactAction,
   approveCandidateAction,
   rejectCandidateAction,
   resetCandidateAction,
+  startArtifactEmbedAction,
   startKnowledgeExtractionAction,
   type CandidateRow,
   type RunRow,
 } from "./actions";
-import { embedArtifactAction } from "../embed-actions";
 import { reextractArtifactTextAction } from "../actions";
 
 const KIND_LABELS: Record<CandidateRow["kind"], string> = {
@@ -37,7 +40,10 @@ export function CandidateReviewClient({
   candidates,
   lastRun,
   rejectedCount,
+  jobs,
 }: {
+  /** BL-STAB-15 part 5b — the three background buttons' last runs. */
+  jobs: { extraction: AiJobView | null; embed: AiJobView | null };
   artifactId: string;
   artifactStatus: string;
   rawTextChars: number;
@@ -47,6 +53,9 @@ export function CandidateReviewClient({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const extraction = useAiJob({ kind: "knowledge_extraction", resourceId: artifactId, initial: jobs.extraction });
+  const embed = useAiJob({ kind: "knowledge_embed", resourceId: artifactId, initial: jobs.embed });
+  const jobBusy = [extraction, embed].some((j) => j.starting || j.open);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [filter, setFilter] = useState<
@@ -82,35 +91,13 @@ export function CandidateReviewClient({
   function runExtraction() {
     setError(null);
     setNotice(null);
-    startTransition(async () => {
-      const res = await startKnowledgeExtractionAction(artifactId);
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      setNotice(
-        res.candidateCount === 0
-          ? "Run completed — no candidates proposed."
-          : `Run completed — ${res.candidateCount} candidate${res.candidateCount === 1 ? "" : "s"} ready to review.${res.stubbed ? " (stub mode)" : ""}`,
-      );
-      router.refresh();
-    });
+    void extraction.start(() => startKnowledgeExtractionAction(artifactId));
   }
 
   function embedNow() {
     setError(null);
     setNotice(null);
-    startTransition(async () => {
-      const res = await embedArtifactAction(artifactId);
-      if (!res.ok) {
-        setError(res.error);
-        return;
-      }
-      setNotice(
-        `Embedded ${res.chunks} chunk${res.chunks === 1 ? "" : "s"} via ${res.provider}${res.stubbed ? " (stub)" : ""}.`,
-      );
-      router.refresh();
-    });
+    void embed.start(() => startArtifactEmbedAction(artifactId));
   }
 
   function reextract() {
@@ -157,6 +144,7 @@ export function CandidateReviewClient({
     artifactStatus === "indexed" &&
     rawTextChars > 0 &&
     !pending &&
+    !jobBusy &&
     // Not on the old text while a re-extraction is under way.
     watch === null;
 
@@ -181,12 +169,12 @@ export function CandidateReviewClient({
                 : "Run a Brain extraction pass over this artifact."
             }
           >
-            {pending ? "Working…" : lastRun ? "Re-run extraction" : "Run extraction"}
+            {extraction.starting ? "Starting…" : extraction.open ? "Extracting…" : lastRun ? "Re-run extraction" : "Run extraction"}
           </button>
           <button
             type="button"
             onClick={reextract}
-            disabled={pending}
+            disabled={pending || jobBusy}
             className="aur-btn aur-btn-ghost disabled:opacity-60"
             title="Re-run text extraction (useful for image artifacts whose first OCR pass failed, or when ANTHROPIC_API_KEY was added after upload)."
           >
@@ -196,7 +184,7 @@ export function CandidateReviewClient({
             <button
               type="button"
               onClick={approveAll}
-              disabled={pending}
+              disabled={pending || jobBusy}
               className="aur-btn aur-btn-ghost disabled:opacity-60"
             >
               Approve all {pendingCandidates.length}
@@ -209,12 +197,17 @@ export function CandidateReviewClient({
             className="aur-btn aur-btn-ghost disabled:opacity-60"
             title="Index this artifact for semantic search."
           >
-            {pending ? "…" : "Embed for search"}
+            {embed.starting ? "Starting…" : embed.open ? "Embedding…" : "Embed for search"}
           </button>
         </div>
       }
     >
-      {!canRun && pending ? null : !canRun ? (
+      <div className="space-y-1">
+        {[extraction, embed].map((j, i) => (
+          <AiJobStatus key={i} job={j.job} error={j.error} align="left" />
+        ))}
+      </div>
+      {!canRun && (pending || jobBusy) ? null : !canRun ? (
         <div className="rounded-md border border-amber-400/30 bg-amber-400/5 px-3 py-2 font-mono text-[11px] text-amber-200">
           {artifactStatus !== "indexed"
             ? `Artifact status is "${artifactStatus.replace(/_/g, " ")}". Wait for indexing to complete before running extraction.`

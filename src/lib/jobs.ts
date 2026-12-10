@@ -492,6 +492,11 @@ const HANDLERS: Record<BackgroundJobKind, Handler> = {
   scout_run: async (job) => (await import("@/lib/ai-jobs-scout")).handleScoutRun(job),
   inbound_email_read: async (job) => (await import("@/lib/ai-jobs-scout")).handleInboundEmailRead(job),
   solicitation_read: handleSolicitationRead,
+  knowledge_extraction: async (job) => (await import("@/lib/ai-jobs-knowledge")).handleKnowledgeJob(job),
+  knowledge_embed: async (job) => (await import("@/lib/ai-jobs-knowledge")).handleKnowledgeJob(job),
+  knowledge_reclassify: async (job) => (await import("@/lib/ai-jobs-knowledge")).handleKnowledgeJob(job),
+  knowledge_embed_entries: async (job) => (await import("@/lib/ai-jobs-knowledge")).handleKnowledgeJob(job),
+  knowledge_embed_artifacts: async (job) => (await import("@/lib/ai-jobs-knowledge")).handleKnowledgeJob(job),
 };
 
 /**

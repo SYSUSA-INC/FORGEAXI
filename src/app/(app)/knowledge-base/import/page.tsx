@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
+import { loadResourceJob } from "@/lib/ai-jobs";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { formatLimit, resolvePolicy } from "@/lib/upload-policy";
 import { ClassifyBackfillButton } from "./ClassifyBackfillButton";
@@ -23,8 +24,10 @@ export const maxDuration = 300;
 export default async function CorpusImportPage() {
   // Every action below re-gates, but the route's protection should be
   // visible in the route file itself (BL-TENANT-AUDIT 2026-09).
-  await requireAuth();
-  await requireCurrentOrg();
+  const user = await requireAuth();
+  const { organizationId } = await requireCurrentOrg();
+  const job = (kind: "knowledge_reclassify" | "knowledge_embed_artifacts") => loadResourceJob({ organizationId, userId: user.id, kind, resourceId: organizationId });
+  const [reclassifyJob, reembedJob] = await Promise.all([job("knowledge_reclassify"), job("knowledge_embed_artifacts")]);
   // The per-file limit as this deployment sets it (UPLOAD_MAX_FILE_MB), handed to the browser's own check.
   const maxBytes = resolvePolicy("document", process.env).maxBytes;
   const [artifacts, embedStatus, classifyCandidateCount, tagUsage] =
@@ -61,7 +64,7 @@ export default async function CorpusImportPage() {
         ]}
       />
 
-      <SemanticSearchClient initialStatus={embedStatus} />
+      <SemanticSearchClient initialStatus={embedStatus} organizationId={organizationId} initialReembedJob={reembedJob} />
 
       <div className="mt-4">
         <Panel title="Upload" eyebrow={`Multi-file · up to ${formatLimit(maxBytes)} each`}>
@@ -71,7 +74,7 @@ export default async function CorpusImportPage() {
 
       {classifyCandidateCount > 0 ? (
         <div className="mt-4">
-          <ClassifyBackfillButton candidateCount={classifyCandidateCount} />
+          <ClassifyBackfillButton candidateCount={classifyCandidateCount} organizationId={organizationId} initialJob={reclassifyJob} />
         </div>
       ) : null}
 

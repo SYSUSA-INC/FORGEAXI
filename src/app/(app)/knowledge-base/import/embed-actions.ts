@@ -1,40 +1,19 @@
 "use server";
 
-import { and, desc, eq, sql } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
+import { sql } from "drizzle-orm";
 import { db } from "@/db";
-import { knowledgeArtifacts } from "@/db/schema";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import {
   embedBatch,
   getEmbeddingProviderStatus,
   vectorToPgLiteral,
 } from "@/lib/embeddings";
-import { embedArtifact } from "@/lib/knowledge-artifact-embed";
+import { startAiJob } from "@/lib/ai-jobs";
+import type { StartAiJobResult } from "@/lib/ai-jobs-policy";
 import type { EmbedArtifactResult } from "@/lib/knowledge-artifact-embed";
 import { log } from "@/lib/log";
 
 export type { EmbedArtifactResult };
-
-/**
- * Chunk an artifact's raw_text, embed each chunk, and persist them
- * into knowledge_artifact_chunk. Idempotent: existing chunks for the
- * artifact are replaced. BL-AIP-4 — the implementation lives in
- * src/lib/knowledge-artifact-embed.ts so the brain-index cron shares it.
- */
-export async function embedArtifactAction(
-  artifactId: string,
-): Promise<EmbedArtifactResult> {
-  await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
-
-  const result = await embedArtifact({ organizationId, artifactId });
-  if (result.ok) {
-    revalidatePath(`/knowledge-base/import/${artifactId}`);
-    revalidatePath("/knowledge-base/import");
-  }
-  return result;
-}
 
 export type SearchHit = {
   artifactId: string;
@@ -194,54 +173,18 @@ export async function getEmbeddingsStatusAction() {
 }
 
 /**
- * Re-embed every artifact in the org that doesn't currently have any
- * chunks. Useful one-shot after enabling the embeddings provider.
+ * "Embed missing": index every indexed artifact that has no chunks yet.
+ * BL-STAB-15 part 5b — a background job (`knowledge_embed_artifacts`,
+ * the work in `reembedMissingArtifacts`, src/lib/knowledge-artifact-embed.ts);
+ * this returns as soon as it is queued.
  */
-export async function reembedMissingArtifactsAction(): Promise<
-  { ok: true; embedded: number; skipped: number } | { ok: false; error: string }
-> {
-  await requireAuth();
+export async function startReembedMissingAction(): Promise<StartAiJobResult> {
+  const user = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
-
-  const indexed = await db
-    .select({
-      id: knowledgeArtifacts.id,
-      rawTextLen: sql<number>`length(${knowledgeArtifacts.rawText})`,
-    })
-    .from(knowledgeArtifacts)
-    .where(
-      and(
-        eq(knowledgeArtifacts.organizationId, organizationId),
-        eq(knowledgeArtifacts.status, "indexed"),
-      ),
-    )
-    .orderBy(desc(knowledgeArtifacts.createdAt));
-
-  const counts = await db.execute(sql`
-    SELECT artifact_id, COUNT(*)::int AS n
-    FROM knowledge_artifact_chunk
-    WHERE organization_id = ${organizationId}
-    GROUP BY artifact_id
-  `);
-  const countsRows =
-    ((counts as unknown as {
-      rows?: { artifact_id: string; n: number }[];
-    }).rows ??
-      (counts as unknown as { artifact_id: string; n: number }[]));
-  const have = new Map(countsRows.map((r) => [r.artifact_id, r.n]));
-
-  let embedded = 0;
-  let skipped = 0;
-  for (const row of indexed) {
-    if ((have.get(row.id) ?? 0) > 0 || (row.rawTextLen ?? 0) === 0) {
-      skipped += 1;
-      continue;
-    }
-    const r = await embedArtifact({ organizationId, artifactId: row.id });
-    if (r.ok) embedded += 1;
-    else skipped += 1;
+  try {
+    return await startAiJob({ organizationId, actor: { userId: user.id, email: user.email }, kind: "knowledge_embed_artifacts", resourceId: organizationId });
+  } catch (err) {
+    log.error("[startReembedMissingAction]", "could not start", { error: err });
+    return { ok: false, error: "It could not be started just now. Try again." };
   }
-
-  revalidatePath("/knowledge-base/import");
-  return { ok: true, embedded, skipped };
 }
