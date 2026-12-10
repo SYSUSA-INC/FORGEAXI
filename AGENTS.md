@@ -65,6 +65,11 @@
   `.arrayBuffer()`/`.blob()`/`.stream()`/`.bytes()`, written in a
   `"use server"` file: `tests/ai/no-files-through-server-actions.test.ts`
   fails the Runtime isolation tests gate
+- A screen calling a server action that waits on an AI call, directly
+  or through anything it calls (BL-STAB-15):
+  `tests/ai/no-awaited-ai-in-button-actions.test.ts` fails the Runtime
+  isolation tests gate. Make it a background job (`startAiJob`) or a
+  plain request (a route handler and `requestAnswer`)
 
 ## Conventions to follow when authoring
 
