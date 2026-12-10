@@ -36,6 +36,7 @@ const QUOTA_LABELS: Record<keyof TierQuotas, string> = {
   proposalsPerMonth: "Proposals/month",
   webSearchesPerMonth: "Web searches/month (0 = none)",
   partnerUsersIncluded: "Partner users (0 = none)",
+  portalsIncluded: "Procurement portals (0 = none)",
 };
 
 export function TierEditForm({

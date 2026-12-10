@@ -47,6 +47,7 @@ const TierQuotasSchema = z.object({
   proposalsPerMonth: z.number().int().min(0),
   webSearchesPerMonth: z.number().int().min(0).optional(),
   partnerUsersIncluded: z.number().int().min(0).optional(),
+  portalsIncluded: z.number().int().min(0).optional(),
 }) satisfies z.ZodType<TierQuotas>;
 
 const UpdateTierInputSchema = z.object({

@@ -283,6 +283,7 @@ function mergeQuotas(
     aiTokensPerMonth: overrides.aiTokensPerMonth ?? base.aiTokensPerMonth,
     webSearchesPerMonth: overrides.webSearchesPerMonth ?? base.webSearchesPerMonth,
     partnerUsersIncluded: overrides.partnerUsersIncluded ?? base.partnerUsersIncluded,
+    portalsIncluded: overrides.portalsIncluded ?? base.portalsIncluded,
     seatsIncluded: overrides.seatsIncluded ?? base.seatsIncluded,
     storageGb: overrides.storageGb ?? base.storageGb,
     proposalsPerMonth: overrides.proposalsPerMonth ?? base.proposalsPerMonth,

@@ -18,8 +18,14 @@ import { resolveEnvLabel } from "@/lib/env-label";
  *   fresh 12-byte IV each time and a 16-byte tag checked before use.
  * - Errors carry only a reason, never key material. Nothing is logged.
  */
-/** `mfa_totp` (BL-STAB-8a-1) uses the user id as the context, not an organization. */
-export type SecretPurpose = "samgov_api_key" | "mfa_totp";
+/**
+ * `mfa_totp` (BL-STAB-8a-1) uses the user id as the context, not an
+ * organization. `portal_credential` (BL-SCOUT-PORTAL-LOGIN) also binds the
+ * portal's id as `subject`, so a value copied to another portal of the
+ * same company does not decrypt either.
+ */
+export type SecretPurpose = "samgov_api_key" | "mfa_totp" | "portal_credential";
+export type SecretContext = { purpose: SecretPurpose; organizationId: string; subject?: string };
 export type SecretBoxReason = "unavailable" | "unknown_key" | "malformed" | "auth_failed";
 
 export class SecretBoxError extends Error {
@@ -79,26 +85,28 @@ export function canDecryptKeyId(keyId: string, env: Env = process.env): boolean 
   return ring.available && ring.keys.has(keyId);
 }
 
-function aad(purpose: SecretPurpose, organizationId: string, kid: string): Buffer {
-  return Buffer.from(`${PREFIX}|${purpose}|${organizationId}|${kid}`, "utf8");
+function aad(ctx: SecretContext, kid: string): Buffer {
+  // Without a subject the bound string is exactly what it always was, so stored values still decrypt.
+  const subject = ctx.subject ? `|${ctx.subject}` : "";
+  return Buffer.from(`${PREFIX}|${ctx.purpose}|${ctx.organizationId}${subject}|${kid}`, "utf8");
 }
 
 export function encryptSecret(
   plaintext: string,
-  ctx: { purpose: SecretPurpose; organizationId: string },
+  ctx: SecretContext,
   env: Env = process.env,
 ): { ciphertext: string; keyId: string } {
   const ring = ringOf(env);
   if (!ring.available) throw new SecretBoxError("unavailable");
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", ring.keys.get(ring.primary)!, iv, { authTagLength: 16 });
-  cipher.setAAD(aad(ctx.purpose, ctx.organizationId, ring.primary));
+  cipher.setAAD(aad(ctx, ring.primary));
   const body = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
   const parts = [PREFIX, ring.primary, iv.toString("base64url"), cipher.getAuthTag().toString("base64url"), body.toString("base64url")];
   return { ciphertext: parts.join("."), keyId: ring.primary };
 }
 
-export function decryptSecret(ciphertext: string, ctx: { purpose: SecretPurpose; organizationId: string }, env: Env = process.env): string {
+export function decryptSecret(ciphertext: string, ctx: SecretContext, env: Env = process.env): string {
   const parts = ciphertext.split(".");
   if (parts.length !== 5 || parts[0] !== PREFIX) throw new SecretBoxError("malformed");
   const [, kid, ivPart, tagPart, bodyPart] = parts as [string, string, string, string, string];
@@ -111,7 +119,7 @@ export function decryptSecret(ciphertext: string, ctx: { purpose: SecretPurpose;
   if (iv.length !== 12 || tag.length !== 16) throw new SecretBoxError("malformed");
   try {
     const decipher = createDecipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
-    decipher.setAAD(aad(ctx.purpose, ctx.organizationId, kid));
+    decipher.setAAD(aad(ctx, kid));
     decipher.setAuthTag(tag);
     return Buffer.concat([decipher.update(Buffer.from(bodyPart, "base64url")), decipher.final()]).toString("utf8");
   } catch {
