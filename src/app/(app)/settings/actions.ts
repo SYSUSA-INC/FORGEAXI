@@ -62,7 +62,8 @@ export async function saveOrgProfileAction(profile: OrgProfile): Promise<
         pscCodes: profile.pscCodes,
         socioEconomic: profile.socioEconomic,
         contractingVehicles: profile.contractingVehicles,
-        pastPerformance: profile.pastPerformance,
+        // BL-STAB-14b item 9b — past performance lives in the Knowledge base;
+        // the old column is no longer written (kept, unread).
         syncSource: profile.syncSource === "none" ? "manual" : profile.syncSource,
         updatedAt: new Date(),
       })

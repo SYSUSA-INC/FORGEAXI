@@ -4,7 +4,9 @@ import { FormEvent, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { KnowledgeKind } from "@/db/schema";
 import { pasteRefusal } from "@/lib/action-body";
+import { emptyPastPerformanceDetails } from "@/lib/past-performance-fields";
 import { createKnowledgeEntryAction } from "../actions";
+import { PastPerformanceFields } from "../PastPerformanceFields";
 
 const KINDS: { key: KnowledgeKind; label: string; description: string }[] = [
   {
@@ -33,11 +35,13 @@ const KINDS: { key: KnowledgeKind; label: string; description: string }[] = [
   },
 ];
 
-export function NewEntryForm() {
+export function NewEntryForm({ initialKind = "capability" }: { initialKind?: KnowledgeKind } = {}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [kind, setKind] = useState<KnowledgeKind>("capability");
+  const [kind, setKind] = useState<KnowledgeKind>(initialKind);
+  // BL-STAB-14b item 9b — Settings' past-performance fields, kept with the entry.
+  const [details, setDetails] = useState(emptyPastPerformanceDetails);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [tagsRaw, setTagsRaw] = useState("");
@@ -53,7 +57,13 @@ export function NewEntryForm() {
     const refusal = pasteRefusal(body, Number.POSITIVE_INFINITY, "Upload long documents through Knowledge import instead.");
     if (refusal) return setError(refusal);
     startTransition(async () => {
-      const res = await createKnowledgeEntryAction({ kind, title, body, tags });
+      const res = await createKnowledgeEntryAction({
+        kind,
+        title,
+        body,
+        tags,
+        ...(kind === "past_performance" ? { details } : {}),
+      });
       if (!res.ok) return setError(res.error);
       router.push(`/knowledge-base/${res.id}`);
     });
@@ -121,6 +131,8 @@ export function NewEntryForm() {
         />
       </div>
 
+      {kind === "past_performance" ? <PastPerformanceFields value={details} onChange={setDetails} /> : null}
+
       <div>
         <label className="aur-label" htmlFor="kb-body">
           Body
@@ -133,7 +145,7 @@ export function NewEntryForm() {
           className="aur-input min-h-[200px] resize-y font-body text-[13px] leading-relaxed"
           placeholder={
             selected?.key === "past_performance"
-              ? "Customer · Contract # · Period of performance · Value · Scope · CPARS rating"
+              ? "Scope · what was delivered · results · CPARS rating"
               : selected?.key === "personnel"
                 ? "Role · Clearance · Years of experience · Certifications · Bio"
                 : "The reusable text or supporting context."

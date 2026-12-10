@@ -11,7 +11,6 @@ import {
   type ClearanceLevel,
   type ContractingVehicle,
   type OrgProfile,
-  type PastPerformance,
 } from "@/lib/org-types";
 import {
   hasErrors,
@@ -31,15 +30,29 @@ function newId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 }
 
+/** BL-STAB-14b item 9b — a Knowledge base past-performance entry, as Settings lists it. */
+export type SettingsPastPerformance = {
+  id: string;
+  title: string;
+  customer: string;
+  contract: string;
+  value: string;
+  periodStart: string;
+  periodEnd: string;
+};
+
 export function SettingsClient({
   initialProfile,
   canEdit,
   scoutKeywords,
+  pastPerformance,
 }: {
   initialProfile: OrgProfile;
   canEdit: boolean;
   /** BL-STAB-14b item 6 — the one keyword list is the Scout's; shown here read-only. */
   scoutKeywords: string[];
+  /** BL-STAB-14b item 9b — the one past-performance list is the Knowledge base's; shown here read-only. */
+  pastPerformance: SettingsPastPerformance[];
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -143,6 +156,7 @@ export function SettingsClient({
         canEdit={canEdit}
         errors={errors}
         scoutKeywords={scoutKeywords}
+        pastPerformance={pastPerformance}
       />
     </>
   );
@@ -154,12 +168,14 @@ function OrganizationTab({
   canEdit,
   errors,
   scoutKeywords,
+  pastPerformance,
 }: {
   draft: OrgProfile;
   update: <K extends keyof OrgProfile>(key: K, value: OrgProfile[K]) => void;
   canEdit: boolean;
   errors: OrgProfileErrors;
   scoutKeywords: string[];
+  pastPerformance: SettingsPastPerformance[];
 }) {
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -415,11 +431,7 @@ function OrganizationTab({
         onChange={(v) => update("contractingVehicles", v)}
       />
 
-      <PastPerformancePanel
-        className="xl:col-span-2"
-        rows={draft.pastPerformance}
-        onChange={(v) => update("pastPerformance", v)}
-      />
+      <PastPerformancePanel className="xl:col-span-2" rows={pastPerformance} />
 
       <Panel title="Search keywords" className="xl:col-span-2">
         <span className="aur-label">The Scout&apos;s keywords, which its searches use</span>
@@ -729,110 +741,46 @@ function VehicleGroup({
   );
 }
 
-function PastPerformancePanel({
-  rows,
-  onChange,
-  className,
-}: {
-  rows: PastPerformance[];
-  onChange: (next: PastPerformance[]) => void;
-  className?: string;
-}) {
-  function addRow() {
-    const next: PastPerformance = {
-      id: newId("pp"),
-      customer: "",
-      contract: "",
-      value: "",
-      periodStart: "",
-      periodEnd: "",
-      description: "",
-    };
-    onChange([...rows, next]);
-  }
-
-  function removeRow(id: string) {
-    onChange(rows.filter((r) => r.id !== id));
-  }
-
-  function patchRow(id: string, patch: Partial<PastPerformance>) {
-    onChange(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-  }
-
+/**
+ * BL-STAB-14b item 9b (owner, 2026-12-10: "Settings shows them read-only
+ * with a link") — the Knowledge base's past-performance entries.
+ */
+function PastPerformancePanel({ rows, className }: { rows: SettingsPastPerformance[]; className?: string }) {
   return (
     <Panel
       title="Past performance"
       className={className}
       actions={
-        <button type="button" className="aur-btn aur-btn-ghost" onClick={addRow}>
-          Add entry
-        </button>
+        <Link href="/knowledge-base/new?kind=past_performance" className="aur-btn aur-btn-ghost">
+          Add or import in the Knowledge base
+        </Link>
       }
     >
+      <p className="font-body text-[12px] text-muted">
+        Past performance lives in the Knowledge base, where drafting, the company model, Suggest answers and the
+        Scout read it. Add it there, or{" "}
+        <Link href="/knowledge-base/usaspending" className="aur-link">
+          import your federal awards
+        </Link>
+        .
+      </p>
       {rows.length === 0 ? (
-        <div className="font-mono text-[11px] text-muted">
-          No past performance entries yet.
-        </div>
+        <div className="mt-2 font-mono text-[11px] text-muted">No past performance yet.</div>
       ) : (
-        <ul className="flex flex-col">
-          {rows.map((r) => (
-            <li
-              key={r.id}
-              className="border-t border-layer/10 py-4"
-            >
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <TextField
-                  label="Customer"
-                  value={r.customer}
-                  onChange={(v) => patchRow(r.id, { customer: v })}
-                />
-                <TextField
-                  label="Contract / task order"
-                  value={r.contract}
-                  onChange={(v) => patchRow(r.id, { contract: v })}
-                />
-                <TextField
-                  label="Value"
-                  value={r.value}
-                  onChange={(v) => patchRow(r.id, { value: v })}
-                  placeholder="$"
-                />
-                <div className="grid grid-cols-2 gap-3">
-                  <TextField
-                    label="Period start"
-                    type="date"
-                    value={r.periodStart}
-                    onChange={(v) => patchRow(r.id, { periodStart: v })}
-                  />
-                  <TextField
-                    label="Period end"
-                    type="date"
-                    value={r.periodEnd}
-                    onChange={(v) => patchRow(r.id, { periodEnd: v })}
-                  />
-                </div>
-                <div className="md:col-span-2">
-                  <label className="aur-label">Description</label>
-                  <textarea
-                    className="aur-input min-h-[72px] resize-y"
-                    value={r.description}
-                    onChange={(e) =>
-                      patchRow(r.id, { description: e.target.value })
-                    }
-                  />
-                </div>
-              </div>
-              <div className="mt-3 flex justify-end">
-                <button
-                  type="button"
-                  className="aur-btn aur-btn-danger"
-                  onClick={() => removeRow(r.id)}
-                >
-                  Remove
-                </button>
-              </div>
-            </li>
-          ))}
+        <ul className="mt-2 flex flex-col">
+          {rows.map((r) => {
+            const period = [r.periodStart, r.periodEnd].filter(Boolean).join(" to ");
+            return (
+              <li key={r.id} className="border-t border-layer/10 py-2">
+                <Link href={`/knowledge-base/${r.id}`} className="font-body text-[13px] font-medium text-text hover:underline">
+                  {[r.customer, r.contract].filter(Boolean).join(" · ") || r.title}
+                </Link>
+                {r.value || period ? (
+                  <div className="font-mono text-[11px] text-muted">{[r.value, period].filter(Boolean).join(" · ")}</div>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       )}
     </Panel>

@@ -5,6 +5,7 @@ import { Panel } from "@/components/ui/Panel";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { listEntryVersions } from "@/lib/entry-versions";
 import { getKnowledgeEntryAction } from "../actions";
+import { pastPerformanceDetailsFromMetadata } from "@/lib/past-performance-fields";
 import { EditEntryClient } from "./EditEntryClient";
 import { VersionHistoryPanel } from "./VersionHistoryPanel";
 
@@ -52,6 +53,7 @@ export default async function KnowledgeEntryPage({
             qualityScoreFactors:
               (row.qualityScoreFactors as Record<string, number>) ?? {},
             outcomeLabel: row.outcomeLabel,
+            details: pastPerformanceDetailsFromMetadata(row.metadata),
           }}
         />
       </Panel>

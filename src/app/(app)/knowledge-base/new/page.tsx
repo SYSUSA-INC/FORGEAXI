@@ -6,7 +6,11 @@ import { NewEntryForm } from "./NewEntryForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function NewKnowledgeEntryPage() {
+export default async function NewKnowledgeEntryPage({
+  searchParams,
+}: {
+  searchParams?: { kind?: string };
+}) {
   await requireAuth();
   await requireCurrentOrg();
   return (
@@ -22,7 +26,8 @@ export default async function NewKnowledgeEntryPage() {
         }
       />
       <Panel title="Entry">
-        <NewEntryForm />
+        {/* BL-STAB-14b item 9b — Settings' "Add or import in the Knowledge base" opens past performance. */}
+        <NewEntryForm initialKind={searchParams?.kind === "past_performance" ? "past_performance" : "capability"} />
       </Panel>
     </>
   );

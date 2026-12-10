@@ -1117,7 +1117,7 @@ and the search are.
 
 | What a person can do | Where | Stores | AI | Audit |
 |---|---|---|---|---|
-| Write, edit, archive, restore a version of, or delete an entry | `/knowledge-base`, `/new`, `/[id]` · `app/knowledge-base/actions.ts` · `lib/entry-versions.ts` | `knowledge_entry`, `knowledge_entry_version` (delete is a hard delete and takes the versions) | `embedding` **not charged** | `knowledge_entry.create`, `.update`, `.archive`, `.unarchive`, `.delete`, `.version.restore`, `.backfill_embeddings` |
+| Write, edit, archive, restore a version of, or delete an entry (a past-performance entry's form also keeps customer, contract, value and period start and end in its metadata, BL-STAB-14b item 9b, `lib/past-performance-fields.ts`; `/new?kind=past_performance` opens on that kind) | `/knowledge-base`, `/new`, `/[id]` · `app/knowledge-base/actions.ts` · `lib/entry-versions.ts` | `knowledge_entry`, `knowledge_entry_version` (delete is a hard delete and takes the versions) | `embedding` **not charged** | `knowledge_entry.create`, `.update`, `.archive`, `.unarchive`, `.delete`, `.version.restore`, `.backfill_embeddings` |
 | Upload a file to the knowledge base | `/knowledge-base/import` · `app/knowledge-base/import/actions.ts` `createKnowledgeArtifactFromUploadAction`; job `knowledge_artifact_extract` | `knowledge_artifact` | `image_ocr` (an image), `knowledge_classify` **not charged** | `knowledge_artifact.upload` |
 | Set a file's kind, tags or outcome; rename or remove a tag everywhere; archive; read it again; delete it | the same file | `knowledge_artifact` (delete is a hard delete with its chunks, runs and candidates; the stored file is released) | none | `knowledge_artifact.set_kind`, `.set_tags`, `.set_outcome`, `.rename_tag`, `.delete_tag`, `.archive`, `.unarchive`, `.reextract`, `.delete` |
 | Index a file for search; search the files by meaning | "Embed for search" and "Embed missing" as background jobs `knowledge_embed` (on the file) and `knowledge_embed_artifacts` (on the company) (BL-STAB-15 part 5b, `lib/ai-jobs-knowledge.ts` → `lib/knowledge-artifact-embed.ts`); the search through `POST /api/knowledge-base/search` (BL-STAB-15 part 5a, a plain request) → `semanticSearchAction` | `knowledge_artifact_chunk` (replaced each time) | `embedding`, `embedding_query` **not charged** | none |
@@ -1366,7 +1366,7 @@ other systems use to read the company's data.
 | Invite a person; make a link to hand over; resend; revoke (company admin) | `/users` · `app/users/actions.ts` | `allowlist` (the invitation; revoke is a flag), `verification_token` | none | `user.invite`, `user.invite_link`, `user.resend_invite`, `user.invite_revoke`, `user.invite_denied`, `user.invite_held_cross_domain` |
 | Change a member's role; disable or enable; remove (company admin) | `changeMemberRoleAction`, `setMemberStatusAction`, `removeMemberAction` | `membership` (remove is a hard delete of the membership; the account stays) | none | `user.role_change`, `user.disable`, `user.enable`, `user.remove` |
 | See each member's sign-in methods; reset a member's second step, with a reason (company admin) | `/users/security` (Members' sign-in) · `app/users/security/actions.ts` · `lib/company-security.ts` | the member's `user_mfa_factor` and `user_recovery_code` rows (hard-deleted); every session of theirs ended | none | `user.mfa.reset` (the reason is in the entry) |
-| Edit the company profile; pull it from SAM.gov (company admin) | `/settings` · `app/settings/actions.ts` | `organization` | none | `settings.update`, `settings.samgov_sync` |
+| Edit the company profile; pull it from SAM.gov (company admin). Its Past performance panel lists the Knowledge base's past-performance entries read-only, with **Add or import in the Knowledge base** (BL-STAB-14b item 9b); the save no longer writes `organization.past_performance` | `/settings` · `app/settings/actions.ts` · `lib/past-performance.ts` | `organization`; reads `knowledge_entry` | none | `settings.update`, `settings.samgov_sync` |
 | Set review reminders (company admin) | `setReviewReminderCadenceAction` | `organization` | none | `settings.review_reminders.update` |
 | Set the house style and a style per volume (company admin) | `app/settings/voice-actions.ts` · `lib/voice.ts` | `organization.house_style`, `house_style_by_volume` | none | `voice.house_style.update`, `voice.volume_style.update` |
 | Build your own writing profile; add or remove a sample; switch it on or off (any member, their own) | the same file | `author_voice_profile`, `author_voice_sample` (a sample is hard-deleted) | none: it is measured, not generated | `voice.profile.rebuild`, `voice.sample.add`, `.remove`, `voice.settings.update` |
@@ -1827,7 +1827,7 @@ and `organization` itself).
 
 | Table | Company? | What it holds |
 |---|---|---|
-| `organization` | the company itself | Profile: UEI, CAGE, NAICS and PSC codes, socio-economic flags, contract vehicles, past performance (`past_performance`: kept, copied once into the Knowledge base by migration 0224 and read by no screen or AI step since BL-STAB-14b item 9a, apart from the super admin's export and Settings until item 9b), house style, email domains, audit retention days (default 365), ITAR flag. Disabled by `disabled_at` |
+| `organization` | the company itself | Profile: UEI, CAGE, NAICS and PSC codes, socio-economic flags, contract vehicles, past performance (`past_performance`: kept, copied once into the Knowledge base by migration 0224 and read by no screen or AI step since BL-STAB-14b item 9a and written by nothing since item 9b; only the super admin's export reads it), house style, email domains, audit retention days (default 365), ITAR flag. Disabled by `disabled_at` |
 | `membership` | yes | A user's role and status in one company; US-person attestation |
 | `allowlist` | yes | Pending invitations: email, role, used or revoked, ITAR attestation, platform approval for an outside email domain |
 | `organization_model` | yes | The "company model": the platform's written account of what the company does, as an AI draft and as the approved text. One per company |
@@ -2885,7 +2885,8 @@ to the section that has the detail.
      Settings past-performance list (`organization.past_performance`)
      joined this list with BL-STAB-14b item 9a: copied once into the
      Knowledge base (migration 0224) and no longer read by drafting, the
-     company model, Suggest answers, the evidence dock or Scout fit.
+     company model, Suggest answers, the evidence dock or Scout fit;
+     since item 9b Settings shows the entries and no longer writes it.
 106. **More parallel paths:** three searches of the knowledge base
      (text, vector, hybrid); entries created four ways, each doing a
      different part of the work; two ways to set up a new company at

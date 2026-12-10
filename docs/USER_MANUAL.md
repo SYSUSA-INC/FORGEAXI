@@ -35,6 +35,7 @@ This manual covers what each role can do and where to find the trail ForgeAXI le
 
 A short tour of what arrived recently; each line points to the section that explains it.
 
+- **Past performance: Settings shows the Knowledge base's list** (December 2026) — **Settings → Past performance** now lists the Knowledge base's past-performance entries, read-only, each linking to its entry, with **Add or import in the Knowledge base**. A past-performance entry's form in the Knowledge base has Settings' fields: **Customer**, **Contract / task order**, **Value**, **Period start** and **Period end**. An imported award shows its agency, award number, amount and dates in them. See [4.10 Past performance](#410-past-performance).
 - **One past-performance list** (December 2026) — the past performance typed in **Settings → Past performance** has been copied into the **Knowledge base**, and every place that uses past performance now reads the Knowledge base: drafting a section, the company model, **Suggest answers** on the Capability tab, the compliance evidence picker, and the Scout's fit (so awards you imported from USAspending now count there too). A contract is no longer offered or cited twice. See [Knowledge base](#8-knowledge-base).
 - **Saved searches show when they last ran** (December 2026) — on **Intelligence → Saved searches**, **Last run** now changes each time you run one of your own searches (it never did before). The ⌘K shortcuts and Getting started's links go straight to the current pages (Identify's Scout and Create tabs, the Review page); old bookmarks still redirect.
 - **Clearer names** (December 2026) — on an opportunity, the PWin you set is **Your PWin** (in the header and the decision history) and the model's number is **ForgeAXI's estimate**; its button reads **Set your PWin to N%**. The two Security pages are now **My sign-in** (Settings: your own two-step sign-in) and **Members' sign-in** (Administration: the admin's view of everyone's). On a solicitation document's page, the agency's Q&A panel is **Answers the agency released** and the questionnaire is **Questions to send**, as on the opportunity's Questionnaire tab, with a link to it.
@@ -503,9 +504,9 @@ Chip selector pre-populated with civilian (GSA MAS, CIO-SP4, etc.) and DoD (SEWP
 
 ### 4.10 Past performance
 
-Add rows with customer, contract name, value, period start/end, description. Used as evidence in proposals.
+Lists the company's past performance, read-only: the **Knowledge base**'s past-performance entries, each linking to its entry (customer · contract, value and period). The **Knowledge base** holds the company's one past-performance list: drafting, the company model, **Suggest answers**, the compliance evidence picker and the Scout's fit all read it. To add one, use **Add or import in the Knowledge base** (it opens a new past-performance entry, with fields for customer, contract or task order, value, period start and period end), or import your federal awards from USAspending.
 
-Since December 2026 the **Knowledge base** holds the company's one past-performance list, and drafting, the company model, **Suggest answers**, the compliance evidence picker and the Scout's fit read it, not this panel. The rows here were copied there once (title "customer · contract", the description as its text, the other fields kept with it). Rows added here now are not read; add or import past performance in the Knowledge base instead (this panel becomes a read-only view of that list in the next release).
+Until December 2026 this panel had its own list. Its rows were copied once into the Knowledge base (title "customer · contract", the description as its text, the other fields kept with it), and that list is no longer used.
 
 ### 4.11 Search keywords
 
@@ -1312,7 +1313,7 @@ Each artifact row has three actions:
 `/knowledge-base` shows entries by kind:
 
 - **Capabilities** — what your company does. Used when the Brain needs to answer "do we have experience in X?".
-- **Past performance** — specific contract / project references with dates, customer, value, outcome. The strongest grounding the Brain can quote.
+- **Past performance** — specific contract / project references with dates, customer, value, outcome. The strongest grounding the Brain can quote. This is the company's one past-performance list (December 2026): drafting, the company model, Suggest answers, the compliance evidence picker and the Scout's fit read it, and Settings shows it. Its form has fields for **Customer**, **Contract / task order**, **Value**, **Period start** and **Period end**.
 - **Personnel** — named people with roles, certifications, clearances. Surfaced when the proposal needs key-personnel narratives or resume cross-references.
 - **Boilerplate** — reusable language: company overview, security posture statements, compliance affirmations. Anything you find yourself pasting into every proposal.
 

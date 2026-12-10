@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { organizations } from "@/db/schema";
 import { requireCurrentOrg } from "@/lib/auth-helpers";
 import { rowToOrgProfile } from "@/lib/org-types";
+import { listPastPerformance } from "@/lib/past-performance";
 import { getScoutProfile } from "@/lib/scout";
 import { getVoiceProfile } from "@/lib/voice";
 import { sanitizeVolumeStyles } from "@/lib/voice-logic";
@@ -36,10 +37,20 @@ export default async function SettingsPage() {
   const voice = await getVoiceProfile({ organizationId, userId: user.id });
   // BL-STAB-14b item 6 — Settings shows the Scout's keywords, the one list.
   const scout = await getScoutProfile({ organizationId });
+  // BL-STAB-14b item 9b — the one past-performance list, the Knowledge base's; shown here read-only.
+  const pastPerformance = (await listPastPerformance(organizationId, { limit: 200 })).map((p) => ({
+    id: p.id,
+    title: p.title,
+    customer: p.customer,
+    contract: p.contract,
+    value: p.value,
+    periodStart: p.periodStart,
+    periodEnd: p.periodEnd,
+  }));
 
   return (
     <>
-      <SettingsClient initialProfile={profile} canEdit={canEdit} scoutKeywords={scout.keywords} />
+      <SettingsClient initialProfile={profile} canEdit={canEdit} scoutKeywords={scout.keywords} pastPerformance={pastPerformance} />
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
         <AuditRetentionPanel
           initialDays={org.auditRetentionDays}
