@@ -4564,7 +4564,7 @@ export const tierAddons = pgTable("tier_addon", {
   slug: varchar("slug", { length: 32 }).notNull().unique(),
   name: text("name").notNull(),
   description: text("description").notNull().default(""),
-  kind: text("kind").$type<"ai_tokens" | "feature" | "seats" | "storage">().notNull().default("ai_tokens"),
+  kind: text("kind").$type<"ai_tokens" | "feature" | "seats" | "storage" | "portals">().notNull().default("ai_tokens"),
   aiTokensPerMonth: integer("ai_tokens_per_month").notNull().default(0),
   // Slice 2b (drizzle/0108) — seats or GB each unit adds, for the seats
   // and storage kinds.
@@ -5819,6 +5819,12 @@ export const organizationPortals = pgTable(
     termsSentence: text("terms_sentence").notNull(),
     lastReadAt: timestamp("last_read_at", { withTimezone: true }),
     lastReadFinds: integer("last_read_finds"),
+    // Part 1b (drizzle/0218) — the portal's written permission, filed from an upload.
+    permissionStorageKey: text("permission_storage_key"),
+    permissionFileName: text("permission_file_name"),
+    permissionUploadId: uuid("permission_upload_id"),
+    permissionUploadedAt: timestamp("permission_uploaded_at", { withTimezone: true }),
+    permissionUploadedByUserId: text("permission_uploaded_by_user_id").references(() => users.id, { onDelete: "set null" }),
     pausedAt: timestamp("paused_at", { withTimezone: true }),
     removedAt: timestamp("removed_at", { withTimezone: true }),
     removedByUserId: text("removed_by_user_id").references(() => users.id, { onDelete: "set null" }),

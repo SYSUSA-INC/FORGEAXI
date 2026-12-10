@@ -18,6 +18,7 @@ export async function TenantAddonsSection({ organizationId, currentTier }: { org
         addons.extraTokens > 0 ? `+${formatTokenCount(addons.extraTokens)} AI tokens / month` : null,
         addons.extraSeats > 0 ? `+${addons.extraSeats.toLocaleString()} seats` : null,
         addons.extraStorageGb > 0 ? `+${addons.extraStorageGb.toLocaleString()} GB storage` : null,
+        addons.extraPortals > 0 ? `+${addons.extraPortals.toLocaleString()} portal${addons.extraPortals === 1 ? "" : "s"}` : null,
         addons.unlockedFlags.length > 0 ? `unlocks ${addons.unlockedFlags.map((f) => ADDON_FLAG_LABELS[f]).join(", ")}` : null,
       ].filter((p): p is string => !!p)
     : [];

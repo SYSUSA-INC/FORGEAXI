@@ -46,6 +46,9 @@ export type PortalView = {
   credentialSetAt: string | null;
   lastReadAt: string | null;
   lastReadFinds: number | null;
+  /** The written permission on file (part 1b), when there is one. */
+  permissionFileName: string | null;
+  permissionUploadedAt: string | null;
   createdAt: string;
 };
 

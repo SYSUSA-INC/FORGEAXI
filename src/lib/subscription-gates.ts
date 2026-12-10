@@ -111,7 +111,7 @@ export type CurrentTier = {
    * tokens added to the monthly cap (0 when the tier is unlimited) and
    * the flags they turned on that the tier and overrides had off.
    */
-  addons: { count: number; extraTokens: number; extraSeats: number; extraStorageGb: number; unlockedFlags: (keyof TierFeatureFlags)[] };
+  addons: { count: number; extraTokens: number; extraSeats: number; extraStorageGb: number; extraPortals: number; unlockedFlags: (keyof TierFeatureFlags)[] };
   /**
    * BL-AUTH-ABUSE Slice 2a — where the workspace stands on a trial. When a
    * trial has ended, AI pauses (the AI feature flags are off and the AI
@@ -179,7 +179,7 @@ export async function getCurrentTier(
   );
   const applied = row.tierActive
     ? applyAddonEffects({ quotas: baseQuotas, flags: baseFlags, effects: addonEffects })
-    : { quotas: baseQuotas, flags: baseFlags, extraTokens: 0, extraSeats: 0, extraStorageGb: 0, unlockedFlags: [] as (keyof TierFeatureFlags)[] };
+    : { quotas: baseQuotas, flags: baseFlags, extraTokens: 0, extraSeats: 0, extraStorageGb: 0, extraPortals: 0, unlockedFlags: [] as (keyof TierFeatureFlags)[] };
   // BL-AUTH-ABUSE Slice 2a — an ended trial pauses the AI features only.
   const effectiveFlags = trial.kind === "expired" ? pauseAiFlags(applied.flags) : applied.flags;
   const platformQuotas = applied.quotas;
@@ -202,6 +202,7 @@ export async function getCurrentTier(
       extraTokens: applied.extraTokens,
       extraSeats: applied.extraSeats,
       extraStorageGb: applied.extraStorageGb,
+      extraPortals: applied.extraPortals,
       unlockedFlags: applied.unlockedFlags,
     },
     trial,

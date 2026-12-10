@@ -161,6 +161,7 @@ const WORK_NAV: WorkspaceNavGroup[] = [
     children: [
       { href: "/settings", label: "Settings" },
       { href: "/settings/integrations", label: "Integrations" },
+      { href: "/settings/portals", label: "Portals" },
       { href: "/settings/ai-engine", label: "AI Engine" },
       { href: "/settings/company-model", label: "Company model" },
       { href: "/settings/security", label: "Security" },
@@ -235,6 +236,7 @@ const COMPANY_NAV: WorkspaceNavGroup[] = [
       { href: "/settings/billing", label: "Billing" },
       { href: "/settings/templates", label: "Templates" },
       { href: "/settings/integrations", label: "Integrations" },
+      { href: "/settings/portals", label: "Portals" },
       { href: "/settings/ai-engine", label: "AI Engine" },
       { href: "/settings/company-model", label: "Company model" },
       { href: "/settings/security", label: "Security" },

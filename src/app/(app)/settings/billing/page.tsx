@@ -246,6 +246,12 @@ export default async function BillingPage({
                         </span>
                       </span>
                       <span>
+                        Portals:{" "}
+                        <span className="text-text">
+                          {(quotas.portalsIncluded ?? 0) > 0 ? String(quotas.portalsIncluded) : "Not included"}
+                        </span>
+                      </span>
+                      <span>
                         Storage:{" "}
                         <span className="text-text">
                           {quotas.storageGb === 0

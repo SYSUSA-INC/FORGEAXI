@@ -54,7 +54,7 @@ describe("applyAddonEffects", () => {
   });
 
   it("is a no-op without effects and ignores unknown flags and bad quantities", () => {
-    expect(applyAddonEffects({ quotas, flags, effects: [] })).toEqual({ quotas, flags, extraTokens: 0, extraSeats: 0, extraStorageGb: 0, unlockedFlags: [] });
+    expect(applyAddonEffects({ quotas, flags, effects: [] })).toEqual({ quotas, flags, extraTokens: 0, extraSeats: 0, extraStorageGb: 0, extraPortals: 0, unlockedFlags: [] });
     const out = applyAddonEffects({
       quotas,
       flags,
