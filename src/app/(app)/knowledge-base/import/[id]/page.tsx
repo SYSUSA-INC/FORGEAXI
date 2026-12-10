@@ -21,9 +21,9 @@ export default async function ArtifactDetailPage({
   const data = await getArtifactWithCandidatesAction(params.id);
   if (!data) notFound();
   // BL-STAB-15 part 5b — the file's background buttons and how their last runs went.
-  const job = (kind: "knowledge_extraction" | "knowledge_embed") =>
+  const job = (kind: "knowledge_extraction" | "knowledge_embed" | "knowledge_approve_all") =>
     loadResourceJob({ organizationId, userId: user.id, kind, resourceId: data.artifact.id });
-  const [extractionJob, embedJob] = await Promise.all([job("knowledge_extraction"), job("knowledge_embed")]);
+  const [extractionJob, embedJob, approveAllJob] = await Promise.all([job("knowledge_extraction"), job("knowledge_embed"), job("knowledge_approve_all")]);
 
   const { artifact, candidates, runs } = data;
   const pending = candidates.filter((c) => c.decision === "pending").length;
@@ -69,7 +69,7 @@ export default async function ArtifactDetailPage({
         candidates={candidates}
         lastRun={lastRun}
         rejectedCount={rejected}
-        jobs={{ extraction: extractionJob, embed: embedJob }}
+        jobs={{ extraction: extractionJob, embed: embedJob, approveAll: approveAllJob }}
       />
 
       <div className="mt-4">
