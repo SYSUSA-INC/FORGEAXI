@@ -311,6 +311,21 @@ export async function someActionThatChangesData(
 }
 ```
 
+### Long work never holds the page (BL-STAB-15)
+
+Next.js holds every click on a link while a server action runs. So a
+server action a screen calls never waits on the AI gateway
+(`complete`, `completeForTenant`, `completeStructuredForTenant`), directly
+or through anything it calls. Long work whose result is stored is a
+background job: the action checks access and limits, calls `startAiJob`
+(`src/lib/ai-jobs.ts`) and returns `StartAiJobResult`; the screen uses
+`useAiJob` and `AiJobStatus`. An answer shown in place is a plain
+request: a route handler wraps the gated function with `plainAnswer` and
+the screen asks with `requestAnswer` (`src/lib/plain-request.ts`).
+`tests/ai/no-awaited-ai-in-button-actions.test.ts` reads the call graph
+and fails otherwise. Other slow calls (SAM.gov, USAspending, embeddings)
+follow the same rule when they take more than about 10 seconds.
+
 ### Cache invalidation cross-references
 
 Mutations that change Command Center counts (opportunity stage,
