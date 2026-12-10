@@ -12,15 +12,10 @@ import { webSourcePromptText } from "@/lib/research-logic";
 // BL-23 prompts live in a sibling file; re-exported here so call
 // sites can import everything ai-prompt-related from one place.
 export {
-  buildCapabilityMatrixPrompt,
-  buildCapabilityPwinPrompt,
   buildQuestionGeneratorPrompt,
   buildSolicitationReviewPrompt,
-  capabilityMatrixSchema,
-  capabilityPwinSchema,
   questionSetSchema,
   solicitationReviewSchema,
-  type CapabilityMatrixVerdict,
   type QuestionSetVerdict,
   type SolicitationReviewVerdict,
 } from "@/lib/ai-prompts-bl23";

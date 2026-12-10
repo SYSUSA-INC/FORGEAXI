@@ -22,7 +22,6 @@ export const AI_FEATURES = {
   protest_viability: "Protest viability",
   solicitation_extract: "Solicitation extraction",
   solicitation_review: "Solicitation AI review",
-  capability_matrix: "Requirement scoring (per document)",
   capability_questions: "Capability matrix: required capabilities",
   capability_suggestions: "Capability suggested answers",
   company_model: "Company model",
@@ -85,6 +84,15 @@ export const AI_FEATURES = {
 export type AiFeature = keyof typeof AI_FEATURES;
 
 /** Human label for a stored feature key; falls back to the raw key. */
+/**
+ * Features no longer called, kept only so past call-log and usage rows
+ * still read by name. BL-STAB-14b item 1 (2026-12-10) retired the older
+ * per-document capability scoring.
+ */
+const RETIRED_AI_FEATURES: Record<string, string> = {
+  capability_matrix: "Requirement scoring (per document, retired)",
+};
+
 export function aiFeatureLabel(key: string): string {
-  return (AI_FEATURES as Record<string, string>)[key] ?? key;
+  return (AI_FEATURES as Record<string, string>)[key] ?? RETIRED_AI_FEATURES[key] ?? key;
 }

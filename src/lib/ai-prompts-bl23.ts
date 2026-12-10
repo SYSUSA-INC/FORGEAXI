@@ -1,16 +1,16 @@
 /**
- * BL-23 prompts: solicitation review + capability matrix + question generator.
+ * BL-23 prompts: solicitation review + question generator (the older
+ * per-document capability matrix was removed by BL-STAB-14b item 1).
  *
  * Kept in a sibling file (rather than appended to ai-prompts.ts)
- * because that file is already 750+ lines and these three prompts
- * are tightly coupled — they only make sense as a triad. Re-exported
+ * because that file is already 750+ lines and these prompts are
+ * tightly coupled. Re-exported
  * from ai-prompts.ts so call sites import from one place.
  *
  * BL-STAB-9 — each answer is sized to fit its output limit whatever the
  * size of the RFP. The review no longer re-extracts the requirements,
  * Sections L and M or the evaluation factors (they come from the parse,
- * `review-basis.ts`); the matrix scores the requirements a window at a
- * time and judges PWin in its own small answer; every list is read entry
+ * `review-basis.ts`); every list is read entry
  * by entry, so one bad entry is dropped instead of failing the answer.
  * The tool schema is the only schema the model sees.
  */
@@ -84,146 +84,6 @@ export const solicitationReviewSchema = z.object({
 });
 
 export type SolicitationReviewVerdict = z.output<typeof solicitationReviewSchema>;
-
-// ────────────────────────────────────────────────────────────────────
-// 2. Capability Matrix — requirements × knowledge entries, a window at a time
-// ────────────────────────────────────────────────────────────────────
-
-export const MATRIX_CELL_STATUSES = ["strong", "partial", "gap", "not_addressed"] as const;
-export type MatrixCellStatus = (typeof MATRIX_CELL_STATUSES)[number];
-
-export type CapabilityMatrixVerdict = {
-  cells: {
-    requirementId: string;
-    capabilityRef: string;
-    status: MatrixCellStatus;
-    citation: string;
-    narrative: string;
-  }[];
-  pwinRecommendationLow: number;
-  pwinRecommendationHigh: number;
-  pwinRationale: string;
-};
-
-type MatrixKnowledgeEntry = { id: string; kind: string; title: string; body: string; tags: string[] };
-
-const CAPABILITY_MATRIX_SYSTEM = `You are a capture analyst inside ForgeAXI judging how well the company's documented capabilities and past performance address the requirements of a specific solicitation.
-
-You receive a part of the solicitation's requirements (each with id, kind, reference, area and text). The company's knowledge corpus is below: capabilities, past performance citations, key personnel and boilerplate, each with an id, kind, title, tags and body.
-
-Record one cell for every requirement you are given:
-- requirementId: the id of the requirement, exactly as given.
-- capabilityRef: "knowledge:<entry id>" of the strongest supporting entry, or "" when no entry meaningfully supports the requirement.
-- status: "strong" (the corpus shows the company has done this, with details), "partial" (adjacent capability or thin past performance), "gap" (nothing relevant in the corpus), or "not_addressed" (the corpus is empty or nothing comes close).
-- citation: a verbatim slice of the supporting entry's body, at most 160 characters; "" when there is no support.
-- narrative: one sentence, at most 200 characters, on why the corpus supports the requirement or what is missing. Plain prose.
-
-Rules:
-- One cell per requirement given, none skipped, none added.
-- Never invent capabilities or past performance the corpus does not show. An empty corpus means "gap" or "not_addressed" cells.
-- Do not gloss gaps with framing; capture managers need an honest read.`;
-
-function corpusBlock(entries: MatrixKnowledgeEntry[]): string {
-  const shown = entries
-    .slice(0, 60)
-    .map(
-      (e) =>
-        `- id=${e.id} | kind=${e.kind} | tags=${e.tags.join(",") || "(none)"} | title="${e.title}"\n  body: ${e.body.replace(/\n/g, " ").slice(0, 800)}`,
-    )
-    .join("\n");
-  return `Knowledge corpus (${entries.length} entries; ${entries.length > 60 ? "top 60 shown" : "all shown"}):\n${shown ? fenced(shown) : "(empty corpus)"}`;
-}
-
-/**
- * One window of the matrix. The corpus sits in the system prompt, which
- * is cached, so every window after the first reads it from the cache.
- */
-export function buildCapabilityMatrixPrompt(input: {
-  solicitationTitle: string;
-  agency: string;
-  setAside: string;
-  requirements: ReviewRequirement[];
-  knowledgeEntries: MatrixKnowledgeEntry[];
-}): { system: string; messages: AIMessage[] } {
-  const reqs = input.requirements
-    .map((r) => `- id=${r.id} | ${r.kind} | ref=${r.sectionRef || "(none)"} | area=${r.capabilityArea || "(none)"} | text="${r.text.replace(/"/g, '\\"').slice(0, 600)}"`)
-    .join("\n");
-  const userPrompt = [
-    `Solicitation: ${input.solicitationTitle}`,
-    `Agency: ${input.agency || "(unknown)"}`,
-    `Set-aside: ${input.setAside || "(none)"}`,
-    ``,
-    `Requirements to score (${input.requirements.length}):`,
-    fenced(reqs || "(none)"),
-    ``,
-    `Record one cell per requirement with the tool.`,
-  ].join("\n");
-  return {
-    system: `${CAPABILITY_MATRIX_SYSTEM}\n\n${corpusBlock(input.knowledgeEntries)}`,
-    messages: [{ role: "user", content: userPrompt }],
-  };
-}
-
-const matrixCellSchema = z.object({
-  requirementId: z.string(),
-  capabilityRef: tolerant(z.string(), ""),
-  status: choice(MATRIX_CELL_STATUSES, "not_addressed"),
-  citation: tolerant(z.string(), ""),
-  narrative: tolerant(z.string(), ""),
-});
-
-export const capabilityMatrixSchema = z.object({
-  cells: tolerantList(matrixCellSchema, 60),
-});
-
-const CAPABILITY_PWIN_SYSTEM = `You are a capture analyst inside ForgeAXI giving a probability-of-win recommendation for a solicitation from a scored capability matrix: how strongly the company's documented capabilities and past performance cover each requirement.
-
-Record:
-- pwinRecommendationLow and pwinRecommendationHigh: integer percentages (0-100). The range expresses uncertainty: narrow when coverage is decisive (e.g. 65-75), wide when it is patchy (e.g. 30-55).
-- pwinRationale: 2-4 sentences naming the strongest coverage and the most consequential gaps, weighed against the evaluation factors.
-
-Rules:
-- Judge only from the matrix and factors given. Mostly gaps means a low PWin.`;
-
-export function buildCapabilityPwinPrompt(input: {
-  solicitationTitle: string;
-  agency: string;
-  setAside: string;
-  counts: Record<MatrixCellStatus, number>;
-  strong: string[];
-  gaps: string[];
-  factors: ReviewFactor[];
-}): { system: string; messages: AIMessage[] } {
-  const total = MATRIX_CELL_STATUSES.reduce((n, s) => n + input.counts[s], 0);
-  const userPrompt = [
-    `Solicitation: ${input.solicitationTitle}`,
-    `Agency: ${input.agency || "(unknown)"}`,
-    `Set-aside: ${input.setAside || "(none)"}`,
-    ``,
-    `Requirements scored: ${total} — strong ${input.counts.strong}, partial ${input.counts.partial}, gap ${input.counts.gap}, not addressed ${input.counts.not_addressed}.`,
-    ``,
-    `Evaluation factors:`,
-    input.factors.map((f) => `- ${f.name}${f.weight ? ` (${f.weight})` : ""}`).join("\n") || "(none structured)",
-    ``,
-    `Strongest coverage:`,
-    fenced(input.strong.join("\n") || "(none)"),
-    ``,
-    `Most consequential gaps:`,
-    fenced(input.gaps.join("\n") || "(none)"),
-    ``,
-    `Record the PWin recommendation with the tool.`,
-  ].join("\n");
-  return {
-    system: CAPABILITY_PWIN_SYSTEM,
-    messages: [{ role: "user", content: userPrompt }],
-  };
-}
-
-export const capabilityPwinSchema = z.object({
-  pwinRecommendationLow: tolerant(z.number(), 0),
-  pwinRecommendationHigh: tolerant(z.number(), 0),
-  pwinRationale: tolerant(z.string(), ""),
-});
 
 // ────────────────────────────────────────────────────────────────────
 // 3. Question Generator — clarifications for the contracting office

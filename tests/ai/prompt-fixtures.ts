@@ -20,7 +20,6 @@ import {
   brainAnswerSchema,
   buildArtifactKindClassifyPrompt,
   buildBrainAnswerPrompt,
-  buildCapabilityMatrixPrompt,
   buildCitationVerifyPrompt,
   buildComplianceAutoMapPrompt,
   buildCompliancePreflightPrompt,
@@ -76,9 +75,6 @@ import {
   type SectionDraftSnapshot,
 } from "@/lib/ai-prompts";
 import {
-  buildCapabilityPwinPrompt,
-  capabilityMatrixSchema,
-  capabilityPwinSchema,
   questionSetSchema,
   solicitationReviewSchema,
 } from "@/lib/ai-prompts-bl23";
@@ -307,24 +303,6 @@ export const PROMPT_RENDERERS: Record<PromptedFeature, () => RenderedPrompt[]> =
       fileName: "RFP.pdf",
       rawText: RFP_TEXT,
       basis: { requirementCount: 1, factors: ["Technical approach", "Price"] },
-    }),
-  ],
-  capability_matrix: () => [
-    buildCapabilityMatrixPrompt({
-      solicitationTitle: "Cloud migration support",
-      agency: "GSA",
-      setAside: "8(a)",
-      requirements: reviewVerdictRequirements,
-      knowledgeEntries: [{ id: "k1", kind: "capability", title: "Cloud migration", body: "32 applications migrated for DHS.", tags: ["cloud"] }],
-    }),
-    buildCapabilityPwinPrompt({
-      solicitationTitle: "Cloud migration support",
-      agency: "GSA",
-      setAside: "8(a)",
-      counts: { strong: 1, partial: 0, gap: 1, not_addressed: 0 },
-      strong: ["- [shall] Migrate 40 legacy applications. — 32 applications migrated for DHS."],
-      gaps: ["- [shall] Hold a Secret facility clearance. — No clearance on file."],
-      factors: [{ name: "Technical approach", weight: "most important", notes: "" }],
     }),
   ],
   question_generator: () => [
@@ -630,7 +608,6 @@ export const PROMPT_SCHEMAS: Record<PromptedFeature, z.ZodType[]> = {
   protest_viability: [protestViabilitySchema],
   solicitation_extract: [solicitationFrontMatterSchema, solicitationExtractionSchema, requirementsChunkSchema],
   solicitation_review: [solicitationReviewSchema],
-  capability_matrix: [capabilityMatrixSchema, capabilityPwinSchema],
   question_generator: [questionSetSchema],
   ebuy_extract: [ebuyExtractionSchema],
   gsa_extract: [gsaExtractionSchema],

@@ -5,14 +5,15 @@
  * evaluationFactors: expected array, received undefined": one 4,000-token
  * answer was asked to re-extract every requirement and was cut off. Now
  * the review builds on the parse, a cut-off answer says it was cut off
- * (and the call log records why the provider stopped), and the matrix
- * scores the requirements a window at a time. Postgres; the AI provider
+ * (and the call log records why the provider stopped), and (until BL-STAB-14b
+ * item 1 removed it, 2026-12-10) the older per-document matrix scored
+ * the requirements a window at a time. Postgres; the AI provider
  * is a mocked Anthropic API, so the real gateway runs end to end.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { aiCallLogs, solicitationCapabilityMatrices, solicitationReviews, solicitations } from "@/db/schema";
+import { aiCallLogs, solicitationReviews, solicitations } from "@/db/schema";
 import type { ReviewedRequirement } from "@/lib/requirement-review";
 import { buildReviewBasis, reviewFreshness } from "@/lib/review-basis";
 import { createTwoTenants, type TwoTenantFixture } from "../helpers/fixtures";
@@ -39,7 +40,6 @@ vi.mock("@/lib/matrix-knowledge", () => ({
   }),
 }));
 
-import { runCapabilityMatrixAction } from "@/app/(app)/solicitations/[id]/review-job-actions";
 import { runSolicitationReview } from "@/lib/solicitation-review-run";
 
 // BL-STAB-15 part 2a — the review runs as a job now; the run itself is what this tests.
@@ -230,72 +230,12 @@ describe("BL-STAB-9 — the AI document review on a real-size RFP (runtime)", ()
     expect(calls).toHaveLength(0);
   });
 
-  it("scores every requirement a window at a time, re-reading a cut-off window in halves", async () => {
-    const id = await parsedSolicitation();
-    await runSolicitationReviewAction(id);
-    const [review] = await db.select().from(solicitationReviews).where(and(eq(solicitationReviews.organizationId, fx.orgA.organizationId), eq(solicitationReviews.solicitationId, id)));
-    const ids = review!.result.requirements.map((r) => r.id);
-    calls = [];
-    cutWhenLarger = { id: ids[2]!, above: 10 }; // the first window (20) is cut off; its halves (10) are not
-
-    const res = await runCapabilityMatrixAction(id);
-    expect(res).toMatchObject({ ok: true, cellCount: 45, unscoredCount: 0, pwinLow: 40, pwinHigh: 55 });
-    const cellCalls = calls.filter((c) => c.tool === "record_capability_cells");
-    expect(cellCalls.map((c) => c.ids.length)).toEqual(expect.arrayContaining([20, 10, 10, 20, 5]));
-    expect(cellCalls).toHaveLength(5);
-    expect(calls.filter((c) => c.tool === "record_pwin_recommendation")).toHaveLength(1);
-
-    const [matrix] = await db.select().from(solicitationCapabilityMatrices).where(and(eq(solicitationCapabilityMatrices.organizationId, fx.orgA.organizationId), eq(solicitationCapabilityMatrices.solicitationId, id)));
-    expect(matrix!.cells.map((c) => c.requirementId)).toEqual(ids); // in the review's order
-    expect(new Set(matrix!.cells.map((c) => c.status))).toEqual(new Set(["gap", "strong"]));
-  });
-
-  it("leaves a window that fails twice for Score remaining, which scores only what is missing", async () => {
-    const id = await parsedSolicitation();
-    await runSolicitationReviewAction(id);
-    const [review] = await db.select().from(solicitationReviews).where(and(eq(solicitationReviews.organizationId, fx.orgA.organizationId), eq(solicitationReviews.solicitationId, id)));
-    const ids = review!.result.requirements.map((r) => r.id);
-    cutWhenLarger = { id: ids[25]!, above: 1 }; // second window: cut off whole and in halves
-
-    const first = await runCapabilityMatrixAction(id);
-    expect(first).toMatchObject({ ok: true, cellCount: 35, unscoredCount: 10 });
-
-    calls = [];
-    cutWhenLarger = null;
-    const rest = await runCapabilityMatrixAction(id);
-    expect(rest).toMatchObject({ ok: true, cellCount: 45, unscoredCount: 0 });
-    const cellCalls = calls.filter((c) => c.tool === "record_capability_cells");
-    expect(cellCalls).toHaveLength(1);
-    expect(cellCalls[0]!.ids).toHaveLength(10);
-    expect(cellCalls[0]!.ids).toContain(ids[25]);
-
-    // Re-running the review keeps the matrix: the ids are the same.
-    await runSolicitationReviewAction(id);
-    const [matrix] = await db.select().from(solicitationCapabilityMatrices).where(and(eq(solicitationCapabilityMatrices.organizationId, fx.orgA.organizationId), eq(solicitationCapabilityMatrices.solicitationId, id)));
-    expect(matrix!.cells).toHaveLength(45);
-  });
-
-  it("counts a window whose call errors as unscored and still scores the rest", async () => {
-    const id = await parsedSolicitation();
-    await runSolicitationReviewAction(id);
-    const [review] = await db.select().from(solicitationReviews).where(and(eq(solicitationReviews.organizationId, fx.orgA.organizationId), eq(solicitationReviews.solicitationId, id)));
-    const ids = review!.result.requirements.map((r) => r.id);
-    errorFor = ids[44]!; // the last window (5 requirements), whole and in halves
-
-    const res = await runCapabilityMatrixAction(id);
-    expect(res).toMatchObject({ ok: true, cellCount: 40 });
-    expect((res as { unscoredCount: number }).unscoredCount).toBeGreaterThan(0);
-    expect((res as { unscoredCount: number }).unscoredCount).toBeLessThanOrEqual(5);
-    expect(calls.filter((c) => c.tool === "record_pwin_recommendation")).toHaveLength(1);
-  });
-
   it("keeps another organization's solicitation out of reach", async () => {
     const [other] = await db
       .insert(solicitations)
       .values({ organizationId: fx.orgB.organizationId, title: "B's RFP", parseStatus: "parsed", rawText: "x", extractedRequirements: REQUIREMENTS })
       .returning({ id: solicitations.id });
     expect(await runSolicitationReviewAction(other!.id)).toEqual({ ok: false, error: "Solicitation not found." });
-    expect(await runCapabilityMatrixAction(other!.id)).toEqual({ ok: false, error: "Solicitation not found." });
     expect(calls).toHaveLength(0);
   });
 });

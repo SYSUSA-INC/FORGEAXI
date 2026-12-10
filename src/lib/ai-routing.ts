@@ -73,7 +73,6 @@ export const AI_FEATURE_MODEL_CLASS: Record<AiFeature, AiModelClass> = {
   solicitation_extract: "standard",
   knowledge_extract: "standard",
   solicitation_review: "standard",
-  capability_matrix: "standard",
   capability_questions: "standard",
   capability_suggestions: "standard",
   company_model: "standard",
