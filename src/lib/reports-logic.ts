@@ -78,16 +78,16 @@ export function winRateBy(rows: ReportOpp[], dim: WinRateDimension, limit = 25):
 export const FUNNEL_STAGES = ["identified", "sources_sought", "qualification", "capture", "pre_proposal", "submitted", "won"] as const;
 
 export const STAGE_LABELS: Record<string, string> = {
-  identified: "Identified",
-  sources_sought: "Evaluated",
-  qualification: "Qualified",
-  capture: "Captured",
-  pre_proposal: "Developed",
-  writing: "Developed",
+  identified: "Identify",
+  sources_sought: "Evaluate",
+  qualification: "Capture",
+  capture: "Plan",
+  pre_proposal: "Develop",
+  writing: "Develop",
   submitted: "Submitted",
-  won: "Closed-Won",
-  lost: "Archived · Lost",
-  no_bid: "Archived · No bid",
+  won: "Won",
+  lost: "Lost",
+  no_bid: "No bid",
 };
 
 /**

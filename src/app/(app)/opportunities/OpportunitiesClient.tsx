@@ -195,8 +195,8 @@ export function OpportunitiesClient({
             <StageWidget
               key={s.key}
               shortLabel={s.shortLabel}
-              descriptiveLabel={s.label}
-              spellOut={spellOutStageCode(s.shortLabel)}
+              descriptiveLabel={spellOutStageCode(s.shortLabel)}
+              spellOut={s.label}
               count={stat.count}
               color={s.color}
               dueProximity={formatDueProximity(dueDate)}

@@ -56,7 +56,8 @@ export default async function OpportunityDetailLayout({
   const complete = matrixComplete(signals);
   const steps = opportunitySteps(signals);
   const stageColor = STAGE_COLORS[opp.stage];
-  const stageLabel = STAGE_LABELS[opp.stage];
+  // BL-STAB-14b item 2 — the lifecycle's name; an Evaluate opportunity whose matrix is complete reads Decide, as the chevron does.
+  const stageLabel = opp.stage === "sources_sought" && complete ? "Decide" : STAGE_LABELS[opp.stage];
   const sourceUrl = normalizeSourceUrl(opp.sourceUrl);
   // BL-SCOUT-UNDO-ADD — added from Scout and not moved on since: it can go back to Scout.
   const undoable = !!(await safeQuery(() => scoutUndoCandidate(organizationId, opp.id), null, { tag: "opportunity.scout.undo" }));

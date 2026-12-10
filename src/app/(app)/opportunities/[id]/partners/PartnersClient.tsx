@@ -283,7 +283,7 @@ export function PartnersClient(props: {
           <p className="font-body text-[13px] leading-[1.5] text-muted">{props.blocker}</p>
         ) : (
           <>
-            <p className="mb-3 font-body text-[13px] leading-[1.5] text-muted">The pursuit moves to Plan (stage Captured): the team, the RACI and the schedule.{props.decision === "partner" ? " The teaming agreement stays to do until agreements arrive in ForgeAXI." : ""}</p>
+            <p className="mb-3 font-body text-[13px] leading-[1.5] text-muted">The pursuit moves to Plan: the team, the RACI and the schedule.{props.decision === "partner" ? " The teaming agreement stays to do until agreements arrive in ForgeAXI." : ""}</p>
             <button type="button" className="aur-btn aur-btn-primary" disabled={pending} onClick={() => run(() => moveToPlanAction({ opportunityId: props.opportunityId }))}>
               {pending ? "Moving…" : "Move to Plan"}
             </button>

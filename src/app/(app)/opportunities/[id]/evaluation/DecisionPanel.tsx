@@ -86,9 +86,9 @@ export function DecisionPanel({ opportunityId, history, partners, gaps, naics, c
         <div className="mt-3 flex flex-col gap-2">
           <p className="font-body text-[12px] leading-[1.5] text-muted">
             {choice === "go"
-              ? "Moves it to Capture (Qualified); with no partner to find, it goes on to Plan."
+              ? "Moves it to Capture; with no partner to find, it goes on to Plan."
               : choice === "partner"
-                ? "Moves it to Capture (Qualified), marked as needing a partner."
+                ? "Moves it to Capture, marked as needing a partner."
                 : "Closes it as No bid and stops the SAM.gov amendment watch. Say why: ForgeAXI learns from it."}
           </p>
           {choice === "no_go" ? (

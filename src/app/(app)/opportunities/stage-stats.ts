@@ -100,8 +100,8 @@ export function formatDueProximity(soonest: Date | null): string | null {
 }
 
 /**
- * Spell-out helper: "S1" → "Stage 1", "S6" → "Stage 6", and pass-
- * through for closed-state codes (W → "Closed-Won", L and NB → "Archived").
+ * Spell-out helper: a lifecycle step "4" → "Step 4" (BL-STAB-14b item 2),
+ * and the closed states: W → "Won", L → "Lost", NB → "No bid".
  *
  * Lives in this file (not StageWidget.tsx) so server components can
  * import it. Putting it next to a "use client" boundary turns the
@@ -110,9 +110,9 @@ export function formatDueProximity(soonest: Date | null): string | null {
  * the RSC payload toJSON pass.
  */
 export function spellOutStageCode(shortLabel: string): string {
-  if (/^S\d+$/.test(shortLabel)) return `Stage ${shortLabel.slice(1)}`;
-  if (shortLabel === "W") return "Closed-Won";
-  if (shortLabel === "L") return "Archived · Lost";
-  if (shortLabel === "NB") return "Archived · No bid";
+  if (/^\d+$/.test(shortLabel)) return `Step ${shortLabel}`;
+  if (shortLabel === "W") return "Won";
+  if (shortLabel === "L") return "Lost";
+  if (shortLabel === "NB") return "No bid";
   return shortLabel;
 }

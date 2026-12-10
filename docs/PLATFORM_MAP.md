@@ -373,6 +373,17 @@ An opportunity stores one of ten pipeline stages
 | Deliver | `submitted` | recording the outcome → `won`, `lost`, `no_bid` |
 | Measure | `won`, `lost`, `no_bid` | (end) |
 
+**The names on screen** (BL-STAB-14b item 2, BL-NAV-LIFECYCLE phase 9,
+2026-12-10; `STAGES` in `src/lib/opportunity-types.ts` and the Reports
+funnel's map in `src/lib/reports-logic.ts`): `identified` Identify,
+`sources_sought` Evaluate (Decide on the opportunity's header when its
+matrix is complete), `qualification` Capture, `capture` Plan,
+`pre_proposal` and `writing` Develop, `submitted` Submitted, `won` Won,
+`lost` Lost, `no_bid` No bid. Until then they read Identified,
+Evaluated, Qualified, Captured, Developed, Closed-Won and Archived, one
+step behind the lifecycle from Qualified on. Each stage's short code is
+its lifecycle step (1, 2, 4 to 7; W, L, NB).
+
 **Expired is a view too** (BL-EVAL-EXPIRED, PR #553; every stage
 before Submitted since BL-PIPELINE-EXPIRED, 2026-12-09). An opportunity
 at `identified`, `sources_sought`, `qualification`, `capture`,
