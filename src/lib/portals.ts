@@ -75,6 +75,8 @@ export async function listPortals(organizationId: string, opts: { admin: boolean
       credentialSetAt: opts.admin ? (r.credentialSetAt?.toISOString() ?? null) : null,
       lastReadAt: r.lastReadAt?.toISOString() ?? null,
       lastReadFinds: r.lastReadFinds,
+      lastSignInAt: r.lastSignInAt?.toISOString() ?? null,
+      lastSignInOutcome: r.lastSignInOutcome ?? null,
       permissionFileName: r.permissionFileName,
       permissionUploadedAt: r.permissionUploadedAt?.toISOString() ?? null,
       createdAt: r.createdAt.toISOString(),

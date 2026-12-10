@@ -2,11 +2,21 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import { useAiJob } from "@/components/ai-jobs/useAiJob";
 import { Panel } from "@/components/ui/Panel";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
 import { PORTAL_KINDS, PORTAL_KIND_LABELS, PORTAL_STATUS_LABELS, type PortalStatus, type PortalView } from "@/lib/portals-logic";
 import { requestAnswer } from "@/lib/plain-request";
 import { uploadFile } from "@/lib/upload-client";
-import { filePortalPermissionAction, removePortalAction, setPortalCredentialAction, setPortalPausedAction, updatePortalAction } from "./actions";
+import {
+  filePortalPermissionAction,
+  removePortalAction,
+  setPortalCredentialAction,
+  setPortalPausedAction,
+  startPortalSignInAction,
+  updatePortalAction,
+} from "./actions";
 
 type Result = { ok: true; message: string } | { ok: false; error: string };
 type Notice = { tone: "ok" | "err"; text: string } | null;
@@ -22,6 +32,20 @@ const STATUS_TONE: Record<PortalStatus, string> = {
 
 const day = (iso: string | null) => (iso ? iso.slice(0, 10) : null);
 
+/** The last sign-in in a few words (part 2a). */
+const SIGN_IN_WORDS: Record<string, string> = {
+  signed_in: "signed in",
+  failed: "refused",
+  code_asked: "asked for a code",
+  captcha: "showed a “not a robot” check",
+  no_form: "no sign-in form found",
+  timeout: "no answer in 3 minutes",
+  error: "could not run",
+};
+
+/** A person may try a sign-in on these (a failed or Manual portal included: a person deciding, not a retry). */
+const CAN_SIGN_IN: PortalStatus[] = ["ready", "needs_attention", "manual"];
+
 /**
  * BL-SCOUT-PORTAL-LOGIN phase 1 — the list of portals and, for company
  * admins, adding one (with the confirmation), Edit, Change password,
@@ -30,6 +54,7 @@ const day = (iso: string | null) => (iso ? iso.slice(0, 10) : null);
  */
 export function PortalsClient({
   portals,
+  jobs,
   canEdit,
   isImpersonating,
   allowance,
@@ -37,6 +62,7 @@ export function PortalsClient({
   sentence,
 }: {
   portals: PortalView[];
+  jobs: Record<string, AiJobView>;
   canEdit: boolean;
   isImpersonating: boolean;
   allowance: { used: number; limit: number; open: boolean; message: string };
@@ -51,7 +77,7 @@ export function PortalsClient({
         ) : (
           <ul className="divide-y divide-layer/10">
             {portals.map((p) => (
-              <PortalRow key={p.id} portal={p} canEdit={canEdit} />
+              <PortalRow key={p.id} portal={p} canEdit={canEdit} job={jobs[p.id] ?? null} />
             ))}
           </ul>
         )}
@@ -65,15 +91,18 @@ export function PortalsClient({
           <li>The username and password are stored encrypted, used only to sign in to that portal, and never shown again, to anyone, including ForgeAXI&apos;s team.</li>
           <li>A site whose public pages forbid automated reading is saved as Refused and is not read.</li>
           <li>A failed sign-in stops the portal: ForgeAXI never tries a password twice. A &ldquo;not a robot&rdquo; check is never bypassed.</li>
-          <li>Reading portals into Scout is being switched on in stages; until then a portal is saved but not read.</li>
+          <li>Test sign-in signs in once on a fresh browser and signs out, at most 4 times a day a portal. The portal&apos;s cookies are kept, encrypted, so it does not ask to recognise the device each time.</li>
+          <li>Reading portals into Scout is being switched on in stages; until then a portal is saved and its sign-in can be tested, but it is not read.</li>
         </ul>
       </Panel>
     </>
   );
 }
 
-function PortalRow({ portal, canEdit }: { portal: PortalView; canEdit: boolean }) {
+function PortalRow({ portal, canEdit, job: initialJob }: { portal: PortalView; canEdit: boolean; job: AiJobView | null }) {
   const router = useRouter();
+  const signIn = useAiJob({ kind: "portal_read", resourceId: portal.id, initial: initialJob });
+  const signingIn = signIn.starting || signIn.open;
   const [mode, setMode] = useState<"view" | "edit" | "password">("view");
   const [notice, setNotice] = useState<Notice>(null);
   const [pending, start] = useTransition();
@@ -127,6 +156,7 @@ function PortalRow({ portal, canEdit }: { portal: PortalView; canEdit: boolean }
             {read}
             {portal.usernameHint ? ` · Signs in as ${portal.usernameHint}` : ""}
             {portal.credentialSetAt ? ` · Password saved ${day(portal.credentialSetAt)}` : ""}
+            {portal.lastSignInAt ? ` · Last sign-in ${day(portal.lastSignInAt)}: ${SIGN_IN_WORDS[portal.lastSignInOutcome ?? ""] ?? "unknown"}` : ""}
           </p>
         </div>
         <span className={`rounded border px-2 py-0.5 font-mono text-[10px] uppercase tracking-widest ${STATUS_TONE[portal.status]}`}>{PORTAL_STATUS_LABELS[portal.status]}</span>
@@ -164,6 +194,11 @@ function PortalRow({ portal, canEdit }: { portal: PortalView; canEdit: boolean }
           >
             Check again
           </button>
+          {CAN_SIGN_IN.includes(portal.status) ? (
+            <button type="button" className="aur-btn aur-btn-ghost" disabled={pending || signingIn} onClick={() => signIn.start(() => startPortalSignInAction({ portalId: portal.id }))}>
+              {signingIn ? "Signing in…" : "Test sign-in"}
+            </button>
+          ) : null}
           {portal.status === "refused" || portal.permissionFileName ? (
             <>
               <input ref={fileRef} type="file" className="hidden" aria-label="Written permission" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
@@ -183,6 +218,11 @@ function PortalRow({ portal, canEdit }: { portal: PortalView; canEdit: boolean }
           >
             Remove
           </button>
+        </div>
+      ) : null}
+      {canEdit ? (
+        <div className="mt-1">
+          <AiJobStatus job={signIn.job} error={signIn.error} align="left" />
         </div>
       ) : null}
 

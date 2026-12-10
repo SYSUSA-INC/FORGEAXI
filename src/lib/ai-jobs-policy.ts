@@ -48,6 +48,8 @@ export const AI_JOB_KINDS = [
   // BL-STAB-15 part 5c (drizzle/0216): Settings and AI Engine.
   "company_model_build",
   "golden_eval",
+  // BL-SCOUT-PORTAL-LOGIN part 2a (drizzle/0219): a portal's Test sign-in (and its read, part 2b).
+  "portal_read",
 ] as const;
 export type AiJobKind = (typeof AI_JOB_KINDS)[number];
 
@@ -125,10 +127,14 @@ const WHAT: Record<AiJobKind, string> = {
   knowledge_approve_all: "Approve all",
   company_model_build: "The company model draft",
   golden_eval: "The draft-quality eval",
+  portal_read: "The portal sign-in",
 };
 
 /** The record a kind's job acts on: its `resourceId` is that record's id. */
-export function aiJobResource(kind: AiJobKind): "opportunity" | "solicitation" | "organization" | "proposal" | "proposal_review" | "inbound_email" | "knowledge_artifact" {
+export function aiJobResource(
+  kind: AiJobKind,
+): "opportunity" | "solicitation" | "organization" | "proposal" | "proposal_review" | "inbound_email" | "knowledge_artifact" | "organization_portal" {
+  if (kind === "portal_read") return "organization_portal";
   if (kind === "pipeline_brief" || kind === "scout_run" || kind === "knowledge_reclassify" || kind === "knowledge_embed_entries" || kind === "knowledge_embed_artifacts" || kind === "company_model_build" || kind === "golden_eval") return "organization";
   if (kind === "knowledge_extraction" || kind === "knowledge_embed" || kind === "knowledge_approve_all") return "knowledge_artifact";
   if (kind === "inbound_email_read") return "inbound_email";
@@ -193,6 +199,8 @@ export function aiJobHref(kind: AiJobKind, resourceId: string, parentId?: string
       return "/settings/company-model";
     case "golden_eval":
       return "/settings/ai-engine";
+    case "portal_read":
+      return "/settings/portals";
     default:
       return `/opportunities/${resourceId}/capability`;
   }

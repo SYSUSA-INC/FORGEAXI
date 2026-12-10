@@ -19,7 +19,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { and, desc, eq, gte, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
-import { backgroundJobs, inboundEmails, knowledgeArtifacts, notifications, opportunities, organizations, proposalReviews, proposals, solicitationReviews, solicitations, users, type BackgroundJob } from "@/db/schema";
+import { backgroundJobs, inboundEmails, knowledgeArtifacts, notifications, opportunities, organizationPortals, organizations, proposalReviews, proposals, solicitationReviews, solicitations, users, type BackgroundJob } from "@/db/schema";
 import { getAIProviderStatus, refuseIfOverCap, runAsAiUser } from "@/lib/ai";
 import type { AiFeature } from "@/lib/ai-features";
 import {
@@ -93,6 +93,8 @@ const FEATURE: Record<AiJobKind, AiFeature | null> = {
   company_model_build: "company_model",
   // The eval drafts sections: checked as the drafter is.
   golden_eval: "section_draft",
+  // A sign-in calls no AI; the read's AI (part 2b) is checked by its own start.
+  portal_read: null,
 };
 
 /** The record the job acts on, in this organization: its title, or why it cannot start. */
@@ -124,6 +126,15 @@ async function loadSubject(
     if (resourceId !== organizationId) return { error: "Not found." };
     const [org] = await db.select({ id: organizations.id, name: organizations.name }).from(organizations).where(eq(organizations.id, organizationId)).limit(1);
     return org ? { id: org.id, title: "" } : { error: "Not found." };
+  }
+  if (aiJobResource(kind) === "organization_portal") {
+    // A live portal of this company only.
+    const [portal] = await db
+      .select({ id: organizationPortals.id, name: organizationPortals.name })
+      .from(organizationPortals)
+      .where(and(eq(organizationPortals.id, resourceId), eq(organizationPortals.organizationId, organizationId), isNull(organizationPortals.removedAt)))
+      .limit(1);
+    return portal ? { id: portal.id, title: portal.name } : { error: "That portal was not found." };
   }
   if (aiJobResource(kind) === "inbound_email") {
     // A reply to a submission is read on its opportunity's Deliver tab, never for bids.
@@ -245,7 +256,8 @@ export async function startAiJob(input: {
     resourceId: opp.id,
     payload: { ...input.options, subject: opp.title, ...(opp.parentId ? { parentId: opp.parentId } : {}) },
     requestedByUserId: actor.userId,
-    maxAttempts: AI_JOB_MAX_ATTEMPTS,
+    // A portal's sign-in is never retried (design §8): one run only.
+    maxAttempts: kind === "portal_read" ? 1 : AI_JOB_MAX_ATTEMPTS,
   });
   if (!reused) {
     await recordAudit({

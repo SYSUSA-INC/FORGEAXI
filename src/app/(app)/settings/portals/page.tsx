@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireCurrentOrg } from "@/lib/auth-helpers";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { loadResourceJobs } from "@/lib/ai-jobs";
 import { listPortals, portalAllowance } from "@/lib/portals";
 import { termsSentence } from "@/lib/portals-logic";
 import { keyringStatus } from "@/lib/secret-box";
@@ -15,7 +16,8 @@ export const dynamic = "force-dynamic";
  * BL-SCOUT-PORTAL-LOGIN phase 1 — Settings → Portals: the procurement
  * portals the company holds accounts on. Admins add, edit, change the
  * password of, pause and remove them; members see the list and when each
- * was last read, never a username. Nothing is read yet (phase 2).
+ * was last read, never a username. Admins can test a portal's sign-in
+ * (part 2a); reading its opportunities comes in part 2b.
  */
 export default async function PortalsPage() {
   const { user, organizationId, isImpersonating } = await requireCurrentOrg();
@@ -26,6 +28,8 @@ export default async function PortalsPage() {
     portalAllowance(organizationId),
     db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, organizationId)).limit(1),
   ]);
+  // Each portal's Test sign-in, for the admins who can start one (part 2a).
+  const jobs = canEdit && portals.length > 0 ? await loadResourceJobs({ organizationId, userId: user.id, kind: "portal_read", resourceIds: portals.map((p) => p.id) }) : {};
 
   return (
     <>
@@ -41,6 +45,7 @@ export default async function PortalsPage() {
       />
       <PortalsClient
         portals={portals}
+        jobs={jobs}
         canEdit={canEdit}
         isImpersonating={isImpersonating}
         allowance={allowance}

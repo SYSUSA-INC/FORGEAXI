@@ -5327,6 +5327,8 @@ export const backgroundJobKindEnum = pgEnum("background_job_kind", [
   // BL-STAB-15 part 5c — Settings' "Build the model" and "Run eval" (drizzle/0216).
   "company_model_build",
   "golden_eval",
+  // BL-SCOUT-PORTAL-LOGIN part 2a — a portal's sign-in and read (drizzle/0219).
+  "portal_read",
 ]);
 
 export const backgroundJobStatusEnum = pgEnum("background_job_status", [
@@ -5819,6 +5821,10 @@ export const organizationPortals = pgTable(
     termsSentence: text("terms_sentence").notNull(),
     lastReadAt: timestamp("last_read_at", { withTimezone: true }),
     lastReadFinds: integer("last_read_finds"),
+    // Part 2a (drizzle/0219): the last sign-in's outcome, and when the kept cookies were saved.
+    lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true }),
+    lastSignInOutcome: text("last_sign_in_outcome").$type<"signed_in" | "failed" | "code_asked" | "captcha" | "no_form" | "timeout" | "error">(),
+    cookiesSavedAt: timestamp("cookies_saved_at", { withTimezone: true }),
     // Part 1b (drizzle/0218) — the portal's written permission, filed from an upload.
     permissionStorageKey: text("permission_storage_key"),
     permissionFileName: text("permission_file_name"),
