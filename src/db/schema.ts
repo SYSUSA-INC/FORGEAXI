@@ -4427,6 +4427,12 @@ export type TierQuotas = {
    * users do not count toward `seatsIncluded`.
    */
   partnerUsersIncluded?: number;
+  /**
+   * BL-SCOUT-PORTAL-LOGIN phase 1 (drizzle/0217) — procurement portals a
+   * company may add under Settings → Portals. A missing key or 0 means
+   * NONE, never unlimited; the `portals` add-on adds more.
+   */
+  portalsIncluded?: number;
   seatsIncluded: number;
   storageGb: number;
   proposalsPerMonth: number;
@@ -5772,6 +5778,62 @@ export const organizationSamgovKeys = pgTable("organization_samgov_key", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 export type OrganizationSamgovKey = typeof organizationSamgovKeys.$inferSelect;
+
+/**
+ * BL-SCOUT-PORTAL-LOGIN phase 1 (drizzle/0217) — a procurement portal the
+ * company holds an account on (Settings → Portals). The username,
+ * password and kept cookies are secret-box ciphertexts (purpose
+ * `portal_credential`, bound to the company and this row's id); nothing
+ * but the reader may decrypt them, and no screen returns them. A removed
+ * portal keeps its row (its finds will point at it) with the secrets
+ * cleared.
+ */
+export const organizationPortals = pgTable(
+  "organization_portal",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    kind: text("kind").$type<"state" | "osdbu" | "local" | "university" | "other">().notNull().default("other"),
+    signInUrl: text("sign_in_url").notNull(),
+    host: text("host").notNull(),
+    status: text("status")
+      .$type<"ready" | "waiting_code" | "needs_attention" | "manual" | "paused" | "refused">()
+      .notNull()
+      .default("ready"),
+    statusDetail: text("status_detail").notNull().default(""),
+    robotsFinding: text("robots_finding").$type<"allowed" | "forbidden" | "unknown">().notNull().default("unknown"),
+    robotsDetail: text("robots_detail").notNull().default(""),
+    robotsCheckedAt: timestamp("robots_checked_at", { withTimezone: true }),
+    usernameCiphertext: text("username_ciphertext"),
+    passwordCiphertext: text("password_ciphertext"),
+    cookiesCiphertext: text("cookies_ciphertext"),
+    keyId: varchar("key_id", { length: 16 }),
+    usernameHint: varchar("username_hint", { length: 8 }).notNull().default(""),
+    credentialSetAt: timestamp("credential_set_at", { withTimezone: true }),
+    credentialSetByUserId: text("credential_set_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    termsConfirmedAt: timestamp("terms_confirmed_at", { withTimezone: true }).notNull(),
+    termsConfirmedByUserId: text("terms_confirmed_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    termsSentence: text("terms_sentence").notNull(),
+    lastReadAt: timestamp("last_read_at", { withTimezone: true }),
+    lastReadFinds: integer("last_read_finds"),
+    pausedAt: timestamp("paused_at", { withTimezone: true }),
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+    removedByUserId: text("removed_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    createdByUserId: text("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    orgIdx: index("organization_portal_org_idx").on(t.organizationId, t.removedAt),
+    liveUrlUq: uniqueIndex("organization_portal_live_url_uq")
+      .on(t.organizationId, sql`lower(${t.signInUrl})`)
+      .where(sql`${t.removedAt} IS NULL`),
+  }),
+);
+export type OrganizationPortal = typeof organizationPortals.$inferSelect;
 
 export const scoutRuns = pgTable(
   "scout_run",

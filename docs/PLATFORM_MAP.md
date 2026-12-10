@@ -342,7 +342,7 @@ roles (1.5) are checked in only these places:
 
 | What | Who may |
 |---|---|
-| Scout settings, run Scout, Scout learning, the bid email address, the company's SAM.gov key, reading held bid emails | company admin |
+| Scout settings, run Scout, Scout learning, the bid email address, the company's SAM.gov key, reading held bid emails, the procurement portals and their sign-ins (BL-SCOUT-PORTAL-LOGIN) | company admin |
 | Proposal templates | company admin |
 | Accepting or rejecting tracked changes | the section's owner, or a company admin |
 | Deleting a review comment | its author |
@@ -1864,6 +1864,7 @@ and `organization` itself).
 | `scout_run` | yes | Each Scout run and its counts |
 | `scout_candidate` | yes | A find: the notice or expiring award, its signals and fit, the AI's triage, the person's decision and the reason given |
 | `organization_samgov_key` | yes (key) | A company's own SAM.gov key, encrypted; the last four characters in clear |
+| `organization_portal` | yes | A procurement portal the company holds an account on (BL-SCOUT-PORTAL-LOGIN, migration 0217): name, kind, sign-in address, state, what its robots.txt said, the username, password and kept cookies encrypted (bound to the company and the portal), the first two characters of the username, the admin's confirmation word for word; a removed portal keeps its row with the secrets deleted. Nothing reads a portal yet |
 | `sam_notice` | platform | The platform's copy of public SAM.gov notices from the nightly file; a notice is removed 30 days after it leaves the file |
 | `sam_notice_load_run` | platform | Each nightly load (kept 180 days) |
 | `inbound_address` | yes | A company's bid-alert email address |
@@ -2390,7 +2391,7 @@ documentation files hold made-up examples).
 |---|---|
 | Required to start | `DATABASE_URL`, `AUTH_SECRET` |
 | Required in practice | `CRON_SECRET` (every schedule refuses without it) |
-| Encryption keyring | `FORGE_SECRET_KEYS` (encrypts companies' SAM.gov keys and authenticator secrets; without it the second sign-in step is off) |
+| Encryption keyring | `FORGE_SECRET_KEYS` (encrypts companies' SAM.gov keys, procurement-portal usernames and passwords, and authenticator secrets; without it the second sign-in step is off) |
 | Sign-in | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `AUTH_MICROSOFT_ENTRA_ID_ID`, `AUTH_MICROSOFT_ENTRA_ID_SECRET`, `AUTH_MICROSOFT_ENTRA_ID_ISSUER`, `AUTH_MICROSOFT_ENTRA_ID_TENANTS`, `AUTH_URL`, `SIGNUP_MODE`, `MFA_ENFORCEMENT`, `MFA_PREVIEW_BYPASS_CODE`, `WEBAUTHN_ORIGIN`, `WEBAUTHN_RP_ID`, `WEBAUTHN_EXTRA_HOSTS` |
 | AI | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANTHROPIC_MODEL_FAST`, `ANTHROPIC_MODEL_STRONG`, `AI_PROVIDER`, `AI_FALLBACK_PROVIDER`, `AI_MODEL_ROUTING`, `AI_BATCH_NIGHTLY`, `AI_DEFAULT_MODEL`, `AI_COST_PER_MTOK`, `AI_CALL_LOG_RETENTION_DAYS`, `OPENAI_API_KEY`, `OPENAI_EMBEDDING_MODEL`, `EMBEDDING_PROVIDER`, `TRANSCRIPTION_API_URL`, `TRANSCRIPTION_API_KEY`, `TRANSCRIPTION_MODEL`, and the `AZURE_OPENAI_*` and `VLLM_*` families |
 | Files | `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `STORAGE_PROVIDER`, `UPLOAD_TRANSPORT`, `UPLOAD_SIGN_CONTENT_LENGTH`, `UPLOAD_ALLOWED_ORIGINS`, `UPLOAD_MAX_FILE_MB`, `UPLOAD_PARSE_SCALE`, `UPLOAD_DAILY_GB_PER_ORG` |
