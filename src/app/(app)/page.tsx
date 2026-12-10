@@ -60,7 +60,7 @@ export default async function DashboardPage() {
         subtitle="Where your pursuits stand, what is due, and how the pipeline is converting."
         actions={
           <>
-            <Link href="/opportunities/new" className="aur-btn">
+            <Link href="/pipeline/review" className="aur-btn">
               New opportunity
             </Link>
             <Link href="/proposals/new" className="aur-btn aur-btn-primary">

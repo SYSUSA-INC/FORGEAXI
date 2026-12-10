@@ -154,6 +154,6 @@ export async function adoptCompanyModelKeywordsAction(): Promise<{ ok: true; add
   });
   revalidatePath(PAGE);
   revalidatePath("/settings");
-  revalidatePath("/opportunities/scout");
+  revalidatePath("/pipeline/identify");
   return { ok: true, added: added.length, notAdded: missing.length - added.length };
 }

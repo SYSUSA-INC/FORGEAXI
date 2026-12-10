@@ -2,7 +2,7 @@
 
 import { and, count, desc, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+
 import { db } from "@/db";
 import {
   memberships,
@@ -280,20 +280,6 @@ export async function startReviewAction(input: {
       error: err instanceof Error ? err.message : "Start failed.",
     };
   }
-}
-
-
-export async function startReviewAndGoAction(input: {
-  proposalId: string;
-  color: ReviewColor;
-  dueDate?: string | null;
-  reviewerUserIds: string[];
-}): Promise<void> {
-  const res = await startReviewAction(input);
-  if (res.ok) {
-    redirect(`/proposals/${input.proposalId}/reviews/${res.reviewId}`);
-  }
-  throw new Error(res.ok ? "unreachable" : res.error);
 }
 
 export async function submitReviewerVerdictAction(input: {

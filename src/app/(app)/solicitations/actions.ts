@@ -139,7 +139,7 @@ export async function createSolicitationFromUploadAction(input: {
     },
   });
 
-  revalidatePath("/solicitations");
+  revalidatePath("/pipeline/evaluate");
   if (parentOpportunityId) revalidatePath(`/opportunities/${parentOpportunityId}`);
   return { ok: true, id: file.resourceId };
 }
@@ -281,7 +281,7 @@ export async function deleteSolicitationAction(
       opportunityId: root.opportunityId,
     },
   });
-  revalidatePath("/solicitations");
+  revalidatePath("/pipeline/evaluate");
   if (root.opportunityId) revalidatePath(`/opportunities/${root.opportunityId}`);
   return { ok: true };
 }

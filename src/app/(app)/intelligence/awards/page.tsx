@@ -32,6 +32,7 @@ export default async function AwardsIntelPage({
       {enabled ? (
         <AwardsSearchClient
           initialCriteria={await loadInitial(searchParams.savedSearch)}
+          savedSearchId={searchParams.savedSearch ?? null}
         />
       ) : (
         <Panel

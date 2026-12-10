@@ -2,9 +2,8 @@
  * BL-AI-STREAMING — shared section-chat preparation.
  *
  * Builds the system prompt (persona + proposal / section / solicitation
- * context) and the message list for a chat turn. Used by the
- * `chatWithSectionAction` server action and the `/api/ai/chat` streaming
- * route so both produce identical prompts. Every query is scoped by the
+ * context) and the message list for a chat turn, for the `/api/ai/chat`
+ * streaming route. Every query is scoped by the
  * caller-supplied organizationId; callers own auth, gates and the call.
  */
 import "server-only";

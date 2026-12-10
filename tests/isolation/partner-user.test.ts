@@ -127,8 +127,6 @@ describe("deny by default", () => {
     expect(called).toBeGreaterThan(200);
     // Allowed: they read or change no company data.
     const NO_COMPANY_DATA = new Set([
-      "/companies/actions.ts#listCompaniesSorted", // an empty placeholder
-      "/proposals/[id]/sections/ai/actions.ts#plainifyAction", // formats the text it is given
       "/settings/security/actions.ts#beginPasskeyRegistrationAction", // the person's own sign-in security
     ]);
     expect(succeeded.filter((s) => !NO_COMPANY_DATA.has(s))).toEqual([]);

@@ -285,7 +285,7 @@ async function finishRead(input: {
   const res = await runAsAiUser(actor.userId, () =>
     readPortalList({ organizationId: job.organizationId, portal: { id: portal.id, name: portal.name, listUrl: portal.listUrl }, gathered, jobId: job.id, actor, by, startedAt }),
   );
-  revalidate(["/settings/portals", "/pipeline/identify", "/opportunities/scout"]);
+  revalidate(["/settings/portals", "/pipeline/identify"]);
   return { message: res.message, href: res.created > 0 ? "/pipeline/identify?tab=scout" : aiJobHref("portal_read", portal.id) };
 }
 

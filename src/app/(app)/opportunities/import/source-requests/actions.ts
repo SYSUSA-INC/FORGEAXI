@@ -113,7 +113,7 @@ export async function createSourceRequestAction(
       metadata: { sourceName },
     });
 
-    revalidatePath("/opportunities/import");
+    revalidatePath("/pipeline/identify");
     return { ok: true, id: row.id };
   } catch (err) {
     log.error("[createSourceRequestAction]", "error", { error: err });
@@ -364,7 +364,7 @@ export async function updateSourceRequestAction(
     }
 
     revalidatePath("/admin/source-requests");
-    revalidatePath("/opportunities/import");
+    revalidatePath("/pipeline/identify");
     return { ok: true };
   } catch (err) {
     log.error("[updateSourceRequestAction]", "error", { error: err });

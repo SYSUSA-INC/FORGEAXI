@@ -436,7 +436,7 @@ function OrganizationTab({
         )}
         <p className="mt-2 font-body text-[12px] text-muted">
           One list for the whole platform: the Scout searches these words and the company model reads them.{" "}
-          <Link href="/opportunities/scout" className="aur-link">
+          <Link href="/pipeline/identify?tab=scout" className="aur-link">
             Edit them on the Scout tab
           </Link>
           .

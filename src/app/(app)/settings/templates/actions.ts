@@ -2,7 +2,7 @@
 
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+
 import { db } from "@/db";
 import {
   proposalTemplates,
@@ -149,16 +149,6 @@ export async function createTemplateAction(input: {
       error: err instanceof Error ? err.message : "Create failed.",
     };
   }
-}
-
-export async function createTemplateAndGoAction(input: {
-  name: string;
-  description?: string;
-  starterIndex?: number;
-}): Promise<void> {
-  const res = await createTemplateAction(input);
-  if (res.ok) redirect(`/settings/templates/${res.id}`);
-  throw new Error(res.ok ? "unreachable" : res.error);
 }
 
 export async function updateTemplateAction(

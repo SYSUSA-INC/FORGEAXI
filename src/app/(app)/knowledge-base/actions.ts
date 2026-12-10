@@ -16,12 +16,7 @@ import {
 import { recordAudit } from "@/lib/audit-log";
 import { embedKnowledgeEntry } from "@/lib/knowledge-entry-embed";
 import { scoreKnowledgeEntry } from "@/lib/knowledge-quality";
-import {
-  listEntryVersions,
-  recordEntryVersion,
-  restoreEntryVersion,
-  type EntryVersionView,
-} from "@/lib/entry-versions";
+import { recordEntryVersion, restoreEntryVersion } from "@/lib/entry-versions";
 import { log } from "@/lib/log";
 import { startAiJob } from "@/lib/ai-jobs";
 import type { StartAiJobResult } from "@/lib/ai-jobs-policy";
@@ -191,13 +186,6 @@ export async function createKnowledgeEntryAction(input: {
       error: err instanceof Error ? err.message : "Create failed.",
     };
   }
-}
-
-/** BL-FB-GEN-BLOCKS — the entry's changelog, newest first. */
-export async function listEntryVersionsAction(id: string): Promise<EntryVersionView[]> {
-  await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
-  return listEntryVersions({ organizationId, entryId: String(id ?? "") });
 }
 
 /** BL-FB-GEN-BLOCKS — write an older version back; the restore becomes the next version. */

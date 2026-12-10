@@ -68,7 +68,7 @@ export default async function NewProposalPage({
             description="Add a new opportunity, then build the proposal on top of it. Two short steps."
           >
             <Link
-              href="/opportunities/new?afterCreate=proposal"
+              href="/pipeline/review?afterCreate=proposal"
               className="aur-btn aur-btn-primary inline-flex w-full items-center justify-center"
             >
               Start fresh →

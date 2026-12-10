@@ -5,6 +5,7 @@ import { Panel } from "@/components/ui/Panel";
 import { downloadCsv } from "@/lib/csv-export";
 import {
   saveSavedSearchAction,
+  touchSavedSearchLastRunAction,
   type SavedSearchSaveInput,
 } from "../saved-searches/actions";
 import {
@@ -37,8 +38,11 @@ function certLabel(certType: string): string {
 
 export function FirmsSearchClient({
   initialCriteria,
+  savedSearchId = null,
 }: {
   initialCriteria: Record<string, unknown> | null;
+  /** The saved search being run, so its "Last run" is stamped (BL-STAB-14b item 19). */
+  savedSearchId?: string | null;
 }) {
   const [status, setStatus] = useState<Status>(
     pickStatus(initialCriteria?.status),
@@ -72,7 +76,10 @@ export function FirmsSearchClient({
 
   // Auto-run when arriving via saved-search deep link.
   useEffect(() => {
-    if (initialCriteria) search();
+    if (initialCriteria) {
+      search();
+      if (savedSearchId) void touchSavedSearchLastRunAction(savedSearchId);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

@@ -266,7 +266,7 @@ export function ImportClient({ defaultNaics, autoSearch }: { defaultNaics: strin
               Keeps notices that name one of the picked vehicles. eBuy RFQs aren&rsquo;t
               indexed by SAM.gov &mdash; for those, use{" "}
               <a
-                href="/opportunities/import/ebuy"
+                href="/pipeline/identify?tab=scout&source=ebuy"
                 className="text-teal hover:underline"
               >
                 Paste from eBuy

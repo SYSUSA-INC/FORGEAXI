@@ -106,10 +106,10 @@ export default async function OpportunitiesPage({
           subtitle="Track opportunities from identification through submission."
           actions={
             <>
-              <Link href="/opportunities/import" className="aur-btn aur-btn-ghost">
+              <Link href="/pipeline/identify?tab=scout&source=sam" className="aur-btn aur-btn-ghost">
                 Import from SAM.gov
               </Link>
-              <Link href="/opportunities/new" className="aur-btn aur-btn-primary">
+              <Link href="/pipeline/review" className="aur-btn aur-btn-primary">
                 + New opportunity
               </Link>
             </>
@@ -122,7 +122,7 @@ export default async function OpportunitiesPage({
               manually or paste a SAM.gov notice ID.
             </p>
             <Link
-              href="/opportunities/new"
+              href="/pipeline/review"
               className="aur-btn aur-btn-primary self-start"
             >
               Create opportunity

@@ -937,20 +937,3 @@ export async function detachComplianceEvidenceAction(
 
   return { ok: true };
 }
-
-export async function listProposalSectionsLite(proposalId: string) {
-  await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
-  if (!(await ownsProposal(proposalId, organizationId))) {
-    return [];
-  }
-  return db
-    .select({
-      id: proposalSections.id,
-      title: proposalSections.title,
-      ordering: proposalSections.ordering,
-    })
-    .from(proposalSections)
-    .where(and(eq(proposalSections.proposalId, proposalId), eq(proposalSections.organizationId, organizationId)))
-    .orderBy(asc(proposalSections.ordering));
-}

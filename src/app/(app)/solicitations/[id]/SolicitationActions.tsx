@@ -53,7 +53,7 @@ export function SolicitationActions({
     startTransition(async () => {
       const res = await deleteSolicitationAction(id);
       if (!res.ok) return setError(res.error);
-      router.push("/solicitations");
+      router.push("/pipeline/evaluate");
     });
   }
 

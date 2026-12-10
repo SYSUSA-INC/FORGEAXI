@@ -1,11 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { completeForTenant } from "@/lib/ai";
+
 import { recordAudit } from "@/lib/audit-log";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
-import { expandSlashCommand } from "@/lib/chat-commands";
-import { enforceRateLimit } from "@/lib/rate-limit";
+
 import {
   attachChatUpload,
   listChatAttachments,
@@ -13,30 +12,8 @@ import {
   saveChatAttachmentToKnowledge,
   type ChatAttachmentView,
 } from "@/lib/section-chat-attachments";
-import {
-  appendSectionChatNote,
-  appendSectionChatTurns,
-  CHAT_MAX_TOKENS,
-  CHAT_RATE_LIMIT,
-  CHAT_TEMPERATURE,
-  clearSectionChat,
-  findSectionForOrg,
-  loadSectionChatModelHistory,
-  loadSectionChatThread,
-  markSectionChatRead,
-  notifySectionChatMentions,
-  prepareSectionChat,
-  setSectionChatNotesToModel,
-  type SectionChatReplyTarget,
-  type SectionChatTurn,
-} from "@/lib/section-chat";
-import {
-  enforceQuota,
-  ensureFeature,
-  FeatureGateError,
-  QuotaExceededError,
-  refundQuota,
-} from "@/lib/subscription-gates";
+import { appendSectionChatNote, clearSectionChat, findSectionForOrg, loadSectionChatThread, markSectionChatRead, notifySectionChatMentions, setSectionChatNotesToModel, type SectionChatReplyTarget, type SectionChatTurn } from "@/lib/section-chat";
+
 import { log } from "@/lib/log";
 
 export type ChatMessage = {
@@ -119,123 +96,6 @@ export async function saveChatAttachmentToKnowledgeAction(
 export type ChatWithSectionResult =
   | { ok: true; reply: string; stubbed: boolean }
   | { ok: false; error: string };
-
-/**
- * Non-streaming section chat. The interactive panel streams through
- * /api/ai/chat; both paths share `prepareSectionChat` so the prompt and
- * context cannot drift (BL-AI-STREAMING), and both persist the exchange
- * to the section's thread (BL-FB-CHAT-PERSIST). Model history comes from
- * the persisted thread; a caller-supplied `history` is accepted for
- * compatibility but not used.
- */
-export async function chatWithSectionAction(input: {
-  sectionId: string;
-  message: string;
-  history?: ChatMessage[];
-  /** BL-FB-CHAT-MULTI Slice 2 — the thread message this question answers. */
-  replyToMessageId?: string | null;
-}): Promise<ChatWithSectionResult> {
-  const user = await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
-
-  // BL-FB-CHAT-SLASH — a malformed command is refused before any gate is spent.
-  const slash = expandSlashCommand(String(input.message ?? ""));
-  if (slash && !slash.ok) return { ok: false, error: slash.error };
-
-  try {
-    await ensureFeature(organizationId, "aiAutoDraft");
-    await enforceQuota(organizationId, "aiRequestsPerMonth");
-  } catch (err) {
-    if (err instanceof FeatureGateError || err instanceof QuotaExceededError) {
-      return { ok: false, error: err.message };
-    }
-    throw err;
-  }
-
-  // BL-TENANT-AUDIT 2026-09: verify the section belongs to this tenant
-  // before spending the per-section rate limit, and key the limit by
-  // tenant, so one org can never burn another org's chat budget.
-  const owned = await findSectionForOrg({ organizationId, sectionId: input.sectionId });
-  if (!owned) {
-    await refundQuota(organizationId, "aiRequestsPerMonth");
-    return { ok: false, error: "Section not found." };
-  }
-
-  const limit = await enforceRateLimit({
-    key: `section-chat:${organizationId}:${input.sectionId}`,
-    ...CHAT_RATE_LIMIT,
-  });
-  if (!limit.ok) {
-    await refundQuota(organizationId, "aiRequestsPerMonth");
-    return {
-      ok: false,
-      error: `Chat limit reached (${CHAT_RATE_LIMIT.limit}/hour per section). Retry in ${Math.ceil(limit.retryAfter / 60)} min.`,
-    };
-  }
-
-  const history = await loadSectionChatModelHistory({
-    organizationId,
-    sectionId: input.sectionId,
-  });
-  const prepared = await prepareSectionChat({
-    organizationId,
-    sectionId: input.sectionId,
-    history,
-    message: input.message,
-  });
-  if (!prepared.ok) {
-    await refundQuota(organizationId, "aiRequestsPerMonth");
-    return { ok: false, error: prepared.error };
-  }
-
-  try {
-    const res = await completeForTenant({
-      organizationId,
-      feature: "section_chat",
-      system: prepared.system,
-      messages: prepared.messages,
-      maxTokens: CHAT_MAX_TOKENS,
-      temperature: CHAT_TEMPERATURE,
-      cacheSystem: false,
-    });
-    const reply = res.text.trim();
-
-    if (reply) {
-      try {
-        const ids = await appendSectionChatTurns({
-          organizationId,
-          proposalId: prepared.proposalId,
-          sectionId: input.sectionId,
-          userId: user.id,
-          userMessage: input.message,
-          assistantReply: reply,
-          stubbed: res.stubbed,
-          replyToMessageId: input.replyToMessageId ?? null,
-        });
-        // BL-FB-CHAT-MULTI — teammates named in the question hear about it.
-        await notifySectionChatMentions({
-          organizationId,
-          proposalId: prepared.proposalId,
-          sectionId: input.sectionId,
-          messageId: ids.userMessageId,
-          actorUserId: user.id,
-          body: input.message,
-        });
-      } catch (err) {
-        log.warn("[chatWithSectionAction]", "thread persist failed", { error: err });
-      }
-    }
-
-    return { ok: true, reply, stubbed: res.stubbed };
-  } catch (err) {
-    await refundQuota(organizationId, "aiRequestsPerMonth");
-    log.error("[chatWithSectionAction]", "AI call failed", { error: err });
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : "Chat request failed.",
-    };
-  }
-}
 
 export type PostNoteResult = { ok: true; message: SectionChatTurn } | { ok: false; error: string };
 

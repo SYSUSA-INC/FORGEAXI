@@ -2,13 +2,8 @@
 
 import { startAiJob, type StartAiJobResult } from "@/lib/ai-jobs";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
-import type { BriefFeedback, BriefTrack, StoredBrief } from "@/lib/brief-logic";
-import {
-  getBriefTrack,
-  latestBrief,
-  setBriefFeedback,
-  toStoredBrief,
-} from "@/lib/briefs";
+import type { BriefFeedback } from "@/lib/brief-logic";
+import { setBriefFeedback } from "@/lib/briefs";
 import { log } from "@/lib/log";
 
 /**
@@ -40,18 +35,6 @@ export async function startOpportunityBriefAction(
     log.error("[startOpportunityBriefAction]", "could not start the brief", { opportunityId: id, error: err });
     return { ok: false, error: "The brief could not be started just now. Try again." };
   }
-}
-
-export async function getLatestOpportunityBriefAction(
-  opportunityId: string,
-): Promise<{ brief: StoredBrief | null; track: BriefTrack }> {
-  await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
-  const [row, track] = await Promise.all([
-    latestBrief({ organizationId, kind: "pursuit", opportunityId }),
-    getBriefTrack({ organizationId }),
-  ]);
-  return { brief: row ? toStoredBrief(row) : null, track };
 }
 
 export async function setBriefFeedbackAction(
