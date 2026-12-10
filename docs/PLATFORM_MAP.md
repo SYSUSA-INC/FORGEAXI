@@ -2309,7 +2309,7 @@ if the text changed without the version changing
 | Class | Features |
 |---|---|
 | Fast | `knowledge_classify`, `image_ocr`, `ebuy_extract`, `gsa_extract`, `inbound_bids`, `delivery_reply`, `opportunity_triage`, and the two embedding features |
-| Standard | `opportunity_brief`, `pipeline_brief`, `section_chat`, `solicitation_extract`, `solicitation_review`, `solicitation_structure`, `knowledge_extract`, `capability_matrix`, `capability_questions`, `capability_suggestions`, `company_model`, `lessons_extract`, `question_generator`, `compliance_preflight`, `compliance_automap`, `loss_intelligence`, `partner_rank`, `partner_rate`, `plan_charter_draft`, `review_preflight`, `review_summary`, `brain_answer`, `onboarding_assist`, `graphics_suggest`, `analysis_report`, `develop_research` |
+| Standard | `opportunity_brief`, `pipeline_brief`, `section_chat`, `solicitation_extract`, `solicitation_review`, `solicitation_structure`, `knowledge_extract`, `capability_questions`, `capability_suggestions`, `company_model`, `lessons_extract`, `question_generator`, `compliance_preflight`, `compliance_automap`, `loss_intelligence`, `partner_rank`, `partner_rate`, `plan_charter_draft`, `review_preflight`, `review_summary`, `brain_answer`, `onboarding_assist`, `graphics_suggest`, `analysis_report`, `develop_research` |
 | Strong | `section_draft`, `proposal_bootstrap`, `proposal_scan`, `proposal_scan_background`, `winner_analysis`, `protest_viability`, `gold_annotate`, `draft_judge` |
 
 ### 5.7 Safeguards and measurement
@@ -2828,14 +2828,11 @@ to the section that has the detail.
     is deployed cannot be told from the code (6.2).
 15. **Two capability matrices exist in the data**:
     `opportunity_capability_matrix` (the one the Evaluate stage uses)
-    and the older `solicitation_capability_matrix`. The older one's
-    only writer, `runCapabilityMatrixAction`
-    (`src/app/(app)/solicitations/[id]/review-job-actions.ts`, its run
-    in `src/lib/solicitation-review-run.ts` since BL-STAB-15 part 2a), is
-    called by no screen, only by tests; because it is exported from a
-    server-action file it can still be called directly. This is the
-    action noted under BL-STAB-14. The older table is still read by
-    one live function, the first layer of "suggested answers" (2.2).
+    and the older `solicitation_capability_matrix`. Nothing writes the
+    older one any more: its scoring (`runCapabilityMatrixAction`, its
+    run, the `capability_matrix` AI feature and its prompts) was removed
+    by BL-STAB-14b item 1 (2026-12-10). Its rows are kept and still read
+    by one live function, the first layer of "suggested answers" (2.2).
 16. **`session`** (NextAuth's table) exists although sessions are signed
     tokens.
 17. **The proposal outcome reason list** exists as a database type that
@@ -2843,13 +2840,14 @@ to the section that has the detail.
 18. **`opportunity_next_action`**: a comment says one open action per
     opportunity and kind; no database rule enforces it.
 43. **Exported server actions with no caller:**
-    `setOpportunityStageAction`, `getReviewStatusAction`,
+    `setOpportunityStageAction`,
     `getLatestOpportunityBriefAction`, `listSolicitationQaAction`,
     `listMyAssignmentsAction`, `listProposalSectionsLite`,
     `chatWithSectionAction`, `plainifyAction`,
     `getSectionPlainContent`, `startReviewAndGoAction`,
-    `createTemplateAndGoAction`, and `runCapabilityMatrixAction`
-    (item 15). Each is still callable directly.
+    and `createTemplateAndGoAction`. Each is still callable directly.
+    (`getReviewStatusAction` and `runCapabilityMatrixAction` were
+    removed by BL-STAB-14b item 1.)
 44. **`src/lib/pipeline.ts`** is imported by nothing (an older
     nine-stage model).
 45. **Parallel code paths:** three drafting entry points over one

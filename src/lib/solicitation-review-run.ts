@@ -1,6 +1,7 @@
 /**
- * BL-23 — the AI document review, its capability matrix and its question
- * generator for one solicitation. Moved out of the page's server actions
+ * BL-23 — the AI document review and its question generator for one
+ * solicitation (its older per-document capability matrix was removed by
+ * BL-STAB-14b item 1, 2026-12-10). Moved out of the page's server actions
  * by BL-STAB-15 part 2a so the review and the questions can run as
  * background jobs (`src/lib/ai-jobs.ts`); the actions in
  * `src/app/(app)/solicitations/[id]/review-job-actions.ts` gate the
@@ -12,24 +13,19 @@ import { and, asc, eq } from "drizzle-orm";
 import { revalidatePath as nextRevalidatePath } from "next/cache";
 import { db } from "@/db";
 import {
-  solicitationCapabilityMatrices,
   solicitationDocuments,
   solicitationQuestionSets,
   solicitationReviews,
   solicitations,
-  type CapabilityMatrixCell,
   type SolicitationQuestion,
   type SolicitationReviewResult,
-  type SolicitationReviewStatus,
 } from "@/db/schema";
 import { recordAudit } from "@/lib/audit-log";
-import { selectKnowledgeForMatrix } from "@/lib/matrix-knowledge";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import type { ReviewedRequirement } from "@/lib/requirement-review";
 import { buildReviewBasis } from "@/lib/review-basis";
 import { mergeLmStructures } from "@/lib/solicitation-lm";
 import {
-  aiRunCapabilityMatrix,
   aiRunQuestionGenerator,
   aiRunSolicitationReview,
 } from "@/lib/solicitation-ai-review";
@@ -45,120 +41,6 @@ function revalidatePath(path: string): void {
   } catch {
     // Not in a request.
   }
-}
-
-// ────────────────────────────────────────────────────────────────────
-// Status — drives the UI button gating.
-// ────────────────────────────────────────────────────────────────────
-
-export type ReviewStatusSnapshot = {
-  reviewStatus: SolicitationReviewStatus | "none";
-  reviewError: string;
-  reviewCompletedAt: string | null;
-  reviewStubbed: boolean;
-  reviewModel: string;
-  hasMatrix: boolean;
-  matrixStubbed: boolean;
-  matrixCreatedAt: string | null;
-  hasQuestions: boolean;
-  questionsStubbed: boolean;
-  questionsCreatedAt: string | null;
-};
-
-export async function getReviewStatus(
-  organizationId: string,
-  solicitationId: string,
-): Promise<ReviewStatusSnapshot> {
-
-  // Confirm this solicitation belongs to the caller's org. Without
-  // this check a hand-typed UUID could read another tenant's review.
-  const [s] = await db
-    .select({ id: solicitations.id })
-    .from(solicitations)
-    .where(
-      and(
-        eq(solicitations.id, solicitationId),
-        eq(solicitations.organizationId, organizationId),
-      ),
-    )
-    .limit(1);
-  if (!s) {
-    return {
-      reviewStatus: "none",
-      reviewError: "",
-      reviewCompletedAt: null,
-      reviewStubbed: false,
-      reviewModel: "",
-      hasMatrix: false,
-      matrixStubbed: false,
-      matrixCreatedAt: null,
-      hasQuestions: false,
-      questionsStubbed: false,
-      questionsCreatedAt: null,
-    };
-  }
-
-  const [review] = await db
-    .select()
-    .from(solicitationReviews)
-    .where(
-      and(
-        eq(solicitationReviews.solicitationId, solicitationId),
-        eq(solicitationReviews.organizationId, organizationId),
-      ),
-    )
-    .limit(1);
-
-  const [matrix] = await db
-    .select({
-      stubbed: solicitationCapabilityMatrices.stubbed,
-      createdAt: solicitationCapabilityMatrices.createdAt,
-    })
-    .from(solicitationCapabilityMatrices)
-    .where(
-      and(
-        eq(solicitationCapabilityMatrices.solicitationId, solicitationId),
-        eq(
-          solicitationCapabilityMatrices.organizationId,
-          organizationId,
-        ),
-      ),
-    )
-    .limit(1);
-
-  const [questions] = await db
-    .select({
-      stubbed: solicitationQuestionSets.stubbed,
-      createdAt: solicitationQuestionSets.createdAt,
-    })
-    .from(solicitationQuestionSets)
-    .where(
-      and(
-        eq(solicitationQuestionSets.solicitationId, solicitationId),
-        eq(solicitationQuestionSets.organizationId, organizationId),
-      ),
-    )
-    .limit(1);
-
-  return {
-    reviewStatus: review?.status ?? "none",
-    reviewError: review?.error ?? "",
-    reviewCompletedAt: review?.completedAt
-      ? review.completedAt.toISOString()
-      : null,
-    reviewStubbed: review?.stubbed ?? false,
-    reviewModel: review?.model ?? "",
-    hasMatrix: !!matrix,
-    matrixStubbed: matrix?.stubbed ?? false,
-    matrixCreatedAt: matrix?.createdAt
-      ? matrix.createdAt.toISOString()
-      : null,
-    hasQuestions: !!questions,
-    questionsStubbed: questions?.stubbed ?? false,
-    questionsCreatedAt: questions?.createdAt
-      ? questions.createdAt.toISOString()
-      : null,
-  };
 }
 
 // ────────────────────────────────────────────────────────────────────
@@ -397,207 +279,6 @@ export async function runSolicitationReview(
 }
 
 // ────────────────────────────────────────────────────────────────────
-// 2. Capability matrix (gated on completed review)
-// ────────────────────────────────────────────────────────────────────
-
-export type RunCapabilityMatrixResult =
-  | {
-      ok: true;
-      matrixId: string;
-      cellCount: number;
-      /** Requirements still without a score (time budget or a failed window); "Score remaining" finishes them. */
-      unscoredCount: number;
-      pwinLow: number;
-      pwinHigh: number;
-      stubbed: boolean;
-    }
-  | { ok: false; error: string };
-
-/** BL-STAB-9 — windows are started for this long; the rest wait for "Score remaining". */
-const MATRIX_TIME_BUDGET_MS = 170_000;
-
-/**
- * Build (or finish) the capability matrix: every requirement of the
- * review scored against the company's knowledge, a window at a time.
- * Requirements that already have a cell keep it unless `rebuild` is set,
- * so a run that stopped part-way is finished by the next.
- */
-export async function runCapabilityMatrix(
-  ctx: ReviewRunContext,
-  solicitationId: string,
-  options?: { rebuild?: boolean },
-): Promise<RunCapabilityMatrixResult> {
-  const startedAt = Date.now();
-  const { organizationId, actor } = ctx;
-  const rebuild = options?.rebuild === true;
-
-  const [doc] = await db
-    .select({
-      id: solicitations.id,
-      title: solicitations.title,
-      agency: solicitations.agency,
-      setAside: solicitations.setAside,
-    })
-    .from(solicitations)
-    .where(
-      and(
-        eq(solicitations.id, solicitationId),
-        eq(solicitations.organizationId, organizationId),
-      ),
-    )
-    .limit(1);
-  if (!doc) return { ok: false, error: "Solicitation not found." };
-
-  // Gate: review must be complete.
-  const [review] = await db
-    .select()
-    .from(solicitationReviews)
-    .where(
-      and(
-        eq(solicitationReviews.solicitationId, solicitationId),
-        eq(solicitationReviews.organizationId, organizationId),
-      ),
-    )
-    .limit(1);
-  if (!review || review.status !== "complete") {
-    return {
-      ok: false,
-      error: "Run the document review first — the matrix builds on top of it.",
-    };
-  }
-  const reviewResult = review.result;
-  const requirements = reviewResult.requirements ?? [];
-  if (requirements.length === 0) {
-    return {
-      ok: false,
-      error:
-        "The parse found no requirements in this document, so there is nothing to score. Check the requirements list (or add the ones it missed), then re-run the review.",
-    };
-  }
-
-  const limit = await enforceRateLimit({
-    key: `solicitation-matrix:${solicitationId}`,
-    limit: 10,
-    windowSeconds: 3600,
-  });
-  if (!limit.ok) {
-    return {
-      ok: false,
-      error: `Matrix limit reached. Try again in ${Math.ceil(limit.retryAfter / 60)} minutes.`,
-    };
-  }
-
-  const [existing] = await db
-    .select({ id: solicitationCapabilityMatrices.id, cells: solicitationCapabilityMatrices.cells })
-    .from(solicitationCapabilityMatrices)
-    .where(
-      and(
-        eq(solicitationCapabilityMatrices.solicitationId, solicitationId),
-        eq(solicitationCapabilityMatrices.organizationId, organizationId),
-      ),
-    )
-    .limit(1);
-
-  // BL-AIP-1 — score against the knowledge the Brain ranks as relevant to
-  // this solicitation. The prompt shows at most 60 entries; until now the
-  // first 60 BY TITLE were sent, so for a larger Brain the matrix scored
-  // against an arbitrary alphabetical slice.
-  const knowledge = await selectKnowledgeForMatrix({
-    organizationId,
-    query: [
-      `Solicitation: ${doc.title}`,
-      doc.agency ? `Agency: ${doc.agency}` : "",
-      doc.setAside ? `Set-aside: ${doc.setAside}` : "",
-      ...requirements.slice(0, 40).map((r) => String(r.text ?? "").slice(0, 200)),
-    ]
-      .filter(Boolean)
-      .join("\n"),
-  });
-
-  const result = await aiRunCapabilityMatrix({
-    organizationId,
-    solicitationTitle: doc.title,
-    agency: doc.agency,
-    setAside: doc.setAside,
-    requirements,
-    factors: reviewResult.evaluationFactors ?? [],
-    knowledgeEntries: knowledge.entries,
-    existing: rebuild ? [] : (existing?.cells ?? []),
-    stopAt: startedAt + MATRIX_TIME_BUDGET_MS,
-  });
-  if (!result.ok) return { ok: false, error: result.error };
-
-  const cells: CapabilityMatrixCell[] = result.data.cells;
-  // Clamp + sort PWin recommendation.
-  const low = clamp(result.data.pwinRecommendationLow, 0, 100);
-  const high = clamp(result.data.pwinRecommendationHigh, 0, 100);
-  const [pwinLow, pwinHigh] = low <= high ? [low, high] : [high, low];
-
-  const now = new Date();
-  let matrixId: string;
-  if (existing) {
-    await db
-      .update(solicitationCapabilityMatrices)
-      .set({
-        cells,
-        pwinRecommendationLow: pwinLow,
-        pwinRecommendationHigh: pwinHigh,
-        model: `${result.provider}:${result.model}`,
-        stubbed: result.stubbed,
-        solicitationReviewId: review.id,
-        updatedAt: now,
-      })
-      .where(and(eq(solicitationCapabilityMatrices.organizationId, organizationId), eq(solicitationCapabilityMatrices.id, existing.id)));
-    matrixId = existing.id;
-  } else {
-    const [row] = await db
-      .insert(solicitationCapabilityMatrices)
-      .values({
-        organizationId,
-        solicitationId,
-        solicitationReviewId: review.id,
-        cells,
-        pwinRecommendationLow: pwinLow,
-        pwinRecommendationHigh: pwinHigh,
-        model: `${result.provider}:${result.model}`,
-        stubbed: result.stubbed,
-        createdByUserId: actor.id,
-      })
-      .returning({ id: solicitationCapabilityMatrices.id });
-    if (!row) return { ok: false, error: "Could not save matrix." };
-    matrixId = row.id;
-  }
-
-  await recordAudit({
-    organizationId,
-    actor: { userId: actor.id, email: actor.email },
-    action: "solicitation.matrix.run",
-    resourceType: "solicitation",
-    resourceId: solicitationId,
-    metadata: {
-      matrixId,
-      cellCount: cells.length,
-      unscoredCount: result.data.unscored.length,
-      rebuild,
-      pwinLow,
-      pwinHigh,
-      stubbed: result.stubbed,
-    },
-  });
-
-  revalidatePath(`/solicitations/${solicitationId}`);
-  return {
-    ok: true,
-    matrixId,
-    cellCount: cells.length,
-    unscoredCount: result.data.unscored.length,
-    pwinLow,
-    pwinHigh,
-    stubbed: result.stubbed,
-  };
-}
-
-// ────────────────────────────────────────────────────────────────────
 // 3. Question generator (gated on completed review)
 // ────────────────────────────────────────────────────────────────────
 
@@ -739,9 +420,4 @@ export async function runQuestionGenerator(
     questionCount: questions.length,
     stubbed: result.stubbed,
   };
-}
-
-function clamp(n: number, min: number, max: number): number {
-  if (!Number.isFinite(n)) return min;
-  return Math.max(min, Math.min(max, Math.round(n)));
 }
