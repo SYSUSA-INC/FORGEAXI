@@ -12,7 +12,7 @@ import { auditLogs, knowledgeEntries, organizations } from "@/db/schema";
 import { getAIProviderStatus } from "@/lib/ai";
 import { applyOnboardingProposal, getOnboardingState, proposeOnboarding } from "@/lib/onboarding";
 import { CAPABILITY_ENTRY_TITLE } from "@/lib/onboarding-logic";
-import { getScoutProfile } from "@/lib/scout";
+import { getScoutProfile, saveScoutProfile } from "@/lib/scout";
 import { createTierAndSubscribe, createTwoTenants, type TwoTenantFixture } from "../helpers/fixtures";
 
 describe("BL-AIP-7d part ii — onboarding from a UEI", () => {
@@ -105,6 +105,7 @@ describe("BL-AIP-7d part ii — onboarding from a UEI", () => {
     expect(first.entryId).toBeTruthy();
     expect(first.keywords).toEqual(["zero trust", "cloud migration"]);
     expect(first.extraNaics).toEqual(["518210"]);
+    expect(first.agenciesAdded).toEqual(["DISA"]);
 
     const [entry] = await db
       .select({ title: knowledgeEntries.title, kind: knowledgeEntries.kind, tags: knowledgeEntries.tags, metadata: knowledgeEntries.metadata, orgId: knowledgeEntries.organizationId })
@@ -157,5 +158,41 @@ describe("BL-AIP-7d part ii — onboarding from a UEI", () => {
       .from(auditLogs)
       .where(and(eq(auditLogs.organizationId, fx.orgB.organizationId), eq(auditLogs.action, "onboarding.apply")));
     expect(none).toHaveLength(0);
+  });
+
+  // BL-STAB-14b item 5 — the proposed agencies fill Scout's Focus agencies.
+  it("adds the kept target agencies to Scout's Focus agencies, skipping Leave-out ones", async () => {
+    const actor = { userId: fx.orgA.userId, email: "a@test" };
+    await saveScoutProfile({
+      organizationId: fx.orgA.organizationId,
+      patch: { focusAgencies: ["Department of Energy"], excludedAgencies: ["Department of the Navy"] },
+      actor,
+    });
+    const res = await applyOnboardingProposal({
+      organizationId: fx.orgA.organizationId,
+      proposal: {
+        scoutKeywords: ["zero trust"],
+        targetAgencies: [
+          { name: "Defense Information Systems Agency", why: "Buys zero-trust." },
+          { name: "Department of the Navy", why: "Buys networks." },
+          { name: "Department of Energy", why: "Already there." },
+        ],
+      },
+      runScout: false,
+      actor,
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.agenciesAdded).toEqual(["Defense Information Systems Agency"]);
+    expect(res.focusAgencies).toEqual(["Department of Energy", "Defense Information Systems Agency"]);
+    const a = await getScoutProfile({ organizationId: fx.orgA.organizationId });
+    expect(a.focusAgencies).toEqual(["Department of Energy", "Defense Information Systems Agency"]);
+    expect(a.excludedAgencies).toEqual(["Department of the Navy"]);
+    expect((await getScoutProfile({ organizationId: fx.orgB.organizationId })).focusAgencies).toEqual([]);
+    const [audit] = await db
+      .select({ metadata: auditLogs.metadata })
+      .from(auditLogs)
+      .where(and(eq(auditLogs.organizationId, fx.orgA.organizationId), eq(auditLogs.action, "onboarding.apply")));
+    expect(audit?.metadata).toMatchObject({ agenciesAdded: ["Defense Information Systems Agency"] });
   });
 });
