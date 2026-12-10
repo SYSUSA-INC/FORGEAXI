@@ -23,10 +23,6 @@ export const PLAN_ROLE_LABELS: Record<PlanRole, string> = {
   contracts: "Contracts",
 };
 
-/** The roles a plan shares with the solicitation's TeamPanel: one list, two views. */
-export function isSharedRole(role: PlanRole): role is SolicitationRole {
-  return (SOLICITATION_ROLES as string[]).includes(role);
-}
 
 export const RACI_AREAS = ["management", "technical", "past_performance", "pricing", "compliance", "production"] as const;
 export type RaciArea = (typeof RACI_AREAS)[number];
@@ -100,24 +96,19 @@ export type PlanRoleLike = {
 export type AssignmentLike = { userId: string; role: SolicitationRole; notes: string };
 
 /**
- * The solicitation's assignments and the plan's shared roles are one list.
- * An assignment with no row on the plan is added (seeded); a plan row in a
- * shared role whose assignment is gone is removed. Colour-team reviewers
- * are compared per person: one assignment covers every colour row.
- * Executive sponsor and contracts live on the plan only.
+ * BL-STAB-14b item 8 — the plan is the one roster; the document's team is
+ * copied in once. An assignment the plan lacks (same person, same role) is
+ * added, once; nothing on the plan is removed. Colour-team reviewers are
+ * compared per person: one assignment matches any colour row.
  */
-export function diffTeam(planRows: PlanRoleLike[], assignments: AssignmentLike[]): { toAdd: AssignmentLike[]; toRemoveIds: string[] } {
-  const onPlan = new Set(planRows.filter((r) => isSharedRole(r.role)).map((r) => `${r.userId}:${r.role}`));
-  const onSolicitation = new Set(assignments.map((a) => `${a.userId}:${a.role}`));
-  const seen = new Set<string>();
-  const toAdd = assignments.filter((a) => {
+export function teamToCopy(planRows: Pick<PlanRoleLike, "userId" | "role">[], assignments: AssignmentLike[]): AssignmentLike[] {
+  const seen = new Set(planRows.map((r) => `${r.userId}:${r.role}`));
+  return assignments.filter((a) => {
     const key = `${a.userId}:${a.role}`;
-    if (seen.has(key) || onPlan.has(key)) return false;
+    if (seen.has(key)) return false;
     seen.add(key);
     return true;
   });
-  const toRemoveIds = planRows.filter((r) => isSharedRole(r.role) && !onSolicitation.has(`${r.userId}:${r.role}`)).map((r) => r.id);
-  return { toAdd, toRemoveIds };
 }
 
 export type PlanState = {

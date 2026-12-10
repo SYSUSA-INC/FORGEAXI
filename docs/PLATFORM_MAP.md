@@ -604,7 +604,7 @@ pages; the working screens are `/solicitations/[id]`, its `/verify` and
 | Read it again | `reparseSolicitationAction`, `reparseSolicitationDocumentAction` | the same | the whole reading again; **no limit on how often** | **none** |
 | Add an amendment; see what it changed | `/solicitations/[id]/diff` · `lib/solicitation-amendment-diff.ts` | a child `solicitation`; the comparison is worked out on each view | none for the comparison | `solicitation.amendment.upload` |
 | Check and correct the extracted requirements | `/solicitations/[id]/verify` · `app/solicitations/[id]/verify-actions.ts` | `requirement_correction`; corrections survive a re-read | none | `solicitation.requirement.review`, `.add`, `.review_undo` |
-| Assign roles on the solicitation | `app/solicitations/[id]/team-actions.ts` | `solicitation_assignment` | none | `solicitation.role.assign`, `.unassign` |
+| Assign roles on the solicitation (only one with no opportunity; one with an opportunity shows the Plan tab's team read-only, `PlanTeamPanel`, BL-STAB-14b item 8) | `app/solicitations/[id]/team-actions.ts` · `lib/team-roster.ts` | `solicitation_assignment` | none | `solicitation.role.assign`, `.unassign` |
 | Add government Q&A (paste, upload, or check SAM.gov) | `app/solicitations/[id]/qa-actions.ts` | `solicitation_qa`; flags the `compliance_item` rows an answer changes | none (read by rules) | `solicitation.qa.add`, `.poll` |
 | Run the AI review | `startSolicitationReviewAction`, a background job (BL-STAB-15 part 2a); the run is `runSolicitationReview` in `lib/solicitation-review-run.ts` (5 an hour) | `solicitation_review` | `solicitation_review` **not charged** | `solicitation.review.run` |
 | Draft clarification questions | `startQuestionGeneratorAction`, a background job (BL-STAB-15 part 2a); the run is `runQuestionGenerator` (10 an hour) | `solicitation_question_set` | `question_generator` **not charged** | `solicitation.questions.run` |
@@ -768,8 +768,8 @@ opportunity moves to Develop.
 
 | What a person can do | Where | Stores | AI | Audit |
 |---|---|---|---|---|
-| Open the plan | the page itself · `lib/plan-store.ts` `loadPlan` | **creates** `opportunity_plan` on first view and brings the team in line with the solicitation's roles (adds and removes `opportunity_plan_role` rows) | none | `opportunity.plan.create`, `opportunity.plan.team.seed` |
-| Add or remove a team member, including colour-team reviewers | `app/opportunities/[id]/plan/actions.ts` | `opportunity_plan_role`; mirrored into `solicitation_assignment` | none | `opportunity.plan.role.add`, `.remove` |
+| Open the plan | the page itself · `lib/plan-store.ts` `loadPlan` | **creates** `opportunity_plan` on first view and copies the solicitation's roles onto the team once, when the plan picks its document up (adds `opportunity_plan_role` rows, sets `solicitation_id`; BL-STAB-14b item 8: the plan is the one roster, migration 0223 ran the old two-way step a last time) | none | `opportunity.plan.create`, `opportunity.plan.team.seed` |
+| Add or remove a team member, including colour-team reviewers | `app/opportunities/[id]/plan/actions.ts` | `opportunity_plan_role` (no longer mirrored into `solicitation_assignment`) | none | `opportunity.plan.role.add`, `.remove` |
 | Set the RACI letters | `setPlanRaciAction` | `opportunity_plan_role` | none | `opportunity.plan.raci.set` |
 | Write the charter | `app/opportunities/[id]/plan/charter-actions.ts` → `lib/plan-charter-store.ts` | `opportunity_plan` | none | `opportunity.plan.charter.save` |
 | Have AI draft the charter | `startCharterDraftAction`, a background job (BL-STAB-15 part 2b) → `lib/plan-charter-draft.ts` (10 an hour) | overwrites the charter text (refused once signed) | `plan_charter_draft` **charged** | `opportunity.plan.charter.draft_ai`, `.draft` |
@@ -1864,7 +1864,7 @@ and `organization` itself).
 | `file_share_request` | yes | A team member's request to share one of an opportunity's files with partners (BL-FILE-ACCESS part 1, migration 0212): the file (`file_kind` solicitation or document, `file_id`), who asked and their note, status (open, approved, rejected, withdrawn), who decided, when and why. One open request per file. A request whose file is deleted is no longer listed |
 | `opportunity_partner_member` | yes | A partner user's access to one opportunity: asked for, active, rejected (with the reason) or removed; given to an address, then matched by the account (`user_id`, filled on first match; BL-ACCESS-REQUEST 3a, BL-TENANT-AUDIT part 2c-3) |
 | `opportunity_plan` | yes | The response plan: charter and sign-off, teaming agreement, budget, cut-off dates, risks, freeze stamps (one per opportunity) |
-| `opportunity_plan_role` | yes | Who is on the plan: role, colour team, RACI |
+| `opportunity_plan_role` | yes | Who is on the plan: role, colour team, RACI. The opportunity's one team: key-date reminders, Q&A and amendment alerts read it (`lib/team-roster.ts`) |
 | `opportunity_milestone` | yes | The plan's schedule |
 | `opportunity_next_action` | yes | The next step the platform proposes for a pursuit, and work prepared ahead for it |
 | `opportunity_lesson` | yes | Lessons from decided bids (do, avoid, watch): proposed, confirmed or retired |
@@ -1894,7 +1894,7 @@ and `organization` itself).
 | `solicitation` | yes | An uploaded or fetched RFP, RFI or RFQ: the file, its text, the Section L and M summaries, the extracted requirements and key dates, and the other opportunity details it states (`extracted_details`, BL-EXTRACT-FIELDS). Amendments hang under their parent. `shared_with_partners` (default off) opens the file to the opportunity's partner users (BL-ACCESS-REQUEST 3b) |
 | `solicitation_document` | yes | Companion files (PWS, SOW, CDRL, attachments) with their own text and requirements; `shared_with_partners` as on `solicitation`; `protected`, `protected_at`, `protected_by_user_id` (BL-FILE-ACCESS part 2a, migration 0213; every pricing document) |
 | `solicitation_qa` | yes | Government questions and answers, and which requirements they touch |
-| `solicitation_assignment` | yes | Who holds which role on a solicitation |
+| `solicitation_assignment` | yes | Who holds which role on a solicitation with no opportunity; copied onto the plan once, then unread for that document (BL-STAB-14b item 8) |
 | `solicitation_review` | yes | The AI review of a solicitation (one per solicitation) |
 | `solicitation_capability_matrix` | yes | An older matrix: each requirement against the company's evidence, with a win-probability range (see 8.9, item 15) |
 | `solicitation_question_set` | yes | AI-drafted clarification questions for the contracting officer |

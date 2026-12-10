@@ -20,8 +20,7 @@ import {
 import { recordAudit } from "@/lib/audit-log";
 import { dispatchTriggerEvent } from "@/lib/notification-dispatcher";
 import {
-  diffTeam,
-  isSharedRole,
+  teamToCopy,
   plannedRound,
   PLAN_COLOR_TEAMS,
   normalizeRaci,
@@ -40,8 +39,8 @@ import { teamMemberWhere } from "@/lib/team-members";
 
 /**
  * BL-NAV-LIFECYCLE 4a — the Plan's store: one plan per opportunity, its
- * team (seeded from the solicitation's assignments and kept in step with
- * them), the RACI letters and the colour teams; the milestones (4b-1)
+ * team (the opportunity's one roster; the document's team is copied in
+ * once, BL-STAB-14b item 8), the RACI letters and the colour teams; the milestones (4b-1)
  * live in milestone-store.ts and are counted here for the plan's state.
  * Callers own the auth gate; every function scopes by organizationId.
  */
@@ -113,10 +112,10 @@ async function planRows(organizationId: string, planId: string): Promise<PlanRol
 }
 
 /**
- * The opportunity's plan, created on the first visit. Each load brings the
- * team in step with the solicitation's assignments: new assignments are
- * added (seeded, audited once), assignments that are gone are removed.
- * Seeding does not notify: the solicitation already did.
+ * The opportunity's plan, created on the first visit. The plan's roles are
+ * the opportunity's one team roster (BL-STAB-14b item 8): the document's
+ * team is copied in once (seeded, audited) and not read again. Seeding
+ * does not notify: the document already did.
  */
 export async function loadPlan(input: { organizationId: string; opportunityId: string; actor: Actor }): Promise<PlanView | null> {
   const { organizationId, opportunityId } = input;
@@ -129,15 +128,15 @@ export async function loadPlan(input: { organizationId: string; opportunityId: s
     .where(and(eq(opportunityPlans.organizationId, organizationId), eq(opportunityPlans.opportunityId, opportunityId)))
     .limit(1);
   if (!plan) {
-    const solicitationId = await solicitationOf(organizationId, opportunityId);
+    // The document is picked up (and its team copied once) just below.
     const [created] = await db
       .insert(opportunityPlans)
-      .values({ organizationId, opportunityId, solicitationId, createdByUserId: input.actor.userId })
+      .values({ organizationId, opportunityId, solicitationId: null, createdByUserId: input.actor.userId })
       .onConflictDoNothing({ target: opportunityPlans.opportunityId })
       .returning({ id: opportunityPlans.id, solicitationId: opportunityPlans.solicitationId, teamSeededAt: opportunityPlans.teamSeededAt, charter: opportunityPlans.charter, charterSignedAt: opportunityPlans.charterSignedAt, complianceMatrixFrozenAt: opportunityPlans.complianceMatrixFrozenAt, outlineFrozenAt: opportunityPlans.outlineFrozenAt });
     if (created) {
       plan = created;
-      await recordAudit({ organizationId, actor: input.actor, action: "opportunity.plan.create", resourceType: "opportunity", resourceId: opportunityId, metadata: { planId: plan.id, solicitationId } });
+      await recordAudit({ organizationId, actor: input.actor, action: "opportunity.plan.create", resourceType: "opportunity", resourceId: opportunityId, metadata: { planId: plan.id } });
     } else {
       [plan] = await db
         .select({ id: opportunityPlans.id, solicitationId: opportunityPlans.solicitationId, teamSeededAt: opportunityPlans.teamSeededAt, charter: opportunityPlans.charter, charterSignedAt: opportunityPlans.charterSignedAt, complianceMatrixFrozenAt: opportunityPlans.complianceMatrixFrozenAt, outlineFrozenAt: opportunityPlans.outlineFrozenAt })
@@ -149,38 +148,49 @@ export async function loadPlan(input: { organizationId: string; opportunityId: s
 
   let rows = await planRows(organizationId, plan.id);
   let teamSeededAt = plan.teamSeededAt;
-  if (plan.solicitationId) {
-    const assignments = await db
-      .select({ userId: solicitationAssignments.userId, role: solicitationAssignments.role, notes: solicitationAssignments.notes })
-      .from(solicitationAssignments)
-      .where(and(eq(solicitationAssignments.organizationId, organizationId), eq(solicitationAssignments.solicitationId, plan.solicitationId)));
-    const diff = diffTeam(rows, assignments.map((a) => ({ ...a, notes: a.notes ?? "" })));
-    if (diff.toAdd.length > 0 || diff.toRemoveIds.length > 0) {
-      if (diff.toRemoveIds.length > 0) {
-        await db.delete(opportunityPlanRoles).where(and(eq(opportunityPlanRoles.organizationId, organizationId), inArray(opportunityPlanRoles.id, diff.toRemoveIds)));
-      }
-      if (diff.toAdd.length > 0) {
+  let solicitationId = plan.solicitationId;
+  // BL-STAB-14b item 8 — one roster, this one. The document's team is copied
+  // in once, when the plan picks up its document (on creation, or on the
+  // first load after a document is attached to an opportunity whose plan
+  // had none); the plan's own roles are never removed by the copy.
+  if (!solicitationId) {
+    const found = await solicitationOf(organizationId, opportunityId);
+    if (found) {
+      const assignments = await db
+        .select({ userId: solicitationAssignments.userId, role: solicitationAssignments.role, notes: solicitationAssignments.notes })
+        .from(solicitationAssignments)
+        .where(and(eq(solicitationAssignments.organizationId, organizationId), eq(solicitationAssignments.solicitationId, found)));
+      const toAdd = teamToCopy(rows, assignments.map((a) => ({ ...a, notes: a.notes ?? "" })));
+      if (toAdd.length > 0) {
         await db
           .insert(opportunityPlanRoles)
-          .values(diff.toAdd.map((a) => ({ organizationId, planId: plan.id, opportunityId, userId: a.userId, role: a.role, notes: a.notes, source: "seeded", assignedByUserId: null })))
+          .values(toAdd.map((a) => ({ organizationId, planId: plan.id, opportunityId, userId: a.userId, role: a.role, notes: a.notes, source: "seeded", assignedByUserId: null })))
           .onConflictDoNothing();
+        teamSeededAt = teamSeededAt ?? new Date();
       }
-      teamSeededAt = teamSeededAt ?? new Date();
-      await db.update(opportunityPlans).set({ teamSeededAt, updatedAt: new Date() }).where(and(eq(opportunityPlans.organizationId, organizationId), eq(opportunityPlans.id, plan.id)));
-      await recordAudit({
-        organizationId,
-        actor: input.actor,
-        action: "opportunity.plan.team.seed",
-        resourceType: "opportunity",
-        resourceId: opportunityId,
-        metadata: { planId: plan.id, solicitationId: plan.solicitationId, added: diff.toAdd.length, removed: diff.toRemoveIds.length },
-      });
-      rows = await planRows(organizationId, plan.id);
+      // Only a plan still without its document takes this one: a second load racing this is a no-op.
+      const [took] = await db
+        .update(opportunityPlans)
+        .set({ solicitationId: found, teamSeededAt, updatedAt: new Date() })
+        .where(and(eq(opportunityPlans.organizationId, organizationId), eq(opportunityPlans.id, plan.id), isNull(opportunityPlans.solicitationId)))
+        .returning({ id: opportunityPlans.id });
+      solicitationId = found;
+      if (took && toAdd.length > 0) {
+        await recordAudit({
+          organizationId,
+          actor: input.actor,
+          action: "opportunity.plan.team.seed",
+          resourceType: "opportunity",
+          resourceId: opportunityId,
+          metadata: { planId: plan.id, solicitationId: found, added: toAdd.length, once: true },
+        });
+      }
+      if (toAdd.length > 0) rows = await planRows(organizationId, plan.id);
     }
   }
   const [milestones, parts] = await Promise.all([milestoneCounts(organizationId, [opportunityId]), partsCounts(organizationId, [opportunityId])]);
   const charter = charterStatus(plan.charter, plan.charterSignedAt);
-  return { id: plan.id, opportunityId, solicitationId: plan.solicitationId, teamSeededAt, roles: rows, state: planState(rows, milestones.get(opportunityId) ?? 0, parts.get(opportunityId), charter, frozenState(plan)) };
+  return { id: plan.id, opportunityId, solicitationId, teamSeededAt, roles: rows, state: planState(rows, milestones.get(opportunityId) ?? 0, parts.get(opportunityId), charter, frozenState(plan)) };
 }
 
 /** The proposals' sections per opportunity (BL-NAV-LIFECYCLE 4b-2), for the plan's state; scoped through the proposal, which carries the organization. */
@@ -239,7 +249,7 @@ async function ensureDefaultRule(organizationId: string): Promise<void> {
   });
 }
 
-/** Names a person to a role (or a colour team) on the plan; mirrors a shared role onto the solicitation; tells them. */
+/** Names a person to a role (or a colour team) on the plan; tells them. */
 export async function addPlanRole(input: {
   organizationId: string;
   opportunityId: string;
@@ -264,12 +274,6 @@ export async function addPlanRole(input: {
     .insert(opportunityPlanRoles)
     .values({ organizationId, planId: plan.id, opportunityId, userId: input.userId, role: input.role, colorTeam, notes: input.notes, source: "manual", assignedByUserId: input.actor.userId })
     .returning({ id: opportunityPlanRoles.id });
-  if (plan.solicitationId && isSharedRole(input.role)) {
-    await db
-      .insert(solicitationAssignments)
-      .values({ organizationId, solicitationId: plan.solicitationId, userId: input.userId, role: input.role, notes: input.notes, assignedByUserId: input.actor.userId })
-      .onConflictDoNothing();
-  }
   await db.update(opportunityPlans).set({ updatedAt: new Date() }).where(and(eq(opportunityPlans.organizationId, organizationId), eq(opportunityPlans.id, plan.id)));
   await recordAudit({
     organizationId,
@@ -301,7 +305,7 @@ export async function addPlanRole(input: {
   return { ok: true, id: row.id };
 }
 
-/** Removes a plan role; a shared role leaves the solicitation too once the person holds no other row of that role. */
+/** Removes a plan role. */
 export async function removePlanRole(input: { organizationId: string; opportunityId: string; roleId: string; actor: Actor }): Promise<Result> {
   const { organizationId, opportunityId } = input;
   const [row] = await db
@@ -311,19 +315,6 @@ export async function removePlanRole(input: { organizationId: string; opportunit
     .limit(1);
   if (!row) return { ok: false, error: "That role is no longer on the plan." };
   await db.delete(opportunityPlanRoles).where(and(eq(opportunityPlanRoles.organizationId, organizationId), eq(opportunityPlanRoles.id, row.id)));
-  if (isSharedRole(row.role)) {
-    const [plan] = await db.select({ solicitationId: opportunityPlans.solicitationId }).from(opportunityPlans).where(and(eq(opportunityPlans.organizationId, organizationId), eq(opportunityPlans.id, row.planId))).limit(1);
-    const [still] = await db
-      .select({ id: opportunityPlanRoles.id })
-      .from(opportunityPlanRoles)
-      .where(and(eq(opportunityPlanRoles.organizationId, organizationId), eq(opportunityPlanRoles.planId, row.planId), eq(opportunityPlanRoles.userId, row.userId), eq(opportunityPlanRoles.role, row.role)))
-      .limit(1);
-    if (plan?.solicitationId && !still) {
-      await db
-        .delete(solicitationAssignments)
-        .where(and(eq(solicitationAssignments.organizationId, organizationId), eq(solicitationAssignments.solicitationId, plan.solicitationId), eq(solicitationAssignments.userId, row.userId), eq(solicitationAssignments.role, row.role)));
-    }
-  }
   await recordAudit({
     organizationId,
     actor: input.actor,

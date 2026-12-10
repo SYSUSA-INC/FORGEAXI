@@ -27,7 +27,8 @@ import { SolicitationActions } from "./SolicitationActions";
 import { SolicitationReviewPanel } from "./SolicitationReviewPanel";
 import { loadResourceJob } from "@/lib/ai-jobs";
 import { TeamPanel } from "./TeamPanel";
-import { listSolicitationAssignmentsAction } from "./team-actions";
+import { listSolicitationAssignmentsAction, loadDocumentTeamAction } from "./team-actions";
+import { PlanTeamPanel } from "./PlanTeamPanel";
 import { listSolicitationDocumentsAction } from "./document-actions";
 import { SolicitationDocumentsPanel } from "./SolicitationDocumentsPanel";
 import { KeyDateTimeline } from "./KeyDateTimeline";
@@ -92,7 +93,9 @@ export default async function SolicitationDetail({
   if (!row) notFound();
   const s = row.s;
   const statusColor = STATUS_COLOR[s.parseStatus] ?? THEME.muted;
-  const assignments = await listSolicitationAssignmentsAction(s.id);
+  // BL-STAB-14b item 8: a document with an opportunity shows the Plan tab's team, read-only.
+  const planTeam = s.opportunityId ? await loadDocumentTeamAction(s.id) : null;
+  const assignments = planTeam ? [] : await listSolicitationAssignmentsAction(s.id);
 
   // BL-AIP-4c — the parse is a durable job; say where it stands while
   // it is not finished (queued for retry, running, stuck, failed).
@@ -536,7 +539,11 @@ export default async function SolicitationDetail({
         </div>
 
         <div className="flex flex-col gap-4">
-          <TeamPanel solicitationId={s.id} initial={assignments} />
+          {planTeam?.opportunityId ? (
+            <PlanTeamPanel opportunityId={planTeam.opportunityId} rows={planTeam.rows} />
+          ) : (
+            <TeamPanel solicitationId={s.id} initial={assignments} />
+          )}
 
           {(s.keyDates?.length ?? 0) > 0 ? (
             <KeyDateTimeline keyDates={s.keyDates ?? []} />

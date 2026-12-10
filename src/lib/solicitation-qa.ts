@@ -20,7 +20,6 @@ import {
   notifications,
   organizationSamgovKeys,
   proposals,
-  solicitationAssignments,
   solicitationQa,
   solicitations,
   users,
@@ -29,6 +28,7 @@ import {
 } from "@/db/schema";
 import { recordAudit } from "@/lib/audit-log";
 import { log } from "@/lib/log";
+import { documentTeamUserIds } from "@/lib/team-roster";
 import { jaccard } from "@/lib/requirements-text";
 import { downloadSamResource, fetchSamNotice } from "@/lib/samgov";
 import { SAM_TIMEOUTS_MS, isKeyOrQuotaFailure, type SamErrorClass } from "@/lib/samgov-errors";
@@ -687,10 +687,8 @@ export async function dispatchSolicitationQaPolls(): Promise<QaCronSummary> {
 }
 
 async function notifyTeam(input: { organizationId: string; solicitationId: string; title: string; added: number; flagged: number }) {
-  const team = await db
-    .select({ userId: solicitationAssignments.userId })
-    .from(solicitationAssignments)
-    .where(and(eq(solicitationAssignments.organizationId, input.organizationId), eq(solicitationAssignments.solicitationId, input.solicitationId)));
+  // BL-STAB-14b item 8: the one roster (the opportunity's Plan tab, or the document's own team).
+  const team = (await documentTeamUserIds(input.organizationId, input.solicitationId)).map((userId) => ({ userId }));
   const subject = `Q&A posted — ${input.title.slice(0, 80)}`;
   const body = `${input.added} new answer${input.added === 1 ? "" : "s"} from the contracting officer${
     input.flagged > 0 ? `; ${input.flagged} compliance row${input.flagged === 1 ? "" : "s"} flagged as amended by Q&A` : ""

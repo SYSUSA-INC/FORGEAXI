@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  diffTeam,
+  teamToCopy,
   normalizeRaci,
   PLAN_COLOR_TEAMS,
   PLAN_ROLES,
@@ -37,26 +37,21 @@ describe("BL-NAV-LIFECYCLE 4a — plan logic", () => {
     expect(a).toEqual({ technical: "R" });
   });
 
-  it("seeds assignments the plan lacks and removes shared roles the solicitation dropped", () => {
+  it("copies the assignments the plan lacks, once each, and removes nothing", () => {
     const plan = [
       row({ id: "p1", userId: "u1", role: "capture_lead" }),
       row({ id: "p2", userId: "u2", role: "contracts" }),
       row({ id: "p3", userId: "u3", role: "color_team_reviewer", colorTeam: "red" }),
       row({ id: "p4", userId: "u4", role: "observer" }),
     ];
-    const diff = diffTeam(plan, [
+    const toAdd = teamToCopy(plan, [
       { userId: "u1", role: "capture_lead", notes: "" },
       { userId: "u3", role: "color_team_reviewer", notes: "" },
       { userId: "u5", role: "pricing_lead", notes: "costs" },
       { userId: "u5", role: "pricing_lead", notes: "dup" },
     ]);
-    expect(diff.toAdd).toEqual([{ userId: "u5", role: "pricing_lead", notes: "costs" }]);
-    expect(diff.toRemoveIds).toEqual(["p4"]);
-  });
-
-  it("keeps plan-only roles when the opportunity has assignments", () => {
-    const diff = diffTeam([row({ id: "p1", userId: "u1", role: "executive_sponsor" })], []);
-    expect(diff).toEqual({ toAdd: [], toRemoveIds: [] });
+    expect(toAdd).toEqual([{ userId: "u5", role: "pricing_lead", notes: "costs" }]);
+    expect(teamToCopy([row({ id: "p1", userId: "u1", role: "executive_sponsor" })], [])).toEqual([]);
   });
 
   it("reads the plan's state and the next step in order", () => {
