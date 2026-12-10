@@ -4,10 +4,11 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { CompanyRelationship } from "@/db/schema";
 import { RELATIONSHIPS } from "@/lib/company-types";
+import { requestAnswer } from "@/lib/plain-request";
 import {
   importSamGovCompanyAction,
-  searchSamGovCompaniesAction,
   type ImportableSamEntity,
+  type SamCompanySearchResult,
 } from "../actions";
 
 export function SearchClient({
@@ -37,7 +38,8 @@ export function SearchClient({
     setNotice(null);
     setResults(null);
     startLoading(async () => {
-      const res = await searchSamGovCompaniesAction({
+      // BL-STAB-15 part 5a — a plain request, so the page is not held while SAM.gov answers.
+      const res = await requestAnswer<SamCompanySearchResult>("/api/companies/sam-search", {
         name: name.trim() || undefined,
         uei: uei.trim() || undefined,
         cage: cage.trim() || undefined,

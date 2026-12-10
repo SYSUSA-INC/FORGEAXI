@@ -45,6 +45,9 @@ export type SamDescriptionsResult =
   | { ok: true; descriptions: Record<string, DescriptionState> }
   | { ok: false; error: string };
 
+/** BL-STAB-15 part 5a — what "Add N selected to pipeline" answers (`POST /api/import/sam/add`). */
+export type SamImportResult = { ok: true; imported: number; skipped: number } | { ok: false; error: string };
+
 /** One SAM.gov request per code (BL-STAB-10): a search takes at most this many. */
 const MAX_SEARCH_CODES = 10;
 
@@ -220,10 +223,7 @@ function mapStageFromType(type: string): "identified" | "sources_sought" {
  */
 export async function importSamGovOpportunitiesAction(
   selected: unknown[],
-): Promise<
-  | { ok: true; imported: number; skipped: number }
-  | { ok: false; error: string }
-> {
+): Promise<SamImportResult> {
   const actor = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
 

@@ -21,8 +21,8 @@ import {
 } from "@/lib/samgov-match";
 import { UNREACHED, requestAnswer } from "@/lib/plain-request";
 import {
-  importSamGovOpportunitiesAction,
   type ImportableOpportunity,
+  type SamImportResult,
   type SamDescriptionsResult,
   type SamSearchResult,
 } from "./actions";
@@ -193,7 +193,8 @@ export function ImportClient({ defaultNaics, autoSearch }: { defaultNaics: strin
     setNotice(null);
     startImporting(async () => {
       const sent = new Set(picked.map((o) => o.noticeId));
-      const res = await importSamGovOpportunitiesAction(picked);
+      // BL-STAB-15 part 5a — a plain request, so the page is not held while SAM.gov is read.
+      const res = await requestAnswer<SamImportResult>("/api/import/sam/add", { rows: picked });
       if (!res.ok) {
         setError(res.error);
         return;

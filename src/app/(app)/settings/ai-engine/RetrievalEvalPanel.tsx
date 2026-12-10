@@ -10,7 +10,8 @@ import {
   type RetrievalModeSummary,
   type RetrievalSummary,
 } from "@/lib/retrieval-eval-logic";
-import { runRetrievalEvalAction } from "./actions";
+import { requestAnswer } from "@/lib/plain-request";
+import type { RetrievalEvalResult } from "./actions";
 
 export type RetrievalRunRow = {
   id: string;
@@ -50,7 +51,8 @@ export function RetrievalEvalPanel({
   function run() {
     setNote("");
     startTransition(async () => {
-      const res = await runRetrievalEvalAction();
+      // BL-STAB-15 part 5a — a plain request, so the page is not held while the searches run.
+      const res = await requestAnswer<RetrievalEvalResult>("/api/settings/retrieval-eval", {});
       if (!res.ok) {
         setNote(res.error);
         return;
