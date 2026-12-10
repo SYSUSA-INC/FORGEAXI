@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { pipelineHrefForStage } from "@/lib/lifecycle";
 import type { OpportunityStage } from "@/db/schema";
 import { Panel } from "@/components/ui/Panel";
 import { STAGE_CHART_KEYS, type DeadlineDot, type MonthBar, type Outcomes, type ValueSlice } from "@/lib/dashboard-charts";
@@ -40,7 +41,7 @@ export function StageBarsPanel({ stageStats }: { stageStats: Record<string, Stag
           return (
             <li key={key}>
               <Link
-                href={`/opportunities?stage=${key}`}
+                href={pipelineHrefForStage(key)}
                 className="group grid grid-cols-[6.5rem_1fr_auto] items-center gap-3 rounded-md px-2 py-1.5 transition-colors hover:bg-layer/[0.04] sm:grid-cols-[8rem_1fr_9rem]"
                 aria-label={`${labelOf(key)}: ${stat.count}${value ? `, ${value}` : ""}${stat.pastDueCount ? `, ${stat.pastDueCount} past due` : ""}`}
               >
@@ -180,7 +181,7 @@ export function OutcomesPanel({ o }: { o: Outcomes }) {
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             {parts.map((p) => (
-              <Link key={p.key} href={`/opportunities?stage=${p.key}`} className="flex items-center gap-1.5 font-mono text-[11px] text-muted hover:text-text">
+              <Link key={p.key} href={pipelineHrefForStage(p.key)} className="flex items-center gap-1.5 font-mono text-[11px] text-muted hover:text-text">
                 <span className="h-2 w-2 rounded-full" style={{ background: p.color }} aria-hidden />
                 {p.label} <span className="tabular-nums text-text">{p.n}</span>
               </Link>
@@ -233,7 +234,7 @@ export function ValueDonutPanel({ slices }: { slices: ValueSlice[] }) {
           <ul className="flex w-full flex-col gap-1.5">
             {slices.map((s) => (
               <li key={s.key}>
-                <Link href={`/opportunities?stage=${s.key}`} className="flex items-center justify-between gap-3 font-body text-[13px] text-text hover:text-accent">
+                <Link href={pipelineHrefForStage(s.key)} className="flex items-center justify-between gap-3 font-body text-[13px] text-text hover:text-accent">
                   <span className="flex items-center gap-2">
                     <span className="h-2.5 w-2.5 rounded-full" style={{ background: colorOf(s.key) }} aria-hidden />
                     {labelOf(s.key)}

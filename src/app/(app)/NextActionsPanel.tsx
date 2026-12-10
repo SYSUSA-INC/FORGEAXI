@@ -36,8 +36,8 @@ export async function NextActionsPanel() {
         eyebrow={eyebrow}
         accent={atRisk > 0 ? "gold" : undefined}
         actions={
-          <Link href="/opportunities" className="font-mono text-[10px] uppercase tracking-widest text-muted hover:text-text">
-            All pursuits →
+          <Link href="/pipeline" className="font-mono text-[10px] uppercase tracking-widest text-muted hover:text-text">
+            Pipeline →
           </Link>
         }
       >
