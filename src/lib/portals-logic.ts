@@ -49,6 +49,9 @@ export type PortalView = {
   /** The last sign-in (part 2a): when, and how it went in words. */
   lastSignInAt: string | null;
   lastSignInOutcome: string | null;
+  /** The page that lists its open opportunities (part 2b), and who set it. */
+  listUrl: string | null;
+  listUrlSource: "found" | "admin" | null;
   /** The written permission on file (part 1b), when there is one. */
   permissionFileName: string | null;
   permissionUploadedAt: string | null;

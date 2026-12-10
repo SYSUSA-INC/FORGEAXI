@@ -18,6 +18,7 @@ import {
   type PortalStatus,
   type PortalView,
 } from "@/lib/portals-logic";
+import { validateListUrl } from "@/lib/portal-list-logic";
 import { isSchemaSyncError } from "@/lib/schema-resilience";
 import { canDecryptKeyId, encryptSecret, keyringStatus } from "@/lib/secret-box";
 import { getCurrentTier } from "@/lib/subscription-gates";
@@ -77,6 +78,8 @@ export async function listPortals(organizationId: string, opts: { admin: boolean
       lastReadFinds: r.lastReadFinds,
       lastSignInAt: r.lastSignInAt?.toISOString() ?? null,
       lastSignInOutcome: r.lastSignInOutcome ?? null,
+      listUrl: r.listUrl ?? null,
+      listUrlSource: r.listUrlSource ?? null,
       permissionFileName: r.permissionFileName,
       permissionUploadedAt: r.permissionUploadedAt?.toISOString() ?? null,
       createdAt: r.createdAt.toISOString(),
@@ -203,6 +206,7 @@ async function loadLive(organizationId: string, portalId: string) {
       id: organizationPortals.id,
       name: organizationPortals.name,
       status: organizationPortals.status,
+      statusDetail: organizationPortals.statusDetail,
       robotsFinding: organizationPortals.robotsFinding,
       signInUrl: organizationPortals.signInUrl,
       permissionStorageKey: organizationPortals.permissionStorageKey,
@@ -406,6 +410,34 @@ export async function filePortalPermission(input: {
 }
 
 /** Whether this company has this live portal (checked before an upload is claimed onto it). */
+/**
+ * BL-SCOUT-PORTAL-LOGIN part 2b — "Set list address": the admin pastes the
+ * page that lists the portal's open opportunities, once (design §6: when
+ * ForgeAXI could not find it). On the portal's own site only. A portal
+ * waiting to be shown its list is Ready again.
+ */
+export async function setPortalListUrl(input: { organizationId: string; actor: Actor; portalId: string; listUrl: unknown }): Promise<PortalResult> {
+  const current = await loadLive(input.organizationId, input.portalId);
+  if (!current) return { ok: false, error: NOT_FOUND };
+  const url = validateListUrl(input.listUrl, new URL(current.signInUrl).hostname);
+  if (!url.ok) return url;
+  const now = new Date();
+  const showUs = current.status === "needs_attention" && current.statusDetail.startsWith("Show us the list");
+  await db
+    .update(organizationPortals)
+    .set({ listUrl: url.value, listUrlSource: "admin", listUrlSetAt: now, ...(showUs ? { status: "ready" as const, statusDetail: "" } : {}), updatedAt: now })
+    .where(scoped(input.organizationId, input.portalId));
+  await recordAudit({
+    organizationId: input.organizationId,
+    actor: input.actor,
+    action: "portal.update",
+    resourceType: "organization_portal",
+    resourceId: input.portalId,
+    metadata: { name: current.name, listUrl: url.value },
+  });
+  return { ok: true, message: "Saved. The next read follows this page." };
+}
+
 export async function portalExists(organizationId: string, portalId: string): Promise<boolean> {
   return (await loadLive(organizationId, portalId)) !== null;
 }

@@ -113,6 +113,10 @@
       "version": "2026-12-01.1",
       "sha256": "7561d353d926f4c2d54fc4cc659235deb4af60829c6a8e77d6563893d3e6b630"
     },
+    "portal_read": {
+      "version": "2026-12-10.1",
+      "sha256": "3e0d2be08fb0f36192283669c32bf1aa2cad475f77ca5fbe3787bb4952f035c9"
+    },
     "proposal_bootstrap": {
       "version": "2026-12-01.1",
       "sha256": "f2c18f6f92334f3a5f3b9a8b985ffc7749b169ea3f0800312528223fcccfb5d3"

@@ -16,6 +16,8 @@ export const OPPORTUNITY_SOURCES = [
   { key: "local", label: "Local portal" },
   { key: "commercial", label: "Commercial or prime portal" },
   { key: "portal_email", label: "Portal email (bid inbox)" },
+  // BL-SCOUT-PORTAL-LOGIN part 2b — read from a portal ForgeAXI signed in to.
+  { key: "portal_login", label: "Procurement portal (signed in)" },
   { key: "usaspending", label: "USAspending recompete" },
   { key: "document", label: "Uploaded document" },
   { key: "manual", label: "Entered by hand" },
@@ -88,6 +90,7 @@ export function firstLink(text: string, preferHosts: readonly string[] = []): st
 export function scoutSourceFields(findSource: string, noticeId: string, uiLink: string): { source: OpportunitySource; sourceUrl: string } {
   if (findSource === "watchlist_award") return { source: "usaspending", sourceUrl: normalizeSourceUrl(uiLink) };
   if (findSource === "portal_email") return { source: "portal_email", sourceUrl: normalizeSourceUrl(uiLink) };
+  if (findSource === "portal_login") return { source: "portal_login", sourceUrl: normalizeSourceUrl(uiLink) };
   return { source: "samgov", sourceUrl: samNoticeUrl(noticeId) || normalizeSourceUrl(uiLink) };
 }
 

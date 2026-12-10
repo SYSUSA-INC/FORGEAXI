@@ -6,7 +6,18 @@ import { log } from "@/lib/log";
 import type { StartAiJobResult } from "@/lib/ai-jobs-policy";
 import { startPortalSignIn } from "@/lib/portal-read";
 import { claimUpload, finishClaim, releaseClaim, releaseStoredFile } from "@/lib/uploads";
-import { createPortal, filePortalPermission, portalExists, recheckPortalRobots, removePortal, setPortalCredential, setPortalPaused, updatePortal, type PortalResult } from "@/lib/portals";
+import {
+  createPortal,
+  filePortalPermission,
+  portalExists,
+  recheckPortalRobots,
+  removePortal,
+  setPortalCredential,
+  setPortalListUrl,
+  setPortalPaused,
+  updatePortal,
+  type PortalResult,
+} from "@/lib/portals";
 
 /**
  * BL-SCOUT-PORTAL-LOGIN phase 1 — Settings → Portals. Company admins only;
@@ -83,15 +94,23 @@ export async function recheckPortalRobotsAction(input: { portalId: string }): Pr
  * sign-in as a background job (it can take minutes) and returns at once.
  * The job alone decrypts the password; nothing of it comes back here.
  */
-export async function startPortalSignInAction(input: { portalId: string }): Promise<StartAiJobResult> {
+export async function startPortalSignInAction(input: { portalId: string; read?: boolean }): Promise<StartAiJobResult> {
   const gate = await adminGate();
   if (!gate.ok) return gate;
   try {
-    return await startPortalSignIn({ organizationId: gate.organizationId, actor: gate.actor, portalId: id(input?.portalId) });
+    // Read now (part 2b) is the same job reading the list after the sign-in.
+    return await startPortalSignIn({ organizationId: gate.organizationId, actor: gate.actor, portalId: id(input?.portalId), mode: input?.read === true ? "read" : "test" });
   } catch (err) {
     log.error("[startPortalSignInAction]", "could not start", { error: err instanceof Error ? err.name : "unknown" });
     return { ok: false, error: "It could not be started just now. Try again." };
   }
+}
+
+/** Part 2b — the page that lists the portal's open opportunities, pasted once by an admin. */
+export async function setPortalListUrlAction(input: { portalId: string; listUrl: string }): Promise<PortalResult> {
+  const gate = await adminGate();
+  if (!gate.ok) return gate;
+  return done(await setPortalListUrl({ organizationId: gate.organizationId, actor: gate.actor, portalId: id(input?.portalId), listUrl: input?.listUrl }));
 }
 
 /** The portal's written permission, uploaded straight to storage with uploadFile() and filed here by its upload id (convention 11). */

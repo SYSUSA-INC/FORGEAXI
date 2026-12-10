@@ -13,6 +13,7 @@ import {
   filePortalPermissionAction,
   removePortalAction,
   setPortalCredentialAction,
+  setPortalListUrlAction,
   setPortalPausedAction,
   startPortalSignInAction,
   updatePortalAction,
@@ -91,8 +92,9 @@ export function PortalsClient({
           <li>The username and password are stored encrypted, used only to sign in to that portal, and never shown again, to anyone, including ForgeAXI&apos;s team.</li>
           <li>A site whose public pages forbid automated reading is saved as Refused and is not read.</li>
           <li>A failed sign-in stops the portal: ForgeAXI never tries a password twice. A &ldquo;not a robot&rdquo; check is never bypassed.</li>
-          <li>Test sign-in signs in once on a fresh browser and signs out, at most 4 times a day a portal. The portal&apos;s cookies are kept, encrypted, so it does not ask to recognise the device each time.</li>
-          <li>Reading portals into Scout is being switched on in stages; until then a portal is saved and its sign-in can be tested, but it is not read.</li>
+          <li>Test sign-in signs in once on a fresh browser and signs out. Read now and Test sign-in together run at most 4 times a day a portal. The portal&apos;s cookies are kept, encrypted, so it does not ask to recognise the device each time.</li>
+          <li>Each Ready portal is read once a night after the Scout, and on Read now. The first read looks for the page that lists the open opportunities (with the AI) and keeps it; if it cannot tell, the portal asks you to paste that page&apos;s address once. What it reads lands in Scout as finds, skipping any already found from SAM.gov, a bid email or another portal.</li>
+          <li>Reading a list uses the company&apos;s AI requests (Portal reading): one to find the list the first time, then about one for each long list.</li>
         </ul>
       </Panel>
     </>
@@ -103,7 +105,8 @@ function PortalRow({ portal, canEdit, job: initialJob }: { portal: PortalView; c
   const router = useRouter();
   const signIn = useAiJob({ kind: "portal_read", resourceId: portal.id, initial: initialJob });
   const signingIn = signIn.starting || signIn.open;
-  const [mode, setMode] = useState<"view" | "edit" | "password">("view");
+  const [mode, setMode] = useState<"view" | "edit" | "password" | "list">("view");
+  const [listUrl, setListUrl] = useState(portal.listUrl ?? "");
   const [notice, setNotice] = useState<Notice>(null);
   const [pending, start] = useTransition();
   const [name, setName] = useState(portal.name);
@@ -142,7 +145,7 @@ function PortalRow({ portal, canEdit, job: initialJob }: { portal: PortalView; c
     });
   }
 
-  const read = portal.lastReadAt ? `Last read ${day(portal.lastReadAt)}, ${portal.lastReadFinds ?? 0} found` : "Not read yet";
+  const read = portal.lastReadAt ? `Last read ${day(portal.lastReadAt)}, ${portal.lastReadFinds ?? 0} new in Scout` : "Not read yet";
 
   return (
     <li className="py-3">
@@ -162,6 +165,11 @@ function PortalRow({ portal, canEdit, job: initialJob }: { portal: PortalView; c
         <span className={`rounded border px-2 py-0.5 font-mono text-[10px] uppercase tracking-widest ${STATUS_TONE[portal.status]}`}>{PORTAL_STATUS_LABELS[portal.status]}</span>
       </div>
       {portal.statusDetail ? <p className="mt-1 font-body text-[12px] text-text">{portal.statusDetail}</p> : null}
+      {portal.listUrl ? (
+        <p className="mt-1 truncate font-body text-[12px] text-muted">
+          List: <span className="font-mono text-[11px]">{portal.listUrl}</span> ({portal.listUrlSource === "admin" ? "set by an admin" : "found by ForgeAXI"})
+        </p>
+      ) : null}
       {portal.robotsDetail && portal.status !== "refused" ? <p className="mt-1 font-body text-[12px] text-muted">{portal.robotsDetail}</p> : null}
       {portal.permissionFileName ? (
         <p className="mt-1 font-body text-[12px] text-muted">
@@ -195,10 +203,18 @@ function PortalRow({ portal, canEdit, job: initialJob }: { portal: PortalView; c
             Check again
           </button>
           {CAN_SIGN_IN.includes(portal.status) ? (
-            <button type="button" className="aur-btn aur-btn-ghost" disabled={pending || signingIn} onClick={() => signIn.start(() => startPortalSignInAction({ portalId: portal.id }))}>
-              {signingIn ? "Signing in…" : "Test sign-in"}
-            </button>
+            <>
+              <button type="button" className="aur-btn aur-btn-primary" disabled={pending || signingIn} onClick={() => signIn.start(() => startPortalSignInAction({ portalId: portal.id, read: true }))}>
+                {signingIn ? "Working…" : "Read now"}
+              </button>
+              <button type="button" className="aur-btn aur-btn-ghost" disabled={pending || signingIn} onClick={() => signIn.start(() => startPortalSignInAction({ portalId: portal.id }))}>
+                Test sign-in
+              </button>
+            </>
           ) : null}
+          <button type="button" className="aur-btn aur-btn-ghost" disabled={pending} onClick={() => setMode("list")}>
+            Set list address
+          </button>
           {portal.status === "refused" || portal.permissionFileName ? (
             <>
               <input ref={fileRef} type="file" className="hidden" aria-label="Written permission" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
@@ -226,6 +242,31 @@ function PortalRow({ portal, canEdit, job: initialJob }: { portal: PortalView; c
         </div>
       ) : null}
 
+      {canEdit && mode === "list" ? (
+        <form
+          className="mt-2 grid gap-2 sm:grid-cols-[1fr_auto_auto]"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(() => setPortalListUrlAction({ portalId: portal.id, listUrl }), () => setMode("view"));
+          }}
+        >
+          <input
+            className="aur-input"
+            type="url"
+            value={listUrl}
+            onChange={(e) => setListUrl(e.target.value)}
+            placeholder="https://… the page that lists the open opportunities"
+            aria-label="List address"
+            disabled={pending}
+          />
+          <button type="submit" className="aur-btn aur-btn-primary" disabled={pending}>
+            Save
+          </button>
+          <button type="button" className="aur-btn aur-btn-ghost" disabled={pending} onClick={() => setMode("view")}>
+            Cancel
+          </button>
+        </form>
+      ) : null}
       {canEdit && mode === "edit" ? (
         <form
           className="mt-2 grid gap-2 sm:grid-cols-[1fr_auto_auto]"

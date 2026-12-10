@@ -40,6 +40,9 @@ export async function runPortalSignIn(input: {
   password: string;
   cookies: PortalCookie[];
   mode: "test" | "read";
+  /** A read (part 2b): the kept list's address, or null to look for it. */
+  listUrl?: string | null;
+  maxPages?: number;
 }): Promise<unknown> {
   const key = readEnv("BROWSERLESS_API_KEY");
   if (!key) throw new PortalBrowserUnavailable("Signing in to portals is not switched on on this server yet (its browser service is not set up).");

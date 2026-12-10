@@ -32,6 +32,8 @@ export const AI_FEATURES = {
   gsa_extract: "GSA extraction",
   // BL-SCOUT-INBOX — the bids in an email a portal sent the company.
   inbound_bids: "Portal email reading",
+  // BL-SCOUT-PORTAL-LOGIN part 2b — finding a signed-in portal's list and reading it.
+  portal_read: "Portal reading",
   // BL-NAV-LIFECYCLE 6c-2 — what a reply to a submission is, in two lines.
   delivery_reply: "Submission reply reading",
   analysis_report: "Analysis Report",
