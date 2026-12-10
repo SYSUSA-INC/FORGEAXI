@@ -116,7 +116,14 @@ export async function readInboundEmail(input: { organizationId: string; emailId:
   }
 
   const bids = read.kind === "bid_alert" ? cleanBids(read.bids) : [];
-  const created = await createFinds({ organizationId, emailId: email.id, receivedAt: email.receivedAt, bids });
+  const created = await createBidFinds({
+    organizationId,
+    bids,
+    postedAt: email.receivedAt,
+    origin: { source: "portal_email", inboundEmailId: email.id },
+    noticeId: (_b, i) => bidNoticeId(email.id, i),
+    noticeType: "Portal alert",
+  });
   await mark({ status: "parsed", kind: read.kind, bidsFound: bids.length, error: "" });
   await recordAudit({
     organizationId,
@@ -132,8 +139,20 @@ export async function readInboundEmail(input: { organizationId: string; emailId:
 const keyOf = (col: typeof scoutCandidates.solicitationNumber | typeof opportunities.solicitationNumber): SQL<string> =>
   sql<string>`upper(regexp_replace(${col}, '[^A-Za-z0-9]', '', 'g'))`;
 
-/** The bids as Scout finds, scored like the scout's; one already found or in the pipeline is skipped. */
-async function createFinds(input: { organizationId: string; emailId: string; receivedAt: Date; bids: ReturnType<typeof cleanBids> }): Promise<number> {
+/**
+ * The bids as Scout finds, scored like the scout's; one whose solicitation
+ * number is already a find (from any source) or in the pipeline is
+ * skipped, and so is one whose notice id is already there. Used by the bid
+ * emails and, since BL-SCOUT-PORTAL-LOGIN part 2b, by a portal's read.
+ */
+export async function createBidFinds(input: {
+  organizationId: string;
+  bids: ReturnType<typeof cleanBids>;
+  postedAt: Date;
+  origin: { source: "portal_email"; inboundEmailId: string } | { source: "portal_login"; portalId: string };
+  noticeId: (bid: ReturnType<typeof cleanBids>[number], index: number) => string;
+  noticeType: string;
+}): Promise<number> {
   const { organizationId } = input;
   if (input.bids.length === 0) return 0;
   const keys = [...new Set(input.bids.map((b) => solicitationKey(b.solicitationNumber)).filter((k): k is string => !!k))];
@@ -163,21 +182,20 @@ async function createFinds(input: { organizationId: string; emailId: string; rec
     .map(({ b, i }) => {
       const responseDueAt = b.responseDue ? new Date(`${b.responseDue}T23:59:00Z`) : null;
       const fit = scoutFit(
-        { source: "portal_email", title: b.title, description: b.summary, agency: b.agency, naicsCode: b.naicsCode, setAside: b.setAside, responseDueAt },
+        { source: input.origin.source, title: b.title, description: b.summary, agency: b.agency, naicsCode: b.naicsCode, setAside: b.setAside, responseDueAt },
         { primaryNaics: naicsCodeOf(org?.primary ?? ""), naicsList: codes.all, socio: org?.socio ?? null, keywords: profile?.keywords ?? [], recompete: null, customer: null, now },
       );
       return {
         organizationId,
-        source: "portal_email" as const,
-        inboundEmailId: input.emailId,
-        noticeId: bidNoticeId(input.emailId, i),
+        ...input.origin,
+        noticeId: input.noticeId(b, i),
         title: b.title,
         agency: b.agency,
         solicitationNumber: b.solicitationNumber,
-        noticeType: "Portal alert",
+        noticeType: input.noticeType,
         naicsCode: b.naicsCode,
         setAside: b.setAside,
-        postedAt: input.receivedAt,
+        postedAt: input.postedAt,
         responseDueAt,
         description: b.summary,
         uiLink: b.url,

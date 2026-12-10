@@ -5725,6 +5725,8 @@ export const scoutCandidateSourceEnum = pgEnum("scout_candidate_source", [
   "watchlist_award",
   // BL-SCOUT-INBOX — a bid read from an email a portal sent the company (drizzle/0148).
   "portal_email",
+  // BL-SCOUT-PORTAL-LOGIN part 2b — read from a portal ForgeAXI signed in to (drizzle/0220).
+  "portal_login",
 ]);
 
 export const scoutProfiles = pgTable("scout_profile", {
@@ -5825,6 +5827,10 @@ export const organizationPortals = pgTable(
     lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true }),
     lastSignInOutcome: text("last_sign_in_outcome").$type<"signed_in" | "failed" | "code_asked" | "captcha" | "no_form" | "timeout" | "error">(),
     cookiesSavedAt: timestamp("cookies_saved_at", { withTimezone: true }),
+    // Part 2b (drizzle/0220): the list of open opportunities, found by the AI or pasted by an admin.
+    listUrl: text("list_url"),
+    listUrlSource: text("list_url_source").$type<"found" | "admin">(),
+    listUrlSetAt: timestamp("list_url_set_at", { withTimezone: true }),
     // Part 1b (drizzle/0218) — the portal's written permission, filed from an upload.
     permissionStorageKey: text("permission_storage_key"),
     permissionFileName: text("permission_file_name"),
@@ -5909,6 +5915,8 @@ export const scoutCandidates = pgTable(
     matchedKeyword: text("matched_keyword").notNull().default(""),
     /** BL-SCOUT-INBOX — the portal email this find was read from (drizzle/0148). */
     inboundEmailId: uuid("inbound_email_id").references((): AnyPgColumn => inboundEmails.id, { onDelete: "set null" }),
+    // BL-SCOUT-PORTAL-LOGIN part 2b: the portal a `portal_login` find was read from (drizzle/0220).
+    portalId: uuid("portal_id").references((): AnyPgColumn => organizationPortals.id, { onDelete: "set null" }),
     /** 0..100 heuristic fit before the model's take. */
     fitScore: integer("fit_score").notNull().default(0),
     signals: jsonb("signals").$type<string[]>().notNull().default(sql`'[]'::jsonb`),

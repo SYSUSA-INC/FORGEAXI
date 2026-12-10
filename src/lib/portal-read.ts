@@ -1,13 +1,17 @@
 import "server-only";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lt, or } from "drizzle-orm";
 import { db } from "@/db";
 import { organizationPortals, users, type BackgroundJob } from "@/db/schema";
-import { loadResourceJob, revalidate, startAiJob, type StartAiJobResult } from "@/lib/ai-jobs";
+import { aiPrecheck, loadResourceJob, revalidate, startAiJob, type StartAiJobResult } from "@/lib/ai-jobs";
 import { aiJobHref } from "@/lib/ai-jobs-policy";
 import { recordAudit } from "@/lib/audit-log";
-import { JobPermanentError } from "@/lib/jobs";
+import { enqueueJob, JobPermanentError } from "@/lib/jobs";
+import { ensureFeature } from "@/lib/subscription-gates";
 import { log } from "@/lib/log";
 import { PortalBrowserTimeout, portalBrowserConfigured, runPortalSignIn } from "@/lib/portal-browser";
+import { parseGathered } from "@/lib/portal-list-logic";
+import { readPortalList } from "@/lib/portal-list-read";
+import { runAsAiUser } from "@/lib/ai";
 import {
   decodeCookies,
   parseBrowserReport,
@@ -36,8 +40,9 @@ import { canDecryptKeyId, decryptSecret, encryptSecret, keyringStatus } from "@/
  * robot" check marks it Manual; a portal that did not answer in 3 minutes
  * keeps its state. Every use of the password writes `portal.credential_used`.
  *
- * Part 2a runs the sign-in only (Test sign-in); part 2b adds finding and
- * reading the list (mode `read`) and the nightly read.
+ * Mode `test` (Test sign-in, part 2a) signs in and out. Mode `read` (Read
+ * now and the nightly read, part 2b) then hands what the browser gathered,
+ * scrubbed, to `lib/portal-list-read.ts`.
  */
 
 const PURPOSE = "portal_credential" as const;
@@ -60,6 +65,7 @@ async function loadPortal(organizationId: string, portalId: string) {
       passwordCiphertext: organizationPortals.passwordCiphertext,
       cookiesCiphertext: organizationPortals.cookiesCiphertext,
       keyId: organizationPortals.keyId,
+      listUrl: organizationPortals.listUrl,
     })
     .from(organizationPortals)
     .where(and(eq(organizationPortals.organizationId, organizationId), eq(organizationPortals.id, portalId), isNull(organizationPortals.removedAt)))
@@ -77,8 +83,9 @@ function hasReadablePassword(p: { usernameCiphertext: string | null; passwordCip
  * person's sign-in, the browser is set up, its password is readable, and
  * fewer than 4 sign-ins were started on it today.
  */
-export async function startPortalSignIn(input: { organizationId: string; actor: Actor; portalId: string }): Promise<StartAiJobResult> {
+export async function startPortalSignIn(input: { organizationId: string; actor: Actor; portalId: string; mode?: "test" | "read" }): Promise<StartAiJobResult> {
   const { organizationId, actor, portalId } = input;
+  const mode = input.mode ?? "test";
   if (!/^[0-9a-f-]{36}$/i.test(portalId)) return { ok: false, error: "That portal was not found." };
   const portal = await loadPortal(organizationId, portalId);
   if (!portal) return { ok: false, error: "That portal was not found." };
@@ -88,9 +95,54 @@ export async function startPortalSignIn(input: { organizationId: string; actor: 
   if (refused) return { ok: false, error: refused };
   if (!portalBrowserConfigured()) return { ok: false, error: "Signing in to portals is not switched on on this server yet. ForgeAXI's team has been told." };
   if (!keyringStatus().available || !hasReadablePassword(portal)) return { ok: false, error: `${NEEDS_PASSWORD} Use Change password.` };
+  if (mode === "read") {
+    // A read asks the AI: the plan and the company's AI limits refuse it at once.
+    const aiRefused = await aiPrecheck({ organizationId, userId: actor.userId, feature: "portal_read" });
+    if (aiRefused) return { ok: false, error: aiRefused };
+  }
   const limit = await enforceRateLimit({ key: `portal-sign-in:${organizationId}:${portalId}`, limit: PORTAL_SIGN_INS_PER_DAY, windowSeconds: 86_400 });
   if (!limit.ok) return { ok: false, error: `This portal was signed in to ${PORTAL_SIGN_INS_PER_DAY} times today, the most a day. Try again tomorrow.` };
-  return startAiJob({ organizationId, actor, kind: "portal_read", resourceId: portalId, options: { mode: "test" } });
+  return startAiJob({ organizationId, actor, kind: "portal_read", resourceId: portalId, options: { mode } });
+}
+
+/**
+ * The nightly read (design §8), queued by the nightly Scout's cron once the
+ * Scout has run: one `portal_read` job (mode `read`, no person) for every
+ * Ready portal with a password, not read in the last 20 hours, of a
+ * company whose plan has AI. The jobs cron runs them; each signs in once
+ * and is never retried; a portal already being read is joined, not doubled.
+ */
+export async function queueNightlyPortalReads(now: Date = new Date()): Promise<{ queued: number; skipped: number }> {
+  if (!portalBrowserConfigured()) return { queued: 0, skipped: 0 };
+  const since = new Date(now.getTime() - 20 * 60 * 60_000);
+  // isolation: the nightly cron reads every company's Ready portals; each job is queued under its own organization.
+  const rows = await db
+    .select({ id: organizationPortals.id, organizationId: organizationPortals.organizationId, name: organizationPortals.name })
+    .from(organizationPortals)
+    .where(
+      and(
+        isNull(organizationPortals.removedAt),
+        eq(organizationPortals.status, "ready"),
+        isNotNull(organizationPortals.passwordCiphertext),
+        or(isNull(organizationPortals.lastReadAt), lt(organizationPortals.lastReadAt, since)),
+      ),
+    )
+    .limit(2000);
+  const allowed = new Map<string, boolean>();
+  let queued = 0;
+  let skipped = 0;
+  for (const r of rows) {
+    if (!allowed.has(r.organizationId)) {
+      allowed.set(r.organizationId, await ensureFeature(r.organizationId, "aiAutoDraft").then(() => true, () => false));
+    }
+    if (!allowed.get(r.organizationId)) {
+      skipped += 1;
+      continue;
+    }
+    const { reused } = await enqueueJob({ organizationId: r.organizationId, kind: "portal_read", resourceId: r.id, payload: { mode: "read", subject: r.name }, requestedByUserId: null, maxAttempts: 1 });
+    if (!reused) queued += 1;
+  }
+  return { queued, skipped };
 }
 
 async function actorOf(job: BackgroundJob): Promise<{ userId: string | null; email: string | null }> {
@@ -148,8 +200,10 @@ async function signIn(job: BackgroundJob): Promise<{ message: string; href: stri
   }
 
   let report: BrowserReport;
+  let raw: unknown = null;
+  const startedAt = new Date();
   try {
-    const raw = await runPortalSignIn({ signInUrl: portal.signInUrl, username, password, cookies: kept, mode });
+    raw = await runPortalSignIn({ signInUrl: portal.signInUrl, username, password, cookies: kept, mode, ...(mode === "read" ? { listUrl: portal.listUrl, maxPages: 20 } : {}) });
     report = parseBrowserReport(raw, [username, password]);
   } catch (err) {
     report =
@@ -190,7 +244,19 @@ async function signIn(job: BackgroundJob): Promise<{ message: string; href: stri
     resourceId: portalId,
     metadata: { jobId: job.id, mode, by, outcome: report.outcome, onKeptCookies: report.usedCookies, cookiesKept: effect.cookies === "replace" ? report.cookies.length : 0 },
   });
+  if (effect.failed) {
+    revalidate(["/settings/portals"]);
+    throw new JobPermanentError(effect.ribbon);
+  }
+  if (mode === "read") {
+    const gathered = parseGathered(raw, [username, password]);
+    const actor = await actorOf(job);
+    const res = await runAsAiUser(actor.userId, () =>
+      readPortalList({ organizationId, portal: { id: portal.id, name: portal.name, listUrl: portal.listUrl }, gathered, jobId: job.id, actor, by, startedAt }),
+    );
+    revalidate(["/settings/portals", "/pipeline/identify", "/opportunities/scout"]);
+    return { message: res.message, href: res.created > 0 ? "/pipeline/identify?tab=scout" : href };
+  }
   revalidate(["/settings/portals"]);
-  if (effect.failed) throw new JobPermanentError(effect.ribbon);
   return { message: effect.ribbon, href };
 }

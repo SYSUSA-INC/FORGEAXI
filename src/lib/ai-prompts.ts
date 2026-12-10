@@ -1278,7 +1278,7 @@ export type ScoutTriageSnapshot = {
     capabilities: { title: string; text: string }[];
   };
   candidate: {
-    source: "org_naics" | "keyword" | "watchlist_award" | "portal_email";
+    source: "org_naics" | "keyword" | "watchlist_award" | "portal_email" | "portal_login";
     title: string;
     agency: string;
     office: string;

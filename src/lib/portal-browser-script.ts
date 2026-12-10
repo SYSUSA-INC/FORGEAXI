@@ -13,7 +13,10 @@
  *   submit is a failed sign-in (outcome `failed`) and nothing is retried;
  * - a page asking for a one-time code stops it (outcome `code_asked`);
  * - the report carries the outcome, the page's own words when it refused,
- *   and the cookies to keep. Never the username or password: the server
+ *   and the cookies to keep; on a read (part 2b) also the pages' text and
+ *   links: the kept list followed page by page (at most 20, a pause
+ *   between pages), or, while the list is not known, the page after the
+ *   sign-in and up to 3 of its links that look like the list. Never the username or password: the server
  *   scrubs the report again before anything is stored or shown.
  */
 
@@ -133,13 +136,70 @@ module.exports = async ({ page, context }) => {
     }
   };
   const kept = Array.isArray(context.cookies) ? context.cookies : [];
+  // Part 2b — what a read gathers once signed in: the page's text and links, nothing typed.
+  const snapshot = async (cap) =>
+    page.evaluate((cap) => {
+      const links = Array.prototype.slice.call(document.querySelectorAll("a[href]")).slice(0, 300).map((a) => ({
+        text: (a.innerText || a.getAttribute("aria-label") || "").trim().replace(/\\s+/g, " ").slice(0, 200),
+        href: a.href,
+      }));
+      return { url: location.href, title: document.title.slice(0, 200), text: ((document.body && document.body.innerText) || "").slice(0, cap), links: links };
+    }, cap);
+  const pause = () => new Promise((r) => setTimeout(r, 1500));
+  const gather = async () => {
+    const max = Math.max(1, Math.min(20, Number(context.maxPages) || 20));
+    if (context.listUrl) {
+      await page.goto(context.listUrl, { waitUntil: "networkidle2", timeout: left(45000) });
+      const pages = [];
+      for (let i = 0; i < max && deadline - Date.now() > 15000; i++) {
+        const seen = await page.evaluate(inspect, "check");
+        if (seen.password) return { pages: pages, listSignIn: true };
+        pages.push(await snapshot(30000));
+        const next = await page.evaluate(() => {
+          const els = Array.prototype.slice.call(document.querySelectorAll("a, button"));
+          const el = els.find((e) => {
+            if (e.disabled || e.getAttribute("aria-disabled") === "true" || /disabled/.test(e.className || "")) return false;
+            const t = (e.innerText || e.getAttribute("aria-label") || e.getAttribute("title") || "").trim();
+            return e.getAttribute("rel") === "next" || /^(next( page)?|›|»|>)$/i.test(t);
+          });
+          if (!el) return false;
+          el.setAttribute("data-forge-next", "1");
+          return true;
+        });
+        if (!next) break;
+        await pause();
+        await page.click("[data-forge-next]");
+        await settle();
+      }
+      return { pages: pages };
+    }
+    const landing = await snapshot(10000);
+    const words = /opportunit|solicitation|\\bbids?\\b|rfp|rfq|procurement|sourcing|events?\\b|contracts?\\b|tenders?/i;
+    const seenHref = {};
+    const picks = landing.links.filter((l) => {
+      if (!/^https?:/i.test(l.href) || seenHref[l.href] || /log ?out|sign ?out|help|faq|contact|privacy/i.test(l.text + " " + l.href)) return false;
+      seenHref[l.href] = true;
+      return words.test(l.text) || words.test(l.href);
+    }).slice(0, 3);
+    const candidates = [];
+    for (const l of picks) {
+      if (deadline - Date.now() < 20000) break;
+      await pause();
+      await page.goto(l.href, { waitUntil: "networkidle2", timeout: left(30000) }).catch(() => null);
+      candidates.push(await snapshot(20000));
+    }
+    return { landing: landing, candidates: candidates };
+  };
   try {
     if (kept.length) await page.setCookie.apply(page, kept).catch(() => null);
     await page.goto(context.signInUrl, { waitUntil: "networkidle2", timeout: left(45000) });
     let seen = await page.evaluate(inspect, "mark");
     if (seen.captcha) return done("captcha", "");
     if (!seen.password && !seen.username) {
-      if (kept.length) return done("signed_in", "", { cookies: await cookies(), usedCookies: true });
+      if (kept.length) {
+        const read = context.mode === "read" ? await gather() : {};
+        return done("signed_in", "", Object.assign({ cookies: await cookies(), usedCookies: true }, read));
+      }
       return done(seen.code ? "code_asked" : "no_form", "");
     }
     if (!seen.password && seen.username) {
@@ -168,7 +228,8 @@ module.exports = async ({ page, context }) => {
       await page.click("[data-forge-signout]").catch(() => null);
       await new Promise((r) => setTimeout(r, 1000));
     }
-    return done("signed_in", "", { cookies: jar });
+    const read = context.mode === "read" ? await gather() : {};
+    return done("signed_in", "", Object.assign({ cookies: jar }, read));
   } catch (e) {
     const msg = String((e && e.message) || e || "");
     return done(/timeout|timed out/i.test(msg) ? "timeout" : "error", msg);

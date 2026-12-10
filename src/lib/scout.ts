@@ -1883,7 +1883,8 @@ export async function decideScoutCandidate(input: {
         solicitationNumber: c.solicitationNumber,
         // Award candidates carry a synthetic id; the opportunity gets none.
         // …and a find read from a portal email carries an email-based one (BL-SCOUT-INBOX).
-        noticeId: c.source === "watchlist_award" || c.source === "portal_email" ? "" : c.noticeId,
+        // …and so does one read from a signed-in portal (BL-SCOUT-PORTAL-LOGIN).
+        noticeId: c.source === "watchlist_award" || c.source === "portal_email" || c.source === "portal_login" ? "" : c.noticeId,
         // BL-OPP-SOURCE — where it came from, with the find's own link.
         ...scoutSourceFields(c.source, c.noticeId, c.uiLink),
         responseDueDate: c.responseDueAt,
@@ -1901,7 +1902,7 @@ export async function decideScoutCandidate(input: {
     if (!opp) return { ok: false, error: "Could not create the opportunity." };
     opportunityId = opp.id;
     // BL-SCOUT-FILES — a SAM.gov notice's attachments are downloaded now, not at the next daily check.
-    if (c.source !== "watchlist_award" && c.source !== "portal_email" && c.noticeId) {
+    if (c.source !== "watchlist_award" && c.source !== "portal_email" && c.source !== "portal_login" && c.noticeId) {
       const { queueNoticeFiles } = await import("@/lib/sam-notice-files");
       await queueNoticeFiles({ organizationId, opportunityId: opp.id, userId: input.actor.userId ?? null });
     }

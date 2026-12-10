@@ -579,7 +579,7 @@ function FindRow({ candidate: c, decided, onDecided }: { candidate: ScoutCandida
       title={c.title}
       href={c.uiLink || null}
       meta={[c.agency, c.noticeType, c.setAside, c.naicsCode ? `NAICS ${c.naicsCode}` : ""].filter(Boolean).join(" · ")}
-      source={c.source === "watchlist_award" ? "Watchlist" : c.source === "portal_email" ? "Portal email" : "SAM.gov"}
+      source={c.source === "watchlist_award" ? "Watchlist" : c.source === "portal_email" ? "Portal email" : c.source === "portal_login" ? "Portal" : "SAM.gov"}
       issued={issuedLabel(c.postedAt)}
       due={due}
       dueSoon={c.daysToDue !== null && c.daysToDue < 5}

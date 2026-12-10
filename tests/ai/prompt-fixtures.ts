@@ -13,6 +13,7 @@ import { analysisReportSchema, buildAnalysisReportPrompt } from "@/lib/analysis-
 import type { z } from "zod";
 import type { AIMessage } from "@/lib/ai";
 import type { PromptedFeature } from "@/lib/ai-prompt-versions";
+import { buildPortalFinderPrompt, buildPortalListPrompt, portalListFinderSchema, portalListSchema } from "@/lib/portal-list-logic";
 import { buildResearchPrompt } from "@/lib/research-logic";
 import {
   artifactKindClassifySchema,
@@ -351,6 +352,14 @@ export const PROMPT_RENDERERS: Record<PromptedFeature, () => RenderedPrompt[]> =
       competitors: [{ name: "Legacy Corp", incumbent: true, strengths: "Customer relationship", weaknesses: "Late deliveries" }],
     }),
   ],
+  portal_read: () => [
+    buildPortalFinderPrompt({
+      portalName: "eVA",
+      landing: { url: "https://eva.virginia.gov/home", title: "Home", text: "Welcome. Open opportunities. My profile.", links: [{ text: "Open opportunities", href: "https://eva.virginia.gov/bids" }] },
+      candidates: [{ url: "https://eva.virginia.gov/bids", title: "Bids", text: "RFP 26-001 IT Help Desk, due 2026-12-15", links: [] }],
+    }),
+    buildPortalListPrompt({ portalName: "eVA", url: "https://eva.virginia.gov/bids", part: 1, parts: 1, text: RFP_TEXT.slice(0, 4000), links: [{ text: "RFP 26-001", href: "https://eva.virginia.gov/bid/26-001" }] }),
+  ],
   inbound_bids: () => [buildInboundBidsPrompt({ from: "noreply@eva.virginia.gov", subject: "New Solicitation: IT Help Desk (RFP 26-001)", text: RFP_TEXT, links: ["https://eva.virginia.gov/bid/26-001"] })],
   delivery_reply: () => [buildReplyPrompt({ from: "co@agency.gov", subject: "RE: Proposal for RFP 26-001", text: "We received your proposal. Please confirm your CAGE code by 2026-12-01.", sentSubject: "RFP 26-001 Proposal, Acme" })],
   image_ocr: () => [buildImageOcrPrompt()],
@@ -627,6 +636,7 @@ export const PROMPT_SCHEMAS: Record<PromptedFeature, z.ZodType[]> = {
   gsa_extract: [gsaExtractionSchema],
   analysis_report: [analysisReportSchema],
   inbound_bids: [inboundBidsSchema],
+  portal_read: [portalListFinderSchema, portalListSchema],
   delivery_reply: [replyReadSchema],
   image_ocr: [],
   knowledge_classify: [artifactKindClassifySchema],

@@ -43,6 +43,7 @@ export const PROMPT_VERSIONS: Record<PromptedFeature, string> = {
   ebuy_extract: "2026-12-01.1",
   gsa_extract: "2026-12-01.1",
   inbound_bids: "2026-11-06.1",
+  portal_read: "2026-12-10.1",
   delivery_reply: "2026-11-17.1",
   analysis_report: "2026-12-01.1",
   image_ocr: "2026-10-05.1",

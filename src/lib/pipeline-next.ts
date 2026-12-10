@@ -77,7 +77,7 @@ export type PipelineListRow = {
  * kept, e.g. "bidnetdirect.com"); "Uploaded document"; or, entered by
  * hand, the name of the person who created it. Pure.
  */
-const NAMED_BY_HOST = new Set(["portal_email", "state", "local", "commercial", "gwac"]);
+const NAMED_BY_HOST = new Set(["portal_email", "portal_login", "state", "local", "commercial", "gwac"]);
 
 export function pipelineSource(r: Pick<PipelineListRow, "source" | "sourceUrl" | "noticeId" | "createdByName">): { label: string; href: string | null; title: string } {
   const source = r.source || "manual";
