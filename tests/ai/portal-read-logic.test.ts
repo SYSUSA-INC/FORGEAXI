@@ -1,11 +1,13 @@
 /**
  * BL-SCOUT-PORTAL-LOGIN part 2a — the pure rules of a portal's sign-in:
  * the browser's answer checked and scrubbed, what each outcome does, who
- * may sign in to a portal in each state, and the script sent to
- * Browserless.
+ * may sign in to a portal in each state, and the browser steps
+ * (part 3a: what runs in the portal's page is plain JavaScript text).
  */
 import { describe, expect, it } from "vitest";
-import { INSPECT_PORTAL_PAGE, portalSignInCode } from "@/lib/portal-browser-script";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { callInPage, INSPECT_PORTAL_PAGE, MARK_NEXT_PAGE, SNAPSHOT_PAGE } from "@/lib/portal-browser-script";
 import { decodeCookies, MAX_COOKIES, parseBrowserReport, scrubSecrets, signInEffect, signInRefusal } from "@/lib/portal-read-logic";
 
 const cookie = (name: string, value = "v") => ({ name, value, domain: "bids.example.gov", path: "/" });
@@ -100,19 +102,22 @@ describe("signInEffect", () => {
   });
 });
 
-describe("the script sent to Browserless", () => {
-  it("is valid JavaScript with the page inspector in place", () => {
-    const code = portalSignInCode();
-    expect(code).not.toContain("__INSPECT__");
-    expect(code).toContain("module.exports = async ({ page, context })");
-    // Both parse: the script as a module body, the inspector as a function expression.
-    expect(() => new Function("module", code)).not.toThrow();
-    expect(() => new Function(`return (${INSPECT_PORTAL_PAGE});`)).not.toThrow();
+describe("the browser steps (run from the server since part 3a)", () => {
+  it("sends only plain JavaScript text into the portal's page, each a function that parses", () => {
+    for (const fn of [INSPECT_PORTAL_PAGE, SNAPSHOT_PAGE, MARK_NEXT_PAGE]) {
+      expect(fn.trim().startsWith("function (")).toBe(true);
+      expect(() => new Function(`return (${fn});`)).not.toThrow();
+      // A compiled helper (esbuild's __name) would break in the page.
+      expect(fn).not.toContain("__name");
+    }
+    expect(callInPage(INSPECT_PORTAL_PAGE, "mark")).toBe(`(${INSPECT_PORTAL_PAGE})("mark")`);
+    expect(callInPage(MARK_NEXT_PAGE)).toBe(`(${MARK_NEXT_PAGE})()`);
   });
 
   it("never solves or hides from a “not a robot” check", () => {
-    const code = portalSignInCode();
-    expect(code).not.toMatch(/2captcha|anticaptcha|capsolver|stealth|webdriver/i);
-    expect(code).toContain('done("captcha"');
+    const source = readFileSync(join(process.cwd(), "src/lib/portal-browser-script.ts"), "utf8");
+    expect(source).not.toMatch(/2captcha|anticaptcha|capsolver|webdriver/i);
+    expect(source).toContain('done("captcha")');
+    expect(readFileSync(join(process.cwd(), "src/lib/portal-browser.ts"), "utf8")).toContain("stealth: false");
   });
 });
