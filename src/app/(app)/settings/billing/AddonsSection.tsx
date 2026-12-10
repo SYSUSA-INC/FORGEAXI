@@ -50,6 +50,7 @@ export async function AddonsSection({
           )}
           {tier.addons.extraSeats > 0 ? <> · +{tier.addons.extraSeats.toLocaleString()} seats from add-ons</> : null}
           {tier.addons.extraStorageGb > 0 ? <> · +{tier.addons.extraStorageGb.toLocaleString()} GB storage from add-ons</> : null}
+          {tier.addons.extraPortals > 0 ? <> · +{tier.addons.extraPortals.toLocaleString()} portals from add-ons</> : null}
           {tier.addons.unlockedFlags.length > 0 ? <> · add-ons unlock {tier.addons.unlockedFlags.map((f) => ADDON_FLAG_LABELS[f]).join(", ")}</> : null}
         </p>
       ) : null}

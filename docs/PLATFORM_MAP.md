@@ -1361,6 +1361,7 @@ other systems use to read the company's data.
 | Be warned at 80% and 100% of the company's monthly AI limit (company admins, automatically; BL-AI-COST part 3) | `lib/ai-usage-alerts.ts` `alertIfNearAiLimit`, called by the AI gateway | `ai_usage_alert`, `notification` (kind `ai_usage_threshold`) | Resend email, at most four a company a month | `ai_engine.usage_alert.sent` (system) |
 | Choose a model class per AI feature; set a lower AI budget; switch prepare-ahead; set web research (company admin) | `/settings/ai-engine` · `app/settings/ai-engine/actions.ts` · `lib/ai-engine-control.ts` | `tenant_subscription.custom_overrides` | none | `ai_engine.routing.update`, `.budget.update`, `.prepare_ahead.update`, `.research.update` |
 | Save, test or remove the company's own SAM.gov key (company admin) | `/settings/integrations` · `samgov-key-actions.ts` · `lib/samgov-key.ts` | `organization_samgov_key` (encrypted; remove is a hard delete) | none | `settings.samgov_key.set`, `.test_failed`, `.remove`; the system writes `.accepted`, `.rejected` |
+| Add, edit, change the password of, pause, check again or remove a procurement portal; file its written permission (company admin; the list for everyone) | `/settings/portals` · `app/settings/portals/actions.ts`; Save portal and Check again as plain requests `/api/settings/portals`, `/api/settings/portals/[id]/robots` · `lib/portals.ts`, `lib/portal-robots.ts` | `organization_portal` (username and password encrypted; remove deletes them, keeps the row); the permission file in storage, claimed as `organization_portal` | the plan's `portalsIncluded` plus Extra portals add-ons; one robots.txt request a save or check | `portal.create`, `.terms_confirmed`, `.credential_set`, `.permission_uploaded`, `.update`, `.remove` |
 | Create the company's bid-alert email address (company admin) | `inbound-actions.ts` · `lib/inbound-email.ts` | `inbound_address` | none | `inbound_address.create` |
 | Create or revoke an API token (company admin; plan switch `apiAccess`) | `/settings/api` · `lib/api-tokens.ts` | `api_token` (revoke is a flag) | none | `api_token.create`, `api_token.revoke` |
 | (Another system) Read opportunities, proposals and section text with a token | `GET /api/v1/…` · `lib/api-v1.ts` | nothing | none | `api.v1.read` (a read, on each success) |
@@ -1506,7 +1507,7 @@ at the moment someone tries to use it.
   produces here, never ends.
 - **A plan change made in Stripe's portal applies at once.** What is
   already over a lower limit is left alone.
-- **Add-ons** (`tier_addon`, `tenant_addon`): more AI tokens, seats or
+- **Add-ons** (`tier_addon`, `tenant_addon`): more AI tokens, portals, seats or
   storage, or one plan switch. The catalogue is made by platform staff
   and none is seeded; the price charged is the Stripe price's. An
   add-on never lifts an unlimited limit. Retiring a catalogue entry
@@ -1817,7 +1818,7 @@ and `organization` itself).
 | `organization_model_version` | yes | Every approved version of it, kept |
 | `subscription_tier` | platform | The plans: prices, Stripe price ids, feature switches, quotas |
 | `tenant_subscription` | yes (key) | A company's plan, status (trial, active, past due, cancelled, paused), dates, Stripe ids, and per-company overrides (quotas, AI models, AI budget, research) |
-| `tier_addon` | platform | Add-ons for sale: AI tokens, a feature, seats, storage |
+| `tier_addon` | platform | Add-ons for sale: AI tokens, a feature, seats, storage, portals |
 | `tenant_addon` | yes | An add-on a company holds |
 | `tenant_usage_counter` | yes | The monthly meters: AI requests, AI tokens, web searches and others, one row per company, meter and month. Old months are kept |
 | `search_pack` | platform | Prepaid web-search packs for sale |
@@ -1864,7 +1865,7 @@ and `organization` itself).
 | `scout_run` | yes | Each Scout run and its counts |
 | `scout_candidate` | yes | A find: the notice or expiring award, its signals and fit, the AI's triage, the person's decision and the reason given |
 | `organization_samgov_key` | yes (key) | A company's own SAM.gov key, encrypted; the last four characters in clear |
-| `organization_portal` | yes | A procurement portal the company holds an account on (BL-SCOUT-PORTAL-LOGIN, migration 0217): name, kind, sign-in address, state, what its robots.txt said, the username, password and kept cookies encrypted (bound to the company and the portal), the first two characters of the username, the admin's confirmation word for word; a removed portal keeps its row with the secrets deleted. Nothing reads a portal yet |
+| `organization_portal` | yes | A procurement portal the company holds an account on (BL-SCOUT-PORTAL-LOGIN, migration 0217): name, kind, sign-in address, state, what its robots.txt said, the username, password and kept cookies encrypted (bound to the company and the portal), the first two characters of the username, the admin's confirmation word for word; a removed portal keeps its row with the secrets deleted. Its written permission's file (migration 0218). Nothing reads a portal yet |
 | `sam_notice` | platform | The platform's copy of public SAM.gov notices from the nightly file; a notice is removed 30 days after it leaves the file |
 | `sam_notice_load_run` | platform | Each nightly load (kept 180 days) |
 | `inbound_address` | yes | A company's bid-alert email address |

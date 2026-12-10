@@ -4,6 +4,7 @@
  * check, what an admin types, and the allowance.
  */
 import { describe, expect, it } from "vitest";
+import { applyAddonEffects, describeAddon, sanitizeAddonInput } from "@/lib/addons-logic";
 import {
   isPublicAddress,
   parsePortalAddress,
@@ -100,5 +101,26 @@ describe("the allowance", () => {
     expect(portalAllowanceMessage(1, 2)).toBe("1 of 2 portals used.");
     expect(portalAllowanceOpen(2, 2)).toBe(false);
     expect(portalAllowanceMessage(2, 2)).toMatch(/all are in use/);
+  });
+});
+
+describe("the portals add-on", () => {
+  it("adds the add-on's portals even when the plan includes none", () => {
+    const quotas = { aiRequestsPerMonth: 0, aiTokensPerMonth: 0, seatsIncluded: 0, storageGb: 0, proposalsPerMonth: 0 };
+    const flags = { aiAutoDraft: false, winnerAnalysis: false, complianceMatrix: false, bulkExport: false, apiAccess: false, customTemplates: false, advancedReporting: false };
+    const out = applyAddonEffects({ quotas, flags, effects: [{ kind: "portals", aiTokensPerMonth: 0, featureFlag: null, amountPerUnit: 3, quantity: 2 }] });
+    expect(out.quotas.portalsIncluded).toBe(6);
+    expect(out.extraPortals).toBe(6);
+    const withPlan = applyAddonEffects({ quotas: { ...quotas, portalsIncluded: 5 }, flags, effects: [{ kind: "portals", aiTokensPerMonth: 0, featureFlag: null, amountPerUnit: 1, quantity: 1 }] });
+    expect(withPlan.quotas.portalsIncluded).toBe(6);
+    expect(applyAddonEffects({ quotas, flags, effects: [] }).quotas.portalsIncluded).toBeUndefined();
+  });
+
+  it("validates and describes a portals add-on", () => {
+    const base = { slug: "extra-portals", name: "Extra portals", description: "", kind: "portals", aiTokensPerMonth: 0, featureFlag: null, priceMonthlyCents: 0, stripePriceId: "", sortOrder: 0, active: true };
+    expect(sanitizeAddonInput({ ...base, amountPerUnit: 0 })).toMatchObject({ ok: false, error: expect.stringMatching(/^Portals per unit/) });
+    expect(sanitizeAddonInput({ ...base, amountPerUnit: 3 })).toMatchObject({ ok: true, value: { kind: "portals", amountPerUnit: 3 } });
+    expect(describeAddon({ kind: "portals", aiTokensPerMonth: 0, featureFlag: null, amountPerUnit: 3 }, 2)).toBe("+6 portals (2 × 3)");
+    expect(describeAddon({ kind: "portals", aiTokensPerMonth: 0, featureFlag: null, amountPerUnit: 1 })).toBe("+1 portal");
   });
 });

@@ -75,6 +75,8 @@ export async function listPortals(organizationId: string, opts: { admin: boolean
       credentialSetAt: opts.admin ? (r.credentialSetAt?.toISOString() ?? null) : null,
       lastReadAt: r.lastReadAt?.toISOString() ?? null,
       lastReadFinds: r.lastReadFinds,
+      permissionFileName: r.permissionFileName,
+      permissionUploadedAt: r.permissionUploadedAt?.toISOString() ?? null,
       createdAt: r.createdAt.toISOString(),
     };
   });
@@ -101,8 +103,8 @@ async function companyName(organizationId: string): Promise<string> {
   return row?.name ?? "";
 }
 
-function statusFor(robots: RobotsCheck): { status: PortalStatus; statusDetail: string } {
-  return robots.finding === "forbidden"
+function statusFor(robots: RobotsCheck, permissionOnFile = false): { status: PortalStatus; statusDetail: string } {
+  return robots.finding === "forbidden" && !permissionOnFile
     ? { status: "refused", statusDetail: `${robots.detail} It will not be read unless your company has the portal's written permission.` }
     : { status: "ready", statusDetail: "" };
 }
@@ -195,7 +197,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 async function loadLive(organizationId: string, portalId: string) {
   if (!UUID.test(portalId)) return null;
   const [row] = await db
-    .select({ id: organizationPortals.id, name: organizationPortals.name, status: organizationPortals.status, robotsFinding: organizationPortals.robotsFinding, signInUrl: organizationPortals.signInUrl })
+    .select({
+      id: organizationPortals.id,
+      name: organizationPortals.name,
+      status: organizationPortals.status,
+      robotsFinding: organizationPortals.robotsFinding,
+      signInUrl: organizationPortals.signInUrl,
+      permissionStorageKey: organizationPortals.permissionStorageKey,
+    })
     .from(organizationPortals)
     .where(and(eq(organizationPortals.organizationId, organizationId), eq(organizationPortals.id, portalId), isNull(organizationPortals.removedAt)))
     .limit(1);
@@ -269,7 +278,7 @@ export async function setPortalPaused(input: { organizationId: string; actor: Ac
     await db.update(organizationPortals).set({ status: "paused", statusDetail: "", pausedAt: now, updatedAt: now }).where(scoped(input.organizationId, input.portalId));
   } else {
     if (current.status !== "paused") return { ok: true, message: "It is not paused." };
-    const status: PortalStatus = current.robotsFinding === "forbidden" ? "refused" : "ready";
+    const status: PortalStatus = current.robotsFinding === "forbidden" && !current.permissionStorageKey ? "refused" : "ready";
     await db.update(organizationPortals).set({ status, statusDetail: "", pausedAt: null, updatedAt: now }).where(scoped(input.organizationId, input.portalId));
   }
   await recordAudit({
@@ -324,12 +333,13 @@ export async function recheckPortalRobots(input: { organizationId: string; actor
   const robots = await checkPortalRobots(current.signInUrl);
   const now = new Date();
   // A paused portal stays paused; otherwise the finding decides between Ready and Refused.
+  const permission = !!current.permissionStorageKey;
   const next =
     current.status === "paused"
       ? {}
       : current.status === "refused" || current.status === "ready"
-        ? statusFor(robots)
-        : robots.finding === "forbidden"
+        ? statusFor(robots, permission)
+        : robots.finding === "forbidden" && !permission
           ? statusFor(robots)
           : {};
   await db
@@ -345,4 +355,55 @@ export async function recheckPortalRobots(input: { organizationId: string; actor
     metadata: { name: current.name, robots: robots.finding, robotsDetail: robots.detail },
   });
   return { ok: true, message: robots.detail };
+}
+
+/**
+ * File the portal's written permission (decision 1), uploaded to storage
+ * with uploadFile() and claimed by the caller: a Refused portal becomes
+ * Ready. ForgeAXI does not judge the letter; the admin's confirmation
+ * covers it. Returns the file it replaced, for the caller to release.
+ */
+export async function filePortalPermission(input: {
+  organizationId: string;
+  actor: Actor;
+  portalId: string;
+  uploadId: string;
+  fileName: string;
+  storageKey: string;
+}): Promise<{ ok: true; message: string; replacedKey: string | null } | { ok: false; error: string }> {
+  const current = await loadLive(input.organizationId, input.portalId);
+  if (!current) return { ok: false, error: NOT_FOUND };
+  const now = new Date();
+  const status: PortalStatus = current.status === "refused" ? "ready" : current.status;
+  await db
+    .update(organizationPortals)
+    .set({
+      permissionStorageKey: input.storageKey,
+      permissionFileName: input.fileName.slice(0, 255),
+      permissionUploadId: input.uploadId,
+      permissionUploadedAt: now,
+      permissionUploadedByUserId: input.actor.userId,
+      status,
+      statusDetail: status === current.status ? undefined : "",
+      updatedAt: now,
+    })
+    .where(scoped(input.organizationId, input.portalId));
+  await recordAudit({
+    organizationId: input.organizationId,
+    actor: input.actor,
+    action: "portal.permission_uploaded",
+    resourceType: "organization_portal",
+    resourceId: input.portalId,
+    metadata: { name: current.name, uploadId: input.uploadId, fileName: input.fileName, replaced: !!current.permissionStorageKey, status },
+  });
+  return {
+    ok: true,
+    replacedKey: current.permissionStorageKey,
+    message: current.status === "refused" ? "Written permission filed. The portal is Ready." : "Written permission filed.",
+  };
+}
+
+/** Whether this company has this live portal (checked before an upload is claimed onto it). */
+export async function portalExists(organizationId: string, portalId: string): Promise<boolean> {
+  return (await loadLive(organizationId, portalId)) !== null;
 }

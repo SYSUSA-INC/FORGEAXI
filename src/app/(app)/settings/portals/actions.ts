@@ -1,7 +1,10 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { requireAuth, requireCurrentOrg, requireOrgAdmin } from "@/lib/auth-helpers";
-import { createPortal, recheckPortalRobots, removePortal, setPortalCredential, setPortalPaused, updatePortal, type PortalResult } from "@/lib/portals";
+import { log } from "@/lib/log";
+import { claimUpload, finishClaim, releaseClaim, releaseStoredFile } from "@/lib/uploads";
+import { createPortal, filePortalPermission, portalExists, recheckPortalRobots, removePortal, setPortalCredential, setPortalPaused, updatePortal, type PortalResult } from "@/lib/portals";
 
 /**
  * BL-SCOUT-PORTAL-LOGIN phase 1 — Settings → Portals. Company admins only;
@@ -21,8 +24,8 @@ async function adminGate(): Promise<{ ok: true; organizationId: string; actor: {
   return { ok: true, organizationId: ctx.organizationId, actor: { userId: actor.id, email: actor.email ?? null } };
 }
 
-// The Settings → Portals screen (part 1b) revalidates its own path here.
 function done(res: PortalResult): PortalResult {
+  revalidatePath("/settings/portals");
   return res;
 }
 
@@ -71,4 +74,31 @@ export async function recheckPortalRobotsAction(input: { portalId: string }): Pr
   const gate = await adminGate();
   if (!gate.ok) return gate;
   return done(await recheckPortalRobots({ organizationId: gate.organizationId, actor: gate.actor, portalId: id(input?.portalId) }));
+}
+
+/** The portal's written permission, uploaded straight to storage with uploadFile() and filed here by its upload id (convention 11). */
+export async function filePortalPermissionAction(input: { portalId: string; uploadId: string }): Promise<PortalResult> {
+  const gate = await adminGate();
+  if (!gate.ok) return gate;
+  const { organizationId, actor } = gate;
+  const portalId = id(input?.portalId);
+  if (!(await portalExists(organizationId, portalId))) return { ok: false, error: "That portal was not found." };
+  const claim = await claimUpload({ organizationId, userId: actor.userId, uploadId: id(input?.uploadId), resourceType: "organization_portal", resourceId: portalId });
+  if (!claim.ok) return { ok: false, error: claim.error };
+  if ("alreadyClaimed" in claim) return done({ ok: true, message: "Written permission filed." });
+  const file = claim.claim;
+  try {
+    const res = await filePortalPermission({ organizationId, actor, portalId, uploadId: file.uploadId, fileName: file.fileName, storageKey: file.storageKey });
+    if (!res.ok) {
+      await releaseClaim({ organizationId, uploadId: file.uploadId, claimedAt: file.claimedAt });
+      return res;
+    }
+    await finishClaim({ organizationId, uploadId: file.uploadId, claimedAt: file.claimedAt });
+    if (res.replacedKey && res.replacedKey !== file.storageKey) await releaseStoredFile({ organizationId, storagePath: res.replacedKey, reason: "replaced" });
+    return done({ ok: true, message: res.message });
+  } catch (err) {
+    log.error("[filePortalPermissionAction]", "filing failed", { error: err instanceof Error ? err.message : "unknown" });
+    await releaseClaim({ organizationId, uploadId: file.uploadId, claimedAt: file.claimedAt });
+    return { ok: false, error: "Could not record the file; try again." };
+  }
 }

@@ -24,7 +24,9 @@ export type UploadResourceType =
   | "section_chat_attachment"
   | "plan_agreement"
   // BL-NAV-LIFECYCLE 6b-2 — a submission's receipt, or an extra file sent with it.
-  | "submission_file";
+  | "submission_file"
+  // BL-SCOUT-PORTAL-LOGIN part 1b — a portal's written permission.
+  | "organization_portal";
 
 export type PurposePolicy = {
   maxBytes: number;
@@ -54,7 +56,7 @@ export const UPLOAD_POLICIES: Record<UploadPurpose, PurposePolicy> = {
     formats: ["pdf", "docx", "xlsx", "pptx", "text", "image"],
     transient: false,
     countsTowardQuota: true,
-    claimableAs: ["solicitation", "solicitation_document", "knowledge_artifact", "plan_agreement", "submission_file"],
+    claimableAs: ["solicitation", "solicitation_document", "knowledge_artifact", "plan_agreement", "submission_file", "organization_portal"],
   },
   template_docx: {
     maxBytes: 50 * MiB,

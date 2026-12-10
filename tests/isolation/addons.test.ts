@@ -77,7 +77,7 @@ describe("BL-PACKAGES add-ons — grants on top of the tier", () => {
     expect(a.platformQuotas.aiTokensPerMonth).toBe(2_000_000);
     expect(a.effectiveQuotas.aiTokensPerMonth).toBe(2_000_000);
     expect(a.effectiveFlags.winnerAnalysis).toBe(true);
-    expect(a.addons).toEqual({ count: 2, extraTokens: 1_000_000, extraSeats: 0, extraStorageGb: 0, unlockedFlags: ["winnerAnalysis"] });
+    expect(a.addons).toEqual({ count: 2, extraTokens: 1_000_000, extraSeats: 0, extraStorageGb: 0, extraPortals: 0, unlockedFlags: ["winnerAnalysis"] });
     await expect(ensureFeature(fx.orgA.organizationId, "winnerAnalysis")).resolves.toBeUndefined();
 
     // B is untouched.

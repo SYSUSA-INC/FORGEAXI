@@ -33,6 +33,8 @@ import { TrialControls } from "./TrialControls";
 import { SearchCreditsControl } from "./SearchCreditsControl";
 import { PartnerAllowanceControl } from "./PartnerAllowanceControl";
 import { partnerUsersUsed } from "@/lib/partner-users";
+import { listPortals } from "@/lib/portals";
+import { PORTAL_KIND_LABELS, PORTAL_STATUS_LABELS } from "@/lib/portals-logic";
 import { getSearchCreditBalance } from "@/lib/search-credits";
 
 export const dynamic = "force-dynamic";
@@ -168,11 +170,13 @@ export default async function TenantDetailPage({
   // BL-16 Phase C-2 — also load the list of active tiers for the
   // assignment dropdown. BL-TIER-ASSIGN — always: a tenant with no
   // subscription row is exactly the one that needs the dropdown.
-  const [searchCreditBalance, currentTier, activeTiers, partnerUsed] = await Promise.all([
+  const [searchCreditBalance, currentTier, activeTiers, partnerUsed, portals] = await Promise.all([
     getSearchCreditBalance(org.id).catch(() => 0),
     getCurrentTier(org.id),
     listActiveTiersAction(),
     partnerUsersUsed(org.id),
+    // BL-SCOUT-PORTAL-LOGIN part 1b — the portals and their health; never a username or password.
+    listPortals(org.id, { admin: false }).catch(() => []),
   ]);
 
   // BL-15 Phase B-2 — load active admins for the transfer-ownership
@@ -463,6 +467,29 @@ export default async function TenantDetailPage({
             surface in the platform audit log (BL-18) and aren&apos;t
             aggregated here yet.
           </p>
+        </Panel>
+
+        <Panel title="Procurement portals">
+          <p className="mb-2 font-mono text-[11px] text-muted">
+            {portals.length} of {currentTier?.effectiveQuotas.portalsIncluded ?? 0} included (plan and add-ons). Usernames and passwords are never shown here.
+          </p>
+          {portals.length === 0 ? (
+            <div className="font-mono text-[11px] text-muted">No portals.</div>
+          ) : (
+            <ul className="space-y-1 font-mono text-[12px]">
+              {portals.map((p) => (
+                <li key={p.id} className="flex flex-wrap justify-between gap-2">
+                  <span className="text-text">
+                    {p.name} <span className="text-muted">· {PORTAL_KIND_LABELS[p.kind]} · {p.host}</span>
+                  </span>
+                  <span className={p.status === "ready" ? "text-green" : p.status === "refused" ? "text-red" : p.status === "paused" || p.status === "manual" ? "text-muted" : "text-brass"}>
+                    {PORTAL_STATUS_LABELS[p.status]}
+                    {p.lastReadAt ? ` · read ${p.lastReadAt.slice(0, 10)}` : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </Panel>
 
         <Panel title="Most active operators (last 30d)" className="lg:col-span-2">

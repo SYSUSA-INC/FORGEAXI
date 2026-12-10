@@ -33,6 +33,7 @@ import {
   proposalTemplates,
   sectionChatAttachments,
   opportunityPlans,
+  organizationPortals,
   proposalSubmissions,
   solicitationDocuments,
   solicitations,
@@ -952,6 +953,14 @@ async function recordHoldsUpload(row: Pick<FileUpload, "organizationId" | "resou
           .select({ id: proposalTemplates.id })
           .from(proposalTemplates)
           .where(and(eq(proposalTemplates.organizationId, organizationId), eq(proposalTemplates.id, resourceId), eq(proposalTemplates.docxStoragePath, storageKey)))
+          .limit(1),
+      );
+    case "organization_portal":
+      return found(
+        db
+          .select({ id: organizationPortals.id })
+          .from(organizationPortals)
+          .where(and(eq(organizationPortals.organizationId, organizationId), eq(organizationPortals.id, resourceId), eq(organizationPortals.permissionStorageKey, storageKey)))
           .limit(1),
       );
     case "section_chat_attachment":

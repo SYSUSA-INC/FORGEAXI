@@ -4,9 +4,11 @@ import { FormEvent, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { TierFeatureFlags } from "@/db/schema";
 import {
+  ADDON_AMOUNT_LABELS,
   ADDON_FLAG_KEYS,
   ADDON_FLAG_LABELS,
   ADDON_KIND_LABELS,
+  addonIsSized,
   describeAddon,
   formatMonthlyPrice,
   type AddonCatalogRow,
@@ -101,8 +103,8 @@ function AddonForm({ initial, onDone }: { initial: AddonCatalogRow | null; onDon
     if (!Number.isFinite(sort)) return setError("Sort order must be a whole number.");
     if (kind === "ai_tokens" && (!Number.isFinite(tok) || tok <= 0)) return setError("Tokens per month must be a positive whole number.");
     const amt = Number(amount);
-    const sized = kind === "seats" || kind === "storage";
-    if (sized && (!Number.isInteger(amt) || amt <= 0)) return setError(`${kind === "seats" ? "Seats" : "GB"} per unit must be a positive whole number.`);
+    const sized = addonIsSized(kind);
+    if (sized && (!Number.isInteger(amt) || amt <= 0)) return setError(`${ADDON_AMOUNT_LABELS[kind]} per unit must be a positive whole number.`);
     const payload = {
       slug: slug.trim().toLowerCase(),
       name: name.trim(),
@@ -151,9 +153,9 @@ function AddonForm({ initial, onDone }: { initial: AddonCatalogRow | null; onDon
             <label className="aur-label">Extra AI tokens / month (per unit)</label>
             <input className="aur-input" type="number" min={1} step={1} value={tokens} onChange={(e) => setTokens(e.target.value)} disabled={pending} />
           </div>
-        ) : kind === "seats" || kind === "storage" ? (
+        ) : addonIsSized(kind) ? (
           <div>
-            <label className="aur-label">{kind === "seats" ? "Extra seats (per unit)" : "Extra storage, GB (per unit)"}</label>
+            <label className="aur-label">{kind === "seats" ? "Extra seats (per unit)" : kind === "portals" ? "Extra portals (per unit)" : "Extra storage, GB (per unit)"}</label>
             <input className="aur-input" type="number" min={1} step={1} value={amount} onChange={(e) => setAmount(e.target.value)} disabled={pending} />
           </div>
         ) : (

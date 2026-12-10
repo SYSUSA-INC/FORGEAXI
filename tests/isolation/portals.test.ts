@@ -18,7 +18,9 @@ import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { auditLogs, organizationPortals, tenantSubscriptions } from "@/db/schema";
+import { auditLogs, fileUploads, organizationPortals, tenantAddons, tenantSubscriptions, tierAddons } from "@/db/schema";
+import { getStorageProvider } from "@/lib/storage";
+import { completeUpload, createUploadIntent } from "@/lib/uploads";
 import { decryptSecret } from "@/lib/secret-box";
 import { createTierAndSubscribe, createTwoTenants, type TwoTenantFixture } from "../helpers/fixtures";
 
@@ -40,6 +42,7 @@ vi.mock("@/lib/portal-robots", () => ({ checkPortalRobots: (...a: unknown[]) => 
 
 import {
   createPortalAction,
+  filePortalPermissionAction,
   recheckPortalRobotsAction,
   removePortalAction,
   setPortalCredentialAction,
@@ -136,6 +139,61 @@ describe("BL-SCOUT-PORTAL-LOGIN phase 1 — Settings → Portals", () => {
       .where(eq(tenantSubscriptions.organizationId, fx.orgA.organizationId));
     expect(await portalAllowance(fx.orgA.organizationId)).toMatchObject({ used: 2, limit: 3, open: true });
     expect(await add({ signInUrl: "https://three.example.gov" })).toMatchObject({ ok: true });
+  });
+
+  it("raises the allowance with an Extra portals add-on", async () => {
+    expect(await add({ signInUrl: "https://one.example.gov" })).toMatchObject({ ok: true });
+    expect(await add({ signInUrl: "https://two.example.gov" })).toMatchObject({ ok: true });
+    expect(await add({ signInUrl: "https://three.example.gov" })).toMatchObject({ ok: false });
+    const [addon] = await db
+      .insert(tierAddons)
+      .values({ slug: `portals-${randomBytes(4).toString("hex")}`, name: "Extra portals", kind: "portals", amountPerUnit: 3 })
+      .returning();
+    cleanups.push(async () => {
+      await db.delete(tenantAddons).where(eq(tenantAddons.addonId, addon!.id));
+      await db.delete(tierAddons).where(eq(tierAddons.id, addon!.id));
+    });
+    await db.insert(tenantAddons).values({ organizationId: fx.orgA.organizationId, addonId: addon!.id, quantity: 1 });
+    expect(await portalAllowance(fx.orgA.organizationId)).toMatchObject({ used: 2, limit: 5, open: true });
+    expect(await add({ signInUrl: "https://three.example.gov" })).toMatchObject({ ok: true });
+  });
+
+  it("files written permission from an upload: a Refused portal becomes Ready, and B cannot file onto A's portal", async () => {
+    robots.check.mockResolvedValue({ finding: "forbidden", detail: "This site forbids automated reading (robots.txt, User-agent: *: Disallow: /)." });
+    const res = await add();
+    if (!res.ok) throw new Error(res.error);
+    const stored = async (userId: string, organizationId: string) => {
+      const bytes = new TextEncoder().encode("Permission to read our portal automatically. Signed, the portal's owner.");
+      const intent = await createUploadIntent({ organizationId, actor: { userId, email: null }, purpose: "document", fileName: "permission.txt", size: bytes.byteLength, origin: "" });
+      if (!intent.ok) throw new Error(intent.error);
+      const [up] = await db.select().from(fileUploads).where(and(eq(fileUploads.organizationId, organizationId), eq(fileUploads.id, intent.uploadId)));
+      await getStorageProvider().put({ key: up!.storageKey, bytes, contentType: up!.contentType });
+      const done = await completeUpload({ organizationId, actor: { userId, email: null }, uploadId: intent.uploadId });
+      if (!done.ok) throw new Error(done.error);
+      return { uploadId: intent.uploadId, key: up!.storageKey };
+    };
+
+    // Company B, with its own upload, cannot file it onto A's portal.
+    session.user.id = fx.orgB.userId;
+    session.user.organizationId = fx.orgB.organizationId;
+    const bFile = await stored(fx.orgB.userId, fx.orgB.organizationId);
+    expect(await filePortalPermissionAction({ portalId: res.portalId!, uploadId: bFile.uploadId })).toEqual({ ok: false, error: "That portal was not found." });
+    expect((await db.select().from(fileUploads).where(eq(fileUploads.id, bFile.uploadId)))[0]!.status).toBe("stored");
+
+    session.user.id = fx.orgA.userId;
+    session.user.organizationId = fx.orgA.organizationId;
+    const aFile = await stored(fx.orgA.userId, fx.orgA.organizationId);
+    expect(await filePortalPermissionAction({ portalId: res.portalId!, uploadId: aFile.uploadId })).toMatchObject({ ok: true, message: expect.stringMatching(/Ready/) });
+    const saved = await row(res.portalId!);
+    expect(saved).toMatchObject({ status: "ready", permissionFileName: "permission.txt", permissionStorageKey: aFile.key, permissionUploadId: aFile.uploadId });
+    expect((await db.select().from(fileUploads).where(eq(fileUploads.id, aFile.uploadId)))[0]!.status).toBe("claimed");
+    // Checking the site again, or pausing and resuming, keeps it Ready: the permission is on file.
+    await recheckPortalRobotsAction({ portalId: res.portalId! });
+    await setPortalPausedAction({ portalId: res.portalId!, paused: true });
+    await setPortalPausedAction({ portalId: res.portalId!, paused: false });
+    expect((await row(res.portalId!)).status).toBe("ready");
+    const entry = (await audits(fx.orgA.organizationId)).find((e) => e.action === "portal.permission_uploaded")!;
+    expect(entry.metadata).toMatchObject({ uploadId: aFile.uploadId, fileName: "permission.txt" });
   });
 
   it("test 1: company B cannot list, edit, change the password of, pause, check or remove A's portal", async () => {

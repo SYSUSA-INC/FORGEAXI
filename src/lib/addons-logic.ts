@@ -10,7 +10,7 @@
 
 import type { TierFeatureFlags, TierQuotas } from "@/db/schema";
 
-export const ADDON_KINDS = ["ai_tokens", "feature", "seats", "storage"] as const;
+export const ADDON_KINDS = ["ai_tokens", "feature", "seats", "storage", "portals"] as const;
 export type AddonKind = (typeof ADDON_KINDS)[number];
 
 export const ADDON_KIND_LABELS: Record<AddonKind, string> = {
@@ -18,6 +18,19 @@ export const ADDON_KIND_LABELS: Record<AddonKind, string> = {
   feature: "Feature unlock",
   seats: "Extra seats",
   storage: "Extra storage",
+  portals: "Extra portals",
+};
+
+/** Kinds measured by an amount per unit (seats, GB, portals). */
+export function addonIsSized(kind: AddonKind): kind is "seats" | "storage" | "portals" {
+  return kind === "seats" || kind === "storage" || kind === "portals";
+}
+
+/** What one unit of a sized kind is called, for labels and errors. */
+export const ADDON_AMOUNT_LABELS: Record<"seats" | "storage" | "portals", string> = {
+  seats: "Seats",
+  storage: "GB",
+  portals: "Portals",
 };
 
 /** Kinds a tenant can hold several of (quantity); a feature unlock is on or off. */
@@ -52,7 +65,7 @@ export const ADDON_LIMITS = {
   tokensMax: 1_000_000_000,
   priceCentsMax: 10_000_000,
   quantity: { min: 1, max: 100 },
-  /** Seats or GB per unit for the seats / storage kinds. */
+  /** Seats, GB or portals per unit for the seats / storage / portals kinds. */
   amountMax: 100_000,
   noteMax: 300,
 } as const;
@@ -115,6 +128,8 @@ export type AddonEffectsApplied = {
   /** Seats / GB the live seat and storage add-ons add (0 when that quota is already unlimited). */
   extraSeats: number;
   extraStorageGb: number;
+  /** Portals the live portal add-ons add (BL-SCOUT-PORTAL-LOGIN; the plan's 0 means none, so they always add). */
+  extraPortals: number;
   /** Flags the live unlocks turned on that the tier and overrides had off. */
   unlockedFlags: (keyof TierFeatureFlags)[];
 };
@@ -137,6 +152,7 @@ export function applyAddonEffects(input: {
   let extraTokens = 0;
   let extraSeats = 0;
   let extraStorageGb = 0;
+  let extraPortals = 0;
   const flags: TierFeatureFlags = { ...input.flags };
   const unlockedFlags: (keyof TierFeatureFlags)[] = [];
   for (const e of input.effects) {
@@ -148,6 +164,8 @@ export function applyAddonEffects(input: {
       extraSeats += amount;
     } else if (e.kind === "storage") {
       extraStorageGb += amount;
+    } else if (e.kind === "portals") {
+      extraPortals += amount;
     } else if (e.kind === "feature" && isFlagKey(e.featureFlag)) {
       if (!flags[e.featureFlag]) {
         flags[e.featureFlag] = true;
@@ -161,15 +179,16 @@ export function applyAddonEffects(input: {
   const seats = raise(input.quotas.seatsIncluded, extraSeats);
   const storage = raise(input.quotas.storageGb, extraStorageGb);
   const quotas: TierQuotas =
-    tokens + seats + storage === 0
+    tokens + seats + storage + extraPortals === 0
       ? input.quotas
       : {
           ...input.quotas,
           aiTokensPerMonth: input.quotas.aiTokensPerMonth + tokens,
           seatsIncluded: input.quotas.seatsIncluded + seats,
           storageGb: input.quotas.storageGb + storage,
+          ...(extraPortals > 0 ? { portalsIncluded: (input.quotas.portalsIncluded ?? 0) + extraPortals } : {}),
         };
-  return { quotas, flags, extraTokens: tokens, extraSeats: seats, extraStorageGb: storage, unlockedFlags };
+  return { quotas, flags, extraTokens: tokens, extraSeats: seats, extraStorageGb: storage, extraPortals, unlockedFlags };
 }
 
 /** Whether a grant counts right now: active, started, not ended, and its catalogue entry still on sale or honoured. */
@@ -209,17 +228,17 @@ export function sanitizeAddonInput(raw: unknown): { ok: true; value: AddonInput 
   if (!name || name.length > ADDON_LIMITS.nameMax) return { ok: false, error: `Name: 1–${ADDON_LIMITS.nameMax} characters.` };
   const description = typeof r.description === "string" ? r.description.trim().slice(0, ADDON_LIMITS.descriptionMax) : "";
   const kind = r.kind as AddonKind;
-  if (!(ADDON_KINDS as readonly unknown[]).includes(kind)) return { ok: false, error: "Kind: AI token top-up, feature unlock, extra seats or extra storage." };
+  if (!(ADDON_KINDS as readonly unknown[]).includes(kind)) return { ok: false, error: "Kind: AI token top-up, feature unlock, extra seats, extra storage or extra portals." };
   const whole = (v: unknown, max: number) => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= max ? v : null);
   const aiTokensPerMonth = kind === "ai_tokens" ? whole(r.aiTokensPerMonth, ADDON_LIMITS.tokensMax) : 0;
   if (aiTokensPerMonth === null) return { ok: false, error: `Tokens per month: a whole number up to ${ADDON_LIMITS.tokensMax.toLocaleString()}.` };
   if (kind === "ai_tokens" && aiTokensPerMonth === 0) return { ok: false, error: "A token top-up must add at least one token per month." };
   const featureFlag = kind === "feature" ? (isFlagKey(r.featureFlag) ? r.featureFlag : null) : null;
   if (kind === "feature" && !featureFlag) return { ok: false, error: "A feature unlock needs a feature." };
-  const sized = kind === "seats" || kind === "storage";
+  const sized = addonIsSized(kind);
   const amountPerUnit = sized ? whole(r.amountPerUnit, ADDON_LIMITS.amountMax) : 0;
   if (amountPerUnit === null || (sized && amountPerUnit === 0)) {
-    return { ok: false, error: `${kind === "seats" ? "Seats" : "GB"} per unit: a whole number from 1 to ${ADDON_LIMITS.amountMax.toLocaleString()}.` };
+    return { ok: false, error: `${sized ? ADDON_AMOUNT_LABELS[kind] : "Amount"} per unit: a whole number from 1 to ${ADDON_LIMITS.amountMax.toLocaleString()}.` };
   }
   const priceMonthlyCents = whole(r.priceMonthlyCents, ADDON_LIMITS.priceCentsMax);
   if (priceMonthlyCents === null) return { ok: false, error: "Price: a whole number of cents." };
@@ -244,16 +263,21 @@ export function formatTokenCount(n: number): string {
   return n.toLocaleString();
 }
 
-/** "+500K AI tokens / month", "+5 seats", "+50 GB storage" or "Unlocks Winner analysis". */
+/** "+500K AI tokens / month", "+5 seats", "+50 GB storage", "+3 portals" or "Unlocks Winner analysis". */
 export function describeAddon(
   a: { kind: AddonKind; aiTokensPerMonth: number; featureFlag: keyof TierFeatureFlags | null; amountPerUnit?: number },
   quantity = 1,
 ): string {
   if (a.kind === "feature") return `Unlocks ${a.featureFlag ? ADDON_FLAG_LABELS[a.featureFlag] : "a feature"}`;
   const qty = Math.max(1, quantity);
-  if (a.kind === "seats" || a.kind === "storage") {
+  if (addonIsSized(a.kind)) {
     const per = a.amountPerUnit ?? 0;
-    const unit = a.kind === "seats" ? (n: number) => `${n.toLocaleString()} seat${n === 1 ? "" : "s"}` : (n: number) => `${n.toLocaleString()} GB storage`;
+    const unit =
+      a.kind === "seats"
+        ? (n: number) => `${n.toLocaleString()} seat${n === 1 ? "" : "s"}`
+        : a.kind === "portals"
+          ? (n: number) => `${n.toLocaleString()} portal${n === 1 ? "" : "s"}`
+          : (n: number) => `${n.toLocaleString()} GB storage`;
     return `+${unit(per * qty)}${qty > 1 ? ` (${qty} × ${per.toLocaleString()})` : ""}`;
   }
   return `+${formatTokenCount(a.aiTokensPerMonth * qty)} AI tokens / month${qty > 1 ? ` (${qty} × ${formatTokenCount(a.aiTokensPerMonth)})` : ""}`;
