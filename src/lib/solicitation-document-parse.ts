@@ -18,6 +18,8 @@ import { db } from "@/db";
 import { solicitationDocuments, type SolicitationRequirement } from "@/db/schema";
 import { addQaFromDocument } from "@/lib/solicitation-qa";
 import { extractQaText } from "@/lib/qa-extract";
+import { readQaWithAi } from "@/lib/qa-ai";
+import { readQaPairs } from "@/lib/solicitation-qa-logic";
 import type { AIDocumentMedia } from "@/lib/ai";
 import {
   aiExtractSolicitation,
@@ -86,7 +88,16 @@ export async function parseSolicitationDocumentFromBytes(
       } catch {
         // Keep the plain read.
       }
-      const qa = await addQaFromDocument({ organizationId, solicitationId, documentId, fileName, text: rawText, addedByUserId: doc?.uploadedByUserId ?? null });
+      // BL-STAB-5b — a layout the rules can't read is read by the AI (one request).
+      let aiPairs: Awaited<ReturnType<typeof readQaWithAi>> | null = null;
+      if (readQaPairs(rawText).length === 0) {
+        aiPairs = await readQaWithAi({ organizationId, fileName, text: rawText });
+        if (!aiPairs.ok) {
+          await fail(`No question/answer pairs found in this file by layout, and ${aiPairs.error.charAt(0).toLowerCase()}${aiPairs.error.slice(1)} Paste the answers in the Q&A panel instead.`, rawText);
+          return;
+        }
+      }
+      const qa = await addQaFromDocument({ organizationId, solicitationId, documentId, fileName, text: rawText, addedByUserId: doc?.uploadedByUserId ?? null, aiPairs: aiPairs?.ok ? aiPairs.pairs : undefined });
       if (!qa.ok) { await fail(qa.error, rawText); return; }
     }
     await db

@@ -61,6 +61,10 @@ export type SolicitationQaView = {
   postedAt: string | null;
   createdAt: string;
   addedByName: string | null;
+  /** BL-STAB-5b — what the response should change ("" none); null when not asked yet. */
+  suggestion: string | null;
+  /** BL-STAB-5b — read by the AI from a layout the rules could not read. */
+  readByAi: boolean;
 };
 
 /**
@@ -86,6 +90,9 @@ export async function listSolicitationQa(input: {
       postedAt: solicitationQa.postedAt,
       createdAt: solicitationQa.createdAt,
       addedByName: users.name,
+      suggestion: solicitationQa.suggestion,
+      suggestedAt: solicitationQa.suggestedAt,
+      readByAi: solicitationQa.readByAi,
     })
     .from(solicitationQa)
     .leftJoin(users, eq(users.id, solicitationQa.addedByUserId))
@@ -96,8 +103,9 @@ export async function listSolicitationQa(input: {
       ),
     )
     .orderBy(desc(solicitationQa.postedAt), asc(solicitationQa.sourceRef), asc(solicitationQa.ordinal));
-  return rows.map(({ sourceDocumentId, ...r }) => ({
+  return rows.map(({ sourceDocumentId, suggestedAt, ...r }) => ({
     ...r,
+    suggestion: suggestedAt ? r.suggestion : null,
     uploaded: sourceDocumentId !== null,
     affectedRefs: r.affectedRefs ?? [],
     postedAt: r.postedAt ? r.postedAt.toISOString() : null,
@@ -184,11 +192,13 @@ export async function addQaFromDocument(input: {
   fileName: string;
   text: string;
   addedByUserId: string | null;
+  /** BL-STAB-5b — pairs the AI read from a layout the rules could not read. */
+  aiPairs?: QaPair[];
 }): Promise<QaIngestResult> {
   const { organizationId } = input;
   const sol = await solicitationForOrg(organizationId, input.solicitationId);
   if (!sol) return { ok: false, error: "Solicitation not found." };
-  const pairs = readQaPairs(input.text);
+  const pairs = input.aiPairs ?? readQaPairs(input.text);
   if (pairs.length === 0) {
     return {
       ok: false,
@@ -204,6 +214,7 @@ export async function addQaFromDocument(input: {
     sourceDocumentId: input.documentId,
     postedAt: new Date(),
     addedByUserId: input.addedByUserId,
+    readByAi: input.aiPairs !== undefined,
   });
   await recordAudit({
     organizationId,
@@ -211,7 +222,7 @@ export async function addQaFromDocument(input: {
     action: "solicitation.qa.add",
     resourceType: "solicitation",
     resourceId: input.solicitationId,
-    metadata: { pairs: pairs.length, documentId: input.documentId, fileName: input.fileName, ...res },
+    metadata: { pairs: pairs.length, documentId: input.documentId, fileName: input.fileName, readByAi: input.aiPairs !== undefined, ...res },
   });
   return { ok: true, ...res };
 }
@@ -420,6 +431,7 @@ async function storePairs(input: {
   sourceDocumentId?: string;
   postedAt: Date;
   addedByUserId: string | null;
+  readByAi?: boolean;
 }): Promise<{ added: number; duplicates: number; flagged: number }> {
   const { organizationId } = input;
   // BL-AIX Phase 2c — answers are matched to the clauses the team kept.
@@ -446,6 +458,7 @@ async function storePairs(input: {
         postedAt: input.postedAt,
         addedByUserId: input.addedByUserId,
         sourceDocumentId: input.sourceDocumentId ?? null,
+        readByAi: input.readByAi ?? false,
       })
       .onConflictDoNothing({ target: [solicitationQa.solicitationId, solicitationQa.dedupeKey] })
       .returning({ id: solicitationQa.id });

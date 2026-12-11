@@ -129,6 +129,14 @@
       "version": "2026-10-05.1",
       "sha256": "47c3031bfd8b8484c12df2ca8e3d8f452b3b61e5529e85ad4394cd8a2a409992"
     },
+    "qa_read": {
+      "version": "2026-12-11.1",
+      "sha256": "0539ed389814f6658197d80bea863b0aae729834b67191096382012dcfc06634"
+    },
+    "qa_suggest": {
+      "version": "2026-12-11.1",
+      "sha256": "5c089e598ae181715283834d43238c98b4b4f724e3343c8abc580f61081dae05"
+    },
     "question_generator": {
       "version": "2026-12-01.1",
       "sha256": "6e87ee259fb9250694af736a80b381bf0e9d314d908263533a90d04671552d3a"

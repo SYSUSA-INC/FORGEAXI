@@ -15,6 +15,7 @@ import type { AIMessage } from "@/lib/ai";
 import type { PromptedFeature } from "@/lib/ai-prompt-versions";
 import { buildPortalFinderPrompt, buildPortalListPrompt, portalListFinderSchema, portalListSchema } from "@/lib/portal-list-logic";
 import { buildResearchPrompt } from "@/lib/research-logic";
+import { buildQaReadPrompt, buildQaSuggestPrompt, qaReadSchema, qaSuggestSchema } from "@/lib/qa-ai-logic";
 import {
   artifactKindClassifySchema,
   brainAnswerSchema,
@@ -592,6 +593,21 @@ export const PROMPT_RENDERERS: Record<PromptedFeature, () => RenderedPrompt[]> =
     buildSectionLStructurePrompt({ documentLabel: "RFP.pdf", partLabel: "Section L — Instructions, conditions and notices to offerors", text: RFP_TEXT, truncated: false }),
     buildSectionMStructurePrompt({ documentLabel: "RFP.pdf", partLabel: "Section M — Evaluation factors for award", text: RFP_TEXT, truncated: true }),
   ],
+  qa_read: () => [
+    buildQaReadPrompt({
+      fileName: "Questions and Answers 2.pdf",
+      text: "Inquiry 1 regarding L.5.2: are resumes required for all key personnel?\nGovernment: only the program manager and the technical lead.",
+    }),
+  ],
+  qa_suggest: () => [
+    buildQaSuggestPrompt({
+      solicitation: { title: "Help desk modernization", agency: "Department of Veterans Affairs" },
+      answers: [
+        { n: 1, question: "Are resumes required for all key personnel?", answer: "Only the program manager and the technical lead.", requirements: [{ ref: "L.5.2", text: "Provide resumes for all key personnel." }] },
+        { n: 2, question: "Is the site visit mandatory?", answer: "No.", requirements: [] },
+      ],
+    }),
+  ],
 };
 
 /** What structured calls hand the model as their output tool, per feature. */
@@ -625,6 +641,8 @@ export const PROMPT_SCHEMAS: Record<PromptedFeature, z.ZodType[]> = {
   loss_intelligence: [lossNarrativeSchema],
   partner_rank: [partnerRankSchema],
   partner_rate: [partnerRateSchema],
+  qa_read: [qaReadSchema],
+  qa_suggest: [qaSuggestSchema],
   plan_charter_draft: [charterDraftSchema],
   review_preflight: [reviewPreflightSchema],
   proposal_bootstrap: [proposalBootstrapSchema],

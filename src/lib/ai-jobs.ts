@@ -95,6 +95,7 @@ const FEATURE: Record<AiJobKind, AiFeature | null> = {
   golden_eval: "section_draft",
   // A sign-in calls no AI; the read's AI (part 2b) is checked by its own start.
   portal_read: null,
+  qa_suggest: "qa_suggest",
 };
 
 /** The record the job acts on, in this organization: its title, or why it cannot start. */

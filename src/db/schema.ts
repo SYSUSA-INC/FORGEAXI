@@ -3192,6 +3192,12 @@ export const solicitationQa = pgTable(
     addedByUserId: text("added_by_user_id").references(() => users.id, { onDelete: "set null" }),
     /** BL-STAB-3 — the companion document (type "qa") these answers were read from; they are removed with it. */
     sourceDocumentId: uuid("source_document_id").references((): AnyPgColumn => solicitationDocuments.id, { onDelete: "cascade" }),
+    // BL-STAB-5b (drizzle/0227) — what the response should change because
+    // of this answer ("" none or not asked yet), when it was written, and
+    // whether the pair was read by the AI rather than by the rules.
+    suggestion: text("suggestion").notNull().default(""),
+    suggestedAt: timestamp("suggested_at", { withTimezone: true }),
+    readByAi: boolean("read_by_ai").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({
@@ -5336,6 +5342,8 @@ export const backgroundJobKindEnum = pgEnum("background_job_kind", [
   "golden_eval",
   // BL-SCOUT-PORTAL-LOGIN part 2a — a portal's sign-in and read (drizzle/0219).
   "portal_read",
+  // BL-STAB-5b — Q&A "Suggest changes" (drizzle/0227).
+  "qa_suggest",
 ]);
 
 export const backgroundJobStatusEnum = pgEnum("background_job_status", [

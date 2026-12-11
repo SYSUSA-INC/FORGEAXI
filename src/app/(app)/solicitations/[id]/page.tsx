@@ -351,6 +351,7 @@ export default async function SolicitationDetail({
           initial={qa}
           opportunityId={s.opportunityId}
           maxBytes={resolvePolicy("document", process.env).maxBytes}
+          suggestJob={await loadResourceJob({ organizationId, userId: user.id, kind: "qa_suggest", resourceId: s.id })}
         />
       </div>
 
