@@ -131,7 +131,7 @@ export function AmendmentsPanel({
             href={`/solicitations/${solicitationId}/diff`}
             className="ml-auto float-right text-teal underline"
           >
-            View diff vs base →
+            What changed →
           </Link>
         </div>
       ) : null}
@@ -254,7 +254,7 @@ export function AmendmentsPanel({
                     href={`/solicitations/${a.id}/diff`}
                     className="shrink-0 font-mono text-[10px] text-teal underline"
                   >
-                    Diff →
+                    What changed →
                   </Link>
                 ) : null}
               </li>
