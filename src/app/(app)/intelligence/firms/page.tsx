@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntelTabs } from "@/components/intel/IntelTabs";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
@@ -27,15 +27,11 @@ export default async function FirmsIntelPage({
     return (
       <>
         <PageHeader
-          eyebrow="Intelligence · BD"
+          eyebrow="Platform Intelligence · Market research"
           title="8(a) firms"
           subtitle="Search active and recently graduated 8(a) participants."
-          actions={
-            <Link href="/intelligence" className="aur-link">
-              ← Intelligence
-            </Link>
-          }
         />
+        <IntelTabs group="market" />
         <Panel title="Preview feature" eyebrow="Disabled by default">
           <p className="font-mono text-[12px] text-muted">
             Gated behind{" "}
@@ -76,15 +72,11 @@ export default async function FirmsIntelPage({
   return (
     <>
       <PageHeader
-        eyebrow="Intelligence · BD"
+        eyebrow="Platform Intelligence · Market research"
         title="8(a) firms"
         subtitle="Search active and recently graduated 8(a) participants. Newly graduated firms are high-value capture targets — they're now competing in open competition for the first time."
-        actions={
-          <Link href="/intelligence" className="aur-link">
-            ← Intelligence
-          </Link>
-        }
       />
+      <IntelTabs group="market" />
       <FirmsSearchClient initialCriteria={initial ?? null} savedSearchId={initial ? (searchParams.savedSearch ?? null) : null} />
     </>
   );

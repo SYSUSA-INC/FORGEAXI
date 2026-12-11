@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { activeChildHref, hrefMatches, itemMatches } from "@/lib/nav-active";
 import { flattenNavItems, visibleNavChildren, visibleNavGroups } from "@/lib/nav-visibility";
 import {
   availableWorkspaces,
@@ -78,45 +79,9 @@ function writeRailCollapsed(collapsed: boolean): void {
   }
 }
 
-function hrefMatches(pathname: string | null, href: string): boolean {
-  if (!pathname) return false;
-  const cleanHref = href.split("?")[0]!;
-  if (cleanHref === "/") return pathname === "/";
-  return pathname === cleanHref || pathname.startsWith(cleanHref + "/");
-}
-
 /** The ids of the groups that fold, in this workspace's tree. */
 function groupIdsOf(workspace: Workspace): string[] {
   return NAV_BY_WORKSPACE[workspace].filter((g) => (g.children?.length ?? 0) > 0).map((g) => g.id);
-}
-
-/**
- * Query-tab links (e.g. /admin?tab=users) only match on the client with
- * that tab. BL-NAV-LIFECYCLE 1b — every parameter the link names must be
- * on the page; the page may carry more (Scout with `&source=ebuy` is
- * still the Scout tab).
- */
-function itemMatches(pathname: string | null, search: string, href: string): boolean {
-  const [path, query] = href.split("?");
-  if (!hrefMatches(pathname, path!)) return false;
-  if (!query) return true;
-  const have = new URLSearchParams(search);
-  for (const [k, v] of new URLSearchParams(query)) if (have.get(k) !== v) return false;
-  return true;
-}
-
-/**
- * BL-NAV-RESTORE — with imports and creates listed next to their parent
- * pages (/opportunities/import beside /opportunities), the most specific
- * matching link is the active one, not every prefix of the URL.
- */
-function activeChildHref(children: WorkspaceNavItem[], pathname: string | null, search: string): string | null {
-  let best: string | null = null;
-  for (const c of children) {
-    if (!itemMatches(pathname, search, c.href)) continue;
-    if (best === null || c.href.length > best.length) best = c.href;
-  }
-  return best;
 }
 
 /**
@@ -146,7 +111,7 @@ function NavItems({
       {items.map((c) => {
         const active = c.href === activeHref;
         const kids = c.children ?? [];
-        const inside = kids.length > 0 && flattenNavItems(kids).some((k) => itemMatches(pathname, search, k.href));
+        const inside = kids.length > 0 && flattenNavItems(kids).some((k) => itemMatches(pathname, search, k));
         const open = kids.length > 0 && (inside || active || opened.has(c.href));
         return (
           <li key={c.href} className="relative pl-3 before:absolute before:left-0 before:top-1/2 before:h-px before:w-2.5 before:bg-layer/[0.08]">
@@ -335,7 +300,7 @@ export function NavContent({
             const children = visibleChildren(g);
             const groupActive = g.href
               ? hrefMatches(pathname, g.href)
-              : flattenNavItems(children).some((c) => itemMatches(pathname, search, c.href));
+              : flattenNavItems(children).some((c) => itemMatches(pathname, search, c));
 
             // Standalone link (e.g. Command Center) — direct navigation.
             if (g.href && children.length === 0) {
@@ -474,7 +439,7 @@ export function NavContent({
           const children = visibleChildren(g);
           const groupActive = g.href
             ? hrefMatches(pathname, g.href)
-            : flattenNavItems(children).some((c) => itemMatches(pathname, search, c.href));
+            : flattenNavItems(children).some((c) => itemMatches(pathname, search, c));
           const isCollapsedGroup = collapsedGroups.has(g.id);
           // Force the group open if the active page lives inside it.
           const showChildren =

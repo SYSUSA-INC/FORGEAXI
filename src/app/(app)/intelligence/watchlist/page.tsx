@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntelTabs } from "@/components/intel/IntelTabs";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
@@ -17,15 +17,11 @@ export default async function WatchlistPage() {
     return (
       <>
         <PageHeader
-          eyebrow="Intelligence · BD"
+          eyebrow="Platform Intelligence · Market research"
           title="Watchlist"
           subtitle="Pinned awards and firms your team is tracking."
-          actions={
-            <Link href="/intelligence" className="aur-link">
-              ← Intelligence
-            </Link>
-          }
         />
+        <IntelTabs group="market" />
         <Panel title="Preview feature" eyebrow="Disabled by default">
           <p className="font-mono text-[12px] text-muted">
             The watchlist is gated behind{" "}
@@ -45,15 +41,11 @@ export default async function WatchlistPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Intelligence · BD"
+        eyebrow="Platform Intelligence · Market research"
         title="Watchlist"
         subtitle="Pinned awards and firms your team is tracking. Add notes; saved here, visible to your whole org."
-        actions={
-          <Link href="/intelligence" className="aur-link">
-            ← Intelligence
-          </Link>
-        }
       />
+      <IntelTabs group="market" />
       <WatchlistClient rows={rows} />
     </>
   );

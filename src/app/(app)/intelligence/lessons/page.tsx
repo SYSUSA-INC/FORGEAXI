@@ -1,3 +1,4 @@
+import { IntelTabs } from "@/components/intel/IntelTabs";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { listLessons } from "@/lib/lessons-draft";
@@ -28,10 +29,11 @@ export default async function LessonsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Platform Intelligence"
+        eyebrow="Platform Intelligence · Win/loss lessons"
         title="Lessons"
         subtitle="What every decided bid taught the company: drafted by ForgeAXI from the outcome, the debrief, the winner analysis and the reviews, confirmed by a person, and read back by the next bid."
       />
+      <IntelTabs group="lessons" />
       <LessonsList lessons={lessons} canConfirm={canConfirm} showBid title="All lessons" />
     </>
   );

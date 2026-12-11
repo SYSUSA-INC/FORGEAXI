@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { IntelTabs } from "@/components/intel/IntelTabs";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
@@ -27,7 +28,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: { ra
   if (refusal) {
     return (
       <>
-        <PageHeader eyebrow="Platform Intelligence · Reports" title="Reports" subtitle="Win rates, the stage funnel and pipeline trends for your workspace." />
+        <PageHeader eyebrow="Platform Intelligence · Insights" title="Reports" subtitle="Win rates, the stage funnel and pipeline trends for your workspace." />
+        <IntelTabs group="insights" />
         <Panel title="Not in your plan" eyebrow="Reports">
           <p className="font-body text-[14px] leading-relaxed text-muted">{refusal}</p>
           <Link href="/settings/billing" className="aur-btn aur-btn-primary mt-3 inline-block">
@@ -50,7 +52,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: { ra
   return (
     <>
       <PageHeader
-        eyebrow="Platform Intelligence · Reports"
+        eyebrow="Platform Intelligence · Insights"
         title="Reports"
         subtitle={`Opportunities created ${REPORT_RANGE_LABELS[range].toLowerCase()}. Win rate counts won ÷ (won + lost); no-bids are shown beside it.`}
         meta={[
@@ -63,6 +65,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: { ra
           { label: "Prepared drafts taken up", value: actions.preparedDrafts === 0 ? "—" : `${actions.acceptedDrafts} of ${actions.preparedDrafts}`, accent: actions.acceptedDrafts > 0 ? "emerald" : undefined },
         ]}
       />
+      <IntelTabs group="insights" />
       <ReportsClient report={report} />
     </>
   );

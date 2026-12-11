@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntelTabs } from "@/components/intel/IntelTabs";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
@@ -20,15 +20,11 @@ export default async function AwardsIntelPage({
   return (
     <>
       <PageHeader
-        eyebrow="Intelligence · BD"
+        eyebrow="Platform Intelligence · Market research"
         title="Awards & recompetes"
         subtitle="Search federal contract awards by NAICS, agency, or keyword. Surface incumbents whose contracts are ending soon to prioritize recompete pursuit."
-        actions={
-          <Link href="/intelligence" className="aur-link">
-            ← Intelligence
-          </Link>
-        }
       />
+      <IntelTabs group="market" />
       {enabled ? (
         <AwardsSearchClient
           initialCriteria={await loadInitial(searchParams.savedSearch)}
