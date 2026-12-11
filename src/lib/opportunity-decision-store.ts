@@ -14,7 +14,7 @@ import "server-only";
 
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { db } from "@/db";
-import { aiBriefs, companies, opportunities, opportunityCapabilityMatrices, opportunityDecisions, opportunityReports, users, type OpportunityDecisionKind } from "@/db/schema";
+import { aiBriefs, companies, opportunities, opportunityCapabilityMatrices, opportunityComplianceMatrices, opportunityDecisions, opportunityReports, users, type OpportunityDecisionKind } from "@/db/schema";
 import { recordAudit } from "@/lib/audit-log";
 import { computeCapabilityCoverage } from "@/lib/capability-coverage";
 import { checkBypass, checkDecision, decisionGaps, decisionNote, DECISION_STAGE, type DecisionInput, type EvaluateDecisionKind } from "@/lib/opportunity-decision";
@@ -45,7 +45,7 @@ export async function recordDecision(input: { organizationId: string; opportunit
   if (!opp) return { ok: false, error: "Opportunity not found." };
   // BL-NAV-DECIDE — a decision with a step missing needs a written justification, kept with the decision.
   const sig = (await evaluateSignals(organizationId, [opportunityId])).get(opportunityId);
-  const gaps = decisionGaps({ analysed: !!sig?.analysed, questions: sig?.questions ?? 0, answered: sig?.answered ?? 0 });
+  const gaps = decisionGaps({ analysed: !!sig?.analysed, questions: sig?.questions ?? 0, answered: sig?.answered ?? 0, compliance: sig?.compliance ?? null });
   const bypass = checkBypass(gaps, input.decision.bypassReason);
   if (!bypass.ok) return bypass;
   const coverage = sig?.coverage ?? null;
@@ -121,6 +121,8 @@ export type EvaluateSignals = {
   questions: number;
   answered: number;
   coverage: number | null;
+  /** BL-COMPLIANCE-OPP b — the compliance matrix: its items, how many have a confirmed answer, and the ones answered Cannot meet. Zero rows before it is built. */
+  compliance: { rows: number; answered: number; cannot: string[] };
   decision: DecisionView<EvaluateDecisionKind> | null;
 };
 
@@ -128,7 +130,7 @@ export type EvaluateSignals = {
 export async function evaluateSignals(organizationId: string, opportunityIds: string[]): Promise<Map<string, EvaluateSignals>> {
   const out = new Map<string, EvaluateSignals>();
   if (opportunityIds.length === 0) return out;
-  const [briefs, matrices, decisions, analyses] = await Promise.all([
+  const [briefs, matrices, decisions, analyses, complianceRows] = await Promise.all([
     db
       .select({ opportunityId: aiBriefs.opportunityId, recommendation: aiBriefs.recommendation })
       .from(aiBriefs)
@@ -145,7 +147,18 @@ export async function evaluateSignals(organizationId: string, opportunityIds: st
       .from(opportunityReports)
       .where(and(eq(opportunityReports.organizationId, organizationId), eq(opportunityReports.kind, "analysis"), inArray(opportunityReports.opportunityId, opportunityIds)))
       .orderBy(desc(opportunityReports.version)),
+    db
+      .select({ opportunityId: opportunityComplianceMatrices.opportunityId, items: opportunityComplianceMatrices.items, answers: opportunityComplianceMatrices.answers })
+      .from(opportunityComplianceMatrices)
+      .where(and(eq(opportunityComplianceMatrices.organizationId, organizationId), inArray(opportunityComplianceMatrices.opportunityId, opportunityIds))),
   ]);
+  const compliance = new Map(
+    complianceRows.map((c) => {
+      const items = c.items ?? [];
+      const answers = c.answers ?? {};
+      return [c.opportunityId, { rows: items.length, answered: items.filter((i) => answers[i.id]).length, cannot: items.filter((i) => answers[i.id]?.value === "cannot_meet").map((i) => i.text) }];
+    }),
+  );
   const call = new Map<string, string | null>();
   const analysisPwin = new Map<string, number | null>();
   for (const a of analyses) {
@@ -158,7 +171,7 @@ export async function evaluateSignals(organizationId: string, opportunityIds: st
   const matrix = new Map(matrices.map((m) => [m.opportunityId, computeCapabilityCoverage(m.questions ?? [], m.answers ?? {})]));
   for (const id of opportunityIds) {
     const m = matrix.get(id);
-    out.set(id, { call: call.get(id) ?? null, analysisPwin: analysisPwin.get(id) ?? null, analysed: call.has(id), questions: m?.total ?? 0, answered: m?.answered ?? 0, coverage: m?.coverage ?? null, decision: decisions.get(id) ?? null });
+    out.set(id, { call: call.get(id) ?? null, analysisPwin: analysisPwin.get(id) ?? null, analysed: call.has(id), questions: m?.total ?? 0, answered: m?.answered ?? 0, coverage: m?.coverage ?? null, compliance: compliance.get(id) ?? { rows: 0, answered: 0, cannot: [] }, decision: decisions.get(id) ?? null });
   }
   return out;
 }

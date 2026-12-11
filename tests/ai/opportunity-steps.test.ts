@@ -17,6 +17,7 @@ const base: StepSignals = {
   planStarted: false,
   hasProposal: false,
 };
+const DONE = { rows: 6, answered: 6 };
 const of = (over: Partial<StepSignals>) => opportunitySteps({ ...base, ...over });
 const keys = (over: Partial<StepSignals>) => of(over).shown.map((s) => s.key);
 const status = (over: Partial<StepSignals>, key: string) => {
@@ -28,7 +29,10 @@ describe("opportunity steps", () => {
   it("shows only the steps up to the stage reached", () => {
     expect(keys({})).toEqual(["overview", "analysis", "capability", "questionnaire", "partners"]);
     expect(keys({ questions: 38, answered: 1 })).toEqual(["overview", "analysis", "capability", "questionnaire", "partners"]);
-    expect(keys({ questions: 38, answered: 38 })).toEqual(["overview", "analysis", "capability", "questionnaire", "partners", "scorecard", "decision"]);
+    // BL-COMPLIANCE-OPP b — a complete capability matrix alone no longer reaches Decide; both matrices do.
+    expect(keys({ questions: 38, answered: 38 })).toEqual(["overview", "analysis", "capability", "questionnaire", "partners"]);
+    expect(keys({ questions: 38, answered: 38, compliance: { rows: 6, answered: 5 } })).toEqual(["overview", "analysis", "capability", "compliance", "questionnaire", "partners"]);
+    expect(keys({ questions: 38, answered: 38, compliance: DONE })).toEqual(["overview", "analysis", "capability", "compliance", "questionnaire", "partners", "scorecard", "decision"]);
     expect(keys({ stage: "qualification" }).slice(-2)).toEqual(["competitors", "similar"]);
     expect(keys({ stage: "capture" }).at(-1)).toBe("plan");
     expect(keys({ stage: "writing" }).at(-1)).toBe("develop");
@@ -79,15 +83,16 @@ describe("opportunity steps", () => {
   it("offers Decide early only in Evaluate with no decision (owner decision 23, 2026-12-11)", () => {
     expect(of({}).decideEarly).toBe(true);
     expect(of({ questions: 4, answered: 1 }).decideEarly).toBe(true);
-    // A complete matrix reaches Decide: the Decision step is on the row already.
-    expect(of({ questions: 2, answered: 2 }).decideEarly).toBe(false);
+    // Complete matrices reach Decide: the Decision step is on the row already.
+    expect(of({ questions: 2, answered: 2 }).decideEarly).toBe(true);
+    expect(of({ questions: 2, answered: 2, compliance: DONE }).decideEarly).toBe(false);
     expect(of({ decision: "go" }).decideEarly).toBe(false);
     expect(of({ stage: "qualification" }).decideEarly).toBe(false);
     expect(of({ stage: "no_bid" }).decideEarly).toBe(false);
   });
 
   it("colours the Decide and Capture steps", () => {
-    const at = { questions: 2, answered: 2 };
+    const at = { questions: 2, answered: 2, compliance: DONE };
     expect(status(at, "scorecard")).toBe("not_started");
     expect(status({ ...at, scorecardSaved: true }, "scorecard")).toBe("complete");
     expect(status(at, "decision")).toBe("not_started");
@@ -119,7 +124,7 @@ describe("opportunity steps", () => {
   it("sums each reached stage's steps into one dot for the lifecycle chevron", () => {
     expect(stageRollup(of({}).shown)).toEqual({ evaluate: "partial" });
     expect(stageRollup(of({ overview: { agency: false, dueDate: false, owner: false }, overdue: true }).shown)).toEqual({ evaluate: "blocked" });
-    const done = { analysed: true, questions: 2, answered: 2, partners: { listed: 1, chosen: 1 } };
+    const done = { analysed: true, questions: 2, answered: 2, compliance: DONE, partners: { listed: 1, chosen: 1 } };
     expect(stageRollup(of(done).shown)).toEqual({ evaluate: "complete", decide: "not_started" });
     expect(stageRollup(of({ ...done, scorecardSaved: true }).shown)).toEqual({ evaluate: "complete", decide: "partial" });
     // Similar awards is a reference: Capture is complete on its competitors alone.

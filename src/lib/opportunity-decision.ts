@@ -38,16 +38,23 @@ export const BYPASS_REASON_MIN = 20;
 /**
  * BL-NAV-DECIDE (owner, 2026-12-02) — the steps before a decision that
  * are not complete, in plain words; empty when all are. The steps today:
- * the analysis has run, the capability matrix is built, and every one of
- * its rows has an answer. Pure.
+ * the analysis has run, the capability matrix is built and every one of
+ * its rows has an answer, and (BL-COMPLIANCE-OPP b) the compliance
+ * matrix is built and every one of its items has an answer. Pure.
  */
-export function decisionGaps(r: { analysed: boolean; questions: number; answered: number }): string[] {
+export function decisionGaps(r: { analysed: boolean; questions: number; answered: number; compliance: ComplianceCounts | null }): string[] {
   const gaps: string[] = [];
   if (!r.analysed) gaps.push("The analysis has not been run");
   if (r.questions === 0) gaps.push("The capability matrix has not been built");
   else if (r.answered < r.questions) {
     const n = r.questions - r.answered;
     gaps.push(`${n} of ${r.questions} required ${n === 1 ? "capability has" : "capabilities have"} no answer in the capability matrix`);
+  }
+  const c = r.compliance;
+  if (!c || c.rows === 0) gaps.push("The compliance matrix has not been built");
+  else if (c.answered < c.rows) {
+    const n = c.rows - c.answered;
+    gaps.push(`${n} of ${c.rows} compliance ${n === 1 ? "item has" : "items have"} no answer`);
   }
   return gaps;
 }
@@ -83,6 +90,7 @@ export const EVALUATE_FILTERS = [
   { key: "all", label: "All" },
   { key: "needs_analysis", label: "Needs analysis" },
   { key: "needs_matrix", label: "Needs matrix" },
+  { key: "needs_compliance", label: "Needs compliance" },
   { key: "ready", label: "Ready to decide" },
 ] as const;
 export type EvaluateFilter = (typeof EVALUATE_FILTERS)[number]["key"];
@@ -92,19 +100,34 @@ export function evaluateFilter(v: string | undefined): EvaluateFilter {
 }
 
 /** Whether an Evaluate row belongs under a filter: analysed or not, the matrix built or not. */
-/** BL-NAV-DECIDE — the capability matrix is complete: built, with an answer (N/A counts) on every row. Pure. */
-export function matrixComplete(r: { questions: number; answered: number }): boolean {
-  return r.questions > 0 && r.answered >= r.questions;
+/** BL-COMPLIANCE-OPP — the compliance matrix's rows and how many have a confirmed answer; null when there is none. */
+export type ComplianceCounts = { rows: number; answered: number };
+
+/** The compliance matrix is complete: built, with an answer (N/A counts) on every item. Pure. */
+export function complianceComplete(c: ComplianceCounts | null | undefined): boolean {
+  return !!c && c.rows > 0 && c.answered >= c.rows;
+}
+
+/**
+ * BL-NAV-DECIDE — the matrices are complete, which lists the opportunity
+ * under Decide: the capability matrix is built with an answer (N/A
+ * counts) on every row, **and** (BL-COMPLIANCE-OPP b; owner, 2026-12-02:
+ * "Both of them, when completed, move the opportunity to the Decide
+ * stage") so is the compliance matrix. Pure.
+ */
+export function matrixComplete(r: { questions: number; answered: number; compliance: ComplianceCounts | null }): boolean {
+  return r.questions > 0 && r.answered >= r.questions && complianceComplete(r.compliance);
 }
 
 /** BL-NAV-DECIDE — the filters each of the two pages offers: Evaluate holds no complete matrix, Decide nothing without one. */
 export function filtersFor(page: "evaluate" | "decide"): readonly (typeof EVALUATE_FILTERS)[number][] {
-  return EVALUATE_FILTERS.filter((f) => f.key === "all" || f.key === "needs_analysis" || f.key === (page === "decide" ? "ready" : "needs_matrix"));
+  return EVALUATE_FILTERS.filter((f) => f.key === "all" || f.key === "needs_analysis" || (page === "decide" ? f.key === "ready" : f.key === "needs_matrix" || f.key === "needs_compliance"));
 }
 
-export function matchesEvaluateFilter(r: { analysed: boolean; matrixBuilt: boolean }, f: EvaluateFilter): boolean {
+export function matchesEvaluateFilter(r: { analysed: boolean; matrixBuilt: boolean; complianceDone: boolean }, f: EvaluateFilter): boolean {
   if (f === "needs_analysis") return !r.analysed;
   if (f === "needs_matrix") return !r.matrixBuilt;
+  if (f === "needs_compliance") return !r.complianceDone;
   if (f === "ready") return r.analysed && r.matrixBuilt;
   return true;
 }

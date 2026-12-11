@@ -365,8 +365,8 @@ An opportunity stores one of ten pipeline stages
 | Lifecycle stage | Stored opportunity stage | What moves it on |
 |---|---|---|
 | Identify | (none: this is where opportunities are created) | creating one puts it in `identified` or `sources_sought` |
-| Evaluate | `identified`, `sources_sought`, matrix not complete | answering the last row of the capability matrix. Nothing is stored: it is worked out each time, and clearing an answer moves it back |
-| Decide | the same two, matrix complete | recording Go or Partner → `qualification`; No-Go → `no_bid` |
+| Evaluate | `identified`, `sources_sought`, the capability matrix or the compliance matrix not complete (BL-COMPLIANCE-OPP b) | answering the last row of the two matrices. Nothing is stored: it is worked out each time, and clearing an answer moves it back |
+| Decide | the same two, both matrices complete (built, every row answered) | recording Go or Partner → `qualification`; No-Go → `no_bid` |
 | Capture | `qualification` | "Move to Plan" → `capture` |
 | Plan | `capture` | "Move to Develop" → `pre_proposal` |
 | Develop | `pre_proposal`, `writing` | a submission → `submitted` |

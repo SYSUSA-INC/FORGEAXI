@@ -11,6 +11,7 @@ import {
   decisionNote,
   BYPASS_REASON_MIN,
   checkBypass,
+  complianceComplete,
   decisionGaps,
   filtersFor,
   matrixComplete,
@@ -58,10 +59,16 @@ describe("where a decision takes the opportunity", () => {
 describe("the Evaluate list", () => {
   it("says what a row still needs", () => {
     // BL-NAV-DECIDE — the steps before a decision that are not complete.
-    expect(decisionGaps({ analysed: false, questions: 0, answered: 0 })).toEqual(["The analysis has not been run", "The capability matrix has not been built"]);
-    expect(decisionGaps({ analysed: true, questions: 10, answered: 9 })).toEqual(["1 of 10 required capability has no answer in the capability matrix"]);
-    expect(decisionGaps({ analysed: true, questions: 10, answered: 3 })).toEqual(["7 of 10 required capabilities have no answer in the capability matrix"]);
-    expect(decisionGaps({ analysed: true, questions: 10, answered: 10 })).toEqual([]);
+    const done = { rows: 6, answered: 6 };
+    expect(decisionGaps({ analysed: false, questions: 0, answered: 0, compliance: done })).toEqual(["The analysis has not been run", "The capability matrix has not been built"]);
+    expect(decisionGaps({ analysed: true, questions: 10, answered: 9, compliance: done })).toEqual(["1 of 10 required capability has no answer in the capability matrix"]);
+    expect(decisionGaps({ analysed: true, questions: 10, answered: 3, compliance: done })).toEqual(["7 of 10 required capabilities have no answer in the capability matrix"]);
+    expect(decisionGaps({ analysed: true, questions: 10, answered: 10, compliance: done })).toEqual([]);
+    // BL-COMPLIANCE-OPP b — the compliance matrix is a step before the decision too.
+    expect(decisionGaps({ analysed: true, questions: 10, answered: 10, compliance: null })).toEqual(["The compliance matrix has not been built"]);
+    expect(decisionGaps({ analysed: true, questions: 10, answered: 10, compliance: { rows: 0, answered: 0 } })).toEqual(["The compliance matrix has not been built"]);
+    expect(decisionGaps({ analysed: true, questions: 10, answered: 10, compliance: { rows: 6, answered: 5 } })).toEqual(["1 of 6 compliance item has no answer"]);
+    expect(decisionGaps({ analysed: true, questions: 10, answered: 8, compliance: { rows: 6, answered: 2 } })).toEqual(["2 of 10 required capabilities have no answer in the capability matrix", "4 of 6 compliance items have no answer"]);
   });
 
   it("asks for a justification only when a step is missing", () => {
@@ -76,16 +83,20 @@ describe("the Evaluate list", () => {
   });
 
   it("offers each page its own filters", () => {
-    expect(filtersFor("evaluate").map((f) => f.key)).toEqual(["all", "needs_analysis", "needs_matrix"]);
-    // The matrix is complete when it is built and every row has an answer: that is what moves an opportunity to Decide.
-    expect([matrixComplete({ questions: 0, answered: 0 }), matrixComplete({ questions: 10, answered: 9 }), matrixComplete({ questions: 10, answered: 10 })]).toEqual([false, false, true]);
+    expect(filtersFor("evaluate").map((f) => f.key)).toEqual(["all", "needs_analysis", "needs_matrix", "needs_compliance"]);
+    // Both matrices built with every row answered: that is what moves an opportunity to Decide (BL-COMPLIANCE-OPP b).
+    const done = { rows: 6, answered: 6 };
+    expect([matrixComplete({ questions: 0, answered: 0, compliance: done }), matrixComplete({ questions: 10, answered: 9, compliance: done }), matrixComplete({ questions: 10, answered: 10, compliance: done })]).toEqual([false, false, true]);
+    expect([null, { rows: 0, answered: 0 }, { rows: 6, answered: 5 }].map((compliance) => matrixComplete({ questions: 10, answered: 10, compliance }))).toEqual([false, false, false]);
+    expect([complianceComplete(null), complianceComplete({ rows: 6, answered: 5 }), complianceComplete(done)]).toEqual([false, false, true]);
     expect(filtersFor("decide").map((f) => f.key)).toEqual(["all", "needs_analysis", "ready"]);
   });
 
   it("filters by what is missing", () => {
-    const none = { analysed: false, matrixBuilt: false };
-    const both = { analysed: true, matrixBuilt: true };
-    const analysedOnly = { analysed: true, matrixBuilt: false };
+    const none = { analysed: false, matrixBuilt: false, complianceDone: false };
+    const both = { analysed: true, matrixBuilt: true, complianceDone: false };
+    const analysedOnly = { analysed: true, matrixBuilt: false, complianceDone: true };
+    expect([none, both, analysedOnly].filter((r) => matchesEvaluateFilter(r, "needs_compliance"))).toEqual([none, both]);
     expect(evaluateFilter("ready")).toBe("ready");
     expect(evaluateFilter("bogus")).toBe("all");
     expect(evaluateFilter(undefined)).toBe("all");

@@ -25,7 +25,13 @@ async function run<T extends { opportunityId: string }>(input: T, work: (ctx: Pa
   const { organizationId } = await requireCurrentOrg();
   const opportunityId = String(input?.opportunityId ?? "");
   const res = await work({ organizationId, opportunityId, actor: { userId: actor.id, email: actor.email } }, input);
-  if (res.ok) revalidatePath(`/opportunities/${opportunityId}`, "layout");
+  if (res.ok) {
+    revalidatePath(`/opportunities/${opportunityId}`, "layout");
+    // BL-COMPLIANCE-OPP b — an answer can move the opportunity between Evaluate and Decide, and the Command Center counts both.
+    revalidatePath("/pipeline/evaluate");
+    revalidatePath("/pipeline/decide");
+    revalidatePath("/");
+  }
   return res;
 }
 

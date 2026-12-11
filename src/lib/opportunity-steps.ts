@@ -112,7 +112,7 @@ const ORDER: readonly { key: StepKey; label: string; path: string; hash?: string
   { key: "overview", label: "Overview", path: "", group: "evaluate" },
   { key: "analysis", label: "Analysis", path: "analysis", group: "evaluate" },
   { key: "capability", label: "Capability matrix", path: "capability", group: "evaluate" },
-  // BL-COMPLIANCE-OPP a2 — beside Capability. It does not gate Decide yet (PR b).
+  // BL-COMPLIANCE-OPP — beside Capability; both complete put the opportunity under Decide.
   { key: "compliance", label: "Compliance matrix", path: "compliance", group: "evaluate" },
   { key: "questionnaire", label: "Questionnaire", path: "questionnaire", group: "evaluate" },
   { key: "partners", label: "Partners", path: "partners", group: "evaluate" },
@@ -132,7 +132,7 @@ const ORDER: readonly { key: StepKey; label: string; path: string; hash?: string
  * that page is open.
  */
 export function opportunitySteps(s: StepSignals): { reached: StepGroupKey; shown: OpportunityStep[]; later: OpportunityStep[]; decideEarly: boolean } {
-  const reached = reachedGroup(s.stage, matrixComplete({ questions: s.questions, answered: s.answered }));
+  const reached = reachedGroup(s.stage, matrixComplete(s));
   const upTo = lifecycleIndex(reached);
   const v = verdicts(s);
   const shown: OpportunityStep[] = [];

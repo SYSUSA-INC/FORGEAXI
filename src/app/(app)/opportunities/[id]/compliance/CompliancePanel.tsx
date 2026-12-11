@@ -135,7 +135,8 @@ export function CompliancePanel({
         The compliance matrix lists what the submission must contain or obey to be accepted: the documents and attachments, the forms and certifications, each volume and its page limit, the format rules,
         the submission rules and the eligibility conditions. It lists what ForgeAXI found, not everything the solicitation requires: add a row for anything it missed. Answer each one{" "}
         <strong className="font-medium text-text">Can meet</strong>, <strong className="font-medium text-text">Cannot meet</strong> or <strong className="font-medium text-text">N/A</strong>. A suggestion counts
-        only once you confirm it.
+        only once you confirm it. Once every item here and every row of the capability matrix has an answer, the opportunity moves to Decide; an item you cannot
+        meet does not stop the decision, it is shown on it in red.
       </p>
       {error ? <p className="mb-3 font-body text-[13px] text-red" role="alert">{error}</p> : null}
       {stale ? <p className="mb-3 font-body text-[13px] text-brass">The solicitation has been read again since this matrix was built. Rebuild to pick up the changes; answers on rows that are still there are kept.</p> : null}

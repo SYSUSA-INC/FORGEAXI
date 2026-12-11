@@ -13,7 +13,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { aiBriefs, auditLogs, companies, opportunities, opportunityActivities, opportunityCapabilityMatrices, opportunityDecisions } from "@/db/schema";
+import { aiBriefs, auditLogs, companies, opportunities, opportunityActivities, opportunityCapabilityMatrices, opportunityComplianceMatrices, opportunityDecisions } from "@/db/schema";
 import { decisionHistory, evaluateSignals, partnerSuggestions, recordDecision } from "@/lib/opportunity-decision-store";
 import { createTwoTenants, type TwoTenantFixture } from "../helpers/fixtures";
 
@@ -35,6 +35,19 @@ describe("BL-NAV-LIFECYCLE 2a — the Evaluate decision", () => {
         { id: "q2", text: "Cleared SOC", refs: ["C.2"], kind: "shall", area: "Security" },
       ],
       answers: { q1: answer("have_proven"), q2: answer("gap_partner") },
+    });
+    // BL-COMPLIANCE-OPP b — and a fully answered compliance matrix, one item of it Cannot meet.
+    const at = { note: "", updatedAt: "2026-12-11T00:00:00Z", updatedByUserId: fx.orgA.userId };
+    await db.insert(opportunityComplianceMatrices).values({
+      organizationId: fx.orgA.organizationId,
+      opportunityId: fx.orgA.opportunityId,
+      items: [
+        { id: "cs1", text: "Submitted by the due date and time", kind: "submission", refs: [], quote: "", origin: "standing" },
+        { id: "c1", text: "Signed SF 1449 included", kind: "form", refs: ["L.4"], quote: "", origin: "ai" },
+      ],
+      answers: { cs1: { value: "can_meet", ...at }, c1: { value: "cannot_meet", ...at } },
+      // A suggestion is not an answer.
+      suggestions: { c1: { value: "can_meet", reason: "r", sources: [], suggestedAt: "" } },
     });
     // BL-NAV-DECIDE — orgA's opportunity has every step before the decision: an analysis and a fully answered matrix.
     await db.insert(aiBriefs).values({ organizationId: fx.orgA.organizationId, kind: "pursuit", opportunityId: fx.orgA.opportunityId, recommendation: "watch", createdAt: new Date(Date.now() - 120_000) });
@@ -107,7 +120,30 @@ describe("BL-NAV-LIFECYCLE 2a — the Evaluate decision", () => {
     expect(notes.some((n) => `${n.title} ${n.body}`.includes(why))).toBe(true);
   });
 
-  it("with every step complete no justification is asked for or kept", async () => {
+  it("BL-COMPLIANCE-OPP b: the compliance matrix is a step before the decision; Cannot meet informs it and does not block", async () => {
+    const opp = { organizationId: fx.orgA.organizationId, opportunityId: fx.orgA.opportunityId, actor: actor() };
+    const where = and(eq(opportunityComplianceMatrices.opportunityId, fx.orgA.opportunityId), eq(opportunityComplianceMatrices.organizationId, fx.orgA.organizationId));
+    const signals = async () => (await evaluateSignals(fx.orgA.organizationId, [fx.orgA.opportunityId, fx.orgB.opportunityId]));
+    expect((await signals()).get(fx.orgA.opportunityId)!.compliance).toEqual({ rows: 2, answered: 2, cannot: ["Signed SF 1449 included"] });
+    // Another company's opportunity, and one with no matrix, read as not built.
+    expect((await signals()).get(fx.orgB.opportunityId)!.compliance).toEqual({ rows: 0, answered: 0, cannot: [] });
+    expect((await evaluateSignals(fx.orgB.organizationId, [fx.orgA.opportunityId])).get(fx.orgA.opportunityId)!.compliance.rows).toBe(0);
+
+    // An item with only a suggestion has no answer: the decision asks why.
+    const row = (await db.select().from(opportunityComplianceMatrices).where(where))[0]!;
+    await db.update(opportunityComplianceMatrices).set({ answers: { cs1: row.answers.cs1! } }).where(where);
+    const gap = "1 of 2 compliance item has no answer";
+    const refused = await recordDecision({ ...opp, decision: { decision: "go" } });
+    expect(refused).toMatchObject({ ok: false, error: expect.stringContaining(gap) });
+    await db.delete(opportunityComplianceMatrices).where(where);
+    const unbuilt = await recordDecision({ ...opp, decision: { decision: "go" } });
+    expect(unbuilt).toMatchObject({ ok: false, error: expect.stringContaining("The compliance matrix has not been built") });
+    const why = "The contracting officer confirmed the form is waived for this buy.";
+    expect(await recordDecision({ ...opp, decision: { decision: "go", bypassReason: why } })).toEqual({ ok: true, decision: "go" });
+    expect((await decisionHistory(fx.orgA.organizationId, fx.orgA.opportunityId))[0]).toMatchObject({ bypassedSteps: ["The compliance matrix has not been built"], bypassReason: why });
+  });
+
+  it("with every step complete no justification is asked for or kept, even with an item that cannot be met", async () => {
     const opp = { organizationId: fx.orgA.organizationId, opportunityId: fx.orgA.opportunityId, actor: actor() };
     expect((await recordDecision({ ...opp, decision: { decision: "go", bypassReason: "not needed, so not kept" } })).ok).toBe(true);
     const history = await decisionHistory(fx.orgA.organizationId, fx.orgA.opportunityId);
@@ -139,6 +175,6 @@ describe("BL-NAV-LIFECYCLE 2a — the Evaluate decision", () => {
     await recordDecision({ organizationId: fx.orgA.organizationId, opportunityId: fx.orgA.opportunityId, actor: actor(), decision: { decision: "go" } });
     const sig = await evaluateSignals(fx.orgA.organizationId, [fx.orgA.opportunityId, fx.orgB.opportunityId]);
     expect(sig.get(fx.orgA.opportunityId)).toMatchObject({ call: "pursue", analysed: true, questions: 2, answered: 2, decision: { decision: "go" } });
-    expect(sig.get(fx.orgB.opportunityId)).toEqual({ call: null, analysisPwin: null, analysed: false, questions: 0, answered: 0, coverage: null, decision: null });
+    expect(sig.get(fx.orgB.opportunityId)).toEqual({ call: null, analysisPwin: null, analysed: false, questions: 0, answered: 0, coverage: null, compliance: { rows: 0, answered: 0, cannot: [] }, decision: null });
   });
 });

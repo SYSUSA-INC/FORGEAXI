@@ -74,7 +74,7 @@ export default async function OpportunityEvaluationPage({
   const sig = signals.get(params.id);
   const coverage = matrix ? computeCapabilityCoverage(matrix.questions, matrix.answers) : null;
   const counts = threeAnswerCounts(matrix?.questions ?? [], matrix?.answers ?? {});
-  const gaps = decisionGaps({ analysed: !!sig?.analysed, questions: sig?.questions ?? 0, answered: sig?.answered ?? 0 });
+  const gaps = decisionGaps({ analysed: !!sig?.analysed, questions: sig?.questions ?? 0, answered: sig?.answered ?? 0, compliance: sig?.compliance ?? null });
 
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
@@ -85,7 +85,7 @@ export default async function OpportunityEvaluationPage({
       </div>
       <div className="flex flex-col gap-4">
         {inEvaluate || history.length > 0 ? (
-          <DecisionPanel opportunityId={params.id} history={history} partners={suggestions} gaps={gaps} naics={opp.naicsCode} canDecide={inEvaluate || opp.stage === "qualification"} />
+          <DecisionPanel opportunityId={params.id} history={history} partners={suggestions} gaps={gaps} cannotMeet={sig?.compliance.cannot ?? []} naics={opp.naicsCode} canDecide={inEvaluate || opp.stage === "qualification"} />
         ) : null}
         {inEvaluate || opp.stage === "won" || opp.stage === "lost" || opp.stage === "no_bid" ? null : <GateDecisionPanel opportunityId={params.id} />}
         {/* BL-LESSONS-LOOP 4b — confirmed lessons from bids like this one. */}

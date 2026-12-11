@@ -5,7 +5,7 @@ import { solicitations } from "@/db/schema";
 import { Panel } from "@/components/ui/Panel";
 import { requireCurrentOrg } from "@/lib/auth-helpers";
 import { RECOMMENDATION_LABELS, isRecommendation } from "@/lib/brief-logic";
-import { DECISION_LABELS, daysLeft, decisionGaps, evaluateOrder, filtersFor, matchesEvaluateFilter, matrixComplete, type EvaluateFilter } from "@/lib/opportunity-decision";
+import { complianceComplete, DECISION_LABELS, daysLeft, decisionGaps, evaluateOrder, filtersFor, matchesEvaluateFilter, matrixComplete, type EvaluateFilter } from "@/lib/opportunity-decision";
 import { evaluateSignals, type EvaluateSignals } from "@/lib/opportunity-decision-store";
 import { answerMatrixLabel } from "@/lib/opportunity-steps";
 import { safeQuery } from "@/lib/schema-resilience";
@@ -53,10 +53,12 @@ export async function EvaluateSection({ rows: stageRows, page, filter: asked }: 
   const onPage = stageRows
     .map((r) => {
       const s = signals.get(r.id);
-      const gaps = decisionGaps({ analysed: !!s?.analysed, questions: s?.questions ?? 0, answered: s?.answered ?? 0 });
-      return { r, s, gaps, analysed: !!s?.analysed, matrixBuilt: (s?.questions ?? 0) > 0 };
+      const compliance = s?.compliance ?? null;
+      const gaps = decisionGaps({ analysed: !!s?.analysed, questions: s?.questions ?? 0, answered: s?.answered ?? 0, compliance });
+      return { r, s, gaps, compliance, analysed: !!s?.analysed, matrixBuilt: (s?.questions ?? 0) > 0, complianceDone: complianceComplete(compliance) };
     })
-    .filter((x) => matrixComplete({ questions: x.s?.questions ?? 0, answered: x.s?.answered ?? 0 }) === (page === "decide"));
+    // BL-COMPLIANCE-OPP b — Decide holds the opportunities whose two matrices are both complete; the rest stay on Evaluate.
+    .filter((x) => matrixComplete({ questions: x.s?.questions ?? 0, answered: x.s?.answered ?? 0, compliance: x.compliance }) === (page === "decide"));
   // BL-EVAL-EXPIRED — a passed response date takes the opportunity out of the list and its counts, into Expired below.
   const all = onPage.filter((x) => !isExpired(x.r));
   const expired = splitExpired(onPage.map((x) => x.r)).expired;
@@ -84,14 +86,16 @@ export async function EvaluateSection({ rows: stageRows, page, filter: asked }: 
           ))}
         </nav>
         {shown.length === 0 ? (
-          <p className="font-body text-[13px] leading-[1.5] text-muted">{rows.length > 0 ? "Nothing under this filter." : page === "decide" ? "Nothing is waiting for a decision. An opportunity arrives here from Evaluate once its capability matrix is built and every row has an answer." : "Nothing is waiting for evaluation. Opportunities you add under Identify arrive here; one whose capability matrix is complete moves on to Decide."}</p>
+          <p className="font-body text-[13px] leading-[1.5] text-muted">{rows.length > 0 ? "Nothing under this filter." : page === "decide" ? "Nothing is waiting for a decision. An opportunity arrives here from Evaluate once its capability matrix and its compliance matrix are built and every row of both has an answer." : "Nothing is waiting for evaluation. Opportunities you add under Identify arrive here; one whose capability and compliance matrices are complete moves on to Decide."}</p>
         ) : (
           <ul className="flex flex-col divide-y divide-layer/10">
-            {shown.map(({ r, s, gaps, analysed, matrixBuilt, days }) => {
+            {shown.map(({ r, s, gaps, compliance, analysed, matrixBuilt, complianceDone, days }) => {
+              const capabilityDone = matrixBuilt && (s?.answered ?? 0) >= (s?.questions ?? 0);
+              const complianceBuilt = (compliance?.rows ?? 0) > 0;
               const call = s?.call && isRecommendation(s.call) ? RECOMMENDATION_LABELS[s.call] : null;
               const decision = s?.decision ?? null;
               return (
-                <li key={r.id} className={`grid grid-cols-1 gap-2 py-2.5 md:items-center ${page === "decide" ? "md:grid-cols-[minmax(0,1fr)_5rem_9rem_10rem_11rem]" : "md:grid-cols-[minmax(0,1fr)_5rem_9rem_10rem_17rem]"}`}>
+                <li key={r.id} className={`grid grid-cols-1 gap-2 py-2.5 md:items-center ${page === "decide" ? "md:grid-cols-[minmax(0,1fr)_5rem_9rem_10rem_10rem_11rem]" : "md:grid-cols-[minmax(0,1fr)_5rem_9rem_10rem_10rem_17rem]"}`}>
                   <div className="min-w-0">
                     <Link href={`/opportunities/${r.id}`} className="block truncate font-body text-[14px] text-text hover:underline">
                       {r.title}
@@ -121,6 +125,15 @@ export async function EvaluateSection({ rows: stageRows, page, filter: asked }: 
                       Capability Matrix
                     </Link>
                   )}
+                  {complianceBuilt ? (
+                    <Link href={`/opportunities/${r.id}/compliance`} className={`font-mono text-[11px] hover:underline ${(compliance?.cannot.length ?? 0) > 0 ? "text-red" : "text-text"}`}>
+                      {complianceDone && (compliance?.cannot.length ?? 0) > 0 ? `${compliance!.cannot.length} cannot be met` : `Compliance ${compliance!.answered} of ${compliance!.rows}`}
+                    </Link>
+                  ) : (
+                    <Link href={`/opportunities/${r.id}/compliance`} className="aur-btn aur-btn-ghost justify-self-start whitespace-nowrap" title="Opens the compliance matrix: what the submission must contain or obey to be accepted. One Build fills it and the capability matrix together.">
+                      Compliance Matrix
+                    </Link>
+                  )}
                   {decision ? (
                     <Link href={`/opportunities/${r.id}/evaluation#decision`} className={`font-mono text-[11px] uppercase tracking-widest hover:underline ${DECISION_TONE[decision.decision]}`}>
                       {DECISION_LABELS[decision.decision]}
@@ -130,9 +143,13 @@ export async function EvaluateSection({ rows: stageRows, page, filter: asked }: 
                       Decide
                     </Link>
                   ) : (
-                    matrixBuilt ? (
-                    <Link href={`/opportunities/${r.id}/capability`} className="aur-btn aur-btn-primary justify-self-start whitespace-nowrap" title="Opens the capability questions. Once every row has an answer, the opportunity moves to Decide.">
+                    matrixBuilt && !capabilityDone ? (
+                    <Link href={`/opportunities/${r.id}/capability`} className="aur-btn aur-btn-primary justify-self-start whitespace-nowrap" title="Opens the capability questions. Once every row of the capability matrix and of the compliance matrix has an answer, the opportunity moves to Decide.">
                       {answerMatrixLabel({ questions: s?.questions ?? 0, answered: s?.answered ?? 0 })}
+                    </Link>
+                    ) : capabilityDone ? (
+                    <Link href={`/opportunities/${r.id}/compliance`} className="aur-btn aur-btn-primary justify-self-start whitespace-nowrap" title="The capability matrix is complete. Once every compliance item has an answer too, the opportunity moves to Decide.">
+                      {complianceBuilt ? `Answer compliance matrix · ${compliance!.answered} of ${compliance!.rows}` : "Build compliance matrix"}
                     </Link>
                     ) : (
                     <span className="font-mono text-[11px] text-muted">{analysed ? "Needs matrix" : "Needs both reports"}</span>

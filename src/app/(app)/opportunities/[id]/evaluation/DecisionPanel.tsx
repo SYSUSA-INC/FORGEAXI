@@ -28,7 +28,7 @@ const TONE: Record<OpportunityDecisionKind, string> = {
  * open asks, in a pop-up, for a written justification, which is kept
  * with the decision; the server refuses the decision without it.
  */
-export function DecisionPanel({ opportunityId, history, partners, gaps, naics, canDecide }: { opportunityId: string; history: DecisionView[]; partners: PartnerSuggestion[]; gaps: string[]; naics: string; canDecide: boolean }) {
+export function DecisionPanel({ opportunityId, history, partners, gaps, cannotMeet, naics, canDecide }: { opportunityId: string; history: DecisionView[]; partners: PartnerSuggestion[]; gaps: string[]; cannotMeet: string[]; naics: string; canDecide: boolean }) {
   const router = useRouter();
   const [choice, setChoice] = useState<OpportunityDecisionKind | null>(null);
   const [category, setCategory] = useState("");
@@ -60,6 +60,23 @@ export function DecisionPanel({ opportunityId, history, partners, gaps, naics, c
   return (
     <Panel title="Decision" eyebrow={latest ? `${DECISION_LABELS[latest.decision]} · ${new Date(latest.at).toLocaleDateString()}` : "GO, NO-GO or PARTNER"}>
       <div id="decision" className="scroll-mt-24" />
+      {/* BL-COMPLIANCE-OPP b (owner, 2026-12-11) — it informs a No-Go; it does not block the decision. */}
+      {canDecide && cannotMeet.length > 0 ? (
+        <div className="mb-3 font-body text-[12px] leading-[1.5] text-red" role="status">
+          <p>
+            <Link href={`/opportunities/${opportunityId}/compliance`} className="font-medium hover:underline">
+              {cannotMeet.length} compliance {cannotMeet.length === 1 ? "item" : "items"} cannot be met
+            </Link>
+            : a submission that misses one may not be accepted.
+          </p>
+          <ul className="ml-4 list-disc">
+            {cannotMeet.slice(0, 12).map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+            {cannotMeet.length > 12 ? <li>and {cannotMeet.length - 12} more</li> : null}
+          </ul>
+        </div>
+      ) : null}
       {canDecide && gaps.length > 0 ? (
         <div className="mb-3 font-body text-[12px] leading-[1.5] text-brass">
           <p>Not complete yet:</p>
