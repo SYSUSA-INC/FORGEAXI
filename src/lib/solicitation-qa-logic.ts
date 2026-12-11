@@ -96,12 +96,98 @@ export function parseQaPairs(text: string): QaPair[] {
     .map((p, i) => ({ ...p, ordinal: i + 1 }));
 }
 
+// ── BL-STAB-5 — Q&A laid out as a table ────────────────────────────
+// A spreadsheet (one row per question), a Word table, or a CSV file. The
+// readers in `qa-extract.ts` give one line per row with the cells split
+// by tabs; a CSV file arrives as it was saved.
+
+const Q_HEADER = /^\s*(?:(?:industry|vendor|offeror|contractor|submitted)\s+)?(?:questions?|inquir(?:y|ies)|query|queries|comments?)\b/i;
+const A_HEADER = /\b(?:answers?|responses?|repl(?:y|ies)|resolution|clarifications?)\s*$/i;
+const SHEET_MARK = /^\s*=== Sheet: .* ===\s*$/;
+
+/** The cells of one CSV line ("a","b, c",d); quotes doubled inside a cell. */
+function splitCsv(line: string): string[] {
+  const out: string[] = [];
+  let cur = "";
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]!;
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else cur += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ",") { out.push(cur); cur = ""; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+/** CSV lines joined where a quoted cell runs over a line break. */
+function csvRecords(text: string): string[] {
+  const out: string[] = [];
+  let buf = "";
+  for (const line of text.split("\n")) {
+    buf = buf ? `${buf} ${line}` : line;
+    if (((buf.match(/"/g) ?? []).length % 2) === 0) { out.push(buf); buf = ""; }
+  }
+  if (buf) out.push(buf);
+  return out;
+}
+
+/**
+ * Question/answer pairs from a table whose header row names a question
+ * column and an answer column ("Question", "Government Response", …).
+ * A sheet or a second header starts a new table; a row with no answer is
+ * an unanswered question and is dropped.
+ */
+export function parseQaTable(text: string): QaPair[] {
+  const normalised = text.replace(/\r\n?/g, "\n");
+  const tabbed = normalised.includes("\t");
+  const rows = tabbed ? normalised.split("\n").map((l) => (SHEET_MARK.test(l) ? null : l.split("\t"))) : csvRecords(normalised).map(splitCsv);
+  const pairs: QaPair[] = [];
+  let cols: { q: number; a: number } | null = null;
+  for (const cells of rows) {
+    if (cells === null) { cols = null; continue; }
+    const qi = cells.findIndex((c) => Q_HEADER.test(c) && c.trim().length <= 40);
+    const ai = cells.findIndex((c, i) => i !== qi && A_HEADER.test(c) && c.trim().length <= 40);
+    if (qi >= 0 && ai >= 0) { cols = { q: qi, a: ai }; continue; }
+    if (!cols) continue;
+    const question = clean(cells[cols.q] ?? "").slice(0, QA_LIMITS.maxQuestionChars);
+    const answer = clean(cells[cols.a] ?? "").slice(0, QA_LIMITS.maxAnswerChars);
+    if (!question || !answer) continue;
+    pairs.push({ ordinal: pairs.length + 1, question, answer });
+    if (pairs.length >= QA_LIMITS.maxPairs) break;
+  }
+  const seen = new Set<string>();
+  return pairs
+    .filter((p) => {
+      const k = qaDedupeKey(p.question, p.answer);
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    })
+    .map((p, i) => ({ ...p, ordinal: i + 1 }));
+}
+
+/**
+ * BL-STAB-5 — the pairs in a Q&A text whatever its layout: as a table
+ * (spreadsheet rows, a Word table, CSV) or as marked lines ("Q1:" /
+ * "A1:"), whichever reads more answers.
+ */
+export function readQaPairs(text: string): QaPair[] {
+  const table = parseQaTable(text);
+  const lines = parseQaPairs(text);
+  return table.length >= lines.length && table.length > 0 ? table : lines;
+}
+
 const QA_FILE = /q\s*(?:&|and|\/|\+)\s*a|question|answer|clarification|rfi\s*response|industry\s*(?:day|question)/i;
 
 /** A Q&A document by its file name, or by holding at least two answered questions. */
 export function looksLikeQaDocument(fileName: string, text: string): boolean {
   if (QA_FILE.test(fileName)) return true;
-  return parseQaPairs(text).length >= 2;
+  return readQaPairs(text).length >= 2;
 }
 
 /** FNV-1a over the normalised question and answer; short enough for a unique index. */
@@ -191,4 +277,59 @@ export function matchQaToRequirements(
 export function describeQa(pairs: number, refs: number): string {
   if (pairs === 0) return "no answers yet";
   return `${pairs} answer${pairs === 1 ? "" : "s"}${refs > 0 ? ` · ${refs} requirement${refs === 1 ? "" : "s"} refined` : ""}`;
+}
+
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'" };
+
+function htmlText(html: string): string {
+  return html
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<\/(?:p|li|h[1-6])>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (m, e: string) => {
+      const k = e.toLowerCase();
+      if (ENTITIES[k] !== undefined) return ENTITIES[k]!;
+      if (k.startsWith("#x")) return String.fromCodePoint(parseInt(k.slice(2), 16));
+      if (k.startsWith("#")) return String.fromCodePoint(parseInt(k.slice(1), 10));
+      return m;
+    })
+    .replace(/[\t\r\n]+/g, " ")
+    .replace(/ {2,}/g, " ")
+    .trim();
+}
+
+/**
+ * BL-STAB-5 — a Word document's HTML (from mammoth) as text in which
+ * each table row is one line, its cells split by tabs, and every other
+ * paragraph is a line of its own. A plain text read puts each table cell
+ * on its own line, so a question and its answer could not be told apart.
+ */
+export function docxHtmlToQaText(html: string): string {
+  const out: string[] = [];
+  const blocks = html.split(/(<table[\s\S]*?<\/table>)/i);
+  for (const block of blocks) {
+    if (/^<table/i.test(block)) {
+      for (const tr of block.match(/<tr[\s\S]*?<\/tr>/gi) ?? []) {
+        const cells = (tr.match(/<t[dh][\s\S]*?<\/t[dh]>/gi) ?? []).map(htmlText);
+        if (cells.some((c) => c)) out.push(cells.join("\t"));
+      }
+      out.push("");
+    } else {
+      for (const p of block.split(/<\/(?:p|li|h[1-6])>|<br\s*\/?>/i)) {
+        const t = htmlText(p);
+        if (t) out.push(t);
+      }
+    }
+  }
+  return out.join("\n").trim();
+}
+
+/**
+ * BL-STAB-5 — a CSV file as tab-separated lines, so the table reader
+ * treats it as it does a spreadsheet.
+ */
+export function csvToQaText(text: string): string {
+  return csvRecords(text.replace(/\r\n?/g, "\n"))
+    .map((r) => splitCsv(r).map((c) => c.replace(/\s+/g, " ").trim()).join("\t"))
+    .join("\n");
 }

@@ -87,7 +87,11 @@ export async function extractTextFromDocx(bytes: Uint8Array): Promise<string> {
   return (result.value ?? "").trim();
 }
 
-export async function extractTextFromXlsx(bytes: Uint8Array): Promise<string> {
+export async function extractTextFromXlsx(
+  bytes: Uint8Array,
+  /** BL-STAB-5 — fold line breaks and tabs inside a cell, so each row stays one line. */
+  opts: { oneLinePerRow?: boolean } = {},
+): Promise<string> {
   // exceljs handles .xlsx, .xlsm, and most legacy .xls. We render every
   // sheet as a TSV-ish block prefixed with the sheet name so the AI
   // can tell which tab a number came from.
@@ -120,7 +124,7 @@ export async function extractTextFromXlsx(bytes: Uint8Array): Promise<string> {
     ws.eachRow((row) => {
       const cells = (row.values ?? [])
         .slice(1) // exceljs uses 1-indexed values
-        .map((v) => stringifyCell(v));
+        .map((v) => (opts.oneLinePerRow ? stringifyCell(v).replace(/\s+/g, " ").trim() : stringifyCell(v)));
       if (cells.some((c) => c.trim().length > 0)) {
         out.push(cells.join("\t"));
       }

@@ -350,6 +350,7 @@ export default async function SolicitationDetail({
           sam={await getSamKeyStatus(organizationId).then((k) => ({ usable: k.usable, notice: samKeyNotice(k) }))}
           initial={qa}
           opportunityId={s.opportunityId}
+          maxBytes={resolvePolicy("document", process.env).maxBytes}
         />
       </div>
 

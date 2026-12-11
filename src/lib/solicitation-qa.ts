@@ -34,13 +34,13 @@ import { downloadSamResource, fetchSamNotice } from "@/lib/samgov";
 import { SAM_TIMEOUTS_MS, isKeyOrQuotaFailure, type SamErrorClass } from "@/lib/samgov-errors";
 import { platformSamCredential, resolveSamCredential, type SamCredential } from "@/lib/samgov-key";
 import { keyringStatus } from "@/lib/secret-box";
-import { extractTextFromAny } from "@/lib/solicitation-extract";
+import { extractQaText } from "@/lib/qa-extract";
 import {
   QA_LIMITS,
   looksLikeQaDocument,
   matchQaToRequirements,
   normalizeRef,
-  parseQaPairs,
+  readQaPairs,
   qaDedupeKey,
   type QaPair,
   type QaRequirementMatch,
@@ -145,11 +145,11 @@ export async function addManualQa(input: {
   const { organizationId } = input;
   const sol = await solicitationForOrg(organizationId, input.solicitationId);
   if (!sol) return { ok: false, error: "Solicitation not found." };
-  const pairs = parseQaPairs(input.text);
+  const pairs = readQaPairs(input.text);
   if (pairs.length === 0) {
     return {
       ok: false,
-      error: 'No question/answer pairs found. Use lines like "Q: …" and "A: …" (or Question / Answer, Government Response).',
+      error: 'No question/answer pairs found. Use lines like "Q: …" and "A: …" (or Question / Answer, Government Response), or paste a table copied from a spreadsheet with a Question column and an Answer column.',
     };
   }
   const res = await storePairs({
@@ -188,11 +188,11 @@ export async function addQaFromDocument(input: {
   const { organizationId } = input;
   const sol = await solicitationForOrg(organizationId, input.solicitationId);
   if (!sol) return { ok: false, error: "Solicitation not found." };
-  const pairs = parseQaPairs(input.text);
+  const pairs = readQaPairs(input.text);
   if (pairs.length === 0) {
     return {
       ok: false,
-      error: 'No question/answer pairs found in this file. ForgeAXI reads lines like "Q: …" and "A: …" (or Question / Answer, Government Response); paste the answers in the Q&A panel if the file lays them out another way.',
+      error: 'No question/answer pairs found in this file. ForgeAXI reads lines like "Q: …" and "A: …" (or Question / Answer, Government Response) and tables with a Question column and an Answer column; a scanned file has no text to read. Paste the answers in the Q&A panel if the file lays them out another way.',
     };
   }
   const res = await storePairs({
@@ -351,13 +351,13 @@ export async function pollSolicitationQa(input: {
     nowSeen.push(link);
     let text = "";
     try {
-      text = (await extractTextFromAny(dl.bytes, dl.contentType, dl.fileName)).text;
+      text = await extractQaText(dl.bytes, dl.contentType, dl.fileName);
     } catch (err) {
       log.warn("[solicitation-qa]", "attachment extraction failed", { organizationId, fileName: dl.fileName, error: err });
       continue;
     }
     if (!looksLikeQaDocument(dl.fileName, text)) continue;
-    const pairs = parseQaPairs(text);
+    const pairs = readQaPairs(text);
     if (pairs.length === 0) continue;
     qaDocuments++;
     const r = await storePairs({
@@ -375,7 +375,7 @@ export async function pollSolicitationQa(input: {
   }
 
   // Q&A written straight into the notice description.
-  const descPairs = parseQaPairs(notice.notice.description);
+  const descPairs = readQaPairs(notice.notice.description);
   if (descPairs.length >= 2) {
     qaDocuments++;
     const r = await storePairs({

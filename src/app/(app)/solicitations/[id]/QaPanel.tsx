@@ -1,14 +1,18 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Panel } from "@/components/ui/Panel";
 import { SamKeyNotice } from "@/components/ui/SamKeyNotice";
+import { UploadQueue } from "@/components/uploads/UploadQueue";
+import { useUploadQueue } from "@/components/uploads/useUploadQueue";
+import { acceptFor, validateUploadRequest } from "@/lib/upload-policy";
 import type { samKeyNotice } from "@/lib/samgov-key-logic";
 import { PASTE_MAX_CHARS, pasteRefusal } from "@/lib/action-body";
 import { describeQa } from "@/lib/solicitation-qa-logic";
 import { addManualQaAction, pollSolicitationQaAction, type SolicitationQaView } from "./qa-actions";
+import { addSolicitationDocumentFromUploadAction } from "./document-actions";
 
 /**
  * BL-FB-SOL-QA — the contracting officer's answers on this solicitation:
@@ -22,7 +26,10 @@ export function QaPanel({
   sam,
   initial,
   opportunityId = null,
+  maxBytes,
 }: {
+  /** BL-STAB-5 — the document upload limit, for "Upload a Q&A file". */
+  maxBytes: number;
   solicitationId: string;
   /** BL-STAB-14b renames: named as on the opportunity's Questionnaire tab, which shows the same answers. */
   opportunityId?: string | null;
@@ -40,6 +47,41 @@ export function QaPanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const refs = new Set(initial.flatMap((q) => q.affectedRefs));
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  // BL-STAB-5 — a Q&A file in the format it was released (Word, Excel, CSV,
+  // PDF, text) goes to storage and is filed as a Q&A companion document,
+  // which is read in the background; its answers appear here once read.
+  const queue = useUploadQueue<string, Record<string, never>>({
+    purpose: "document",
+    concurrency: 2,
+    maxBytes,
+    claim: async ({ uploadId }) => {
+      const res = await addSolicitationDocumentFromUploadAction(solicitationId, { uploadId, documentType: "qa" });
+      return res.ok ? { ok: true, result: res.id } : { ok: false, error: res.error };
+    },
+    onItemDone: (item) => {
+      if (item.phase !== "done") return;
+      setNotice(`${item.file.name} is filed as a Q&A document and is being read; its answers appear here when it is done (refresh in a minute).`);
+      router.refresh();
+    },
+  });
+
+  function pickFiles(files: FileList | null) {
+    setError(null);
+    setNotice(null);
+    const picked = Array.from(files ?? []);
+    if (fileRef.current) fileRef.current.value = "";
+    const refused = picked
+      .map((file) => ({ file, check: validateUploadRequest({ purpose: "document", fileName: file.name, size: file.size, maxBytes }) }))
+      .filter((x) => !x.check.ok);
+    if (refused.length > 0) {
+      const first = refused[0]!;
+      setError(`${first.file.name}: ${first.check.ok ? "" : first.check.error}`);
+    }
+    const ok = picked.filter((f) => !refused.some((r) => r.file === f));
+    if (ok.length > 0) queue.add(ok.map((file) => ({ file, meta: {} })));
+  }
 
   function poll() {
     setError(null);
@@ -114,6 +156,17 @@ export function QaPanel({
           >
             {pending ? "Checking…" : "Check SAM.gov now"}
           </button>
+          <button type="button" onClick={() => fileRef.current?.click()} className="aur-btn aur-btn-ghost" title="Word, Excel, CSV, PDF or text, as the contracting officer released it">
+            Upload a Q&amp;A file
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            multiple
+            hidden
+            accept={acceptFor("document")}
+            onChange={(e) => pickFiles(e.target.files)}
+          />
           <button type="button" onClick={() => setPasteOpen((v) => !v)} className="aur-btn aur-btn-ghost">
             {pasteOpen ? "Cancel" : "Paste Q&A"}
           </button>
@@ -121,11 +174,12 @@ export function QaPanel({
       }
     >
       {noticeId ? <SamKeyNotice notice={sam.notice} className="mb-3" /> : null}
+      <UploadQueue items={queue.items} onRetry={queue.retry} onCancel={queue.cancel} onRemove={queue.remove} detail={() => "Q&A"} />
       {pasteOpen ? (
         <div className="mb-3 rounded-md border border-teal/30 bg-teal/[0.04] p-3">
           <p className="font-body text-[12px] text-muted">
             Paste the Q&A as received (email, portal, PDF text). Lines such as <span className="font-mono">Q1:</span> / <span className="font-mono">A1:</span>,{" "}
-            <span className="font-mono">Question:</span> / <span className="font-mono">Answer:</span> or <span className="font-mono">Government Response:</span> are recognised; answers
+            <span className="font-mono">Question:</span> / <span className="font-mono">Answer:</span> or <span className="font-mono">Government Response:</span> are recognised, and so is a table copied from a spreadsheet with a Question column and an Answer column; answers
             are matched to the requirements they refine.
           </p>
           <textarea
@@ -153,8 +207,8 @@ export function QaPanel({
       {initial.length === 0 ? (
         <p className="font-mono text-[11px] text-muted">
           {noticeId
-            ? "No answers yet. ForgeAXI checks the notice daily; Check SAM.gov now reads it on demand."
-            : "No answers yet. Add a SAM.gov notice ID to poll the notice, or paste the Q&A."}
+            ? "No answers yet. ForgeAXI checks the notice daily; Check SAM.gov now reads it on demand. You can also upload the Q&A file or paste it."
+            : "No answers yet. Upload the Q&A file as it was released (Word, Excel, CSV, PDF or text), paste it, or add a SAM.gov notice ID to poll the notice."}
         </p>
       ) : (
         <ul className="flex max-h-[480px] flex-col divide-y divide-layer/10 overflow-y-auto">

@@ -17,6 +17,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { solicitationDocuments, type SolicitationRequirement } from "@/db/schema";
 import { addQaFromDocument } from "@/lib/solicitation-qa";
+import { extractQaText } from "@/lib/qa-extract";
 import type { AIDocumentMedia } from "@/lib/ai";
 import {
   aiExtractSolicitation,
@@ -78,6 +79,13 @@ export async function parseSolicitationDocumentFromBytes(
   const kind = doc?.documentType;
   if (kind === "pricing" || kind === "form" || kind === "qa") {
     if (kind === "qa") {
+      // BL-STAB-5 — read keeping tables as rows (Word, Excel, CSV).
+      try {
+        const qaText = await extractQaText(bytes, contentType, fileName);
+        if (qaText) rawText = qaText;
+      } catch {
+        // Keep the plain read.
+      }
       const qa = await addQaFromDocument({ organizationId, solicitationId, documentId, fileName, text: rawText, addedByUserId: doc?.uploadedByUserId ?? null });
       if (!qa.ok) { await fail(qa.error, rawText); return; }
     }
