@@ -1,8 +1,8 @@
 import "server-only";
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { inboundEmails, notificationRules, opportunities, opportunityActivities, proposalSubmissions, proposals, solicitations } from "@/db/schema";
+import { inboundEmailReads, inboundEmails, notificationRules, opportunities, opportunityActivities, proposalSubmissions, proposals, solicitations } from "@/db/schema";
 import { completeStructuredForTenant, getAIProviderStatus } from "@/lib/ai";
 import { recordAudit } from "@/lib/audit-log";
 import {
@@ -248,6 +248,8 @@ export type DeliverReply = {
   receivedAt: string;
   /** False while the job has not read it yet. */
   read: boolean;
+  /** Decision 3: the person viewing has not opened it yet (per person, like an inbox). */
+  unread: boolean;
   type: string;
   summary: string;
   /** A date the reply names (YYYY-MM-DD), or "". */
@@ -256,8 +258,8 @@ export type DeliverReply = {
   attachments: { name: string; size: number }[];
 };
 
-/** The replies filed to an opportunity, oldest first. */
-export async function listReplies(organizationId: string, opportunityId: string): Promise<DeliverReply[]> {
+/** The replies filed to an opportunity, oldest first; `unread` is for the person `userId`. */
+export async function listReplies(organizationId: string, opportunityId: string, userId: string): Promise<DeliverReply[]> {
   const rows = await db
     .select({
       id: inboundEmails.id,
@@ -277,6 +279,7 @@ export async function listReplies(organizationId: string, opportunityId: string)
     .where(and(eq(inboundEmails.organizationId, organizationId), eq(inboundEmails.opportunityId, opportunityId), eq(inboundEmails.kind, "proposal_reply")))
     .orderBy(inboundEmails.receivedAt)
     .limit(200);
+  const opened = await openedBy(organizationId, userId, rows.map((r) => r.id));
   return rows.map((r) => ({
     id: r.id,
     submissionId: r.submissionId,
@@ -285,12 +288,35 @@ export async function listReplies(organizationId: string, opportunityId: string)
     subject: r.subject,
     receivedAt: r.receivedAt.toISOString(),
     read: r.status === "parsed",
+    unread: !opened.has(r.id),
     type: r.replyType,
     summary: r.replySummary,
     date: r.replyDate,
     checkSender: r.checkSender,
     attachments: (r.attachments ?? []).map((a) => ({ name: a.name, size: a.size })),
   }));
+}
+
+/** Decision 3 — of these replies, the ones `userId` has opened. One query; another tenant's rows never match. */
+export async function openedBy(organizationId: string, userId: string, emailIds: string[]): Promise<Set<string>> {
+  if (emailIds.length === 0) return new Set();
+  const rows = await db
+    .select({ id: inboundEmailReads.inboundEmailId })
+    .from(inboundEmailReads)
+    .where(and(eq(inboundEmailReads.organizationId, organizationId), eq(inboundEmailReads.userId, userId), inArray(inboundEmailReads.inboundEmailId, emailIds)));
+  return new Set(rows.map((r) => r.id));
+}
+
+/**
+ * Decision 3 — the person opened a reply (its full text, on the Deliver
+ * tab): it is no longer unread for them. The caller has found the reply
+ * in this tenant and records the read in the audit log.
+ */
+export async function markReplyOpened(i: { organizationId: string; emailId: string; userId: string }): Promise<void> {
+  await db
+    .insert(inboundEmailReads)
+    .values({ organizationId: i.organizationId, inboundEmailId: i.emailId, userId: i.userId })
+    .onConflictDoNothing({ target: [inboundEmailReads.inboundEmailId, inboundEmailReads.userId] });
 }
 
 /** One reply's stored message; null when it is not this tenant's, not this opportunity's, or gone from storage. */

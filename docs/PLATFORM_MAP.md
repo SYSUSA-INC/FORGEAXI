@@ -929,7 +929,8 @@ opportunity.
 | Attach a receipt | `attachReceiptAction` (5 at most) | `proposal_submission` | none | `proposal.submission.receipt_attached` |
 | Download a kept file | `GET /api/opportunities/[id]/submissions/[submissionId]/file` | nothing | none | `proposal.submission.download` (a read, with the fingerprint) |
 | (Automatic) A government reply is filed on the opportunity | schedule 12 → job `submission_reply_parse` · `lib/correspondence.ts` | `inbound_email`, `opportunity_activity` | `delivery_reply` **charged**; if refused, the reply is still filed | `opportunity.correspondence.received` |
-| Read a reply; download its attachment; file an attachment as a solicitation document | `readReplyAction`, `fileReplyAttachmentAction` | `solicitation` when filed | none | `opportunity.correspondence.read`, `.filed` |
+| Read a reply (Open; it is then no longer unread for that person, decision 3: `markReplyOpened`); download its attachment; file an attachment as a solicitation document | `readReplyAction`, `fileReplyAttachmentAction` | `inbound_email_read` (one row per reply and person, 0228); `solicitation` when filed | none | `opportunity.correspondence.read`, `.filed` |
+| See unread replies: **New** on the Deliver tab's Correspondence, "N unread" per opportunity on Pipeline → Deliver's Delivered list (per person, like an inbox) | `listReplies`, `deliveredSummaries` (`lib/deliver-pipeline.ts`) → `openedBy` in `lib/correspondence.ts` | nothing | none | none (a read of the person's own list) |
 | Reply from the platform. Same people as may submit | `sendReplyAction` → `lib/deliver-reply.ts` | a `proposal_submission` row linked to the reply | none | `opportunity.correspondence.replied` |
 
 **For an engineer.**
@@ -1895,6 +1896,7 @@ and `organization` itself).
 | `sam_notice_load_run` | platform | Each nightly load (kept 180 days) |
 | `inbound_address` | yes | A company's bid-alert email address |
 | `inbound_email` | yes | Each email received: headers, kind (bid alert, proposal reply, other), attachments |
+| `inbound_email_read` | yes (0228) | Which person has opened which proposal reply (decision 3); no row is unread for that person. Replies already filed when 0228 ran were marked read for every member then |
 
 ### 3.5 Solicitations and compliance
 

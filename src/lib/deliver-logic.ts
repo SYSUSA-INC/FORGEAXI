@@ -273,7 +273,8 @@ export function readySignoffLine(rounds: SignoffRound[]): string {
 
 /** A row of `proposal_submission`, as the Delivered list reads it. `isAnswer`: an answer to a reply (6d-1), not a submission. */
 export type DeliveredSent = { method: keyof typeof SUBMISSION_METHOD_LABELS; status: string; sentAt: Date | null; recipients: string[]; isAnswer: boolean };
-export type DeliveredReply = { type: string; receivedAt: Date; read: boolean };
+/** `read`: the job has read it; `unread`: the person viewing has not opened it (decision 3). */
+export type DeliveredReply = { type: string; receivedAt: Date; read: boolean; unread: boolean };
 
 export type DeliveredSummary = {
   /** The newest submission that left or was recorded; null when none is on record. */
@@ -281,12 +282,8 @@ export type DeliveredSummary = {
   /** The newest reply; `type` is "" while it has not been read yet. */
   newestReply: { type: string; receivedAt: string } | null;
   replies: number;
-  /**
-   * Replies that came after the newest message the team sent (a
-   * submission or an answer). FORGE does not track who has opened a
-   * reply, so this is "not answered since", not "unread".
-   */
-  repliesSinceLastSent: number;
+  /** Decision 3 (owner, 2026-12-11): the replies the person viewing has not opened yet. */
+  unread: number;
 };
 
 /** One opportunity's line on the Delivered list. */
@@ -294,12 +291,11 @@ export function deliveredSummary(sent: DeliveredSent[], replies: DeliveredReply[
   const left = sent.filter((s): s is DeliveredSent & { sentAt: Date } => s.sentAt !== null && (s.status === "sent" || s.status === "recorded"));
   const newest = <T,>(list: T[], at: (x: T) => Date): T | null => list.reduce<T | null>((best, x) => (best === null || time(at(x)) > time(at(best)) ? x : best), null);
   const submission = newest(left.filter((s) => !s.isAnswer), (s) => s.sentAt);
-  const lastSent = newest(left, (s) => s.sentAt);
   const reply = newest(replies, (r) => r.receivedAt);
   return {
     submission: submission ? { method: submission.method, sentAt: submission.sentAt.toISOString(), recipients: submission.recipients } : null,
     newestReply: reply ? { type: reply.read ? reply.type : "", receivedAt: reply.receivedAt.toISOString() } : null,
     replies: replies.length,
-    repliesSinceLastSent: lastSent ? replies.filter((r) => time(r.receivedAt) > time(lastSent.sentAt)).length : replies.length,
+    unread: replies.filter((r) => r.unread).length,
   };
 }

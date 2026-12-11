@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Panel } from "@/components/ui/Panel";
-import { requireCurrentOrg } from "@/lib/auth-helpers";
+import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { replyTypeLabel } from "@/lib/correspondence-logic";
 import { SUBMISSION_METHOD_LABELS, type DeliveredSummary } from "@/lib/deliver-logic";
 import { deliveredSummaries, readyToDeliver, type ReadyRow } from "@/lib/deliver-pipeline";
@@ -16,13 +16,15 @@ const STAGE_LABELS: Record<ReadyRow["proposalStage"], string> = { gold_team: "Go
  * Ready to deliver: opportunities still in Develop whose proposal is at
  * Gold or White Gloves, with the sign-off line and the due date.
  * Delivered: the submitted ones, with how, when and to whom, the newest
- * reply and how many replies came since the team's last message.
+ * reply and how many replies the person viewing has not opened yet
+ * (decision 3, owner 2026-12-11: unread per person, like an inbox).
  */
 export async function DeliverSection({ rows }: { rows: StageListRow[] }) {
+  const user = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   const [ready, summaries] = await Promise.all([
     safeQuery<ReadyRow[]>(() => readyToDeliver(organizationId), [], { tag: "pipeline.deliver.ready" }),
-    safeQuery<Map<string, DeliveredSummary>>(() => deliveredSummaries(organizationId, rows.map((r) => r.id)), new Map(), { tag: "pipeline.deliver.delivered" }),
+    safeQuery<Map<string, DeliveredSummary>>(() => deliveredSummaries(organizationId, rows.map((r) => r.id), user.id), new Map(), { tag: "pipeline.deliver.delivered" }),
   ]);
   const count = (n: number) => `${n} ${n === 1 ? "opportunity" : "opportunities"}`;
   return (
@@ -66,8 +68,8 @@ export async function DeliverSection({ rows }: { rows: StageListRow[] }) {
                   </span>
                   <span className="font-mono text-[11px] text-muted">
                     {s?.newestReply ? `${s.newestReply.type ? replyTypeLabel(s.newestReply.type) : "Being read"} · ${day(s.newestReply.receivedAt)}` : "No replies"}
-                    {s && s.repliesSinceLastSent > 0 ? (
-                      <span className="text-cobalt"> · {s.repliesSinceLastSent} since your last message</span>
+                    {s && s.unread > 0 ? (
+                      <span className="font-semibold text-cobalt"> · {s.unread} unread</span>
                     ) : null}
                   </span>
                   <OpenDeliver id={r.id} />

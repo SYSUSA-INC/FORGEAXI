@@ -24,6 +24,8 @@ type Entry =
  * its attachments download from there; File as a document adds an
  * attachment to the opportunity's documents. What FORGE reads a reply
  * as is a suggestion: nothing on it changes the opportunity.
+ * Decision 3: a reply this person has not opened is marked New, and the
+ * count of those is in the header; Open clears it, for them only.
  */
 export function Correspondence({ view }: { view: DeliverView }) {
   const [open, setOpen] = useState<Record<string, { text: string; truncated: boolean }>>({});
@@ -36,6 +38,9 @@ export function Correspondence({ view }: { view: DeliverView }) {
     ...view.submissions.filter((s) => s.sentAt || s.inReplyToEmailId).map((s) => ({ at: s.sentAt ?? s.createdAt, kind: "sent" as const, submission: s })),
     ...view.replies.map((r) => ({ at: r.receivedAt, kind: "reply" as const, reply: r })),
   ].sort((a, b) => a.at.localeCompare(b.at));
+  const isNew = (r: DeliverView["replies"][number]) => r.unread && !open[r.id];
+  const unread = view.replies.filter(isNew).length;
+  const countLabel = `${view.replies.length} repl${view.replies.length === 1 ? "y" : "ies"}${unread > 0 ? ` · ${unread} unread` : ""}`;
 
   function read(emailId: string) {
     setError(null);
@@ -57,7 +62,7 @@ export function Correspondence({ view }: { view: DeliverView }) {
   }
 
   return (
-    <Panel title="Correspondence" eyebrow={view.replies.length === 0 ? "No replies yet" : `${view.replies.length} repl${view.replies.length === 1 ? "y" : "ies"}`}>
+    <Panel title="Correspondence" eyebrow={view.replies.length === 0 ? "No replies yet" : countLabel}>
       {view.replies.length === 0 ? (
         <p className="font-body text-[13px] leading-[1.5] text-muted">
           Replies to a proposal sent from ForgeAXI come back to this opportunity and are listed here: an acknowledgement, a question, an out-of-office notice, a message that could not be delivered.
@@ -91,6 +96,7 @@ export function Correspondence({ view }: { view: DeliverView }) {
               <li key={`r-${e.reply.id}`} className="flex flex-col gap-1 py-3">
                 <span className="font-mono text-[11px] uppercase tracking-widest text-muted">
                   Received · {when(e.at)} · <span className="text-cobalt">{e.reply.read ? replyTypeLabel(e.reply.type) : "Being read"}</span>
+                  {isNew(e.reply) ? <span className="font-semibold text-cobalt"> · New</span> : null}
                 </span>
                 <span className="font-body text-[13px] text-text">{e.reply.subject || "(no subject)"}</span>
                 <span className="font-mono text-[11px] text-muted">

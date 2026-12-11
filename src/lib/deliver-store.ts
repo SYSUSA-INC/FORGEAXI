@@ -258,7 +258,7 @@ export async function loadDeliver(input: { organizationId: string; opportunityId
     proposal ? signoffFor(organizationId, proposal.id) : Promise.resolve(null),
     proposal ? rendersOf(organizationId, proposal.id) : Promise.resolve([]),
     listSubmissions(organizationId, opportunityId),
-    listReplies(organizationId, opportunityId),
+    listReplies(organizationId, opportunityId, user.id),
     db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, organizationId)).limit(1),
     key
       ? db
