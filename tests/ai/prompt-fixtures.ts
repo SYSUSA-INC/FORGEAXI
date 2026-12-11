@@ -16,6 +16,7 @@ import type { PromptedFeature } from "@/lib/ai-prompt-versions";
 import { buildPortalFinderPrompt, buildPortalListPrompt, portalListFinderSchema, portalListSchema } from "@/lib/portal-list-logic";
 import { buildResearchPrompt } from "@/lib/research-logic";
 import { buildQaReadPrompt, buildQaSuggestPrompt, qaReadSchema, qaSuggestSchema } from "@/lib/qa-ai-logic";
+import { buildFileLabelPrompt, fileLabelCheckSchema } from "@/lib/file-label-ai-logic";
 import {
   artifactKindClassifySchema,
   brainAnswerSchema,
@@ -608,6 +609,13 @@ export const PROMPT_RENDERERS: Record<PromptedFeature, () => RenderedPrompt[]> =
       ],
     }),
   ],
+  file_label_check: () => [
+    buildFileLabelPrompt({
+      fileName: "Attachment 3.pdf",
+      text: "ATTACHMENT 3\nPERFORMANCE WORK STATEMENT\n1. Scope. The contractor shall operate the help desk from 7 a.m. to 7 p.m.",
+      ruleLabel: "j_attachment",
+    }),
+  ],
 };
 
 /** What structured calls hand the model as their output tool, per feature. */
@@ -643,6 +651,7 @@ export const PROMPT_SCHEMAS: Record<PromptedFeature, z.ZodType[]> = {
   partner_rate: [partnerRateSchema],
   qa_read: [qaReadSchema],
   qa_suggest: [qaSuggestSchema],
+  file_label_check: [fileLabelCheckSchema],
   plan_charter_draft: [charterDraftSchema],
   review_preflight: [reviewPreflightSchema],
   proposal_bootstrap: [proposalBootstrapSchema],

@@ -15,10 +15,11 @@
  */
 import "server-only";
 
-import { and, eq, gte, lt, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, gte, lt, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { aiCallLogs, type AiCallStatus } from "@/db/schema";
 import { log } from "@/lib/log";
+import { UNCOUNTED_AI_FEATURES } from "@/lib/ai-features";
 
 export type AiCallRecord = {
   organizationId: string;
@@ -265,8 +266,9 @@ export async function countMonthRequests(input: {
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const [row] = await db
     .select({
+      // BL-STAB-3c — free features do not count toward a person's cap.
       person: input.userId
-        ? sql<string>`count(*) filter (where ${aiCallLogs.userId} = ${input.userId})`
+        ? sql<string>`count(*) filter (where ${aiCallLogs.userId} = ${input.userId} and ${notInArray(aiCallLogs.feature, [...UNCOUNTED_AI_FEATURES])})`
         : sql<string>`0`,
       feature: input.feature
         ? sql<string>`count(*) filter (where ${aiCallLogs.feature} = ${input.feature})`

@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { Panel } from "@/components/ui/Panel";
 import { UploadQueue } from "@/components/uploads/UploadQueue";
 import { useUploadQueue } from "@/components/uploads/useUploadQueue";
+import { needsLabelCheck } from "@/lib/file-label-ai-logic";
+import { requestAnswer } from "@/lib/plain-request";
 import type { ClassifiedUpload } from "@/lib/solicitation-batch";
 import { basisText, chosenLabel, newFiles, reviewProblem, reviewRows, type ReviewChoice, type ReviewFileState, type ReviewInput } from "@/lib/solicitation-batch-review";
 import { FILE_LABELS, FILE_LABEL_NAMES, MAX_BATCH_FILES, isFileLabel, type LabelEvidence } from "@/lib/solicitation-file-classify";
@@ -12,12 +14,15 @@ import { formatBytes } from "@/lib/upload-client-logic";
 import { acceptFor } from "@/lib/upload-policy";
 import { classifyUploadedFileAction, fileSolicitationBatchAction } from "../batch-actions";
 
-type Read = { uploadId: string } & ({ status: "reading" } | { status: "read"; file: ClassifiedUpload } | { status: "failed"; error: string });
+/** `checking`: the rules were unsure and the AI check is running; `aiNote`: why it left the rule-based label. */
+type Read = { uploadId: string } & ({ status: "reading" } | { status: "read"; file: ClassifiedUpload; checking?: boolean; aiNote?: string } | { status: "failed"; error: string });
+type LabelCheckAnswer = { ok: true; file: ClassifiedUpload; checked: boolean } | { ok: false; error: string; off?: boolean };
 type Outcome = { solicitationId: string | null; filed: string[]; failed: Record<string, string>; error: string | null };
 
 const NO_ANSWER = "ForgeAXI didn't answer (it may have timed out).";
 const EVIDENCE_FROM: Record<LabelEvidence["from"], string> = { name: "File name", text: "In the text", batch: "In this batch" };
 const STATE_TEXT: Partial<Record<ReviewFileState, string>> = { reading: "Reading…", file_failed: "Not filed" };
+const LABEL_CHECK_URL = "/api/solicitations/label-check";
 
 /**
  * BL-STAB-3b — several files dropped on New Solicitation. Each goes
@@ -57,7 +62,19 @@ export function SolicitationBatchReview({ initialFiles, maxBytes, then, onStartO
       next = { uploadId, status: "failed", error: `${NO_ANSWER} Read it again.` };
     }
     // A retried upload has a new id: an answer about the old one is dropped.
-    if (started.current.get(itemId) === uploadId) setReads((r) => ({ ...r, [itemId]: next }));
+    const current = () => started.current.get(itemId) === uploadId;
+    if (!current()) return;
+    // BL-STAB-3c — an unsure label is checked by AI before the row settles.
+    const check = next.status === "read" && needsLabelCheck(next.file);
+    setReads((r) => ({ ...r, [itemId]: check && next.status === "read" ? { ...next, checking: true } : next }));
+    if (!check || next.status !== "read") return;
+    const rules = next.file;
+    const res = await requestAnswer<LabelCheckAnswer>(LABEL_CHECK_URL, { uploadId });
+    if (!current()) return;
+    const settled: Read = res.ok
+      ? { uploadId, status: "read", file: res.file }
+      : { uploadId, status: "read", file: rules, aiNote: "off" in res && res.off ? undefined : res.error };
+    setReads((r) => ({ ...r, [itemId]: settled }));
   }, []);
 
   // Read each file as soon as it is in storage and checked.
@@ -88,7 +105,7 @@ export function SolicitationBatchReview({ initialFiles, maxBytes, then, onStartO
             ? "filed"
             : outcome.failed[it.uploadId]
               ? "file_failed"
-              : !r || r.status === "reading" || r.uploadId !== it.uploadId
+              : !r || r.status === "reading" || r.uploadId !== it.uploadId || (r.status === "read" && r.checking)
                 ? "reading"
                 : r.status === "failed"
                   ? "read_failed"
@@ -176,6 +193,8 @@ export function SolicitationBatchReview({ initialFiles, maxBytes, then, onStartO
             {inStorage.map(({ item, row, state, read: r }) => {
               const failure = state === "file_failed" ? outcome.failed[item.uploadId!] : r?.status === "failed" ? r.error : null;
               const note = r?.status === "read" ? r.file.note : "";
+              const checking = r?.status === "read" && Boolean(r.checking);
+              const aiNote = r?.status === "read" ? (r.aiNote ?? "") : "";
               const locked = filing || state === "filed";
               return (
                 <li key={item.id} className={`grid items-start gap-x-4 gap-y-2 border-t py-3 sm:grid-cols-[minmax(0,1fr)_15rem_auto] ${failure ? "border-rose/40" : "border-layer/10"}`}>
@@ -186,7 +205,7 @@ export function SolicitationBatchReview({ initialFiles, maxBytes, then, onStartO
                       </span>
                       <span className="font-mono text-[10px] text-muted">
                         {formatBytes(item.file.size)}
-                        {STATE_TEXT[state] ? ` · ${STATE_TEXT[state]}` : ""}
+                        {checking ? " · Checking with AI…" : STATE_TEXT[state] ? ` · ${STATE_TEXT[state]}` : ""}
                       </span>
                       {state === "filed" ? <span className="font-mono text-[10px] uppercase tracking-label text-green">Filed</span> : null}
                       {state === "ready" && row.suggested?.weak && !row.changed ? (
@@ -204,6 +223,7 @@ export function SolicitationBatchReview({ initialFiles, maxBytes, then, onStartO
                       </ul>
                     ) : null}
                     {note ? <div className="mt-1 font-body text-[12px] text-muted">{note}</div> : null}
+                    {aiNote ? <div className="mt-1 font-body text-[12px] text-muted">{aiNote}</div> : null}
                     {failure ? <p className="mt-1 font-mono text-[11px] text-rose">{failure}</p> : null}
                   </div>
 
@@ -306,7 +326,7 @@ export function SolicitationBatchReview({ initialFiles, maxBytes, then, onStartO
           ) : null}
         </div>
         <div className="font-mono text-[10px] uppercase tracking-label text-subtle">
-          Up to {MAX_BATCH_FILES} files · labels here are rule-based (file name and text) · each file is parsed on its own after filing
+          Up to {MAX_BATCH_FILES} files · labels come from rules (file name and text); an unsure one is checked by AI, not counted in your monthly AI requests · each file is parsed on its own after filing
         </div>
       </div>
     </Panel>

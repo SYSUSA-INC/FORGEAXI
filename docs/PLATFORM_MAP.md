@@ -599,7 +599,7 @@ pages; the working screens are `/solicitations/[id]`, its `/verify` and
 | What a person can do | Where | Stores | AI | Audit |
 |---|---|---|---|---|
 | Upload a solicitation | `app/solicitations/actions.ts` `createSolicitationFromUploadAction` | `solicitation`; queues `solicitation_parse`, except on Create (`read: false`: stored only, read by the `solicitation_read` job on Analyze) | see "the reading" below | `solicitation.upload` |
-| Upload several files at once; the platform labels each (base, amendment, Q&A, PWS, SOW, …) by rules | `app/solicitations/batch-actions.ts` (25 files) | the same, per file | none for the labelling | `solicitation.batch.upload` plus each file's own entry |
+| Upload several files at once; the platform labels each (base, amendment, Q&A, PWS, SOW, …) by rules, and a label the rules leave unsure is checked by AI (BL-STAB-3c) | `app/solicitations/batch-actions.ts` (25 files); the AI check is `POST /api/solicitations/label-check` → `lib/file-label-ai.ts` (a plain request, one per unsure file) | the same, per file; the AI check stores nothing | `file_label_check` (fast model), one request per unsure file: name plus the first 8,000 characters; free (not counted in monthly AI requests or a person's limit, decision 19); never for a file the rules lean to pricing or form, nor a spreadsheet | `solicitation.batch.upload` plus each file's own entry |
 | Add a companion document | `app/solicitations/[id]/document-actions.ts` | `solicitation_document`; queues its reading; a pricing document is saved `protected` (BL-FILE-ACCESS part 2a) | as the reading; pricing, forms and Q&A files are never sent to AI | `solicitation.document.upload`; `opportunity.attachment.protect` (`automatic: true`) for pricing |
 | Read it again | `reparseSolicitationAction`, `reparseSolicitationDocumentAction` | the same | the whole reading again; **no limit on how often** | **none** |
 | Add an amendment; see what it changed | `/solicitations/[id]/diff` · `lib/solicitation-amendment-diff.ts`; amendments in issue order (number, posted date, upload time) by `lib/amendment-order.ts`, each compared with the one before it, the first with the base, `?base=` any earlier one (BL-STAB-4b) | a child `solicitation`; the comparison is worked out on each view | none for the comparison | `solicitation.amendment.upload` |
@@ -2320,7 +2320,7 @@ if the text changed without the version changing
 
 | Class | Features |
 |---|---|
-| Fast | `knowledge_classify`, `image_ocr`, `ebuy_extract`, `gsa_extract`, `inbound_bids`, `delivery_reply`, `opportunity_triage`, and the two embedding features |
+| Fast | `file_label_check`, `knowledge_classify`, `image_ocr`, `ebuy_extract`, `gsa_extract`, `inbound_bids`, `delivery_reply`, `opportunity_triage`, and the two embedding features |
 | Standard | `opportunity_brief`, `pipeline_brief`, `section_chat`, `solicitation_extract`, `solicitation_review`, `solicitation_structure`, `knowledge_extract`, `capability_questions`, `capability_suggestions`, `company_model`, `lessons_extract`, `question_generator`, `compliance_preflight`, `compliance_automap`, `loss_intelligence`, `partner_rank`, `partner_rate`, `plan_charter_draft`, `review_preflight`, `review_summary`, `brain_answer`, `onboarding_assist`, `graphics_suggest`, `analysis_report`, `develop_research`, `qa_read`, `qa_suggest` |
 | Strong | `section_draft`, `proposal_bootstrap`, `proposal_scan`, `proposal_scan_background`, `winner_analysis`, `protest_viability`, `gold_annotate`, `draft_judge` |
 

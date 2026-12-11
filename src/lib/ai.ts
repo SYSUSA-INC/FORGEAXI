@@ -1328,7 +1328,9 @@ export async function refuseIfOverCap(
   if (tier && who) {
     const { personCapFor, featureCapFor, capRefusalMessage } = await import("@/lib/ai-control");
     const caps = tier.overrides?.aiCaps;
-    const personCap = personCapFor(caps, who.userId);
+    // BL-STAB-3c — a free feature is never refused by a person's cap.
+    const { UNCOUNTED_AI_FEATURES } = await import("@/lib/ai-features");
+    const personCap = UNCOUNTED_AI_FEATURES.includes(who.feature) ? null : personCapFor(caps, who.userId);
     const featureCap = featureCapFor(caps, who.feature);
     if (personCap === null && featureCap === null) return;
     const { countMonthRequests } = await import("@/lib/ai-telemetry");

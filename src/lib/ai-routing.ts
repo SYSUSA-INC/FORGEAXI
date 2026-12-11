@@ -57,6 +57,8 @@ export const AI_FEATURE_MODEL_CLASS: Record<AiFeature, AiModelClass> = {
   gsa_extract: "fast",
   inbound_bids: "fast",
   portal_read: "fast",
+  // BL-STAB-3c — one label from a file's name and first pages.
+  file_label_check: "fast",
   delivery_reply: "fast",
   analysis_report: "standard",
   // Embeddings go to the embedding provider, not a completion model;
