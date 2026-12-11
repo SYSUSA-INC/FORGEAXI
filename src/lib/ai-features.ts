@@ -83,9 +83,19 @@ export const AI_FEATURES = {
   // what the response should change because of each answer.
   qa_read: "Q&A reading",
   qa_suggest: "Q&A suggestions",
+  // BL-STAB-3c — a New Solicitation file label the rules left unsure.
+  file_label_check: "File label check",
 } as const;
 
 export type AiFeature = keyof typeof AI_FEATURES;
+
+/**
+ * BL-STAB-3c — features that are free to the company (owner, 2026-12-11,
+ * decision 19): no monthly AI request is charged for them, and they do
+ * not count toward, nor are refused by, a person's monthly cap. Their
+ * tokens still count, and the call log still lists them.
+ */
+export const UNCOUNTED_AI_FEATURES: readonly AiFeature[] = ["file_label_check"];
 
 /** Human label for a stored feature key; falls back to the raw key. */
 /**

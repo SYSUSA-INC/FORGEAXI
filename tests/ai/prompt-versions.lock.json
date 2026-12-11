@@ -45,6 +45,10 @@
       "version": "2026-12-01.1",
       "sha256": "25b537b53d9715f29b5b24253dbc4bba9ccd8a47510fa870b981b44e28e0cc52"
     },
+    "file_label_check": {
+      "version": "2026-12-11.1",
+      "sha256": "0b03b1e739c88e95e923e000adf18babbe84639fca9dc7709756658a2de627a0"
+    },
     "gold_annotate": {
       "version": "2026-10-07.1",
       "sha256": "eb0d5443323fdc4b510bb5897226b6491785b11b7b2dcdc00d8f4bb43d1ca4d5"

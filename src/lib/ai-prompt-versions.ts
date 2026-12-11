@@ -53,6 +53,7 @@ export const PROMPT_VERSIONS: Record<PromptedFeature, string> = {
   partner_rate: "2026-12-01.1",
   qa_read: "2026-12-11.1",
   qa_suggest: "2026-12-11.1",
+  file_label_check: "2026-12-11.1",
   plan_charter_draft: "2026-12-01.1",
   review_preflight: "2026-12-01.1",
   proposal_bootstrap: "2026-12-01.1",

@@ -28,7 +28,12 @@ export type ClassifiedUpload = FileClassification & {
   note: string;
 };
 
-export async function classifyStoredUpload(organizationId: string, upload: StoredUploadPreview): Promise<ClassifiedUpload> {
+/**
+ * The text of a stored upload, read with the parse's checks, and why it
+ * was not read ("" when it was). BL-STAB-3c reads it again for the AI
+ * check, so the text never travels through the browser.
+ */
+export async function readStoredUploadText(organizationId: string, upload: StoredUploadPreview): Promise<{ text: string; note: string }> {
   let text = "";
   let note = "";
   if (upload.format === "image") {
@@ -49,6 +54,11 @@ export async function classifyStoredUpload(organizationId: string, upload: Store
       }
     }
   }
+  return { text, note };
+}
+
+export async function classifyStoredUpload(organizationId: string, upload: StoredUploadPreview): Promise<ClassifiedUpload> {
+  const { text, note } = await readStoredUploadText(organizationId, upload);
   const classification = classifySolicitationFile({ fileName: upload.fileName, text, format: upload.format });
   return { uploadId: upload.uploadId, fileName: upload.fileName, size: upload.size, note, ...classification };
 }
