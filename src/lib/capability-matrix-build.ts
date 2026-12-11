@@ -2,23 +2,30 @@ import "server-only";
 
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { db } from "@/db";
-import { knowledgeEntries, opportunities, opportunityCapabilityMatrices, opportunityPartners, solicitationCapabilityMatrices, solicitationReviews, solicitations } from "@/db/schema";
+import { knowledgeEntries, opportunities, opportunityCapabilityMatrices, opportunityComplianceMatrices, opportunityPartners, solicitationCapabilityMatrices, solicitationReviews, solicitations } from "@/db/schema";
 import { completeStructuredForTenant } from "@/lib/ai";
 import { recordAudit } from "@/lib/audit-log";
 import { buildCapabilityQuestionsPrompt } from "@/lib/capability-matrix-prompt";
-import { buildQuestionSet, keepAddedRows, CAPABILITY_BATCH_SIZE, CAPABILITY_DESCRIPTION_MIN, capabilityBatches, carryOverAnswers, draftedQuestionSchema, parseVersionOf, uncoveredRequirements, type DraftedQuestions } from "@/lib/capability-matrix-types";
+import { buildQuestionSet, keepAddedRows, CAPABILITY_BATCH_SIZE, CAPABILITY_DESCRIPTION_MIN, capabilityBatches, carryOverAnswers, parseVersionOf, uncoveredRequirements } from "@/lib/capability-matrix-types";
 import { acceptAiSuggestions, aiSuggestionSchema, CAPABILITY_SUGGESTION_KNOWLEDGE_LIMIT, mergeSuggestions, suggestFromMatrixCells, suggestFromPriorAnswers, type AllowedSource, type MatrixRequirement } from "@/lib/capability-suggestions";
 import { buildCapabilitySuggestionsPrompt } from "@/lib/capability-suggestions-prompt";
 import { modelCapabilityRef } from "@/lib/company-model";
+import { acceptComplianceSuggestions, alreadyListedCompliance, buildComplianceItems, carryOverCompliance, draftedBuildSchema, keepAddedItems, suggestFromPriorCompliance, type ComplianceSuggestion, type DraftedBuild } from "@/lib/compliance-matrix-types";
 import { getApprovedCompanyModel } from "@/lib/company-model-read";
 import { log } from "@/lib/log";
 import { selectKnowledgeForMatrix } from "@/lib/matrix-knowledge";
 import { listPastPerformance, pastPerformanceLabel } from "@/lib/past-performance";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { mergeLmStructures } from "@/lib/solicitation-lm";
 import { loadOpportunityRequirements } from "@/lib/solicitation-requirements";
 import { enforceQuota, ensureFeature, FeatureGateError, QuotaExceededError, refundQuota } from "@/lib/subscription-gates";
 
 /**
+ * BL-COMPLIANCE-OPP — one Build fills two matrices (owner, 2026-12-02:
+ * "AI runs once and populates both"): each request returns the
+ * capability rows and the compliance items from the same requirements,
+ * and the one suggestions request covers both. No request is added.
+ *
  * BL-CAP-MATRIX phases A and C, moved out of the actions for
  * BL-NEXT-ACTION 5c so the nightly prepare step can build the
  * questionnaire and suggest its answers without a session. Callers own
@@ -56,6 +63,25 @@ export async function loadCapabilityMatrix(opportunityId: string, organizationId
   return row ?? null;
 }
 
+export async function loadComplianceMatrix(opportunityId: string, organizationId: string) {
+  const [row] = await db
+    .select()
+    .from(opportunityComplianceMatrices)
+    .where(and(eq(opportunityComplianceMatrices.opportunityId, opportunityId), eq(opportunityComplianceMatrices.organizationId, organizationId)))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Section L as it was structured when the opportunity's solicitations were analysed (newest first); no AI. */
+async function loadSectionL(opportunityId: string, organizationId: string) {
+  const rows = await db
+    .select({ lmStructure: solicitations.lmStructure })
+    .from(solicitations)
+    .where(and(eq(solicitations.opportunityId, opportunityId), eq(solicitations.organizationId, organizationId)))
+    .orderBy(desc(solicitations.createdAt));
+  return mergeLmStructures(rows.map((r) => r.lmStructure)).sectionL ?? null;
+}
+
 const loadOwned = loadOwnedOpportunity;
 const loadMatrix = loadCapabilityMatrix;
 
@@ -63,7 +89,7 @@ export async function buildCapabilityQuestions(input: {
   organizationId: string;
   opportunityId: string;
   actor: Actor;
-}): Promise<{ ok: true; questions: number; carried: number; partnerCarried: number; partnerDropped: number; requirements: number; uncovered: number; aiRequests: number; failedBatches: number; limit?: string } | { ok: false; error: string }> {
+}): Promise<{ ok: true; questions: number; complianceItems: number; complianceCarried: number; carried: number; partnerCarried: number; partnerDropped: number; requirements: number; uncovered: number; aiRequests: number; failedBatches: number; limit?: string } | { ok: false; error: string }> {
   const { organizationId, actor } = input;
   const opp = await loadOwned(input.opportunityId, organizationId);
   if (!opp) return { ok: false, error: "Opportunity not found." };
@@ -100,7 +126,11 @@ export async function buildCapabilityQuestions(input: {
     };
   }
 
-  type Batch = { rows: DraftedQuestions["questions"] } | { failed: "stubbed" | "truncated" | "unreadable" } | { failed: "limit"; message: string };
+  // BL-COMPLIANCE-OPP — the items the matrix has without AI are shown to the model so it does not repeat them.
+  const sectionL = await loadSectionL(opp.id, organizationId);
+  const complianceListed = alreadyListedCompliance({ sectionL, setAside: opp.setAside });
+
+  type Batch = { rows: DraftedBuild } | { failed: "stubbed" | "truncated" | "unreadable" } | { failed: "limit"; message: string };
   const runBatch = async (index: number): Promise<Batch> => {
     const prompt = buildCapabilityQuestionsPrompt({
       opportunity: opp,
@@ -109,6 +139,7 @@ export async function buildCapabilityQuestions(input: {
       offset: batches.slice(0, index).reduce((n, b) => n + b.length, 0),
       sectionLSummary: reqs.sectionLSummary,
       sectionMSummary: reqs.sectionMSummary,
+      complianceListed,
     });
     let last: Batch = { failed: "unreadable" };
     // A batch that fails is asked once more before it is given up.
@@ -116,9 +147,9 @@ export async function buildCapabilityQuestions(input: {
       const res = await completeStructuredForTenant({
         organizationId,
         feature: "capability_questions",
-        schema: draftedQuestionSchema,
+        schema: draftedBuildSchema,
         toolName: "record_capability_questions",
-        toolDescription: "Record the required capabilities, each with the numbers of the requirements it covers.",
+        toolDescription: "Record the required capabilities and the compliance items, each with the numbers of the requirements it covers.",
         system: prompt.system,
         messages: prompt.messages,
         maxTokens: 6000,
@@ -126,7 +157,9 @@ export async function buildCapabilityQuestions(input: {
         cacheSystem: true,
       });
       if (res.stubbed) return { failed: "stubbed" };
-      if (res.data) return { rows: res.data.questions };
+      // A part with neither list filled is an answer that did not do the work: ask again.
+      const rows = res.data ? { questions: res.data.questions ?? [], compliance: res.data.compliance ?? [] } : null;
+      if (rows && rows.questions.length + rows.compliance.length > 0) return { rows };
       log.warn("[buildCapabilityQuestions]", "structured parse failed", {
         parseError: res.parseError,
         viaTool: res.viaTool,
@@ -165,9 +198,10 @@ export async function buildCapabilityQuestions(input: {
 
   const failed = results.filter((r): r is Extract<Batch, { failed: string }> => "failed" in r);
   if (failed.length > 0) await refundQuota(organizationId, "aiRequestsPerMonth", failed.length);
-  const drafted = results.flatMap((r) => ("rows" in r ? r.rows : []));
+  const drafted = results.flatMap((r) => ("rows" in r ? r.rows.questions : []));
+  const draftedCompliance = results.flatMap((r) => ("rows" in r ? r.rows.compliance : []));
   const limitHit = failed.find((f): f is Extract<Batch, { failed: "limit" }> => f.failed === "limit")?.message;
-  if (drafted.length === 0) {
+  if (failed.length === results.length) {
     if (limitHit) return { ok: false, error: limitHit };
     if (failed.some((f) => f.failed === "stubbed")) return { ok: false, error: "AI provider is in stub mode — configure a provider to build the capability matrix." };
     // BL-STAB-13 — say which of the two it was; "try again" does not help when the answer ran out of room.
@@ -180,7 +214,9 @@ export async function buildCapabilityQuestions(input: {
   }
 
   const extracted = buildQuestionSet(drafted, reqs.requirements);
-  const uncovered = uncoveredRequirements(reqs.requirements, extracted).length;
+  // Every requirement lands once: on a capability row or on a compliance item, and the check counts both.
+  const extractedItems = buildComplianceItems({ drafted: draftedCompliance, requirements: reqs.requirements, sectionL, setAside: opp.setAside, questions: extracted });
+  const uncovered = uncoveredRequirements(reqs.requirements, [...extracted, ...extractedItems]).length;
   const parseVersion = parseVersionOf(reqs);
   const previous = await loadMatrix(opp.id, organizationId);
   // BL-STAB-13h — rows a person added by hand are not the AI's to drop.
@@ -207,6 +243,24 @@ export async function buildCapabilityQuestions(input: {
       set: { parseVersion, questions, answers, rowComments, suggestions: {}, builtByUserId: actor.userId, builtAt: now, updatedAt: now },
       // BL-TENANT-AUDIT 2026-12 part 2b (L-5): never overwrite another organization's row.
       setWhere: eq(opportunityCapabilityMatrices.organizationId, organizationId),
+    });
+
+  // BL-COMPLIANCE-OPP — the compliance matrix of the same Build. A rebuild keeps what was
+  // recorded on a row that is still there: its answer, its red-review answer and its comment.
+  const previousCompliance = await loadComplianceMatrix(opp.id, organizationId);
+  const items = previousCompliance ? keepAddedItems(previousCompliance.items, extractedItems) : extractedItems;
+  const complianceAnswers = previousCompliance ? carryOverCompliance(previousCompliance.items, previousCompliance.answers, items) : {};
+  const finalAnswers = previousCompliance ? carryOverCompliance(previousCompliance.items, previousCompliance.finalAnswers, items) : {};
+  const complianceComments = previousCompliance ? carryOverCompliance(previousCompliance.items, previousCompliance.rowComments, items) : {};
+  const compliance = { parseVersion, items, answers: complianceAnswers, finalAnswers, rowComments: complianceComments, builtByUserId: actor.userId, builtAt: now, updatedAt: now };
+  await db
+    .insert(opportunityComplianceMatrices)
+    .values({ organizationId, opportunityId: opp.id, ...compliance })
+    .onConflictDoUpdate({
+      target: opportunityComplianceMatrices.opportunityId,
+      set: { ...compliance, suggestions: {} },
+      // Never overwrite another organization's row.
+      setWhere: eq(opportunityComplianceMatrices.organizationId, organizationId),
     });
 
   // BL-STAB-13d — a rebuild re-numbers the rows, and each partner's
@@ -241,6 +295,8 @@ export async function buildCapabilityQuestions(input: {
     metadata: {
       questions: questions.length,
       carried: Object.keys(answers).length,
+      complianceItems: items.length,
+      complianceCarried: Object.keys(complianceAnswers).length,
       partnerCarried,
       partnerDropped,
       requirements: reqs.requirements.length,
@@ -252,7 +308,7 @@ export async function buildCapabilityQuestions(input: {
       actorKind: actor.userId ? "user" : "forge",
     },
   });
-  return { ok: true, questions: questions.length, carried: Object.keys(answers).length, partnerCarried, partnerDropped, requirements: reqs.requirements.length, uncovered, aiRequests: cost - failed.length, failedBatches: failed.length, ...(limitHit ? { limit: limitHit } : {}) };
+  return { ok: true, questions: questions.length, complianceItems: items.length, complianceCarried: Object.keys(complianceAnswers).length, carried: Object.keys(answers).length, partnerCarried, partnerDropped, requirements: reqs.requirements.length, uncovered, aiRequests: cost - failed.length, failedBatches: failed.length, ...(limitHit ? { limit: limitHit } : {}) };
 }
 
 export async function suggestCapabilityAnswers(input: {
@@ -260,7 +316,7 @@ export async function suggestCapabilityAnswers(input: {
   opportunityId: string;
   actor: Actor;
 }): Promise<
-  | { ok: true; suggested: number; fromMatrix: number; fromPrior: number; fromAi: number; aiSkipped: string | null }
+  | { ok: true; suggested: number; fromMatrix: number; fromPrior: number; fromAi: number; complianceSuggested: number; aiSkipped: string | null }
   | { ok: false; error: string }
 > {
   const { organizationId, actor } = input;
@@ -269,7 +325,10 @@ export async function suggestCapabilityAnswers(input: {
   const row = await loadMatrix(opp.id, organizationId);
   if (!row) return { ok: false, error: "Build the capability matrix first." };
   const open = row.questions.filter((q) => !row.answers[q.id]);
-  if (open.length === 0) return { ok: false, error: "Every capability is answered; nothing to suggest." };
+  // BL-COMPLIANCE-OPP — the compliance items with no answer ride in the same request.
+  const complianceRow = await loadComplianceMatrix(opp.id, organizationId);
+  const openItems = (complianceRow?.items ?? []).filter((i) => !complianceRow!.answers[i.id]);
+  if (open.length === 0 && openItems.length === 0) return { ok: false, error: "Every capability is answered; nothing to suggest." };
 
   const limit = await enforceRateLimit({
     key: `capability-suggestions:${organizationId}`,
@@ -332,11 +391,25 @@ export async function suggestCapabilityAnswers(input: {
     .limit(25);
   const fromPrior = suggestFromPriorAnswers({ questions: open, prior: priorRows, now });
 
-  // 3. One AI call over past performance and the knowledge base for the rest.
+  let compliancePrior: Record<string, ComplianceSuggestion> = {};
+  if (openItems.length > 0) {
+    const priorCompliance = await db
+      .select({ opportunityId: opportunityComplianceMatrices.opportunityId, title: opportunities.title, answers: opportunityComplianceMatrices.answers })
+      .from(opportunityComplianceMatrices)
+      .innerJoin(opportunities, eq(opportunities.id, opportunityComplianceMatrices.opportunityId))
+      .where(and(eq(opportunityComplianceMatrices.organizationId, organizationId), eq(opportunities.organizationId, organizationId), ne(opportunityComplianceMatrices.opportunityId, opp.id)))
+      .orderBy(desc(opportunityComplianceMatrices.updatedAt))
+      .limit(25);
+    compliancePrior = suggestFromPriorCompliance({ items: openItems, prior: priorCompliance, now });
+  }
+  const itemsLeft = openItems.filter((i) => !compliancePrior[i.id]);
+  let complianceAi: Record<string, ComplianceSuggestion> = {};
+
+  // 3. One AI call over past performance and the knowledge base for the rest, of both matrices.
   const left = open.filter((q) => !fromMatrix[q.id] && !fromPrior[q.id]);
   let fromAi: Record<string, (typeof fromMatrix)[string]> = {};
   let aiSkipped: string | null = null;
-  if (left.length > 0) {
+  if (left.length > 0 || itemsLeft.length > 0) {
     // BL-STAB-14b item 9a — past performance is the Knowledge base's entries of
     // that kind, cited as pp:<ref> (a copied Settings record keeps its old id);
     // they are left out of the knowledge list so none is cited twice.
@@ -352,7 +425,7 @@ export async function suggestCapabilityAnswers(input: {
     }));
     const selected = await selectKnowledgeForMatrix({
       organizationId,
-      query: [`Opportunity: ${opp.title}`, ...left.map((q) => q.text)].join("\n"),
+      query: [`Opportunity: ${opp.title}`, ...left.map((q) => q.text), ...itemsLeft.map((i) => i.text)].join("\n"),
       limit: CAPABILITY_SUGGESTION_KNOWLEDGE_LIMIT,
     });
     const knowledge = { ...selected, entries: selected.entries.filter((e) => e.kind !== "past_performance") };
@@ -372,6 +445,7 @@ export async function suggestCapabilityAnswers(input: {
       const prompt = buildCapabilitySuggestionsPrompt({
         opportunity: opp,
         questions: left,
+        complianceItems: itemsLeft,
         pastPerformance: pastPerformance.map(({ label: _label, ...p }) => p),
         knowledgeEntries: knowledge.entries,
         companyCapabilities,
@@ -383,7 +457,7 @@ export async function suggestCapabilityAnswers(input: {
         feature: "capability_suggestions",
         schema: aiSuggestionSchema,
         toolName: "record_capability_suggestions",
-        toolDescription: "Record a suggested answer, with its evidence and sources, for each required capability the evidence supports.",
+        toolDescription: "Record a suggested answer, with its evidence and sources, for each required capability and each compliance item the evidence supports.",
         system: prompt.system,
         messages: prompt.messages,
         maxTokens: 3000,
@@ -410,6 +484,7 @@ export async function suggestCapabilityAnswers(input: {
         for (const e of knowledge.entries) allowed.set(`knowledge:${e.id}`, { kind: "knowledge", label: e.title });
         for (const c of companyCapabilities) allowed.set(`model:${c.ref}`, { kind: "model", label: `Company model: ${c.name}` });
         fromAi = acceptAiSuggestions({ parsed: res.data, questions: left, allowed, now });
+        complianceAi = acceptComplianceSuggestions({ parsed: res.data.compliance ?? [], items: itemsLeft, allowed, now });
       }
     }
   }
@@ -420,8 +495,17 @@ export async function suggestCapabilityAnswers(input: {
     .set({ suggestions, updatedAt: new Date() })
     .where(and(eq(opportunityCapabilityMatrices.id, row.id), eq(opportunityCapabilityMatrices.organizationId, organizationId)));
 
+  const complianceSuggestions = { ...complianceAi, ...compliancePrior };
+  if (complianceRow) {
+    await db
+      .update(opportunityComplianceMatrices)
+      .set({ suggestions: complianceSuggestions, updatedAt: new Date() })
+      .where(and(eq(opportunityComplianceMatrices.id, complianceRow.id), eq(opportunityComplianceMatrices.organizationId, organizationId)));
+  }
+
   const counts = {
     suggested: Object.keys(suggestions).length,
+    complianceSuggested: Object.keys(complianceSuggestions).length,
     fromMatrix: Object.keys(fromMatrix).length,
     fromPrior: Object.keys(fromPrior).filter((id) => !fromMatrix[id]).length,
     fromAi: Object.keys(fromAi).length,
@@ -432,7 +516,7 @@ export async function suggestCapabilityAnswers(input: {
     action: "opportunity.capability_questions.suggest",
     resourceType: "opportunity",
     resourceId: opp.id,
-    metadata: { ...counts, open: open.length, aiSkipped, actorKind: actor.userId ? "user" : "forge" },
+    metadata: { ...counts, open: open.length, complianceOpen: openItems.length, aiSkipped, actorKind: actor.userId ? "user" : "forge" },
   });
   return { ok: true, ...counts, aiSkipped };
 }

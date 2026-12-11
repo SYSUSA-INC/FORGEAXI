@@ -1,6 +1,7 @@
 import type { CapabilityQuestion } from "@/lib/capability-matrix-types";
 import { CAPABILITY_ANSWER_LABELS, CAPABILITY_ANSWER_VALUES } from "@/lib/capability-matrix-types";
 import { CAPABILITY_SUGGESTION_KNOWLEDGE_LIMIT } from "@/lib/capability-suggestions";
+import { COMPLIANCE_KIND_LABELS, type ComplianceItem } from "@/lib/compliance-matrix-types";
 
 /**
  * BL-CAP-MATRIX phase C — the prompt that suggests answers to the
@@ -38,6 +39,8 @@ export function buildCapabilitySuggestionsPrompt(input: {
     incumbent: string;
   };
   questions: CapabilityQuestion[];
+  /** BL-COMPLIANCE-OPP — the compliance items with no answer, suggested in the same request. */
+  complianceItems?: Pick<ComplianceItem, "id" | "kind" | "text">[];
   pastPerformance: SuggestionPastPerformance[];
   knowledgeEntries: SuggestionKnowledgeEntry[];
   /** BL-COMPANY-MODEL 1c — the approved company model's capabilities, cited as "model:<ref>". */
@@ -55,7 +58,8 @@ Rules:
 - The company model is the approved account of what the company does; a capability it marks proven supports "have_proven", one marked unproven or partial supports at most that answer.
 - Suggest "gap_none" when the evidence shows the company has not done this kind of work. Suggest "na" only when the question plainly does not apply to a company like this one.
 - Skip a question when the evidence says nothing about it. Fewer, grounded suggestions beat guesses.
-- "evidence" is one line naming the contract or entry and the fact in it. "reason" is one sentence on why that answer.`;
+- "evidence" is one line naming the contract or entry and the fact in it. "reason" is one sentence on why that answer.
+- Compliance items are what the submission must contain or obey to be accepted. In "compliance", suggest "can_meet", "cannot_meet" or "na" for an item ONLY when a source given shows it (an active registration, a certification held, a set-aside status, a clearance); cite the source in "sources" and say why in "reason". Leave out every item the evidence says nothing about: most forms, page limits and format rules are for a person to answer. An empty "compliance" list is a correct answer.`;
 
   const pp = input.pastPerformance
     .slice(0, PP_MAX)
@@ -75,6 +79,8 @@ Rules:
     .map((q) => `- id=${q.id} | ${q.kind} | ${q.area} | ${q.text}${q.refs.length ? ` [${q.refs.join(", ")}]` : ""}`)
     .join("\n");
 
+  const items = (input.complianceItems ?? []).map((i) => `- id=${i.id} | ${COMPLIANCE_KIND_LABELS[i.kind]} | ${i.text}`).join("\n");
+
   const model = (input.companyCapabilities ?? [])
     .map((c) => `- id=model:${c.ref} | ${c.strength} | ${c.name}: ${c.description.replace(/\n/g, " ").slice(0, BODY_MAX)}`)
     .join("\n");
@@ -93,9 +99,12 @@ Knowledge entries (${input.knowledgeEntries.length}):
 ${kb || "(none)"}
 
 Questions (${input.questions.length}):
-${qs}
+${qs || "(none open)"}
 
-Suggest an answer for each question the evidence supports.`;
+Compliance items (${input.complianceItems?.length ?? 0}):
+${items || "(none open)"}
+
+Suggest an answer for each question and each compliance item the evidence supports.`;
 
   return { system, messages: [{ role: "user", content: user }] };
 }

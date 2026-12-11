@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { organizations } from "@/db/schema";
 import { recordRead } from "@/lib/audit-log";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
-import { loadCapabilityMatrix, loadOwnedOpportunity } from "@/lib/capability-matrix-build";
+import { loadCapabilityMatrix, loadComplianceMatrix, loadOwnedOpportunity } from "@/lib/capability-matrix-build";
 import { capabilityWorkbookBytes, capabilityWorkbookFileName, capabilityWorkbookModel } from "@/lib/capability-matrix-xlsx";
 import { listPartnerAnswerSheets } from "@/lib/capture-store";
 import { loadOpportunityRequirements } from "@/lib/solicitation-requirements";
@@ -37,6 +37,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     rowComments: matrix.rowComments ?? {},
     partners,
     requirements: reqs.requirements,
+    complianceItems: (await loadComplianceMatrix(opp.id, organizationId))?.items ?? [],
   });
   const bytes = await capabilityWorkbookBytes(model);
   await recordRead({

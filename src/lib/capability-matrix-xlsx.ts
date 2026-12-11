@@ -23,6 +23,8 @@ export type CapabilityWorkbookInput = {
   rowComments: Readonly<Record<string, string>>;
   partners: readonly WorkbookPartner[];
   requirements: readonly { ref: string; text: string; kind: string }[];
+  /** BL-COMPLIANCE-OPP — the compliance matrix's rows; the requirements they cover are not listed as "in no row". */
+  complianceItems?: readonly Pick<CapabilityQuestion, "refs" | "sources">[];
 };
 
 /** One line of a sheet: an area heading spanning the columns, or a row of cells. */
@@ -85,7 +87,8 @@ export function capabilityWorkbookModel(input: CapabilityWorkbookInput): Capabil
       });
     }
   }
-  const left = uncoveredRequirements(input.requirements, input.questions);
+  // BL-COMPLIANCE-OPP — a requirement on a compliance item of the same Build is not "in no row".
+  const left = uncoveredRequirements(input.requirements, [...input.questions, ...(input.complianceItems ?? [])]);
   if (left.length > 0) {
     refLines.push({ heading: "Requirements in no row" });
     for (const r of left) refLines.push({ cells: ["", r.ref, r.kind, r.text] });

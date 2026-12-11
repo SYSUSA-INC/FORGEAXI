@@ -244,20 +244,22 @@ export function aiJobRunningLabel(view: Pick<AiJobView, "mine" | "startedByName"
 }
 
 /** Suggest answers' outcome in one line (was the panel's notice). */
-export function capabilitySuggestSummary(res: { suggested: number; fromMatrix: number; fromPrior: number; fromAi: number; aiSkipped: string | null }): string {
+export function capabilitySuggestSummary(res: { suggested: number; fromMatrix: number; fromPrior: number; fromAi: number; complianceSuggested?: number; aiSkipped: string | null }): string {
+  const compliance = res.complianceSuggested ? ` ${res.complianceSuggested} compliance answer${res.complianceSuggested === 1 ? "" : "s"} suggested by the same run.` : "";
   const parts = [
     res.fromMatrix > 0 ? `${res.fromMatrix} from the solicitation's matrix` : "",
     res.fromPrior > 0 ? `${res.fromPrior} from earlier capability matrices` : "",
     res.fromAi > 0 ? `${res.fromAi} from past performance and the knowledge base` : "",
   ].filter(Boolean);
   return res.suggested === 0
-    ? `Nothing to suggest${res.aiSkipped ? ` (${res.aiSkipped})` : ""}; answer each capability yourself.`
-    : `${res.suggested} answer${res.suggested === 1 ? "" : "s"} suggested (${parts.join("; ")}). Confirm or change each one; none counts until you do.`;
+    ? `Nothing to suggest${res.aiSkipped ? ` (${res.aiSkipped})` : ""}; answer each capability yourself.${compliance}`
+    : `${res.suggested} answer${res.suggested === 1 ? "" : "s"} suggested (${parts.join("; ")}). Confirm or change each one; none counts until you do.${compliance}`;
 }
 
 /** The capability matrix Build's outcome in one line (was the panel's notice). */
 export function capabilityBuildSummary(res: {
   questions: number;
+  complianceItems?: number;
   requirements: number;
   uncovered: number;
   carried: number;
@@ -270,6 +272,7 @@ export function capabilityBuildSummary(res: {
   return (
     [
       `${res.questions} required capabilities listed`,
+      res.complianceItems ? `${res.complianceItems} compliance item${res.complianceItems === 1 ? "" : "s"} listed by the same run` : "",
       res.requirements > 0 ? `${res.requirements - res.uncovered} of ${res.requirements} requirements covered` : "read from the notice text (no solicitation is parsed)",
       res.carried > 0 ? `${res.carried} earlier answers kept` : "",
       res.partnerCarried > 0 ? `${res.partnerCarried} partner answers kept with their rows` : "",
