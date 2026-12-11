@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { PASTE_MAX_CHARS, pasteRefusal } from "@/lib/action-body";
+import { startAiJob, type StartAiJobResult } from "@/lib/ai-jobs";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { addManualQa, pollSolicitationQa, type QaIngestResult, type QaPollResult, type SolicitationQaView } from "@/lib/solicitation-qa";
 
@@ -16,6 +17,17 @@ export async function pollSolicitationQaAction(solicitationId: string): Promise<
   // A notice SAM.gov doesn't have is stamped checked: show the new date too.
   if (res.ok || res.cls === "not_found") revalidatePath(`/solicitations/${id}`);
   return res;
+}
+
+/**
+ * BL-STAB-5b — "Suggest changes": what the response should change because
+ * of each answer not given a suggestion yet. A background job (one AI
+ * request per run); returns at once.
+ */
+export async function startQaSuggestAction(solicitationId: string): Promise<StartAiJobResult> {
+  const user = await requireAuth();
+  const { organizationId } = await requireCurrentOrg();
+  return startAiJob({ organizationId, actor: { userId: user.id, email: user.email }, kind: "qa_suggest", resourceId: String(solicitationId ?? "") });
 }
 
 const QA_PASTE_ADVICE = "Paste the questions and answers in parts.";

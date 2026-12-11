@@ -502,6 +502,7 @@ const HANDLERS: Record<BackgroundJobKind, Handler> = {
   golden_eval: async (job) => (await import("@/lib/ai-jobs-settings")).handleSettingsJob(job),
   // BL-SCOUT-PORTAL-LOGIN part 2a — loaded when run: portal-read starts its jobs through ai-jobs.
   portal_read: async (job) => (await import("@/lib/portal-read")).handlePortalRead(job),
+  qa_suggest: async (job) => (await import("@/lib/qa-ai")).handleQaSuggest(job),
 };
 
 /**

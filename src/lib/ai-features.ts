@@ -79,6 +79,10 @@ export const AI_FEATURES = {
   // BL-NAV-LIFECYCLE 5b — the web research step before "draft all sections":
   // public sources about the customer, each cited by URL.
   develop_research: "Draft research (web)",
+  // BL-STAB-5b — a Q&A file the rules could not read, read by the AI; and
+  // what the response should change because of each answer.
+  qa_read: "Q&A reading",
+  qa_suggest: "Q&A suggestions",
 } as const;
 
 export type AiFeature = keyof typeof AI_FEATURES;

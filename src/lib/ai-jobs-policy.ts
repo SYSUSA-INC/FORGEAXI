@@ -50,6 +50,8 @@ export const AI_JOB_KINDS = [
   "golden_eval",
   // BL-SCOUT-PORTAL-LOGIN part 2a (drizzle/0219): a portal's Test sign-in (and its read, part 2b).
   "portal_read",
+  // BL-STAB-5b (drizzle/0227): the Q&A panel's "Suggest changes".
+  "qa_suggest",
 ] as const;
 export type AiJobKind = (typeof AI_JOB_KINDS)[number];
 
@@ -128,6 +130,7 @@ const WHAT: Record<AiJobKind, string> = {
   company_model_build: "The company model draft",
   golden_eval: "The draft-quality eval",
   portal_read: "The portal sign-in",
+  qa_suggest: "The Q&A suggestions",
 };
 
 /** The record a kind's job acts on: its `resourceId` is that record's id. */
@@ -140,7 +143,7 @@ export function aiJobResource(
   if (kind === "inbound_email_read") return "inbound_email";
   if (kind.startsWith("proposal_")) return "proposal";
   if (kind === "review_summary") return "proposal_review";
-  return kind === "solicitation_review" || kind === "solicitation_questions" || kind === "solicitation_read" ? "solicitation" : "opportunity";
+  return kind === "solicitation_review" || kind === "solicitation_questions" || kind === "solicitation_read" || kind === "qa_suggest" ? "solicitation" : "opportunity";
 }
 
 export function aiJobWhat(kind: AiJobKind): string {
@@ -178,6 +181,7 @@ export function aiJobHref(kind: AiJobKind, resourceId: string, parentId?: string
       return `/opportunities/${resourceId}`;
     case "solicitation_review":
     case "solicitation_questions":
+    case "qa_suggest":
       return `/solicitations/${resourceId}`;
     case "solicitation_read":
       // Ready to review: Create's form, filled from what was read.

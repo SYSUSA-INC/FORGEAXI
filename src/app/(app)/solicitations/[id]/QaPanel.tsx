@@ -5,13 +5,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Panel } from "@/components/ui/Panel";
 import { SamKeyNotice } from "@/components/ui/SamKeyNotice";
+import { AiJobStatus } from "@/components/ai-jobs/AiJobStatus";
+import { useAiJob } from "@/components/ai-jobs/useAiJob";
+import type { AiJobView } from "@/lib/ai-jobs-policy";
 import { UploadQueue } from "@/components/uploads/UploadQueue";
 import { useUploadQueue } from "@/components/uploads/useUploadQueue";
 import { acceptFor, validateUploadRequest } from "@/lib/upload-policy";
 import type { samKeyNotice } from "@/lib/samgov-key-logic";
 import { PASTE_MAX_CHARS, pasteRefusal } from "@/lib/action-body";
 import { describeQa } from "@/lib/solicitation-qa-logic";
-import { addManualQaAction, pollSolicitationQaAction, type SolicitationQaView } from "./qa-actions";
+import { addManualQaAction, pollSolicitationQaAction, startQaSuggestAction, type SolicitationQaView } from "./qa-actions";
 import { addSolicitationDocumentFromUploadAction } from "./document-actions";
 
 /**
@@ -27,7 +30,10 @@ export function QaPanel({
   initial,
   opportunityId = null,
   maxBytes,
+  suggestJob = null,
 }: {
+  /** BL-STAB-5b — the last "Suggest changes" run, if any. */
+  suggestJob?: AiJobView | null;
   /** BL-STAB-5 — the document upload limit, for "Upload a Q&A file". */
   maxBytes: number;
   solicitationId: string;
@@ -48,6 +54,10 @@ export function QaPanel({
   const [error, setError] = useState<string | null>(null);
   const refs = new Set(initial.flatMap((q) => q.affectedRefs));
   const fileRef = useRef<HTMLInputElement>(null);
+  // BL-STAB-5b — runs in the background; the page refreshes when it is done.
+  const suggestRun = useAiJob({ kind: "qa_suggest", resourceId: solicitationId, initial: suggestJob });
+  const suggesting = suggestRun.starting || suggestRun.open;
+  const waitingForSuggestion = initial.filter((q) => q.suggestion === null).length;
 
   // BL-STAB-5 — a Q&A file in the format it was released (Word, Excel, CSV,
   // PDF, text) goes to storage and is filed as a Q&A companion document,
@@ -156,6 +166,21 @@ export function QaPanel({
           >
             {pending ? "Checking…" : "Check SAM.gov now"}
           </button>
+          <button
+            type="button"
+            onClick={() => void suggestRun.start(() => startQaSuggestAction(solicitationId))}
+            disabled={suggesting || waitingForSuggestion === 0}
+            title={
+              waitingForSuggestion === 0
+                ? initial.length === 0
+                  ? "No answers yet"
+                  : "Every answer has a suggestion"
+                : `What your response should change because of the ${waitingForSuggestion} answer${waitingForSuggestion === 1 ? "" : "s"} without a suggestion (one AI request)`
+            }
+            className="aur-btn aur-btn-ghost disabled:opacity-50"
+          >
+            {suggesting ? "Suggesting…" : "Suggest changes"}
+          </button>
           <button type="button" onClick={() => fileRef.current?.click()} className="aur-btn aur-btn-ghost" title="Word, Excel, CSV, PDF or text, as the contracting officer released it">
             Upload a Q&amp;A file
           </button>
@@ -174,6 +199,7 @@ export function QaPanel({
       }
     >
       {noticeId ? <SamKeyNotice notice={sam.notice} className="mb-3" /> : null}
+      <AiJobStatus job={suggestRun.job} error={suggestRun.error} align="left" />
       <UploadQueue items={queue.items} onRetry={queue.retry} onCancel={queue.cancel} onRemove={queue.remove} detail={() => "Q&A"} />
       {pasteOpen ? (
         <div className="mb-3 rounded-md border border-teal/30 bg-teal/[0.04] p-3">
@@ -226,12 +252,25 @@ export function QaPanel({
                   {q.source === "attachment" ? `${q.uploaded ? "Uploaded file" : "SAM.gov"} · ${q.sourceRef}` : q.source === "description" ? "SAM.gov · notice description" : `pasted${q.addedByName ? ` by ${q.addedByName}` : ""}`}
                 </span>
                 {q.postedAt ? <span>· {q.postedAt.slice(0, 10)}</span> : null}
+                {q.readByAi ? (
+                  <span className="rounded border border-brass/40 bg-brass/10 px-1 py-0.5 text-brass" title="ForgeAXI's AI read this pair from a layout the rules could not read: check it against the file">
+                    read by ForgeAXI
+                  </span>
+                ) : null}
                 {q.affectedRefs.map((r) => (
                   <span key={r} className="rounded border border-amber-400/40 bg-amber-400/10 px-1 py-0.5 text-amber-200" title="This answer refines the requirement">
                     refines {r}
                   </span>
                 ))}
               </div>
+              {q.suggestion ? (
+                <p className="mt-1.5 border-l-2 border-cobalt pl-2 font-body text-[12px] leading-relaxed text-text">
+                  <span className="mr-1.5 font-mono text-[10px] uppercase tracking-widest text-cobalt">Suggested change</span>
+                  {q.suggestion}
+                </p>
+              ) : q.suggestion === "" ? (
+                <p className="mt-1.5 font-mono text-[10px] uppercase tracking-widest text-subtle">No change to the response suggested</p>
+              ) : null}
             </li>
           ))}
         </ul>
