@@ -2,7 +2,11 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { requireAuth } from "@/lib/auth-helpers";
 import { pendingEmailChange } from "@/lib/email-change-store";
 import { getMfaStatus, missingMethodsOf } from "@/lib/mfa-store";
+import { maskPhone } from "@/lib/phone-logic";
+import { getPhoneStatus } from "@/lib/phone-store";
 import { safeQuery } from "@/lib/schema-resilience";
+import { smsConfigured } from "@/lib/sms";
+import { PhonePanel } from "./PhonePanel";
 import { SecurityPanel } from "./SecurityPanel";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +23,8 @@ export default async function SecuritySettingsPage({ searchParams }: { searchPar
   const pending = await safeQuery(() => pendingEmailChange(user.id), null, { tag: "settings.security.pending-email" });
   // BL-MFA-RECOVERY — what the person still owes (a superadmin keeps a passkey and an app).
   const missing = await safeQuery(() => missingMethodsOf(user.id), [], { tag: "settings.security.missing" });
+  // BL-STAB-8c part 1 — the mobile phone, only while text messages are switched on.
+  const phone = smsConfigured() ? await safeQuery(() => getPhoneStatus(user.id), null, { tag: "settings.security.phone" }) : null;
   return (
     <>
       <PageHeader
@@ -49,6 +55,11 @@ export default async function SecuritySettingsPage({ searchParams }: { searchPar
         pendingEmail={pending?.email ?? null}
         missing={missing}
       />
+      {phone ? (
+        <div className="mt-4 max-w-xl">
+          <PhonePanel phone={phone.phone ? maskPhone(phone.phone) : null} verifiedOn={phone.verifiedAt ? phone.verifiedAt.toISOString().slice(0, 10) : null} pendingPhone={phone.pendingPhone ? maskPhone(phone.pendingPhone) : null} />
+        </div>
+      ) : null}
     </>
   );
 }
