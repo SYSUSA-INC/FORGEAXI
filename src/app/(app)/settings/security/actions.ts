@@ -15,6 +15,8 @@ import { cancelEmailChange, requestEmailChange } from "@/lib/email-change-store"
 import { domainRefusesMail, UNDELIVERABLE_MESSAGE } from "@/lib/email-deliverability";
 import { emailConfigured, sendEmailChangeConfirmEmail, sendEmailChangeNoticeEmail } from "@/lib/email";
 import { enforceRateLimit, peekRateLimit } from "@/lib/rate-limit";
+import { maskPhone } from "@/lib/phone-logic";
+import { cancelPhoneCode, confirmPhoneCode, removePhone, requestPhoneCode } from "@/lib/phone-store";
 import type { RegistrationResponseJSON } from "@simplewebauthn/types";
 
 /**
@@ -165,6 +167,46 @@ export async function cancelEmailChangeAction(): Promise<Result> {
   const user = await requireAuth();
   await cancelEmailChange(user.id);
   await audit("user.email.change_cancelled", {});
+  revalidatePath(PATH);
+  return { ok: true };
+}
+
+/**
+ * BL-STAB-8c part 1 — the person's own mobile phone, verified by a
+ * six-digit code sent by text message. Offered only while text
+ * messages are switched on (`smsConfigured`); the store refuses
+ * otherwise. The audit rows carry the number masked, never whole, and
+ * never the code.
+ */
+export async function requestPhoneCodeAction(input: { phone: string }): Promise<{ ok: true; pendingPhone: string } | { ok: false; error: string }> {
+  const user = await requireAuth();
+  const res = await requestPhoneCode({ userId: user.id, phone: input?.phone });
+  if (!res.ok) return res;
+  await audit("user.phone.code_sent", { to: maskPhone(res.pendingPhone) });
+  revalidatePath(PATH);
+  return { ok: true, pendingPhone: maskPhone(res.pendingPhone) };
+}
+
+export async function confirmPhoneCodeAction(input: { code: string }): Promise<Result> {
+  const user = await requireAuth();
+  const res = await confirmPhoneCode({ userId: user.id, code: input?.code });
+  if (!res.ok) return res;
+  await audit("user.phone.verified", { phone: maskPhone(res.phone), replaced: res.replaced ? maskPhone(res.replaced) : null });
+  revalidatePath(PATH);
+  return { ok: true };
+}
+
+export async function cancelPhoneCodeAction(): Promise<Result> {
+  const user = await requireAuth();
+  await cancelPhoneCode(user.id);
+  revalidatePath(PATH);
+  return { ok: true };
+}
+
+export async function removePhoneAction(): Promise<Result> {
+  const user = await requireAuth();
+  const removed = await removePhone(user.id);
+  if (removed) await audit("user.phone.removed", { phone: maskPhone(removed) });
   revalidatePath(PATH);
   return { ok: true };
 }

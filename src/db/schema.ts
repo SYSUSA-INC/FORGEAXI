@@ -95,6 +95,12 @@ export const users = pgTable("user", {
   mfaRecoveryTokenHash: text("mfa_recovery_token_hash"),
   mfaRecoveryExpiresAt: timestamp("mfa_recovery_expires_at"),
   mfaRecoverySentAt: timestamp("mfa_recovery_sent_at"),
+  /** BL-STAB-8c (drizzle/0229) — the verified mobile phone (E.164), and the one open verification: the number waiting, its code's SHA-256 and expiry. */
+  phone: text("phone"),
+  phoneVerifiedAt: timestamp("phone_verified_at", { withTimezone: true }),
+  pendingPhone: text("pending_phone"),
+  phoneCodeHash: text("phone_code_hash"),
+  phoneCodeExpiresAt: timestamp("phone_code_expires_at", { withTimezone: true }),
   /** BL-ACCESS-REQUEST phase 1 — the environment last chosen on the picker; only marks it "Last used". */
   lastOrganizationId: uuid("last_organization_id").references((): AnyPgColumn => organizations.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
