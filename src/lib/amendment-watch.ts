@@ -30,7 +30,6 @@ import {
   proposalReviews,
   proposals,
   proposalSections,
-  solicitationAssignments,
   solicitations,
 } from "@/db/schema";
 import {
@@ -55,6 +54,7 @@ import { solicitationKey } from "@/lib/scout-logic";
 import { getStorageProvider } from "@/lib/storage";
 import { enforceStorageQuota, QuotaExceededError } from "@/lib/subscription-gates";
 import { teamMemberWhere } from "@/lib/team-members";
+import { opportunityTeamUserIds } from "@/lib/team-roster";
 
 type Actor = { userId: string | null; email?: string | null };
 
@@ -344,12 +344,8 @@ export async function amendmentRecipients(organizationId: string, opportunityId:
     ]);
     for (const r of [...authors, ...reviewers]) if (r.u) ids.add(r.u);
   }
-  const team = await db
-    .select({ u: solicitationAssignments.userId })
-    .from(solicitationAssignments)
-    .innerJoin(solicitations, eq(solicitations.id, solicitationAssignments.solicitationId))
-    .where(and(eq(solicitationAssignments.organizationId, organizationId), eq(solicitations.organizationId, organizationId), eq(solicitations.opportunityId, opportunityId)));
-  for (const r of team) ids.add(r.u);
+  // BL-STAB-14b item 8: the one roster, the opportunity's Plan tab.
+  for (const u of await opportunityTeamUserIds(organizationId, opportunityId)) ids.add(u);
   if (ids.size === 0) return [];
   const active = await db
     .select({ u: memberships.userId })

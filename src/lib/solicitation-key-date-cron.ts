@@ -22,9 +22,9 @@ import { db } from "@/db";
 import {
   notifications,
   solicitations,
-  solicitationAssignments,
   type SolicitationKeyDate,
 } from "@/db/schema";
+import { documentTeamUserIds } from "@/lib/team-roster";
 import { log } from "@/lib/log";
 
 export type KeyDateCronSummary = {
@@ -79,20 +79,8 @@ export async function dispatchKeyDateReminders(): Promise<KeyDateCronSummary> {
     // Load team members for this solicitation.
     let teamUserIds: string[];
     try {
-      const assignments = await db
-        .select({ userId: solicitationAssignments.userId })
-        .from(solicitationAssignments)
-        .where(
-          and(
-            eq(solicitationAssignments.organizationId, row.organizationId),
-            eq(solicitationAssignments.solicitationId, row.id),
-          ),
-        );
-      const userIdSet = new Set<string>();
-      for (const a of assignments) {
-        userIdSet.add(a.userId as string);
-      }
-      teamUserIds = [...userIdSet];
+      // BL-STAB-14b item 8: the one roster (the opportunity's Plan tab, or the document's own team).
+      teamUserIds = await documentTeamUserIds(row.organizationId, row.id);
     } catch (err) {
       log.error("[solicitation-key-date-cron]", "team load failed", {
         solicitationId: row.id,

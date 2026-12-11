@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { alias } from "drizzle-orm/pg-core";
@@ -17,6 +17,9 @@ import { dispatchTriggerEvent } from "@/lib/notification-dispatcher";
 import { SOLICITATION_ROLE_LABELS } from "@/lib/solicitation-roles";
 import { log } from "@/lib/log";
 import { teamMemberWhere } from "@/lib/team-members";
+import { documentTeam, type DocumentTeam } from "@/lib/team-roster";
+
+const PLAN_TEAM_ERROR = "This document belongs to an opportunity: its team is kept on the opportunity's Plan tab.";
 
 export type AssignmentRow = {
   userId: string;
@@ -71,7 +74,18 @@ export async function listSolicitationAssignmentsAction(
 }
 
 /**
- * Assign a teammate to a solicitation in a specific role. Idempotent
+ * BL-STAB-14b item 8 — the document's team as one roster: its
+ * opportunity's Plan tab when it has one (read-only here), else its own.
+ */
+export async function loadDocumentTeamAction(solicitationId: string): Promise<DocumentTeam> {
+  await requireAuth();
+  const { organizationId } = await requireCurrentOrg();
+  return documentTeam(organizationId, solicitationId);
+}
+
+/**
+ * Assign a teammate to a document that has no opportunity yet (an
+ * opportunity's team is kept on its Plan tab, BL-STAB-14b item 8). Idempotent
  * on (solicitation, user, role) — re-running just refreshes notes
  * and assignedAt.
  */
@@ -90,7 +104,7 @@ export async function assignSolicitationRoleAction(input: {
 
   // Confirm the solicitation belongs to the org.
   const [sol] = await db
-    .select({ id: solicitations.id, title: solicitations.title })
+    .select({ id: solicitations.id, title: solicitations.title, opportunityId: solicitations.opportunityId })
     .from(solicitations)
     .where(
       and(
@@ -100,6 +114,7 @@ export async function assignSolicitationRoleAction(input: {
     )
     .limit(1);
   if (!sol) return { ok: false, error: "Solicitation not found." };
+  if (sol.opportunityId) return { ok: false, error: PLAN_TEAM_ERROR };
 
   // Confirm the assignee is an active member of the same org.
   const [m] = await db
@@ -218,6 +233,14 @@ export async function unassignSolicitationRoleAction(input: {
   const actor = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
 
+  const [sol] = await db
+    .select({ opportunityId: solicitations.opportunityId })
+    .from(solicitations)
+    .where(and(eq(solicitations.id, input.solicitationId), eq(solicitations.organizationId, organizationId)))
+    .limit(1);
+  if (!sol) return { ok: false, error: "Solicitation not found." };
+  if (sol.opportunityId) return { ok: false, error: PLAN_TEAM_ERROR };
+
   await db
     .delete(solicitationAssignments)
     .where(
@@ -273,49 +296,5 @@ export async function listAssignableMembersAction(): Promise<
     id: r.id,
     name: r.name ?? "",
     email: r.email,
-  }));
-}
-
-/**
- * Convenience read for any caller (e.g., a future "what's assigned to
- * me?" view). Returns active assignments for one user across all
- * solicitations in the current org.
- */
-export async function listMyAssignmentsAction(): Promise<
-  {
-    solicitationId: string;
-    solicitationTitle: string;
-    role: SolicitationRole;
-    assignedAt: string;
-  }[]
-> {
-  const actor = await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
-
-  const rows = await db
-    .select({
-      solicitationId: solicitationAssignments.solicitationId,
-      solicitationTitle: solicitations.title,
-      role: solicitationAssignments.role,
-      assignedAt: solicitationAssignments.assignedAt,
-    })
-    .from(solicitationAssignments)
-    .innerJoin(
-      solicitations,
-      and(eq(solicitations.id, solicitationAssignments.solicitationId), eq(solicitations.organizationId, solicitationAssignments.organizationId)),
-    )
-    .where(
-      and(
-        eq(solicitationAssignments.organizationId, organizationId),
-        eq(solicitationAssignments.userId, actor.id),
-      ),
-    )
-    .orderBy(desc(solicitationAssignments.assignedAt));
-
-  return rows.map((r) => ({
-    solicitationId: r.solicitationId,
-    solicitationTitle: r.solicitationTitle,
-    role: r.role,
-    assignedAt: r.assignedAt.toISOString(),
   }));
 }

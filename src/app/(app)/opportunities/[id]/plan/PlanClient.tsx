@@ -93,8 +93,8 @@ export function PlanClient({
       >
         {error ? <p className="mb-2 font-body text-[12px] text-red">{error}</p> : null}
         <p className="mb-3 font-body text-[13px] leading-[1.5] text-muted">
-          One list with the solicitation&apos;s team: a role named here appears there, and the other way round. Each area needs one <strong className="text-text">A</strong>; whoever is R or A for an area owns its milestones and parts.
-          {plan.solicitationId ? "" : " This opportunity has no solicitation yet, so the team lives on the plan alone."}
+          The opportunity&apos;s one team: its documents show it read-only and send their reminders and alerts to it. Each area needs one <strong className="text-text">A</strong>; whoever is R or A for an area owns its milestones and parts.
+          {plan.solicitationId ? "" : " When a document is attached, its team is added here once."}
         </p>
         {teamRows.length === 0 ? (
           <p className="font-body text-[13px] leading-[1.5] text-muted">Nobody is on the plan yet. Name the team below.</p>

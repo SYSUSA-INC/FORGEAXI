@@ -12,7 +12,8 @@ vi.mock("@/lib/email", () => ({
 
 /**
  * BL-NAV-LIFECYCLE 4a — the plan is created on the first visit, seeded
- * from the solicitation's team and kept in step with it; naming someone
+ * once from the solicitation's team (BL-STAB-14b item 8: after that the
+ * plan is the one roster, and nothing flows either way); naming someone
  * tells them through the seeded default rule; nothing crosses tenants.
  */
 describe("BL-NAV-LIFECYCLE 4a — the plan, its team and the RACI", () => {
@@ -58,7 +59,7 @@ describe("BL-NAV-LIFECYCLE 4a — the plan, its team and the RACI", () => {
 
   const actorA = () => ({ userId: fx.orgA.userId, email: "a@bl19-isolation.test", name: "Ana Owner" });
 
-  it("creates the plan on the first visit, seeded from the solicitation's team, and keeps it in step", async () => {
+  it("creates the plan on the first visit, seeded once from the solicitation's team", async () => {
     const plan = await loadPlan({ organizationId: fx.orgA.organizationId, opportunityId: fx.orgA.opportunityId, actor: actorA() });
     expect(plan).not.toBeNull();
     expect(plan!.solicitationId).toBe(solicitationId);
@@ -71,40 +72,40 @@ describe("BL-NAV-LIFECYCLE 4a — the plan, its team and the RACI", () => {
     );
     expect(plan!.state.people).toBe(2);
 
-    // A second visit is idempotent; a new assignment flows in, a dropped one flows out.
+    // A second visit is idempotent; the document's rows no longer flow in or out (BL-STAB-14b item 8).
     await db.insert(solicitationAssignments).values({ organizationId: fx.orgA.organizationId, solicitationId, userId: smeA, role: "subject_matter_expert" });
     await db.delete(solicitationAssignments).where(and(eq(solicitationAssignments.solicitationId, solicitationId), eq(solicitationAssignments.userId, pm)));
     const again = await loadPlan({ organizationId: fx.orgA.organizationId, opportunityId: fx.orgA.opportunityId, actor: actorA() });
     expect(again!.id).toBe(plan!.id);
-    expect(again!.roles.map((r) => `${r.userId}:${r.role}`).sort()).toEqual([`${fx.orgA.userId}:capture_lead`, `${smeA}:subject_matter_expert`].sort());
+    expect(again!.roles.map((r) => `${r.userId}:${r.role}`).sort()).toEqual([`${fx.orgA.userId}:capture_lead`, `${pm}:proposal_manager`].sort());
 
     const plans = await db.select({ id: opportunityPlans.id }).from(opportunityPlans).where(eq(opportunityPlans.opportunityId, fx.orgA.opportunityId));
     expect(plans).toHaveLength(1);
     const audits = await db.select({ action: auditLogs.action }).from(auditLogs).where(and(eq(auditLogs.organizationId, fx.orgA.organizationId), eq(auditLogs.resourceId, fx.orgA.opportunityId)));
-    expect(audits.map((a) => a.action).filter((a) => a.startsWith("opportunity.plan.")).sort()).toEqual(["opportunity.plan.create", "opportunity.plan.team.seed", "opportunity.plan.team.seed"]);
+    expect(audits.map((a) => a.action).filter((a) => a.startsWith("opportunity.plan.")).sort()).toEqual(["opportunity.plan.create", "opportunity.plan.team.seed"]);
     // Seeding never notifies: the solicitation already did.
     expect(await db.select().from(notifications).where(eq(notifications.organizationId, fx.orgA.organizationId))).toEqual([]);
   });
 
-  it("names a person, mirrors a shared role onto the solicitation, and tells them through the seeded default rule", async () => {
+  it("names a person on the plan alone, and tells them through the seeded default rule", async () => {
     const res = await addPlanRole({ organizationId: fx.orgA.organizationId, opportunityId: fx.orgA.opportunityId, userId: smeA, role: "technical_lead", colorTeam: null, notes: "Volume II", actor: actorA() });
     expect(res.ok).toBe(true);
     const mirrored = await db.select({ role: solicitationAssignments.role, notes: solicitationAssignments.notes }).from(solicitationAssignments).where(and(eq(solicitationAssignments.solicitationId, solicitationId), eq(solicitationAssignments.userId, smeA)));
-    expect(mirrored).toEqual([{ role: "technical_lead", notes: "Volume II" }]);
+    expect(mirrored).toEqual([]);
 
     const rules = await db.select({ name: notificationRules.name, channels: notificationRules.channels }).from(notificationRules).where(and(eq(notificationRules.organizationId, fx.orgA.organizationId), eq(notificationRules.triggerEventKind, "plan_role_assigned")));
     expect(rules).toEqual([{ name: "Default: Plan role assigned", channels: ["in_app", "email"] }]);
     const inbox = await db.select({ kind: notifications.kind, recipientUserId: notifications.recipientUserId, subject: notifications.subject, linkPath: notifications.linkPath }).from(notifications).where(eq(notifications.organizationId, fx.orgA.organizationId));
     expect(inbox).toEqual([{ kind: "plan_role_assigned", recipientUserId: smeA, subject: expect.stringContaining("Named Technical lead on the plan"), linkPath: `/opportunities/${fx.orgA.opportunityId}/plan` }]);
 
-    // A plan-only role is not mirrored; naming yourself does not notify; a repeat is refused.
+    // Naming yourself does not notify; a repeat is refused.
     expect((await addPlanRole({ organizationId: fx.orgA.organizationId, opportunityId: fx.orgA.opportunityId, userId: fx.orgA.userId, role: "executive_sponsor", colorTeam: null, notes: "", actor: actorA() })).ok).toBe(true);
     expect(await db.select().from(solicitationAssignments).where(and(eq(solicitationAssignments.solicitationId, solicitationId), eq(solicitationAssignments.userId, fx.orgA.userId), eq(solicitationAssignments.role, "capture_lead")))).toHaveLength(1);
     expect(await db.select().from(notifications).where(eq(notifications.organizationId, fx.orgA.organizationId))).toHaveLength(1);
     expect(await addPlanRole({ organizationId: fx.orgA.organizationId, opportunityId: fx.orgA.opportunityId, userId: smeA, role: "technical_lead", colorTeam: null, notes: "", actor: actorA() })).toEqual({ ok: false, error: "They already hold that role on the plan." });
   });
 
-  it("names colour teams per colour and removes the shared assignment only with the last colour row", async () => {
+  it("names colour teams per colour and never touches the document's rows", async () => {
     const org = fx.orgA.organizationId;
     const opp = fx.orgA.opportunityId;
     const red = await addPlanRole({ organizationId: org, opportunityId: opp, userId: smeA, role: "color_team_reviewer", colorTeam: "red", notes: "", actor: actorA() });
@@ -112,10 +113,9 @@ describe("BL-NAV-LIFECYCLE 4a — the plan, its team and the RACI", () => {
     expect(red.ok && gold.ok).toBe(true);
     const plan = await loadPlan({ organizationId: org, opportunityId: opp, actor: actorA() });
     expect(plan!.state.colorTeams).toEqual({ pink: 0, red: 1, gold: 1, white_gloves: 0 });
-    expect(await db.select().from(solicitationAssignments).where(and(eq(solicitationAssignments.solicitationId, solicitationId), eq(solicitationAssignments.userId, smeA)))).toHaveLength(1);
+    expect(await db.select().from(solicitationAssignments).where(and(eq(solicitationAssignments.solicitationId, solicitationId), eq(solicitationAssignments.userId, smeA)))).toHaveLength(0);
 
     expect((await removePlanRole({ organizationId: org, opportunityId: opp, roleId: (red as { ok: true; id: string }).id, actor: actorA() })).ok).toBe(true);
-    expect(await db.select().from(solicitationAssignments).where(and(eq(solicitationAssignments.solicitationId, solicitationId), eq(solicitationAssignments.userId, smeA)))).toHaveLength(1);
     expect((await removePlanRole({ organizationId: org, opportunityId: opp, roleId: (gold as { ok: true; id: string }).id, actor: actorA() })).ok).toBe(true);
     expect(await db.select().from(solicitationAssignments).where(and(eq(solicitationAssignments.solicitationId, solicitationId), eq(solicitationAssignments.userId, smeA)))).toHaveLength(0);
     // The next visit does not resurrect the removed reviewer.
