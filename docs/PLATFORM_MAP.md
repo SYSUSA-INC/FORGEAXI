@@ -535,7 +535,7 @@ a written justification, and the justification is kept.
 | Ask for suggested answers; dismiss one | same file | the matrix (suggestions only; nothing counts until confirmed) | `capability_suggestions` **charged**, only when the AI layer runs | `….suggest`, `.dismiss` |
 | Export the matrix to Excel | `GET /api/opportunities/[id]/capability-matrix` | nothing | none | `….export` (a read) |
 | Save a dated Matrix Report; open any report | the Capability page; `/report/[reportId]` | `opportunity_report` | none | `opportunity.report.save`; **opening a report: none** |
-| Score the five factors | `/opportunities/[id]/evaluation` · `saveEvaluationAction` | `opportunity_evaluation`, `opportunity_activity` | none | `opportunity.evaluation.save` |
+| Score the five factors (calculated from the capability matrix, past performance and the usual contract size; a score changed by hand asks why, BL-EVAL-AUTO) | `/opportunities/[id]/evaluation` · `saveEvaluationAction` · `lib/evaluation-auto.ts`, `lib/evaluation-auto-store.ts` | `opportunity_evaluation` (`manual_scores`: each hand-set score, its calculated value and the reason), `opportunity_activity` | none | `opportunity.evaluation.save` (with `manualChanges`); `opportunity.evaluation.auto_update` when a matrix answer moves the saved scores |
 | **Record Go, No-Go or Partner** (reached from the Decision step, or, while the opportunity is in Evaluate with no decision, the steps row's **Decide early** link, owner decision 23, `lib/opportunity-steps.ts` `decideEarly`) | the same page · `decideOpportunityAction` → `lib/opportunity-decision-store.ts` | a new `opportunity_decision` row each time; the stage | none | `opportunity.decision`, with the steps bypassed and the justification in the entry |
 | Change the stage from the older "Gate decision" panel | the same page, once past Evaluate · `setStageWithLogAction` | the stage, a timeline note | none | `opportunity.advance_stage`; **the reason is not in the entry** |
 | Ask a colleague or an outsider for a bid/no-bid view by link | button on the opportunity · `app/opportunities/[id]/review/actions.ts`; the public page `/review/[token]` | `opportunity_review_request`, `opportunity_activity` | none | `opportunity.review.request`, `.link_loaded`, `.submit` |
@@ -1852,7 +1852,7 @@ and `organization` itself).
 |---|---|---|
 | `opportunity` | yes | A pursuit: agency, stage, dates, value, codes, set-aside, win probability, where it came from, its SAM.gov watch state, its own inbound email address, its market and US state (`market`, `market_state`, '' = ForgeAXI's guess; BL-WIN-MAP, drizzle/0204) |
 | `opportunity_activity` | yes (0208; was via opportunity) | The timeline: notes, meetings, stage changes, decisions, submissions, correspondence |
-| `opportunity_evaluation` | yes (0208; was via opportunity) | The five-factor bid/no-bid score and its reasoning (one per opportunity) |
+| `opportunity_evaluation` | yes (0208; was via opportunity) | The five-factor bid/no-bid score and its reasoning (one per opportunity); `manual_scores` (0226) keeps the scores set by hand against their calculated value, with why |
 | `opportunity_competitor` | yes (0208; was via opportunity) | Known competitors |
 | `opportunity_review_request` | yes | A request to a colleague or an outsider for a bid/no-bid view, by link |
 | `opportunity_capability_matrix` | yes | The capability matrix: the questions drawn from the solicitation, the answers, AI suggestions, comments (one per opportunity) |
