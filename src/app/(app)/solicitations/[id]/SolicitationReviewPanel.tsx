@@ -259,7 +259,7 @@ export function SolicitationReviewPanel({
 
           {questions ? (
             <Section
-              title="Questionnaire"
+              title="Questions to send"
               eyebrow={`${questions.questions.length} questions${questions.stubbed ? " · stub mode" : ""}`}
               open={openSection === "questions"}
               onToggle={() =>
@@ -268,6 +268,12 @@ export function SolicitationReviewPanel({
                 )
               }
             >
+              {opportunityId ? (
+                <p className="mb-2 font-body text-[12px] text-muted">
+                  The same questions are on the opportunity&apos;s{" "}
+                  <Link href={`/opportunities/${opportunityId}/questionnaire`} className="aur-link">Questionnaire tab</Link>.
+                </p>
+              ) : null}
               <QuestionnaireList questions={questions.questions} />
             </Section>
           ) : null}

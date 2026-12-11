@@ -164,7 +164,7 @@ const WORK_NAV: WorkspaceNavGroup[] = [
       { href: "/settings/portals", label: "Portals" },
       { href: "/settings/ai-engine", label: "AI Engine" },
       { href: "/settings/company-model", label: "Company model" },
-      { href: "/settings/security", label: "Security" },
+      { href: "/settings/security", label: "My sign-in" },
       { href: "/notifications", label: "Notifications" },
     ],
   },
@@ -176,7 +176,7 @@ const WORK_NAV: WorkspaceNavGroup[] = [
     needsWorkspace: true,
     children: [
       { href: "/users", label: "Users & Roles" },
-      { href: "/users/security", label: "Security" },
+      { href: "/users/security", label: "Members' sign-in" },
       { href: "/settings/billing", label: "Billing" },
       { href: "/settings/templates", label: "Templates" },
       { href: "/settings/api", label: "API access" },
@@ -222,7 +222,7 @@ const COMPANY_NAV: WorkspaceNavGroup[] = [
     children: [
       { href: "/users", label: "Users & Roles" },
       // BL-MFA-ADMIN — members' two-step sign-in.
-      { href: "/users/security", label: "Security" },
+      { href: "/users/security", label: "Members' sign-in" },
     ],
   },
   {
@@ -239,7 +239,7 @@ const COMPANY_NAV: WorkspaceNavGroup[] = [
       { href: "/settings/portals", label: "Portals" },
       { href: "/settings/ai-engine", label: "AI Engine" },
       { href: "/settings/company-model", label: "Company model" },
-      { href: "/settings/security", label: "Security" },
+      { href: "/settings/security", label: "My sign-in" },
       { href: "/settings/api", label: "API access" },
     ],
   },

@@ -101,7 +101,7 @@ export default async function OpportunityDetailLayout({
                 : "—",
           },
           {
-            label: "PWin",
+            label: "Your PWin",
             value: `${opp.pWin}%`,
             accent:
               opp.pWin >= 60 ? "emerald" : opp.pWin >= 30 ? "gold" : undefined,

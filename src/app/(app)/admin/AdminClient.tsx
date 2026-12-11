@@ -1287,7 +1287,7 @@ function UserRowItem({
           type="button"
           className="aur-btn aur-btn-ghost"
           disabled={busy || isSelf || !u.mfaEnrolled}
-          title={isSelf ? "Reset your own from Settings → Security." : !u.mfaEnrolled ? "No second factor to reset." : "Remove their factors and recovery codes; they enrol again at the next sign-in"}
+          title={isSelf ? "Reset your own from Settings → My sign-in." : !u.mfaEnrolled ? "No second factor to reset." : "Remove their factors and recovery codes; they enrol again at the next sign-in"}
           onClick={() => {
             setErr(null);
             setNote(null);

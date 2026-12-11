@@ -39,7 +39,7 @@ export default async function CompanySecurityPage() {
     <>
       <PageHeader
         eyebrow="Administration"
-        title="Security"
+        title="Members' sign-in"
         subtitle="Two-step sign-in for everyone in your company: who has set up what, and a reset for someone who lost their device."
         meta={[
           { label: "Active members", value: String(active.length) },
