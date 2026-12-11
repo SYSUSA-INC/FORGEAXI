@@ -131,7 +131,7 @@ const ORDER: readonly { key: StepKey; label: string; path: string; hash?: string
  * step's page still opens by its address; the row shows it only while
  * that page is open.
  */
-export function opportunitySteps(s: StepSignals): { reached: StepGroupKey; shown: OpportunityStep[]; later: OpportunityStep[] } {
+export function opportunitySteps(s: StepSignals): { reached: StepGroupKey; shown: OpportunityStep[]; later: OpportunityStep[]; decideEarly: boolean } {
   const reached = reachedGroup(s.stage, matrixComplete({ questions: s.questions, answered: s.answered }));
   const upTo = lifecycleIndex(reached);
   const v = verdicts(s);
@@ -146,7 +146,12 @@ export function opportunitySteps(s: StepSignals): { reached: StepGroupKey; shown
     }
     (lifecycleIndex(def.group) <= upTo ? shown : later).push({ ...def, status, note });
   }
-  return { reached, shown, later };
+  // Open owner decision 23 (owner, 2026-12-11: "Add 'Decide early'") — while
+  // the opportunity is still in Evaluate with no decision, the row offers the
+  // Decision page; deciding there before the steps are done asks for a
+  // written reason, audited (BL-NAV-DECIDE).
+  const decideEarly = reached === "evaluate" && !s.decision && !["won", "lost", "no_bid"].includes(s.stage);
+  return { reached, shown, later, decideEarly };
 }
 
 /**

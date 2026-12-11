@@ -176,7 +176,7 @@ export function PartnerSearch(props: { opportunityId: string; naics: string }) {
   }
 
   return (
-    <Panel title="Find partners" eyebrow="SAM.gov · certification registry · USAspending · your Companies">
+    <Panel title="Partner search" eyebrow="SAM.gov · certification registry · USAspending · your Companies">
       <p className="mb-3 font-body text-[13px] leading-[1.5] text-muted">
         Firms under NAICS {code || "(type a code below)"}{code && code.length < 6 ? " (the whole group)" : ""}: contract awards in the last {years} years (and at this agency), current SBA certifications, active SAM.gov registrations, and your own Companies, joined by UEI. ForgeAXI ranks the best 10 and says why, using only what the search found and the gaps in your capability matrix.
       </p>
