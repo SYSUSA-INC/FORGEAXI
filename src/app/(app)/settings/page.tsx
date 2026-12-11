@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { organizations } from "@/db/schema";
 import { requireCurrentOrg } from "@/lib/auth-helpers";
 import { rowToOrgProfile } from "@/lib/org-types";
+import { getScoutProfile } from "@/lib/scout";
 import { getVoiceProfile } from "@/lib/voice";
 import { sanitizeVolumeStyles } from "@/lib/voice-logic";
 import { AuditRetentionPanel } from "./AuditRetentionPanel";
@@ -33,10 +34,12 @@ export default async function SettingsPage() {
 
   // BL-FB-GEN-VOICE — the signed-in author's own voice profile.
   const voice = await getVoiceProfile({ organizationId, userId: user.id });
+  // BL-STAB-14b item 6 — Settings shows the Scout's keywords, the one list.
+  const scout = await getScoutProfile({ organizationId });
 
   return (
     <>
-      <SettingsClient initialProfile={profile} canEdit={canEdit} />
+      <SettingsClient initialProfile={profile} canEdit={canEdit} scoutKeywords={scout.keywords} />
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
         <AuditRetentionPanel
           initialDays={org.auditRetentionDays}

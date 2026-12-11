@@ -282,6 +282,8 @@ export const organizations = pgTable("organization", {
     .notNull()
     .default(sql`'[]'::jsonb`),
 
+  // BL-STAB-14b item 6 (drizzle/0222): no longer read or written. The one
+  // keyword list is scout_profile.keywords; 0222 copied these words there once.
   searchKeywords: text("search_keywords")
     .array()
     .notNull()

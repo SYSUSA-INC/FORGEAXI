@@ -63,7 +63,6 @@ export async function saveOrgProfileAction(profile: OrgProfile): Promise<
         socioEconomic: profile.socioEconomic,
         contractingVehicles: profile.contractingVehicles,
         pastPerformance: profile.pastPerformance,
-        searchKeywords: profile.searchKeywords,
         syncSource: profile.syncSource === "none" ? "manual" : profile.syncSource,
         updatedAt: new Date(),
       })

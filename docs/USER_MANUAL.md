@@ -35,6 +35,7 @@ This manual covers what each role can do and where to find the trail ForgeAXI le
 
 A short tour of what arrived recently; each line points to the section that explains it.
 
+- **One keyword list** (December 2026) — the Scout's **Keywords** are now the only keyword list. **Settings → Search keywords** shows them, with a link to edit them on the Scout tab, and the company model reads them; its **Add to scout keywords** adds to them, up to the Scout's limit of 10. The words you had typed in Settings' old "Keywords used to match opportunities", which no search used, were copied once into the Scout's keywords, after those already there, up to the limit (§4.11).
 - **Getting started's agencies reach the Scout** (December 2026) — the **target agencies** that Getting started proposes, and you keep, are now added to the Scout's **Focus agencies** when you **Save to ForgeAXI**, so the Scout ranks its finds from those agencies first. They join any agencies already there; one on your **Leave-out** list is not added. They are still kept with the capability statement for the Brain (§2.2.1).
 - **A stage moves only by Move and Decide** (December 2026) — the opportunity form no longer has a **Stage** field (a new one starts at Identify, or Evaluate for a Sources Sought, RFI or Special Notice; editing never moves it), and the Evaluation tab's **Gate decision** is now **Walk away**: from Capture on it closes the pursuit as **No bid** or **Lost** with a reason, which is kept in the Audit Log. To move a pursuit on, use **Move** on the Pipeline page; the Go / No-Go call is **Decide** (§5.4).
 - **The Dashboard leads to the Pipeline** (December 2026) — a stage on the Dashboard's charts now opens that stage's page under **Pipeline** (Identify and Evaluate open the Pipeline page itself), **Next actions** links to **Pipeline →**, and an opportunity's **Back to Pipeline** returns there. The older full list of opportunities is still at `/opportunities`, and the Dashboard's **Expired** opens its Expired view (§5.1).
@@ -501,7 +502,9 @@ Add rows with customer, contract name, value, period start/end, description. Use
 
 ### 4.11 Search keywords
 
-Tag-based editor for terms that describe your core competencies. (Future phases will use these for opportunity matching.)
+Shows the Scout's **Keywords**: the one keyword list on the platform. The Scout searches SAM.gov with them, and the company model reads them. To add or remove a word, use **Edit them on the Scout tab**. The Scout keeps up to 10 keywords.
+
+Until December 2026, this panel had its own list, "Keywords used to match opportunities", which no search used. Those words were copied once into the Scout's keywords, after the ones already there, up to the limit of 10. Words beyond the limit were not deleted, but no screen shows them.
 
 ### 4.12 AI Engine — budget, routing and draft quality (admins)
 

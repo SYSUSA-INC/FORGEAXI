@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { organizationModels, organizations } from "@/db/schema";
+import { organizationModels, scoutProfiles } from "@/db/schema";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { loadResourceJob } from "@/lib/ai-jobs";
 import { requireCurrentOrg } from "@/lib/auth-helpers";
@@ -30,7 +30,8 @@ export default async function CompanyModelPage() {
     ),
     safeQuery(() => loadCompanyModelInputs(organizationId), null, { tag: "company-model.inputs" }),
     safeQuery(
-      async () => (await db.select({ searchKeywords: organizations.searchKeywords }).from(organizations).where(eq(organizations.id, organizationId)).limit(1))[0] ?? null,
+      // BL-STAB-14b item 6 — the Scout's keywords, the one list.
+      async () => (await db.select({ searchKeywords: scoutProfiles.keywords }).from(scoutProfiles).where(eq(scoutProfiles.organizationId, organizationId)).limit(1))[0] ?? null,
       null,
       { tag: "company-model.keywords" },
     ),

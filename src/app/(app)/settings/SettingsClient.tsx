@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
@@ -33,9 +34,12 @@ function newId(prefix: string): string {
 export function SettingsClient({
   initialProfile,
   canEdit,
+  scoutKeywords,
 }: {
   initialProfile: OrgProfile;
   canEdit: boolean;
+  /** BL-STAB-14b item 6 — the one keyword list is the Scout's; shown here read-only. */
+  scoutKeywords: string[];
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -138,6 +142,7 @@ export function SettingsClient({
         update={update}
         canEdit={canEdit}
         errors={errors}
+        scoutKeywords={scoutKeywords}
       />
     </>
   );
@@ -148,11 +153,13 @@ function OrganizationTab({
   update,
   canEdit,
   errors,
+  scoutKeywords,
 }: {
   draft: OrgProfile;
   update: <K extends keyof OrgProfile>(key: K, value: OrgProfile[K]) => void;
   canEdit: boolean;
   errors: OrgProfileErrors;
+  scoutKeywords: string[];
 }) {
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -415,18 +422,25 @@ function OrganizationTab({
       />
 
       <Panel title="Search keywords" className="xl:col-span-2">
-        <ChipEditor
-          label="Keywords used to match opportunities"
-          values={draft.searchKeywords}
-          onAdd={(v) => update("searchKeywords", [...draft.searchKeywords, v])}
-          onRemove={(v) =>
-            update(
-              "searchKeywords",
-              draft.searchKeywords.filter((x) => x !== v),
-            )
-          }
-          placeholder="Add keyword"
-        />
+        <span className="aur-label">The Scout&apos;s keywords, which its searches use</span>
+        {scoutKeywords.length ? (
+          <ul className="mt-1 flex flex-wrap gap-1.5">
+            {scoutKeywords.map((k) => (
+              <li key={k} className="rounded-sm border border-layer/15 px-2 py-0.5 font-body text-[12px] text-text">
+                {k}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-1 font-body text-[13px] text-subtle">No keywords yet.</p>
+        )}
+        <p className="mt-2 font-body text-[12px] text-muted">
+          One list for the whole platform: the Scout searches these words and the company model reads them.{" "}
+          <Link href="/opportunities/scout" className="aur-link">
+            Edit them on the Scout tab
+          </Link>
+          .
+        </p>
       </Panel>
     </div>
   );

@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { knowledgeEntries, opportunities, opportunityCapabilityMatrices, opportunityLessons, organizations } from "@/db/schema";
+import { knowledgeEntries, opportunities, opportunityCapabilityMatrices, opportunityLessons, organizations, scoutProfiles } from "@/db/schema";
 import { CAPABILITY_ANSWER_LABELS } from "@/lib/capability-matrix-types";
 import type { CompanyModelSources, EvidenceLabel } from "@/lib/company-model";
 import type { CompanyModelPromptInput } from "@/lib/company-model-prompt";
@@ -45,6 +45,8 @@ export async function loadCompanyModelInputs(organizationId: string): Promise<Co
   const [org] = await db.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1);
   if (!org) return null;
   const profile = rowToOrgProfile(org);
+  // BL-STAB-14b item 6 — the company's keywords are the Scout's, the one list.
+  const [scout] = await db.select({ keywords: scoutProfiles.keywords }).from(scoutProfiles).where(eq(scoutProfiles.organizationId, organizationId)).limit(1);
 
   const entries = await db
     .select({ id: knowledgeEntries.id, kind: knowledgeEntries.kind, title: knowledgeEntries.title, body: knowledgeEntries.body, tags: knowledgeEntries.tags })
@@ -117,7 +119,7 @@ export async function loadCompanyModelInputs(organizationId: string): Promise<Co
         companySecurityLevel: profile.companySecurityLevel,
         employeeSecurityLevel: profile.employeeSecurityLevel,
         dcaaCompliant: profile.dcaaCompliant,
-        keywords: profile.searchKeywords,
+        keywords: scout?.keywords ?? [],
       },
       pastPerformance: profile.pastPerformance,
       knowledgeEntries: entries,

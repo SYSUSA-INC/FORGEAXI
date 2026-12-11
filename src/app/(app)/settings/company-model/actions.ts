@@ -3,13 +3,14 @@
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { organizationModels, organizationModelVersions, organizations } from "@/db/schema";
+import { organizationModels, organizationModelVersions } from "@/db/schema";
 import { aiPrecheck, loadResourceJob, startAiJob, type StartAiJobResult } from "@/lib/ai-jobs";
 import { recordAudit } from "@/lib/audit-log";
 import { requireCurrentOrg, requireOrgAdmin } from "@/lib/auth-helpers";
 import { keywordsNotSearched, sanitizeCompanyModelBody } from "@/lib/company-model";
 import { COMPANY_MODEL_BUILDS_PER_HOUR } from "@/lib/company-model-build";
 import { log } from "@/lib/log";
+import { getScoutProfile, saveScoutProfile } from "@/lib/scout";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
 /**
@@ -128,28 +129,31 @@ export async function discardCompanyModelDraftAction(): Promise<Result> {
 /**
  * Phase 1c (design decision 4) — the approved model's keywords are
  * proposed, not merged: an admin adds the ones the scout does not search
- * yet to Settings → scout keywords here.
+ * yet. BL-STAB-14b item 6: they go to the Scout's keywords, the one list
+ * (they used to go to a Settings list no search read), up to its limit.
  */
-export async function adoptCompanyModelKeywordsAction(): Promise<{ ok: true; added: number } | { ok: false; error: string }> {
+export async function adoptCompanyModelKeywordsAction(): Promise<{ ok: true; added: number; notAdded: number } | { ok: false; error: string }> {
   const { organizationId } = await requireCurrentOrg();
   const user = await requireOrgAdmin(organizationId);
   const row = await loadRow(organizationId);
   if (!row?.approved) return { ok: false, error: "Approve the company model first." };
-  const [org] = await db.select({ searchKeywords: organizations.searchKeywords }).from(organizations).where(eq(organizations.id, organizationId)).limit(1);
-  if (!org) return { ok: false, error: "Organization not found." };
-  const missing = keywordsNotSearched(row.approved, org.searchKeywords);
-  if (missing.length === 0) return { ok: true, added: 0 };
-  const searchKeywords = [...org.searchKeywords, ...missing].slice(0, 50);
-  await db.update(organizations).set({ searchKeywords, updatedAt: new Date() }).where(eq(organizations.id, organizationId));
+  const actor = { userId: user.id, email: user.email };
+  const current = await getScoutProfile({ organizationId });
+  const missing = keywordsNotSearched(row.approved, current.keywords);
+  if (missing.length === 0) return { ok: true, added: 0, notAdded: 0 };
+  const saved = await saveScoutProfile({ organizationId, patch: { keywords: [...current.keywords, ...missing] }, actor });
+  const have = new Set(current.keywords.map((k) => k.toLowerCase()));
+  const added = saved.keywords.filter((k) => !have.has(k.toLowerCase()));
   await recordAudit({
     organizationId,
-    actor: { userId: user.id, email: user.email },
+    actor,
     action: "organization.model.keywords",
     resourceType: "organization",
     resourceId: organizationId,
-    metadata: { added: missing },
+    metadata: { added, notAdded: missing.length - added.length, list: "scout" },
   });
   revalidatePath(PAGE);
   revalidatePath("/settings");
-  return { ok: true, added: missing.length };
+  revalidatePath("/opportunities/scout");
+  return { ok: true, added: added.length, notAdded: missing.length - added.length };
 }
