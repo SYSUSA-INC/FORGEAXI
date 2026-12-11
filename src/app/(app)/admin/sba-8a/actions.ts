@@ -6,10 +6,7 @@ import { db } from "@/db";
 import { certImportRuns, certFirms } from "@/db/schema";
 import { requireSuperadmin } from "@/lib/auth-helpers";
 import { recordStaffAudit } from "@/lib/staff-audit";
-import {
-  getCertRetentionMonths,
-  setCertRetentionMonths,
-} from "@/lib/platform-settings";
+import { setCertRetentionMonths } from "@/lib/platform-settings";
 import { fetchSba8aPage, runCertRefresh, upsertParticipant, type CronRefreshResult } from "@/lib/cert-refresh";
 import {
   CERT_SPECS,
@@ -383,11 +380,6 @@ export async function runCertRefreshAction(): Promise<CronRefreshResult> {
 }
 
 // ── retention setting ──────────────────────────────────────────────
-
-export async function getCertRetentionMonthsAction(): Promise<number> {
-  await requireSuperadmin();
-  return getCertRetentionMonths();
-}
 
 export async function setCertRetentionMonthsAction(
   months: number,

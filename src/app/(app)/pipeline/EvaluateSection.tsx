@@ -150,7 +150,7 @@ export async function EvaluateSection({ rows: stageRows, page, filter: asked }: 
         title="Documents not yet on an opportunity"
         eyebrow={`${docs.length} ${docs.length === 1 ? "document" : "documents"}`}
         actions={
-          <Link href="/solicitations/new" className="aur-btn aur-btn-ghost">
+          <Link href="/pipeline/identify?tab=create" className="aur-btn aur-btn-ghost">
             + Upload solicitation
           </Link>
         }

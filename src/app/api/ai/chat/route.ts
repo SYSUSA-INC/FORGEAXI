@@ -32,8 +32,8 @@ export const maxDuration = 60;
 /**
  * BL-AI-STREAMING — streamed section chat.
  *
- * Same gates, rate limit and prompt as `chatWithSectionAction`; streams
- * the reply as SSE `delta` events and finishes with `done` (or `error`).
+ * The section chat's one path (the server action that answered at once
+ * was removed by BL-STAB-14b item 19); streams the reply as SSE `delta` events and finishes with `done` (or `error`).
  *
  * BL-FB-CHAT-PERSIST — model history is read from the section's
  * persisted thread (the server decides what the model sees), and the

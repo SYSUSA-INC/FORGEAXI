@@ -20,6 +20,7 @@ import {
 } from "./actions";
 import {
   saveSavedSearchAction,
+  touchSavedSearchLastRunAction,
   type SavedSearchSaveInput,
 } from "../saved-searches/actions";
 import {
@@ -51,8 +52,11 @@ const SORT_CHOICES: { key: SortKey; label: string }[] = [
 
 export function AwardsSearchClient({
   initialCriteria,
+  savedSearchId = null,
 }: {
   initialCriteria?: Record<string, unknown> | null;
+  /** The saved search being run, so its "Last run" is stamped (BL-STAB-14b item 19). */
+  savedSearchId?: string | null;
 }) {
   // Search-form (server-side) state.
   const [naics, setNaics] = useState(arrayToInput(initialCriteria?.naicsCodes));
@@ -109,7 +113,10 @@ export function AwardsSearchClient({
 
   // Auto-run when arriving via saved-search deep link.
   useEffect(() => {
-    if (initialCriteria) search();
+    if (initialCriteria) {
+      search();
+      if (savedSearchId) void touchSavedSearchLastRunAction(savedSearchId);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

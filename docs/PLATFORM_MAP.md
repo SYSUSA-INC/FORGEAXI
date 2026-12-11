@@ -2854,15 +2854,14 @@ to the section that has the detail.
     no column uses; reasons are stored as free text.
 18. **`opportunity_next_action`**: a comment says one open action per
     opportunity and kind; no database rule enforces it.
-43. **Exported server actions with no caller:**
-    `setOpportunityStageAction`,
-    `getLatestOpportunityBriefAction`, `listSolicitationQaAction`,
-    `listMyAssignmentsAction`, `listProposalSectionsLite`,
-    `chatWithSectionAction`, `plainifyAction`,
-    `getSectionPlainContent`, `startReviewAndGoAction`,
-    and `createTemplateAndGoAction`. Each is still callable directly.
-    (`getReviewStatusAction` and `runCapabilityMatrixAction` were
-    removed by BL-STAB-14b item 1.)
+43. **Exported server actions with no caller:** removed by BL-STAB-14b
+    item 19 (`getLatestOpportunityBriefAction`, `listSolicitationQaAction`,
+    `listMyAssignmentsAction` (item 8), `listProposalSectionsLite`,
+    `chatWithSectionAction` (the chat streams through `/api/ai/chat`),
+    `plainifyAction`, `getSectionPlainContent`, `startReviewAndGoAction`,
+    `createTemplateAndGoAction`; `setOpportunityStageAction`,
+    `getReviewStatusAction` and `runCapabilityMatrixAction` went earlier
+    in items 1 and 4).
 44. **`src/lib/pipeline.ts`** is imported by nothing (an older
     nine-stage model).
 45. **Parallel code paths:** three drafting entry points over one
@@ -2870,14 +2869,14 @@ to the section that has the detail.
     two health-scan runners; two near-identical pasted readers; the
     redirect-only addresses `/opportunities/scout`, `/new`,
     `/import/*`, `/solicitations`, `/solicitations/new`.
-104. **More exported server actions with no caller:**
-     `listCompaniesSorted` (an empty body), `getLatestPipelineBriefAction`,
-     the intelligence page's `getProviderStatusAction`,
-     `touchSavedSearchLastRunAction`, `listEntryVersionsAction`,
+104. **More exported server actions with no caller:** removed by
+     BL-STAB-14b item 19 (`listCompaniesSorted`, `getLatestPipelineBriefAction`,
+     the intelligence page's `getProviderStatusAction`, `listEntryVersionsAction`,
      `getBillingSummary`, `getMigrationStatusAction`,
-     `getEnvMarkerStatusAction`, `getCertRetentionMonthsAction`.
-105. **Written or defined and never used:** a saved search's "last
-     run" time; the earlier versions of the company model; the mark
+     `getEnvMarkerStatusAction`, `getCertRetentionMonthsAction`).
+     `touchSavedSearchLastRunAction` is now called by the awards and
+     8(a) firms pages when they run a saved search, so "Last run" moves.
+105. **Written or defined and never used:** the earlier versions of the company model; the mark
      for "done while inside a company as staff"; three older
      notification emails in `lib/email.ts`; the search-pack ledger's
      reader; four certification types the registry never pulls; the

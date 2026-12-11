@@ -278,6 +278,12 @@ export async function loadSavedSearchAction(
   );
 }
 
+/**
+ * Stamps a saved search's "Last run" when its owner runs it (the awards
+ * and 8(a) firms pages call it as they auto-run the search; BL-STAB-14b
+ * item 19: nothing called it before, so "Last run" never changed). A
+ * run stamp, like a read, is not audited.
+ */
 export async function touchSavedSearchLastRunAction(
   id: string,
 ): Promise<void> {
@@ -295,6 +301,7 @@ export async function touchSavedSearchLastRunAction(
           eq(bdSavedSearches.createdBy, actor.id),
         ),
       );
+    revalidatePath("/intelligence/saved-searches");
   } catch {
     // Best-effort — failure here doesn't impact the user's search.
   }

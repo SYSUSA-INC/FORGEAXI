@@ -170,7 +170,7 @@ export async function createOpportunityAction(
         title: "Created from a document",
         body: source.fileName ? `Created on Identify → Create from ${source.fileName}; the document is linked.` : "Created on Identify → Create from an uploaded document; the document is linked.",
       });
-      revalidatePath("/solicitations");
+      revalidatePath("/pipeline/evaluate");
     }
 
     await recordAudit({

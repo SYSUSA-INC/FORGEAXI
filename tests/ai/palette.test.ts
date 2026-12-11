@@ -30,7 +30,7 @@ describe("paletteCommands", () => {
     // BL-NAV-LIFECYCLE — nested items (the stages, Scout and Create) are listed; the old pages are shortcuts.
     expect(m).toContain("/pipeline/evaluate");
     expect(m).toContain("/pipeline/identify?tab=scout");
-    expect(paletteCommands(member).find((c) => c.href === "/opportunities/import/ebuy")?.group).toBe("Shortcuts");
+    expect(paletteCommands(member).find((c) => c.href === "/pipeline/identify?tab=scout&source=ebuy")?.group).toBe("Shortcuts");
     // BL-NAV-LIFECYCLE — a page that became a tab stays a shortcut.
     expect(m).toContain("/knowledge-base/new");
     expect(m).toContain("/settings/ai-engine");

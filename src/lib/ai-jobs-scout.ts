@@ -40,7 +40,7 @@ export async function handleScoutRun(job: BackgroundJob): Promise<{ message: str
     resourceId: summary.runId ?? undefined,
     metadata: { ...summary, oneOff: !!criteria, backfill: mode === "backfill", ...(mode === "onboarding" ? { via: "onboarding" } : {}), jobId: job.id },
   });
-  revalidate(["/pipeline/identify", "/opportunities/scout"]);
+  revalidate(["/pipeline/identify"]);
   return { message: scoutRunMessage(mode, summary), href: aiJobHref("scout_run", organizationId) };
 }
 

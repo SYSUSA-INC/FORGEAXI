@@ -605,46 +605,6 @@ export async function createPortalSessionAction(): Promise<CheckoutSessionResult
 }
 
 /**
- * Server-side check for "this tenant has any active paid subscription."
- * Used by the billing page header to decide between an "Upgrade" and
- * a "Start a paid plan" framing.
- */
-export async function getBillingSummary(): Promise<{
-  organizationId: string;
-  currentTierSlug: string | null;
-  currentTierName: string | null;
-  hasStripeCustomer: boolean;
-  status: string | null;
-  currentPeriodEnd: string | null;
-}> {
-  const { organizationId } = await requireCurrentOrg();
-  const [row] = await db
-    .select({
-      tierSlug: subscriptionTiers.slug,
-      tierName: subscriptionTiers.name,
-      stripeCustomerId: tenantSubscriptions.stripeCustomerId,
-      status: tenantSubscriptions.status,
-      currentPeriodEnd: tenantSubscriptions.currentPeriodEnd,
-    })
-    .from(tenantSubscriptions)
-    .leftJoin(
-      subscriptionTiers,
-      eq(subscriptionTiers.id, tenantSubscriptions.tierId),
-    )
-    .where(eq(tenantSubscriptions.organizationId, organizationId))
-    .limit(1);
-
-  return {
-    organizationId,
-    currentTierSlug: row?.tierSlug ?? null,
-    currentTierName: row?.tierName ?? null,
-    hasStripeCustomer: !!row?.stripeCustomerId,
-    status: row?.status ?? null,
-    currentPeriodEnd: row?.currentPeriodEnd?.toISOString() ?? null,
-  };
-}
-
-/**
  * BL-NAV-LIFECYCLE 5b-2b — buy a prepaid pack of web searches: a one-time
  * card payment through Stripe Checkout. The price comes from FORGE's own
  * catalogue and is sent inline, so nothing is set up in Stripe per pack.

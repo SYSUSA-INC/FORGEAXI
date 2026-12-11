@@ -79,7 +79,7 @@ export async function applyOnboardingProposalAction(
     });
     if (!res.ok) return res;
     revalidatePath("/");
-    revalidatePath("/opportunities/scout");
+    revalidatePath("/pipeline/identify");
     revalidatePath("/opportunities");
     revalidatePath("/knowledge-base");
     let scoutJob: AiJobView | null = null;

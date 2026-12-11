@@ -401,7 +401,7 @@ function SavedSummary({
           <li>
             Scout profile: {saved.keywords.length} keyword{saved.keywords.length === 1 ? "" : "s"}
             {saved.extraNaics.length ? ` and ${saved.extraNaics.length} extra NAICS` : ""} —{" "}
-            <Link href="/opportunities/scout" className="text-teal underline">
+            <Link href="/pipeline/identify?tab=scout" className="text-teal underline">
               open the Scout
             </Link>
             .
@@ -410,7 +410,7 @@ function SavedSummary({
         {saved.agenciesAdded.length ? (
           <li>
             Scout&apos;s Focus agencies: {saved.agenciesAdded.length} added ({saved.agenciesAdded.join("; ")}) —{" "}
-            <Link href="/opportunities/scout" className="text-teal underline">
+            <Link href="/pipeline/identify?tab=scout" className="text-teal underline">
               review them
             </Link>
             .

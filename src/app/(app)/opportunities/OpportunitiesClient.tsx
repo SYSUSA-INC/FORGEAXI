@@ -114,10 +114,10 @@ export function OpportunitiesClient({
         subtitle="Track opportunities from identification through submission."
         actions={
           <>
-            <Link href="/opportunities/import" className="aur-btn aur-btn-ghost">
+            <Link href="/pipeline/identify?tab=scout&source=sam" className="aur-btn aur-btn-ghost">
               Import from SAM.gov
             </Link>
-            <Link href="/opportunities/new" className="aur-btn aur-btn-primary">
+            <Link href="/pipeline/review" className="aur-btn aur-btn-primary">
               + New opportunity
             </Link>
           </>

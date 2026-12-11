@@ -3,23 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { PASTE_MAX_CHARS, pasteRefusal } from "@/lib/action-body";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
-import {
-  addManualQa,
-  listSolicitationQa,
-  pollSolicitationQa,
-  type QaIngestResult,
-  type QaPollResult,
-  type SolicitationQaView,
-} from "@/lib/solicitation-qa";
+import { addManualQa, pollSolicitationQa, type QaIngestResult, type QaPollResult, type SolicitationQaView } from "@/lib/solicitation-qa";
 
 export type { QaIngestResult, QaPollResult, SolicitationQaView };
-
-/** BL-FB-SOL-QA — the solicitation's contracting-officer answers. */
-export async function listSolicitationQaAction(solicitationId: string): Promise<SolicitationQaView[]> {
-  await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
-  return listSolicitationQa({ organizationId, solicitationId: String(solicitationId ?? "") });
-}
 
 /** Read the SAM.gov notice now for new Q&A attachments. */
 export async function pollSolicitationQaAction(solicitationId: string): Promise<QaPollResult> {

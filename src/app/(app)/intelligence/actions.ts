@@ -2,9 +2,9 @@
 
 import { startAiJob, type StartAiJobResult } from "@/lib/ai-jobs";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
-import { getAIProviderStatus } from "@/lib/ai";
-import type { BriefFeedback, StoredBrief } from "@/lib/brief-logic";
-import { latestBrief, setBriefFeedback, toStoredBrief } from "@/lib/briefs";
+
+import type { BriefFeedback } from "@/lib/brief-logic";
+import { setBriefFeedback } from "@/lib/briefs";
 import { log } from "@/lib/log";
 
 /**
@@ -33,13 +33,6 @@ export async function startPipelineBriefAction(options: { force?: boolean } = {}
   }
 }
 
-export async function getLatestPipelineBriefAction(): Promise<StoredBrief | null> {
-  await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
-  const row = await latestBrief({ organizationId, kind: "pipeline" });
-  return row ? toStoredBrief(row) : null;
-}
-
 export async function setPipelineBriefFeedbackAction(
   briefId: string,
   feedback: BriefFeedback,
@@ -55,9 +48,4 @@ export async function setPipelineBriefFeedbackAction(
     feedback,
     actor: { userId: user.id, email: user.email },
   });
-}
-
-export async function getProviderStatusAction() {
-  await requireAuth();
-  return getAIProviderStatus();
 }

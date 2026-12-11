@@ -4,25 +4,15 @@ import { revalidatePath } from "next/cache";
 import { requireSuperadmin } from "@/lib/auth-helpers";
 import { recordStaffAudit } from "@/lib/staff-audit";
 import { isKnownEnvLabel, isProductionEnv, KNOWN_ENV_LABELS, resolveEnvLabel } from "@/lib/env-label";
-import { readEnvMarker, relabelEnvMarker } from "@/lib/env-marker";
+import { relabelEnvMarker } from "@/lib/env-marker";
 import { log } from "@/lib/log";
-import {
-  getMigrationStatus,
-  runMigrations,
-  scanPendingForDestructive,
-  type DestructiveFinding,
-} from "@/lib/migration-runner";
+import { runMigrations, scanPendingForDestructive, type DestructiveFinding } from "@/lib/migration-runner";
 
 export type MigrationStatusResult = {
   expectedFiles: string[];
   appliedFiles: string[];
   pendingFiles: string[];
 };
-
-export async function getMigrationStatusAction(): Promise<MigrationStatusResult> {
-  await requireSuperadmin();
-  return getMigrationStatus();
-}
 
 export type RunMigrationsActionResult =
   | {
@@ -115,22 +105,6 @@ export type EnvMarkerStatus = {
   marker: { expectedEnv: string; firstSeenAt: string | null; lastVerifiedAt: string | null } | null;
   knownLabels: readonly string[];
 };
-
-export async function getEnvMarkerStatusAction(): Promise<EnvMarkerStatus> {
-  await requireSuperadmin();
-  const marker = await readEnvMarker();
-  return {
-    runtime: resolveEnvLabel(),
-    marker: marker
-      ? {
-          expectedEnv: marker.expectedEnv,
-          firstSeenAt: marker.firstSeenAt?.toISOString() ?? null,
-          lastVerifiedAt: marker.lastVerifiedAt?.toISOString() ?? null,
-        }
-      : null,
-    knownLabels: KNOWN_ENV_LABELS,
-  };
-}
 
 /**
  * Re-label the database's environment marker — the affordance the 0055

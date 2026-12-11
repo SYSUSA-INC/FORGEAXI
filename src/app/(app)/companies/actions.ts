@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { companies, type CompanyRelationship } from "@/db/schema";
@@ -301,9 +301,4 @@ export async function importSamGovCompanyAction(
   if (!res.ok) return res;
   if (res.created) revalidatePath("/companies");
   return { ok: true, id: res.id };
-}
-
-export async function listCompaniesSorted() {
-  void asc;
-  void desc;
 }

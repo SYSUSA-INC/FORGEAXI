@@ -98,10 +98,10 @@ export default async function PipelinePage({
 
   const headerActions = (
     <>
-      <Link href="/opportunities/import" className="aur-btn">
+      <Link href="/pipeline/identify?tab=scout&source=sam" className="aur-btn">
         Import from SAM.gov
       </Link>
-      <Link href="/opportunities/new" className="aur-btn aur-btn-primary">
+      <Link href="/pipeline/review" className="aur-btn aur-btn-primary">
         + New opportunity
       </Link>
     </>
@@ -128,10 +128,10 @@ export default async function PipelinePage({
               : "Create one manually or import a batch from SAM.gov to populate the pipeline."}
           </p>
           <div className="mt-4 flex gap-2">
-            <Link href="/opportunities/new" className="aur-btn aur-btn-primary">
+            <Link href="/pipeline/review" className="aur-btn aur-btn-primary">
               + New opportunity
             </Link>
-            <Link href="/opportunities/import" className="aur-btn">
+            <Link href="/pipeline/identify?tab=scout&source=sam" className="aur-btn">
               Import from SAM.gov
             </Link>
           </div>

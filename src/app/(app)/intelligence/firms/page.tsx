@@ -85,7 +85,7 @@ export default async function FirmsIntelPage({
           </Link>
         }
       />
-      <FirmsSearchClient initialCriteria={initial ?? null} />
+      <FirmsSearchClient initialCriteria={initial ?? null} savedSearchId={initial ? (searchParams.savedSearch ?? null) : null} />
     </>
   );
 }

@@ -203,10 +203,10 @@ const WORK_NAV: WorkspaceNavGroup[] = [
  * creates. ⌘K still offers them; nothing here is admin-only.
  */
 export const WORK_SHORTCUTS: WorkspaceNavItem[] = [
-  { href: "/opportunities/import", label: "Import from SAM.gov" },
-  { href: "/opportunities/import/ebuy", label: "Paste from eBuy" },
-  { href: "/opportunities/import/gsa", label: "Paste GSA email" },
-  { href: "/solicitations/new", label: "New Solicitation" },
+  { href: "/pipeline/identify?tab=scout&source=sam", label: "Import from SAM.gov" },
+  { href: "/pipeline/identify?tab=scout&source=ebuy", label: "Paste from eBuy" },
+  { href: "/pipeline/identify?tab=scout&source=gsa", label: "Paste GSA email" },
+  { href: "/pipeline/identify?tab=create", label: "New Solicitation" },
   { href: "/proposals", label: "In-flight Proposals" },
   { href: "/proposals/new", label: "New Proposal" },
 ];

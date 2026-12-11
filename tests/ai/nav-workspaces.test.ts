@@ -143,7 +143,9 @@ describe("BL-NAV-LIFECYCLE — Opportunity Management is the document's tree; ev
 
   it("keeps the folded-away Opportunities pages reachable as shortcuts, none of them admin-only", () => {
     const hrefs = WORK_SHORTCUTS.map((s) => s.href);
-    expect(hrefs).toEqual(expect.arrayContaining(["/opportunities/import/ebuy", "/solicitations/new", "/proposals/new"]));
+    expect(hrefs).toEqual(expect.arrayContaining(["/pipeline/identify?tab=scout&source=ebuy", "/pipeline/identify?tab=create", "/proposals/new"]));
+    // BL-STAB-14b item 19: the shortcuts lead to current pages, not to the old addresses that only redirect.
+    for (const h of hrefs) expect(h).not.toMatch(/^\/(opportunities\/(import|new|scout)|solicitations\/new)/);
     expect(WORK_SHORTCUTS.every((s) => !s.admin)).toBe(true);
     expect(new Set(hrefs).size).toBe(hrefs.length);
   });

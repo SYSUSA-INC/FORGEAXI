@@ -221,7 +221,7 @@ export async function assignSolicitationRoleAction(input: {
   });
 
   revalidatePath(`/solicitations/${input.solicitationId}`);
-  revalidatePath("/solicitations");
+  revalidatePath("/pipeline/evaluate");
   return { ok: true };
 }
 

@@ -268,7 +268,7 @@ export async function createOpportunityFromGsaAction(
 
   revalidatePath("/opportunities");
   revalidatePath(`/opportunities/${opportunityId}`);
-  revalidatePath("/solicitations");
+  revalidatePath("/pipeline/evaluate");
   revalidatePath("/");
 
   return {
