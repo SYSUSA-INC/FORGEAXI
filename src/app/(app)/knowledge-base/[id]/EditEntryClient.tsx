@@ -1,6 +1,8 @@
 "use client";
 
 import { FormEvent, useState, useTransition } from "react";
+import { emptyPastPerformanceDetails, type PastPerformanceDetails } from "@/lib/past-performance-fields";
+import { PastPerformanceFields } from "../PastPerformanceFields";
 import { useRouter } from "next/navigation";
 import type { KnowledgeKind, KnowledgeOutcomeLabel } from "@/db/schema";
 import {
@@ -50,6 +52,8 @@ export function EditEntryClient({
     qualityScoreFactors: Record<string, number>;
     /** BL-AIP-4 — outcome provenance, editable. */
     outcomeLabel?: KnowledgeOutcomeLabel;
+    /** BL-STAB-14b item 9b — a past-performance entry's customer, contract, value and dates. */
+    details?: PastPerformanceDetails;
   };
 }) {
   const router = useRouter();
@@ -64,6 +68,7 @@ export function EditEntryClient({
   const [title, setTitle] = useState(initial.title);
   const [body, setBody] = useState(initial.body);
   const [tagsRaw, setTagsRaw] = useState(initial.tags.join(", "));
+  const [details, setDetails] = useState<PastPerformanceDetails>(initial.details ?? emptyPastPerformanceDetails());
   // BL-FB-GEN-BLOCKS — one line for the changelog.
   const [changeNote, setChangeNote] = useState("");
 
@@ -85,6 +90,7 @@ export function EditEntryClient({
         body,
         tags,
         outcomeLabel,
+        ...(kind === "past_performance" ? { details } : {}),
         changeNote,
       });
       if (!res.ok) return setError(res.error);
@@ -170,6 +176,7 @@ export function EditEntryClient({
           className="aur-input"
         />
       </div>
+      {kind === "past_performance" ? <PastPerformanceFields value={details} onChange={setDetails} /> : null}
       <div>
         <label className="aur-label" htmlFor="kb-body">
           Body

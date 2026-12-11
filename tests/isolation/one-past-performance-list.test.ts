@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { complianceItems, knowledgeEntries, organizations } from "@/db/schema";
+import { auditLogs, complianceItems, knowledgeEntries, organizations } from "@/db/schema";
 import { createTwoTenants, type TwoTenantFixture } from "../helpers/fixtures";
 
 const sessionUserStub = {
@@ -33,7 +33,10 @@ vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 const searchBrain = vi.fn();
 vi.mock("@/lib/brain-retrieval", () => ({ searchBrain: (...a: unknown[]) => searchBrain(...a) }));
 
+import { createKnowledgeEntryAction, updateKnowledgeEntryAction } from "@/app/(app)/knowledge-base/actions";
 import { attachComplianceEvidenceAction, listAvailableEvidenceAction } from "@/app/(app)/proposals/[id]/compliance/actions";
+import { saveOrgProfileAction } from "@/app/(app)/settings/actions";
+import { rowToOrgProfile } from "@/lib/org-types";
 import { loadCompanyModelInputs } from "@/lib/company-model-inputs";
 import { scoreKnowledgeEntry } from "@/lib/knowledge-quality";
 import { listPastPerformance } from "@/lib/past-performance";
@@ -163,5 +166,45 @@ describe("BL-STAB-14b item 9a — one past-performance list", () => {
     const score = (metadata: Record<string, unknown>) =>
       scoreKnowledgeEntry({ kind: "past_performance", title: "Award N000-77", body: "Ship work.", tags: [], metadata }).factors.kindSpecific;
     expect(score({ amount: "900000", awardingAgency: "Department of the Navy", startDate: "2020-03-01" })).toBeGreaterThan(score({}));
+  });
+
+  it("9b: the Knowledge base form keeps Settings' fields on a past-performance entry, and audits it", async () => {
+    const org = fx.orgA.organizationId;
+    const created = await createKnowledgeEntryAction({
+      kind: "past_performance",
+      title: "DHS CISA support",
+      body: "SOC operations.",
+      details: { customer: " DHS ", contract: "70QS-22", value: "$1.1M", periodStart: "2022-01-01", periodEnd: "2025-01-01" },
+    });
+    if (!created.ok) throw new Error(created.error);
+    const [row] = await db.select().from(knowledgeEntries).where(and(eq(knowledgeEntries.id, created.id), eq(knowledgeEntries.organizationId, org)));
+    expect(row.metadata).toEqual({ customer: "DHS", contract: "70QS-22", value: "$1.1M", periodStart: "2022-01-01", periodEnd: "2025-01-01" });
+    const audits = await db.select({ action: auditLogs.action }).from(auditLogs).where(and(eq(auditLogs.organizationId, org), eq(auditLogs.resourceId, created.id)));
+    expect(audits.map((a) => a.action)).toContain("knowledge_entry.create");
+
+    // A capability keeps no such fields.
+    const cap = await createKnowledgeEntryAction({ kind: "capability", title: "Zero trust", details: { customer: "x" } });
+    if (!cap.ok) throw new Error(cap.error);
+    const [capRow] = await db.select({ m: knowledgeEntries.metadata }).from(knowledgeEntries).where(and(eq(knowledgeEntries.id, cap.id), eq(knowledgeEntries.organizationId, org)));
+    expect(capRow.m).toEqual({});
+
+    // Editing a copied Settings record keeps its settingsId.
+    await runMigration();
+    const [copied] = (await ppEntries(org)).filter((e) => e.metadata.settingsId === "pp_army");
+    const upd = await updateKnowledgeEntryAction(copied.id, { details: { customer: "US Army AMC", contract: "W91-0001", value: "$4.5M", periodStart: "2021-01", periodEnd: "2025-06" } });
+    if (!upd.ok) throw new Error(upd.error);
+    const [after] = await db.select({ m: knowledgeEntries.metadata }).from(knowledgeEntries).where(and(eq(knowledgeEntries.id, copied.id), eq(knowledgeEntries.organizationId, org)));
+    expect(after.m).toMatchObject({ customer: "US Army AMC", value: "$4.5M", settingsId: "pp_army", source: "settings" });
+    expect((await listPastPerformance(org)).find((p) => p.id === copied.id)?.ref).toBe("pp_army");
+  });
+
+  it("9b: saving Settings no longer writes the old past-performance list", async () => {
+    const org = fx.orgA.organizationId;
+    const [orgRow] = await db.select().from(organizations).where(eq(organizations.id, org));
+    const profile = rowToOrgProfile(orgRow);
+    const res = await saveOrgProfileAction({ ...profile, pastPerformance: [] });
+    if (!res.ok) throw new Error(res.error);
+    const [after] = await db.select({ pp: organizations.pastPerformance }).from(organizations).where(eq(organizations.id, org));
+    expect(after.pp).toEqual([settingsItem]);
   });
 });

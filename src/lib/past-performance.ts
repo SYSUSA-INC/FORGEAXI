@@ -2,6 +2,7 @@ import "server-only";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { knowledgeEntries } from "@/db/schema";
+import { pastPerformanceDetailsFromMetadata } from "@/lib/past-performance-fields";
 import { readableText } from "@/lib/samgov-match";
 
 /**
@@ -36,28 +37,16 @@ export type PastPerformanceRecord = {
 
 type Meta = Record<string, string | number | boolean>;
 
-const str = (m: Meta, ...keys: string[]): string => {
-  for (const k of keys) {
-    const v = m[k];
-    if (v !== undefined && v !== null && String(v).trim()) return String(v).trim();
-  }
-  return "";
-};
-
 /** Pure: one entry row as a past-performance record. */
 export function toPastPerformanceRecord(row: { id: string; title: string; body: string; metadata: Meta | null }): PastPerformanceRecord {
   const m = row.metadata ?? {};
-  const settingsId = str(m, "settingsId");
+  const settingsId = typeof m.settingsId === "string" ? m.settingsId.trim() : "";
   return {
     id: row.id,
     settingsId: settingsId || null,
     ref: settingsId || row.id,
     title: row.title,
-    customer: str(m, "customer", "awardingAgency", "agency"),
-    contract: str(m, "contract", "awardId"),
-    value: str(m, "value", "amount", "awardValue"),
-    periodStart: str(m, "periodStart", "startDate"),
-    periodEnd: str(m, "periodEnd", "endDate"),
+    ...pastPerformanceDetailsFromMetadata(m),
     description: readableText(row.body),
   };
 }

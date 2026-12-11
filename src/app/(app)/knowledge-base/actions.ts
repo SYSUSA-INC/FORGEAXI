@@ -14,6 +14,7 @@ import {
   requireOrgAdmin,
 } from "@/lib/auth-helpers";
 import { recordAudit } from "@/lib/audit-log";
+import { sanitizePastPerformanceDetails, type PastPerformanceDetails } from "@/lib/past-performance-fields";
 import { embedKnowledgeEntry } from "@/lib/knowledge-entry-embed";
 import { scoreKnowledgeEntry } from "@/lib/knowledge-quality";
 import { recordEntryVersion, restoreEntryVersion } from "@/lib/entry-versions";
@@ -113,6 +114,8 @@ export async function createKnowledgeEntryAction(input: {
   tags?: string[];
   /** BL-AIP-4 — provenance for manually authored entries. */
   outcomeLabel?: KnowledgeOutcomeLabel;
+  /** BL-STAB-14b item 9b — customer, contract, value, dates; kept for kind past_performance only. */
+  details?: Partial<PastPerformanceDetails>;
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const user = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
@@ -130,13 +133,15 @@ export async function createKnowledgeEntryAction(input: {
     const finalTitle = input.title.trim();
     const finalBody = input.body?.trim() ?? "";
     const finalTags = dedupTags(input.tags ?? []);
+    const metadata: Record<string, string> =
+      input.kind === "past_performance" && input.details !== undefined ? sanitizePastPerformanceDetails(input.details) : {};
     // BL-10 Phase D-2 — score on save. Pure heuristic, no AI call.
     const quality = scoreKnowledgeEntry({
       kind: input.kind,
       title: finalTitle,
       body: finalBody,
       tags: finalTags,
-      metadata: {},
+      metadata,
     });
     const [row] = await db
       .insert(knowledgeEntries)
@@ -146,6 +151,7 @@ export async function createKnowledgeEntryAction(input: {
         title: finalTitle,
         body: finalBody,
         tags: finalTags,
+        metadata,
         outcomeLabel: input.outcomeLabel ?? "none",
         createdByUserId: user.id,
         qualityScore: quality.score,
@@ -223,6 +229,8 @@ export async function updateKnowledgeEntryAction(
     body?: string;
     tags?: string[];
     outcomeLabel?: KnowledgeOutcomeLabel;
+    /** BL-STAB-14b item 9b — customer, contract, value, dates; merged into a past-performance entry's metadata. */
+    details?: Partial<PastPerformanceDetails>;
     /** BL-FB-GEN-BLOCKS — what changed, for the changelog. */
     changeNote?: string;
   },
@@ -267,15 +275,25 @@ export async function updateKnowledgeEntryAction(
       update.outcomeLabel = input.outcomeLabel;
     }
 
+    const mergedKind = (update.kind as KnowledgeKind | undefined) ?? current.kind;
+    // BL-STAB-14b item 9b — the five fields go into a past-performance
+    // entry's metadata; other keys (a Settings copy's settingsId, an
+    // import's award details) are kept.
+    let metadata = current.metadata;
+    if (input.details !== undefined && mergedKind === "past_performance") {
+      metadata = { ...current.metadata, ...sanitizePastPerformanceDetails(input.details) };
+      update.metadata = metadata;
+    }
+
     // BL-10 Phase D-2 — re-score on every save against the merged
     // post-update shape so the score reflects the change even when
     // tags-only edits don't trigger re-embedding.
     const merged = {
-      kind: (update.kind as KnowledgeKind | undefined) ?? current.kind,
+      kind: mergedKind,
       title: (update.title as string | undefined) ?? current.title,
       body: (update.body as string | undefined) ?? current.body,
       tags: (update.tags as string[] | undefined) ?? current.tags,
-      metadata: current.metadata,
+      metadata,
     };
     const quality = scoreKnowledgeEntry(merged);
     update.qualityScore = quality.score;
