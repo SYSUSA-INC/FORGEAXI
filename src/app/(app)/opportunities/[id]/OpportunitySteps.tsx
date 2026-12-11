@@ -22,7 +22,7 @@ const LEGEND: readonly StepStatus[] = ["complete", "partial", "not_started", "bl
  * opens by its address (old links and emails), and then joins the row,
  * marked as a later stage. Activity is a plain link at the right.
  */
-export function OpportunitySteps({ id, shown, later }: { id: string; shown: OpportunityStep[]; later: OpportunityStep[] }) {
+export function OpportunitySteps({ id, shown, later, decideEarly = false }: { id: string; shown: OpportunityStep[]; later: OpportunityStep[]; decideEarly?: boolean }) {
   const pathname = usePathname() ?? "";
   const base = `/opportunities/${id}`;
   const rest = pathname.startsWith(base) ? pathname.slice(base.length).replace(/^\//, "") : "";
@@ -70,9 +70,20 @@ export function OpportunitySteps({ id, shown, later }: { id: string; shown: Oppo
             </ol>
           </div>
         ))}
-        <Link href={`${base}/activity`} aria-current={here === "activity" ? "page" : undefined} className={`ml-auto flex h-7 items-center font-body text-[12px] font-medium hover:text-text hover:underline ${here === "activity" ? "text-text underline" : "text-muted"}`}>
+        <div className="ml-auto flex items-center gap-3">
+        {decideEarly ? (
+          <Link
+            href={`${base}/evaluation#decision`}
+            title="Record the decision before the Evaluate steps are done; you will be asked why"
+            className="flex h-7 items-center font-body text-[12px] font-medium text-accent hover:underline"
+          >
+            Decide early
+          </Link>
+        ) : null}
+        <Link href={`${base}/activity`} aria-current={here === "activity" ? "page" : undefined} className={`flex h-7 items-center font-body text-[12px] font-medium hover:text-text hover:underline ${here === "activity" ? "text-text underline" : "text-muted"}`}>
           Activity
         </Link>
+        </div>
       </div>
       <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] text-subtle">
         {LEGEND.map((k) => (

@@ -76,6 +76,16 @@ describe("opportunity steps", () => {
     expect(status({ stage: "qualification", decision: "go" }, "partners")).toBe("reference");
   });
 
+  it("offers Decide early only in Evaluate with no decision (owner decision 23, 2026-12-11)", () => {
+    expect(of({}).decideEarly).toBe(true);
+    expect(of({ questions: 4, answered: 1 }).decideEarly).toBe(true);
+    // A complete matrix reaches Decide: the Decision step is on the row already.
+    expect(of({ questions: 2, answered: 2 }).decideEarly).toBe(false);
+    expect(of({ decision: "go" }).decideEarly).toBe(false);
+    expect(of({ stage: "qualification" }).decideEarly).toBe(false);
+    expect(of({ stage: "no_bid" }).decideEarly).toBe(false);
+  });
+
   it("colours the Decide and Capture steps", () => {
     const at = { questions: 2, answered: 2 };
     expect(status(at, "scorecard")).toBe("not_started");

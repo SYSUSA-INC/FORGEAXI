@@ -536,7 +536,7 @@ a written justification, and the justification is kept.
 | Export the matrix to Excel | `GET /api/opportunities/[id]/capability-matrix` | nothing | none | `….export` (a read) |
 | Save a dated Matrix Report; open any report | the Capability page; `/report/[reportId]` | `opportunity_report` | none | `opportunity.report.save`; **opening a report: none** |
 | Score the five factors | `/opportunities/[id]/evaluation` · `saveEvaluationAction` | `opportunity_evaluation`, `opportunity_activity` | none | `opportunity.evaluation.save` |
-| **Record Go, No-Go or Partner** | the same page · `decideOpportunityAction` → `lib/opportunity-decision-store.ts` | a new `opportunity_decision` row each time; the stage | none | `opportunity.decision`, with the steps bypassed and the justification in the entry |
+| **Record Go, No-Go or Partner** (reached from the Decision step, or, while the opportunity is in Evaluate with no decision, the steps row's **Decide early** link, owner decision 23, `lib/opportunity-steps.ts` `decideEarly`) | the same page · `decideOpportunityAction` → `lib/opportunity-decision-store.ts` | a new `opportunity_decision` row each time; the stage | none | `opportunity.decision`, with the steps bypassed and the justification in the entry |
 | Change the stage from the older "Gate decision" panel | the same page, once past Evaluate · `setStageWithLogAction` | the stage, a timeline note | none | `opportunity.advance_stage`; **the reason is not in the entry** |
 | Ask a colleague or an outsider for a bid/no-bid view by link | button on the opportunity · `app/opportunities/[id]/review/actions.ts`; the public page `/review/[token]` | `opportunity_review_request`, `opportunity_activity` | none | `opportunity.review.request`, `.link_loaded`, `.submit` |
 | See and apply the win-probability estimate | Overview · `applyPwinEstimateAction` · `lib/pwin.ts` | `opportunity.p_win`, `pwin_snapshot` | none | `opportunity.pwin.apply` |
@@ -1832,9 +1832,9 @@ and `organization` itself).
 | `allowlist` | yes | Pending invitations: email, role, used or revoked, ITAR attestation, platform approval for an outside email domain |
 | `organization_model` | yes | The "company model": the platform's written account of what the company does, as an AI draft and as the approved text. One per company |
 | `organization_model_version` | yes | Every approved version of it, kept |
-| `subscription_tier` | platform | The plans: prices, Stripe price ids, feature switches, quotas |
+| `subscription_tier` | platform | The plans: prices, Stripe price ids, feature switches, quotas (portals 1/3/5/10 and partner users 2/3/6/10 for Bronze to Platinum, set by the owner 2026-12-11, migration 0225) |
 | `tenant_subscription` | yes (key) | A company's plan, status (trial, active, past due, cancelled, paused), dates, Stripe ids, and per-company overrides (quotas, AI models, AI budget, research) |
-| `tier_addon` | platform | Add-ons for sale: AI tokens, a feature, seats, storage, portals |
+| `tier_addon` | platform | Add-ons for sale: AI tokens, a feature, seats, storage, portals (`extra-portal`, one portal at $25 a month, migration 0225; no Stripe price until one is attached) |
 | `tenant_addon` | yes | An add-on a company holds |
 | `tenant_usage_counter` | yes | The monthly meters: AI requests, AI tokens, web searches and others, one row per company, meter and month. Old months are kept |
 | `search_pack` | platform | Prepaid web-search packs for sale |

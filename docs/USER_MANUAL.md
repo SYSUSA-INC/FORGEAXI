@@ -35,6 +35,8 @@ This manual covers what each role can do and where to find the trail ForgeAXI le
 
 A short tour of what arrived recently; each line points to the section that explains it.
 
+- **Decide early** (December 2026) — while an opportunity is in Evaluate with no decision, its row of steps shows **Decide early** next to **Activity**. It opens the Decision panel before every capability is answered; you write why, and that is kept in the audit log. See [5.4 Opportunity detail](#54-opportunity-detail--steps).
+- **Partners tab headings read as titles** (December 2026) — the panel headings "Find partners", "Add a partner" and "Move to Plan" looked like buttons. They are now **Partner search**, **Your Companies** and **Next stage: Plan**; the buttons inside them are unchanged.
 - **Past performance: Settings shows the Knowledge base's list** (December 2026) — **Settings → Past performance** now lists the Knowledge base's past-performance entries, read-only, each linking to its entry, with **Add or import in the Knowledge base**. A past-performance entry's form in the Knowledge base has Settings' fields: **Customer**, **Contract / task order**, **Value**, **Period start** and **Period end**. An imported award shows its agency, award number, amount and dates in them. See [4.10 Past performance](#410-past-performance).
 - **One past-performance list** (December 2026) — the past performance typed in **Settings → Past performance** has been copied into the **Knowledge base**, and every place that uses past performance now reads the Knowledge base: drafting a section, the company model, **Suggest answers** on the Capability tab, the compliance evidence picker, and the Scout's fit (so awards you imported from USAspending now count there too). A contract is no longer offered or cited twice. See [Knowledge base](#8-knowledge-base).
 - **Saved searches show when they last ran** (December 2026) — on **Intelligence → Saved searches**, **Last run** now changes each time you run one of your own searches (it never did before). The ⌘K shortcuts and Getting started's links go straight to the current pages (Identify's Scout and Create tabs, the Review page); old bookmarks still redirect.
@@ -782,8 +784,8 @@ Every decision is **kept**, never overwritten: who made it, when, your PWin and 
 
 Each button opens the opportunity's **Partners** tab (BL-NAV-LIFECYCLE 3a-1):
 - **The partners** being considered for this opportunity, each with its relationship, UEI, why it was added, its status (Candidate, Chosen, Declined) and who chose it when. **Choose** marks it chosen; several can be chosen, as a team. **Unchoose** and **Reconsider** put it back as a candidate, **Decline** sets it aside, **Remove** drops it from the list.
-- **Add a partner**: the teaming partners and subcontractors in your **Companies** are suggested first, those under the opportunity's NAICS code ahead; any other company can be picked from the list, with a short reason. **search SAM.gov by name** opens Company search with the opportunity's NAICS code filled in.
-- **Find partners** (BL-NAV-LIFECYCLE 3a-2) searches four sources at once by the opportunity's NAICS code and joins what they know about each firm by its UEI:
+- **Your Companies** (until December 2026 headed "Add a partner"): the teaming partners and subcontractors in your **Companies** are suggested first, those under the opportunity's NAICS code ahead; any other company can be picked from the list, with a short reason. **search SAM.gov by name** opens Company search with the opportunity's NAICS code filled in.
+- **Partner search** (until December 2026 headed "Find partners"; BL-NAV-LIFECYCLE 3a-2) searches four sources at once by the opportunity's NAICS code and joins what they know about each firm by its UEI:
   - **USAspending**: contract awards under the code in the last five years (the 200 largest), and those at the opportunity's agency. Your administrator turns this source on (Admin Manual §4.2); while it is off the search says so.
   - **The SBA certification registry**: current 8(a), HUBZone, WOSB, EDWOSB, SDVOSB, veteran-owned and Native American certifications.
   - **SAM.gov**: registered, active entities under the code (SAM.gov returns ten per search).
@@ -852,7 +854,7 @@ An opportunity's pages are a **row of steps** under the lifecycle chevron (BL-NA
 | Capture | **Competitors**, **Similar awards** |
 | Plan, Develop, Deliver | **Plan**, **Develop**, **Deliver**, one each |
 
-**Activity** is a plain link at the right of the row, at every stage. An opportunity that was won or lost shows every step; a no-bid shows the steps up to the Decision. A page of a later stage is not removed: a link or an email that points to it still opens it, and the row then shows that step too, marked **later stage**.
+**Activity** is a plain link at the right of the row, at every stage. While the opportunity is in Evaluate with no decision, **Decide early** sits beside it (December 2026): it opens the Decision panel before the Evaluate steps are done, and ForgeAXI asks you to write why; the reason goes into the audit log. An opportunity that was won or lost shows every step; a no-bid shows the steps up to the Decision. A page of a later stage is not removed: a link or an email that points to it still opens it, and the row then shows that step too, marked **later stage**.
 
 **What the colours mean.** Each step carries a dot and a tint; hover over a step to read why.
 

@@ -136,7 +136,7 @@ export default async function OpportunityDetailLayout({
         </div>
       </div>
 
-      <OpportunitySteps id={opp.id} shown={steps.shown} later={steps.later} />
+      <OpportunitySteps id={opp.id} shown={steps.shown} later={steps.later} decideEarly={steps.decideEarly} />
 
       {children}
     </>

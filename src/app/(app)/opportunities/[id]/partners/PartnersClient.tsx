@@ -214,7 +214,7 @@ export function PartnersClient(props: {
             </ul>
           )}
         </Panel>
-        <Panel title="Add a partner" eyebrow="From your Companies">
+        <Panel title="Your Companies" eyebrow="Suggested and saved firms">
           {props.suggestions.length > 0 ? (
             <div className="mb-3">
               <p className="mb-1 font-mono text-[10px] uppercase tracking-label text-muted">Suggested</p>
@@ -265,7 +265,7 @@ export function PartnersClient(props: {
             </button>
           </div>
           <p className="mt-2 font-body text-[12px] text-muted">
-            Not in your Companies? Use <strong className="font-medium text-text">Find partners</strong> below, or{" "}
+            Not in your Companies? Use <strong className="font-medium text-text">Partner search</strong> below, or{" "}
             <Link href={`/companies/search${props.naics ? `?naics=${encodeURIComponent(props.naics)}` : ""}`} className="aur-link">
               search SAM.gov by name
             </Link>
@@ -273,7 +273,7 @@ export function PartnersClient(props: {
           </p>
         </Panel>
       </div>
-      <Panel title="Move to Plan" eyebrow={props.decision === "partner" ? "PARTNER" : props.decision === "go" ? "GO" : "No decision yet"}>
+      <Panel title="Next stage: Plan" eyebrow={props.decision === "partner" ? "PARTNER" : props.decision === "go" ? "GO" : "No decision yet"}>
         {chosen.length > 0 ? (
           <p className="mb-2 font-body text-[13px] text-text">
             Partner{chosen.length === 1 ? "" : "s"}: {chosen.map((c) => c.name).join(", ")}. <span className="text-brass">Teaming agreement: to do.</span>
