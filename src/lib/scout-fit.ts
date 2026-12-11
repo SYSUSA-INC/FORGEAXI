@@ -112,8 +112,9 @@ export type CardSources = {
     naicsWork: { code: string; whatWeDo: string }[];
     gaps: string[];
   } | null;
-  /** Fallback when there is no model: capability and past-performance entries. */
+  /** Fallback when there is no model: capability entries. */
   entries: { title: string; text: string }[];
+  /** The Knowledge base's past-performance entries (BL-STAB-14b item 9a). */
   pastPerformance: { customer: string; contract: string; description: string }[];
   /** Pursuits the company won. */
   won: { title: string; agency: string }[];

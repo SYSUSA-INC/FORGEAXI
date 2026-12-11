@@ -45,6 +45,7 @@ import { goldenOf, screenPatternIntel } from "@/lib/golden-holdout";
 import { getApprovedCompanyModel } from "@/lib/company-model-read";
 import { lessonsForContext } from "@/lib/lessons-read";
 import { log } from "@/lib/log";
+import { listPastPerformance } from "@/lib/past-performance";
 import { researchSourcesForDraft } from "@/lib/research-store";
 
 export const DRAFT_MODES: readonly SectionDraftMode[] = [
@@ -144,12 +145,11 @@ export async function prepareSectionDraft(input: {
   if (!row) return { ok: false, error: "Section not found." };
 
   const [orgRow] = await db
-    .select({ name: organizations.name, pastPerformance: organizations.pastPerformance })
+    .select({ name: organizations.name })
     .from(organizations)
     .where(eq(organizations.id, organizationId))
     .limit(1);
 
-  // Limit past-performance to 3 entries, trim each.
   // BL-COMPANY-MODEL 1c — the approved company model, when one exists.
   const companyModel = await getApprovedCompanyModel(organizationId).catch((err) => {
     log.warn("[prepareSectionDraft]", "company model read failed", { error: err });
@@ -163,13 +163,19 @@ export async function prepareSectionDraft(input: {
         log.warn("[prepareSectionDraft]", "lessons read failed", { error: err });
         return [];
       });
-  const pastPerformance = (orgRow?.pastPerformance ?? [])
-    .slice(0, 3)
-    .map((p) => ({
-      customer: p.customer ?? "",
-      contract: p.contract ?? "",
-      description: (p.description ?? "").slice(0, 400),
-    }));
+  // BL-STAB-14b item 9a — the Knowledge base's past-performance entries
+  // (the one list), newest 3, trimmed. Best-effort: a read failure drafts without.
+  const pastPerformance = (
+    await listPastPerformance(organizationId, { limit: 3 }).catch((err) => {
+      log.warn("[prepareSectionDraft]", "past performance read failed", { error: err });
+      return [];
+    })
+  ).map((p) => ({
+    id: p.id,
+    customer: p.customer || p.title,
+    contract: p.contract,
+    description: p.description.slice(0, 400),
+  }));
 
   // BL-AIP-5 — requirements-first. The compliance-matrix rows mapped to
   // THIS section go to the drafter verbatim (they are its contract), and
@@ -315,7 +321,7 @@ export async function prepareSectionDraft(input: {
           ? liveBody.split(/\s+/g).filter((w) => /[\p{L}\p{N}]/u.test(w)).length
           : row.section.wordCount,
     },
-    pastPerformance,
+    pastPerformance: pastPerformance.map(({ customer, contract, description }) => ({ customer, contract, description })),
     patternIntel,
     ...(lessons.length ? { lessons: lessons.map((l, i) => ({ n: i + 1, kind: l.kind, text: l.text, from: l.fromTitle })) } : {}),
     solicitation: solicitationContext,
@@ -345,7 +351,7 @@ export async function prepareSectionDraft(input: {
   }
 
   // BL-FB-GEN-CITE — gather citable sources: Brain retrieval for this
-  // section plus the org's own past-performance rows. Best-effort: a
+  // section plus the org's past-performance entries the search missed. Best-effort: a
   // retrieval failure degrades to past-performance-only sources rather
   // than blocking the draft.
   let sources: DraftSource[] = [];
@@ -427,7 +433,7 @@ function knownFactsText(s: SectionDraftSnapshot): string {
 /**
  * BL-FB-GEN-CITE — build the numbered source list for citation mode.
  * Brain hits come first (ranked by similarity with the outcome boost),
- * then the org's past-performance rows, capped at MAX_DRAFT_SOURCES.
+ * then the past-performance entries the search did not already find, capped at MAX_DRAFT_SOURCES.
  */
 export async function gatherDraftSources(input: {
   organizationId: string;
@@ -437,7 +443,8 @@ export async function gatherDraftSources(input: {
   naicsCode: string;
   opportunityDescription: string;
   currentBodyPlain: string;
-  pastPerformance: { customer: string; contract: string; description: string }[];
+  /** Past-performance knowledge entries; one the search already found is not added again. */
+  pastPerformance: { id: string; customer: string; contract: string; description: string }[];
 }): Promise<{ sources: DraftSource[]; stubbed: boolean }> {
   const query = draftSourcesQuery(input);
 
@@ -480,8 +487,11 @@ export async function gatherDraftSources(input: {
     log.warn("[gatherDraftSources]", "brain search failed", { error: err });
   }
 
+  const found = new Set(sources.filter((x) => x.kind === "entry").map((x) => x.href));
   for (const pp of input.pastPerformance) {
     if (sources.length >= MAX_DRAFT_SOURCES) break;
+    const href = `/knowledge-base/${pp.id}`;
+    if (found.has(href)) continue;
     const excerpt = [pp.customer, pp.contract, pp.description]
       .filter(Boolean)
       .join(" — ")
@@ -492,6 +502,7 @@ export async function gatherDraftSources(input: {
       kind: "past_performance",
       label: `past performance · ${pp.customer || pp.contract || "org record"}`,
       excerpt,
+      href,
     });
   }
 

@@ -59,7 +59,7 @@ import { completeStructuredForTenant, getAIProviderStatus, zodToToolSchema } fro
 import { markWatchDue } from "@/lib/amendment-watch";
 import { embedBatch, getEmbeddingProviderStatus } from "@/lib/embeddings";
 import { loadDecidedPursuits } from "@/lib/loss-intelligence";
-import { rowToOrgProfile } from "@/lib/org-types";
+import { listPastPerformance } from "@/lib/past-performance";
 import {
   applyCapabilityBand,
   buildFitCards,
@@ -1162,7 +1162,9 @@ async function loadFitKit(organizationId: string, notes: string[]): Promise<FitK
       return null;
     }
     const model = await getApprovedCompanyModel(organizationId);
-    const [orgRow] = await db.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1);
+    // BL-STAB-14b item 9a — past performance is the Knowledge base's entries of
+    // that kind (the one list), so a USAspending import counts for fit too.
+    const pastPerformance = await listPastPerformance(organizationId, { limit: 20 });
     const entries = model
       ? []
       : (
@@ -1177,7 +1179,7 @@ async function loadFitKit(organizationId: string, notes: string[]): Promise<FitK
     const cards = buildFitCards({
       model: model ? { summary: model.body.summary, capabilities: model.body.capabilities, naicsWork: model.body.naicsWork, gaps: model.body.gaps } : null,
       entries,
-      pastPerformance: orgRow ? rowToOrgProfile(orgRow).pastPerformance.slice(0, 20) : [],
+      pastPerformance: pastPerformance.map((p) => ({ customer: p.customer || p.title, contract: p.contract, description: p.description.slice(0, 700) })),
       won: won.map((p) => ({ title: p.title, agency: p.agency })),
     });
     if (cards.length === 0) {

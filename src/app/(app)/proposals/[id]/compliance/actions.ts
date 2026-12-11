@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import {
@@ -8,7 +8,6 @@ import {
   complianceItems,
   complianceSeedDismissals,
   knowledgeEntries,
-  organizations,
   proposalSections,
   proposals,
   type ComplianceCategory,
@@ -39,6 +38,7 @@ import {
 } from "@/lib/subscription-gates";
 import { projectToPlain } from "@/lib/tiptap-doc";
 import { log } from "@/lib/log";
+import { listPastPerformance } from "@/lib/past-performance";
 
 async function ownsProposal(id: string, organizationId: string) {
   const [row] = await db
@@ -731,21 +731,16 @@ export async function listAvailableEvidenceAction(
     return { ok: false, error: "Proposal not found." };
   }
 
-  const [orgRow] = await db
-    .select({ pastPerformance: organizations.pastPerformance })
-    .from(organizations)
-    .where(eq(organizations.id, organizationId))
-    .limit(1);
-
-  // Past performance lives as an array of jsonb objects on the org;
-  // each entry has a stable `id` we'll use as refId.
-  const pastPerformance = (orgRow?.pastPerformance ?? [])
-    .filter((p) => p && (p.customer || p.contract || p.description))
+  // BL-STAB-14b item 9a — past performance is the Knowledge base's entries of
+  // that kind (the one list). refId is the entry's ref: a record copied from
+  // Settings keeps its old id, so evidence attached before still matches.
+  const pastPerformance = (await listPastPerformance(organizationId, { limit: 200 }))
+    .filter((p) => p.customer || p.contract || p.description || p.title)
     .map((p) => ({
-      refId: p.id,
-      customer: p.customer ?? "",
-      contract: p.contract ?? "",
-      description: (p.description ?? "").slice(0, 400),
+      refId: p.ref,
+      customer: p.customer || p.title,
+      contract: p.contract,
+      description: p.description.slice(0, 400),
     }));
 
   const knowledge = await db
@@ -756,7 +751,8 @@ export async function listAvailableEvidenceAction(
       body: knowledgeEntries.body,
     })
     .from(knowledgeEntries)
-    .where(eq(knowledgeEntries.organizationId, organizationId))
+    // Past-performance entries are listed above, under their own heading.
+    .where(and(eq(knowledgeEntries.organizationId, organizationId), ne(knowledgeEntries.kind, "past_performance")))
     .orderBy(asc(knowledgeEntries.title))
     .limit(200);
 
@@ -827,8 +823,8 @@ export async function attachComplianceEvidenceAction(input: {
   // Validate the refId against the kind so we don't store dangling
   // pointers. For section_paragraph, confirm the section belongs to
   // this proposal. For knowledge_entry, confirm the entry belongs to
-  // this org. For past_performance, the refId is the array entry's
-  // stable id — no DB check possible, accept as-is.
+  // this org. For past_performance, confirm it is the ref of one of the
+  // org's past-performance entries (BL-STAB-14b item 9a).
   if (input.kind === "section_paragraph") {
     if (!(await sectionBelongsToProposal(organizationId, input.refId, input.proposalId))) {
       return {
@@ -852,6 +848,11 @@ export async function attachComplianceEvidenceAction(input: {
         ok: false,
         error: "Knowledge entry not found in this organization.",
       };
+    }
+  } else if (input.kind === "past_performance") {
+    const refs = new Set((await listPastPerformance(organizationId, { limit: 500 })).map((p) => p.ref));
+    if (!refs.has(input.refId)) {
+      return { ok: false, error: "Past performance not found in this organization." };
     }
   }
 
