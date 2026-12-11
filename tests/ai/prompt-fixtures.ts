@@ -88,7 +88,7 @@ import { buildPartnerRatePrompt, partnerRateSchema, scorePartners } from "@/lib/
 import { buildReplyPrompt, replyReadSchema } from "@/lib/correspondence-logic";
 import { buildInboundBidsPrompt, inboundBidsSchema } from "@/lib/inbound-bids-logic";
 import { buildCapabilityQuestionsPrompt } from "@/lib/capability-matrix-prompt";
-import { draftedQuestionSchema } from "@/lib/capability-matrix-types";
+import { draftedBuildSchema } from "@/lib/compliance-matrix-types";
 import { buildCapabilitySuggestionsPrompt } from "@/lib/capability-suggestions-prompt";
 import { aiSuggestionSchema } from "@/lib/capability-suggestions";
 import { companyModelBodySchema } from "@/lib/company-model";
@@ -642,7 +642,7 @@ export const PROMPT_SCHEMAS: Record<PromptedFeature, z.ZodType[]> = {
   image_ocr: [],
   knowledge_classify: [artifactKindClassifySchema],
   knowledge_extract: [knowledgeExtractionSchema],
-  capability_questions: [draftedQuestionSchema],
+  capability_questions: [draftedBuildSchema],
   capability_suggestions: [aiSuggestionSchema],
   company_model: [companyModelBodySchema],
   lessons_extract: [draftedLessonsSchema],

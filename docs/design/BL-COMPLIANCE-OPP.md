@@ -3,8 +3,13 @@
 **Status:** written 2026-12-02; **updated 2026-12-11 (session FORGE
 AXI 81) to the owner's answers**: one AI run fills the capability
 matrix and the compliance matrix together, with suggested answers for
-both (§2.2, §4), and questions 3 to 6 are answered (§5). **No code
-exists.** One question is still open (§5, the name of the proposal's
+both (§2.2, §4), and questions 3 to 6 are answered (§5). **PR a is
+split in two: a1 (the table, migration 0230, and the joint Build; no
+screen) is built, session FORGE AXI 82; a2 is the Compliance tab.** Two
+things differ from this text as built: the two `proposal_submission`
+columns ship with PR c, not in 0230; and a rebuild reads every part
+again (it does not read only the parts that failed), as the capability
+Build always has. One question is still open (§5, the name of the proposal's
 existing Compliance screen); it holds up only the last PR.
 **Asked (owner, 2026-12-02):** the words and answers are in the backlog
 entry BL-COMPLIANCE-OPP. In short: a compliance matrix is "what is

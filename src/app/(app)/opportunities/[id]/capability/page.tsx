@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { companies, opportunities, opportunityCapabilityMatrices } from "@/db/schema";
 import { loadResourceJob } from "@/lib/ai-jobs";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
+import { loadComplianceMatrix } from "@/lib/capability-matrix-build";
 import { listPartnerAnswerSheets } from "@/lib/capture-store";
 import { CAPABILITY_DESCRIPTION_MIN, CAPABILITY_SOURCE_TEXT_MAX, capabilityBuildCost, parseVersionOf, uncoveredRequirements, type CapabilitySource } from "@/lib/capability-matrix-types";
 import { latestReports } from "@/lib/opportunity-report-store";
@@ -66,6 +67,9 @@ export default async function OpportunityCapabilityPage({ params, searchParams }
     }
   }
 
+  // BL-COMPLIANCE-OPP — a requirement on a compliance item is covered: it is on the other matrix of the same Build.
+  const complianceItems = matrix ? ((await loadComplianceMatrix(params.id, organizationId))?.items ?? []) : [];
+
   return (
     <CapabilityMatrixPanel
       opportunityId={params.id}
@@ -85,7 +89,7 @@ export default async function OpportunityCapabilityPage({ params, searchParams }
       hasRequirements={reqs.requirements.length > 0 || opp.description.trim().length >= CAPABILITY_DESCRIPTION_MIN}
       requirementCount={reqs.requirements.length}
       buildCost={capabilityBuildCost(reqs.requirements.length)}
-      uncovered={matrix ? uncoveredRequirements(reqs.requirements, matrix.questions).map((r) => ({ ref: r.ref, text: r.text.slice(0, 240) })) : []}
+      uncovered={matrix ? uncoveredRequirements(reqs.requirements, [...matrix.questions, ...complianceItems]).map((r) => ({ ref: r.ref, text: r.text.slice(0, 240) })) : []}
       sectionTexts={sectionTexts}
       autoBuild={searchParams?.build === "1"}
       partners={partners}

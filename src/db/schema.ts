@@ -1,5 +1,6 @@
 import type { PartnerAnswer, PartnerAnswersEnteredBy, PartnerCertifications } from "@/lib/partner-invite-logic";
 import type { CapabilityAnswer, CapabilityQuestion, CapabilitySuggestion } from "@/lib/capability-matrix-types";
+import type { ComplianceAnswer, ComplianceFinalAnswer, ComplianceItem as OpportunityComplianceItem, ComplianceSuggestion } from "@/lib/compliance-matrix-types";
 import type { CompanyModelBody, CompanyModelSources } from "@/lib/company-model";
 import type { LessonAppliesTo } from "@/lib/lessons";
 import type { ManualScores } from "@/lib/evaluation-auto";
@@ -674,6 +675,42 @@ export const opportunityCapabilityMatrices = pgTable(
   }),
 );
 export type OpportunityCapabilityMatrix = typeof opportunityCapabilityMatrices.$inferSelect;
+
+/**
+ * BL-COMPLIANCE-OPP — the opportunity's compliance matrix (drizzle/0230):
+ * what the submission must contain or obey to be accepted. One row per
+ * opportunity, built by the same AI run as the capability matrix.
+ * `answers` are given before the decision (Can meet / Cannot meet /
+ * N/A), `final_answers` at red review (Met / Not met); a suggestion
+ * never counts until a person confirms it.
+ */
+export const opportunityComplianceMatrices = pgTable(
+  "opportunity_compliance_matrix",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    opportunityId: uuid("opportunity_id")
+      .notNull()
+      .references(() => opportunities.id, { onDelete: "cascade" }),
+    parseVersion: text("parse_version").notNull().default(""),
+    items: jsonb("items").$type<OpportunityComplianceItem[]>().notNull().default([]),
+    answers: jsonb("answers").$type<Record<string, ComplianceAnswer>>().notNull().default({}),
+    suggestions: jsonb("suggestions").$type<Record<string, ComplianceSuggestion>>().notNull().default({}),
+    finalAnswers: jsonb("final_answers").$type<Record<string, ComplianceFinalAnswer>>().notNull().default({}),
+    rowComments: jsonb("row_comments").$type<Record<string, string>>().notNull().default({}),
+    builtByUserId: text("built_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    builtAt: timestamp("built_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => ({
+    organizationIdIdx: index("opportunity_compliance_matrix_org_idx").on(t.organizationId),
+    opportunityUidx: uniqueIndex("opportunity_compliance_matrix_opp_uidx").on(t.opportunityId),
+  }),
+);
+export type OpportunityComplianceMatrix = typeof opportunityComplianceMatrices.$inferSelect;
 
 /**
  * BL-COMPANY-MODEL — FORGE's own account of what the company does

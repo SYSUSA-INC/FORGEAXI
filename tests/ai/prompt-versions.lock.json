@@ -10,12 +10,12 @@
       "sha256": "606d79385393ac099a44eb559194030b76e79d88afbf490f3db1727dd9b2a795"
     },
     "capability_questions": {
-      "version": "2026-12-02.1",
-      "sha256": "0d80dfe58b2df6787d1e8aeee34b981c4a290cbfef26c4b02c906d8b1a1770a4"
+      "version": "2026-12-11.1",
+      "sha256": "758fed3b460e01b846276340a72d4ac159cb5fdea4beea22bdf978b2ea675b78"
     },
     "capability_suggestions": {
-      "version": "2026-12-01.1",
-      "sha256": "5dc8b00857293b4bc7b3aa7f36df0b90d5ea9c86a1c4b186a913fd0ebbe727bb"
+      "version": "2026-12-11.1",
+      "sha256": "44f5d09dc886f63c68a41f095ff4adec2ba1b16d35458cd2e5f898465a235ba6"
     },
     "company_model": {
       "version": "2026-10-27.1",

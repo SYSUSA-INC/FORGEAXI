@@ -9,6 +9,7 @@ import {
   type CapabilitySuggestion,
   type CapabilitySuggestionSource,
 } from "@/lib/capability-matrix-types";
+import { aiComplianceSuggestionSchema } from "@/lib/compliance-matrix-types";
 
 /**
  * BL-CAP-MATRIX phase C — suggested answers. FORGE pre-fills a question
@@ -171,6 +172,8 @@ export const aiSuggestionSchema = z.object({
       }),
     )
     .max(40),
+  /** BL-COMPLIANCE-OPP — the same request suggests Can meet / Cannot meet / N/A for compliance items. */
+  compliance: aiComplianceSuggestionSchema,
 });
 export type AiSuggestions = z.infer<typeof aiSuggestionSchema>;
 
@@ -182,7 +185,7 @@ export type AllowedSource = { kind: "knowledge" | "past_performance" | "model"; 
  * without one it is downgraded to "Have it, unproven".
  */
 export function acceptAiSuggestions(input: {
-  parsed: AiSuggestions;
+  parsed: Pick<AiSuggestions, "suggestions">;
   questions: CapabilityQuestion[];
   allowed: ReadonlyMap<string, AllowedSource>;
   now: string;
