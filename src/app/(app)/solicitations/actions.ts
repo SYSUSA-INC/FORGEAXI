@@ -1,11 +1,10 @@
 "use server";
 
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import {
   opportunities,
-  opportunityActivities,
   solicitationDocuments,
   solicitations,
 } from "@/db/schema";
@@ -13,13 +12,11 @@ import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { recordAudit } from "@/lib/audit-log";
 import { getStorageProvider } from "@/lib/storage";
 import { stripExt } from "@/lib/solicitation-parse";
-import { dayOrNull, detailsFrom } from "@/lib/solicitation-details";
 import { hasAnyJob, runDurable } from "@/lib/jobs";
 import { claimUpload, finishClaim, inlineBytesForMemoryMode, releaseClaim, releaseOrphanedClaims, releaseStoredFiles } from "@/lib/uploads";
 import { log } from "@/lib/log";
 import { startAiJob } from "@/lib/ai-jobs";
 import type { StartAiJobResult } from "@/lib/ai-jobs-policy";
-import { samNoticeUrl } from "@/lib/opportunity-source";
 
 export type UploadResult =
   | { ok: true; id: string }
@@ -287,122 +284,6 @@ export async function deleteSolicitationAction(
   revalidatePath("/solicitations");
   if (root.opportunityId) revalidatePath(`/opportunities/${root.opportunityId}`);
   return { ok: true };
-}
-
-/**
- * Convert a parsed solicitation into a real Opportunity, copying the
- * extracted metadata over. Returns the opportunity id so the caller
- * can redirect.
- */
-export async function convertToOpportunityAction(
-  solicitationId: string,
-): Promise<
-  { ok: true; opportunityId: string } | { ok: false; error: string }
-> {
-  const user = await requireAuth();
-  const { organizationId } = await requireCurrentOrg();
-
-  const [row] = await db
-    .select()
-    .from(solicitations)
-    .where(
-      and(
-        eq(solicitations.id, solicitationId),
-        eq(solicitations.organizationId, organizationId),
-      ),
-    )
-    .limit(1);
-  if (!row) return { ok: false, error: "Solicitation not found." };
-
-  // If already linked, just return that opportunity.
-  if (row.opportunityId) {
-    return { ok: true, opportunityId: row.opportunityId };
-  }
-
-  // BL-EXTRACT-FIELDS — the rest of the fields the document states.
-  const read = detailsFrom(row.extractedDetails);
-  try {
-    const [opp] = await db
-      .insert(opportunities)
-      .values({
-        organizationId,
-        title: row.title || row.fileName || "Untitled solicitation",
-        agency: row.agency,
-        office: row.office,
-        solicitationNumber: row.solicitationNumber,
-        noticeId: row.noticeId || read.noticeId,
-        source: "document",
-        sourceUrl: samNoticeUrl(row.noticeId) || read.sourceUrl || samNoticeUrl(read.noticeId),
-        naicsCode: row.naicsCode,
-        pscCode: read.pscCode,
-        setAside: row.setAside,
-        contractType: read.contractType,
-        placeOfPerformance: read.placeOfPerformance,
-        incumbent: read.incumbent,
-        description: read.description,
-        valueLow: read.valueLow,
-        valueHigh: read.valueHigh,
-        releaseDate: row.postedDate ?? dayOrNull(read.releaseDate),
-        awardDate: dayOrNull(read.awardDate),
-        responseDueDate: row.responseDueDate,
-        ownerUserId: user.id,
-        createdByUserId: user.id,
-      })
-      .returning({ id: opportunities.id });
-    if (!opp)
-      return { ok: false, error: "Could not create opportunity." };
-
-    await db
-      .update(solicitations)
-      .set({ opportunityId: opp.id, updatedAt: new Date() })
-      .where(and(eq(solicitations.organizationId, organizationId), eq(solicitations.id, solicitationId)));
-    // BL-AIX Phase 0d — amendments already uploaded follow their parent.
-    await db
-      .update(solicitations)
-      .set({ opportunityId: opp.id, updatedAt: new Date() })
-      .where(
-        and(
-          eq(solicitations.organizationId, organizationId),
-          eq(solicitations.parentSolicitationId, solicitationId),
-          isNull(solicitations.opportunityId),
-        ),
-      );
-
-    // Drop a system activity entry on the opportunity so the trail is
-    // explicit about where the metadata came from.
-    await db.insert(opportunityActivities).values({
-      organizationId,
-      opportunityId: opp.id,
-      userId: user.id,
-      kind: "note",
-      title: "Created from solicitation intake",
-      body: row.fileName
-        ? `Imported metadata from uploaded solicitation file ${row.fileName}.`
-        : "Imported metadata from solicitation intake.",
-    });
-
-    // C-16 (BL-TENANT-AUDIT part 2c): the new opportunity is audited.
-    await recordAudit({
-      organizationId,
-      actor: { userId: user.id, email: user.email },
-      action: "opportunity.create_from_solicitation",
-      resourceType: "opportunity",
-      resourceId: opp.id,
-      metadata: { solicitationId, title: row.title || row.fileName || null },
-    });
-
-    revalidatePath("/solicitations");
-    revalidatePath(`/solicitations/${solicitationId}`);
-    revalidatePath(`/opportunities/${opp.id}`);
-    revalidatePath("/");
-    return { ok: true, opportunityId: opp.id };
-  } catch (err) {
-    log.error("[convertToOpportunityAction]", "error", { error: err });
-    return {
-      ok: false,
-      error: "Could not create the opportunity. Try again.",
-    };
-  }
 }
 
 // ────────────────────────────────────────────────────────────────────

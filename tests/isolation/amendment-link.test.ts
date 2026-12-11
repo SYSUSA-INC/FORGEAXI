@@ -1,8 +1,9 @@
 /**
  * BL-AIX Phase 0d — an amendment belongs to its parent's opportunity, so
  * its requirements reach the shared loader, the matrix seed, the drafter
- * and Q&A flagging. Converting a parent carries amendments uploaded
- * before the conversion; another workspace can't convert or link.
+ * and Q&A flagging. Moving a parent to the pipeline (the Review page,
+ * which "Convert to opportunity" opens since BL-STAB-14b item 7) carries
+ * amendments uploaded before it; another workspace can't link it.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
@@ -28,7 +29,7 @@ vi.mock("@/lib/auth-helpers", () => ({
   getSessionUser: async () => sessionUserStub,
 }));
 
-import { convertToOpportunityAction } from "@/app/(app)/solicitations/actions";
+import { createOpportunityAction } from "@/app/(app)/opportunities/actions";
 
 describe("BL-AIX Phase 0d — amendments follow their parent's opportunity", () => {
   let fx: TwoTenantFixture;
@@ -70,13 +71,14 @@ describe("BL-AIX Phase 0d — amendments follow their parent's opportunity", () 
     await fx.cleanup();
   });
 
-  it("converting the parent links its amendments, and their requirements load with the opportunity", async () => {
+  it("moving the parent to the pipeline links its amendments, and their requirements load with the opportunity", async () => {
     actAs(fx.orgB);
-    expect(await convertToOpportunityAction(parentId)).toEqual({ ok: false, error: "Solicitation not found." });
+    expect(await createOpportunityAction({ title: "Base RFP" }, { solicitationId: parentId })).toEqual({ ok: false, error: "That document is not in this workspace." });
 
     actAs(fx.orgA);
-    const res = await convertToOpportunityAction(parentId);
-    if (!res.ok) throw new Error(res.error);
+    const created = await createOpportunityAction({ title: "Base RFP" }, { solicitationId: parentId });
+    if (!created.ok) throw new Error(created.error);
+    const res = { opportunityId: created.id };
     const [row] = await db
       .select({ opportunityId: solicitations.opportunityId })
       .from(solicitations)
