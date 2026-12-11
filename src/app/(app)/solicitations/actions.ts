@@ -327,6 +327,7 @@ export async function listAmendmentsAction(
       fileName: solicitations.fileName,
       parseStatus: solicitations.parseStatus,
       responseDueDate: solicitations.responseDueDate,
+      postedDate: solicitations.postedDate,
       createdAt: solicitations.createdAt,
     })
     .from(solicitations)
@@ -338,7 +339,9 @@ export async function listAmendmentsAction(
     )
     .orderBy(asc(solicitations.createdAt));
 
-  return rows.map((r) => ({
+  // BL-STAB-4b — listed in the order they were issued.
+  const { orderAmendments } = await import("@/lib/amendment-order");
+  return orderAmendments(rows).map((r) => ({
     id: r.id,
     amendmentNumber: r.amendmentNumber,
     title: r.title,
@@ -351,19 +354,41 @@ export async function listAmendmentsAction(
   }));
 }
 
+export type AmendmentCompareOption = {
+  id: string;
+  label: string;
+  /** "previous": the amendment just before; "base": the original solicitation. */
+  kind: "previous" | "base" | "earlier";
+};
+
 export type AmendmentDiffResult =
   | {
       ok: true;
       base: { id: string; label: string };
       amendment: { id: string; label: string };
       diff: import("@/lib/solicitation-amendment-diff").AmendmentDiff;
+      /** What else this amendment can be compared with, previous first. */
+      compareOptions: AmendmentCompareOption[];
+      /** Why the comparison is not with the previous amendment, when it is not. */
+      note: string | null;
     }
-  | { ok: false; error: string };
+  | { ok: false; error: string; compareOptions?: AmendmentCompareOption[] };
+
+function solicitationLabel(
+  s: { amendmentNumber: string; title: string; fileName: string },
+  fallback: string,
+): string {
+  return s.amendmentNumber
+    ? `Amendment ${s.amendmentNumber}`
+    : s.title || s.fileName || fallback;
+}
 
 /**
  * Compute the diff between an amendment and a comparison base.
- * When `baseSolicitationId` is omitted, diffs against the amendment's
- * parent.
+ * BL-STAB-4b: when `baseSolicitationId` is omitted, an amendment is
+ * compared with the amendment issued just before it (by number, then
+ * date); the first amendment, or one whose predecessor could not be
+ * read, is compared with the base solicitation.
  */
 export async function getAmendmentDiffAction(
   amendmentId: string,
@@ -375,6 +400,7 @@ export async function getAmendmentDiffAction(
   const { computeAmendmentDiff } = await import(
     "@/lib/solicitation-amendment-diff"
   );
+  const { orderAmendments } = await import("@/lib/amendment-order");
 
   const [amendment] = await db
     .select()
@@ -388,7 +414,61 @@ export async function getAmendmentDiffAction(
     .limit(1);
   if (!amendment) return { ok: false, error: "Amendment not found." };
 
-  const baseId = baseSolicitationId ?? amendment.parentSolicitationId;
+  // The base solicitation and the amendments issued before this one.
+  const compareOptions: AmendmentCompareOption[] = [];
+  let previous: { id: string; parseStatus: string; label: string } | null = null;
+  if (amendment.parentSolicitationId) {
+    const siblings = await db
+      .select({
+        id: solicitations.id,
+        amendmentNumber: solicitations.amendmentNumber,
+        title: solicitations.title,
+        fileName: solicitations.fileName,
+        parseStatus: solicitations.parseStatus,
+        postedDate: solicitations.postedDate,
+        createdAt: solicitations.createdAt,
+      })
+      .from(solicitations)
+      .where(
+        and(
+          eq(solicitations.parentSolicitationId, amendment.parentSolicitationId),
+          eq(solicitations.organizationId, organizationId),
+        ),
+      );
+    const ordered = orderAmendments(siblings);
+    const at = ordered.findIndex((r) => r.id === amendment.id);
+    const earlier = at > 0 ? ordered.slice(0, at).reverse() : [];
+    earlier.forEach((r, i) => {
+      const label = solicitationLabel(r, "Amendment");
+      if (i === 0) previous = { id: r.id, parseStatus: r.parseStatus, label };
+      compareOptions.push({ id: r.id, label, kind: i === 0 ? "previous" : "earlier" });
+    });
+    compareOptions.push({
+      id: amendment.parentSolicitationId,
+      label: "Base solicitation",
+      kind: "base",
+    });
+  }
+
+  let note: string | null = null;
+  let baseId = baseSolicitationId ?? null;
+  if (!baseId) {
+    const prev = previous as { id: string; parseStatus: string; label: string } | null;
+    if (prev && prev.parseStatus === "parsed") {
+      baseId = prev.id;
+    } else if (prev && prev.parseStatus === "failed") {
+      baseId = amendment.parentSolicitationId;
+      note = `${prev.label} could not be read, so this compares with the base solicitation.`;
+    } else if (prev) {
+      return {
+        ok: false,
+        error: `${prev.label}, the amendment before this one, hasn't finished parsing — wait for it, then re-try.`,
+        compareOptions,
+      };
+    } else {
+      baseId = amendment.parentSolicitationId;
+    }
+  }
   if (!baseId) {
     return {
       ok: false,
@@ -408,19 +488,23 @@ export async function getAmendmentDiffAction(
     )
     .limit(1);
   if (!base) {
-    return { ok: false, error: "Base solicitation not found." };
+    return { ok: false, error: "Base solicitation not found.", compareOptions };
   }
 
   if (base.parseStatus !== "parsed") {
     return {
       ok: false,
-      error: "Base solicitation hasn't finished parsing — wait for it, then re-try.",
+      error: base.parentSolicitationId
+        ? `${solicitationLabel(base, "That amendment")} hasn't finished parsing — wait for it, then re-try.`
+        : "Base solicitation hasn't finished parsing — wait for it, then re-try.",
+      compareOptions,
     };
   }
   if (amendment.parseStatus !== "parsed") {
     return {
       ok: false,
       error: "Amendment hasn't finished parsing — wait for it, then re-try.",
+      compareOptions,
     };
   }
 
@@ -430,18 +514,16 @@ export async function getAmendmentDiffAction(
     ok: true,
     base: {
       id: base.id,
-      label:
-        base.amendmentNumber
-          ? `Amendment ${base.amendmentNumber}`
-          : base.title || base.fileName || "Base solicitation",
+      label: base.parentSolicitationId
+        ? solicitationLabel(base, "Amendment")
+        : "Base solicitation",
     },
     amendment: {
       id: amendment.id,
-      label:
-        amendment.amendmentNumber
-          ? `Amendment ${amendment.amendmentNumber}`
-          : amendment.title || amendment.fileName || "Amendment",
+      label: solicitationLabel(amendment, "Amendment"),
     },
     diff,
+    compareOptions,
+    note,
   };
 }

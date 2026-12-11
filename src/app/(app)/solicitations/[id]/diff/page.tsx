@@ -15,11 +15,10 @@ export const dynamic = "force-dynamic";
  *
  * URL: /solicitations/[id]/diff?base=<baseId>
  *
- * Without `?base`, diffs against the amendment's parent. The base
- * param is here so an operator can compare against an arbitrary
- * ancestor (e.g. Amendment 0003 vs Amendment 0001 instead of the
- * original) — useful when the team wants to see only what's changed
- * since they last re-baselined their proposal.
+ * Without `?base`, an amendment is compared with the amendment issued
+ * just before it (BL-STAB-4b), the first one with the base
+ * solicitation. `?base` picks any earlier amendment or the base, which
+ * the "Compare with" links offer.
  */
 export default async function AmendmentDiffPage({
   params,
@@ -61,7 +60,7 @@ export default async function AmendmentDiffPage({
   return (
     <>
       <PageHeader
-        eyebrow="Amendment diff"
+        eyebrow="What changed"
         title={
           amendmentRow.amendmentNumber
             ? `Amendment ${amendmentRow.amendmentNumber}`
@@ -69,8 +68,8 @@ export default async function AmendmentDiffPage({
         }
         subtitle={
           res.ok
-            ? `Comparing against ${res.base.label}`
-            : "Side-by-side comparison vs the parent solicitation"
+            ? `What changed since ${res.base.label}`
+            : "What changed since the amendment before it"
         }
         actions={
           <Link
@@ -81,6 +80,37 @@ export default async function AmendmentDiffPage({
           </Link>
         }
       />
+
+      {res.compareOptions && res.compareOptions.length > 1 ? (
+        <nav
+          aria-label="Compare with"
+          className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-muted"
+        >
+          <span className="uppercase tracking-widest">Compare with</span>
+          {res.compareOptions.map((o) => {
+            const current = res.ok && res.base.id === o.id;
+            const label =
+              o.kind === "previous" ? `${o.label} (the one before)` : o.label;
+            return current ? (
+              <span key={o.id} aria-current="true" className="font-semibold text-text">
+                {label}
+              </span>
+            ) : (
+              <Link
+                key={o.id}
+                href={`/solicitations/${params.id}/diff?base=${o.id}`}
+                className="aur-link"
+              >
+                {label}
+              </Link>
+            );
+          })}
+        </nav>
+      ) : null}
+
+      {res.ok && res.note ? (
+        <p className="mb-3 font-mono text-[11px] text-brass">{res.note}</p>
+      ) : null}
 
       {!res.ok ? (
         <div className="rounded-md border border-rose/40 bg-rose/10 px-4 py-3 font-mono text-[12px] text-rose">
