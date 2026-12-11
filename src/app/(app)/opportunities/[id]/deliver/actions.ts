@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { recordRead } from "@/lib/audit-log";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
-import { fileReplyAttachment, readReplyText, type FileReplyResult } from "@/lib/correspondence";
+import { fileReplyAttachment, markReplyOpened, readReplyText, type FileReplyResult } from "@/lib/correspondence";
 import { queueReplySend, type SendReplyResult } from "@/lib/deliver-reply";
 import { queueSubmissionSend, type SendSubmissionResult } from "@/lib/deliver-send";
 import { attachSubmissionReceipt, recordSubmission, type RecordSubmissionResult } from "@/lib/deliver-store";
@@ -126,6 +126,7 @@ export async function readReplyAction(input: { opportunityId: string; emailId: s
   const emailId = String(input?.emailId ?? "");
   const found = await readReplyText({ organizationId, opportunityId, emailId });
   if (!found) return { ok: false, error: "This message is no longer available." };
+  await markReplyOpened({ organizationId, emailId, userId: actor.id });
   await recordRead({
     organizationId,
     actor: { userId: actor.id, email: actor.email },

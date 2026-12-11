@@ -45,7 +45,7 @@ vi.mock("@/lib/background", () => ({ runInBackground: () => undefined }));
 
 import { db } from "@/db";
 import { auditLogs, inboundEmails, notificationRules, opportunities, opportunityActivities, proposalSubmissions, proposals, solicitations } from "@/db/schema";
-import { fileReplyAttachment, handleSubmissionReply, listReplies, readReplyAttachment, readReplyText } from "@/lib/correspondence";
+import { fileReplyAttachment, handleSubmissionReply, listReplies, markReplyOpened, openedBy, readReplyAttachment, readReplyText } from "@/lib/correspondence";
 import { ensureDeliveryAddress } from "@/lib/deliver-send";
 import { readInboundEmail } from "@/lib/inbound-bids";
 import { listInboundEmails, receiveInboundMessage } from "@/lib/inbound-email";
@@ -158,7 +158,7 @@ describe("replies to a submission", () => {
     expect(await run({ headers: [] })).toMatchObject({ authenticated: false, checkSender: true });
     expect(await run({ headers: [...SPF, { name: "Auto-Submitted", value: "auto-replied" }], subject: "Automatic reply: Proposal" })).toMatchObject({ replyType: "automatic_reply", checkSender: false });
     expect(await run({ from: "postmaster@agency.gov", subject: "Undeliverable: Proposal for 26-001" })).toMatchObject({ replyType: "delivery_failure", checkSender: false });
-    const replies = await listReplies(fx.orgA.organizationId, fx.orgA.opportunityId);
+    const replies = await listReplies(fx.orgA.organizationId, fx.orgA.opportunityId, fx.orgA.userId);
     expect(replies.map((r) => r.type)).toEqual(["other", "other", "automatic_reply", "delivery_failure"]);
     expect(replies.every((r) => r.read)).toBe(true);
   });
@@ -176,9 +176,16 @@ describe("replies to a submission", () => {
     expect(file?.file.name).toBe("Amendment 0001.txt");
     expect(Buffer.from(file!.object!.bytes).toString()).toBe("Amendment 0001 text");
     expect(await readReplyAttachment({ ...a, index: 1 })).toBeNull();
-    const listed = await listReplies(a.organizationId, a.opportunityId);
+    const listed = await listReplies(a.organizationId, a.opportunityId, fx.orgA.userId);
     expect(listed).toHaveLength(1);
-    expect(listed[0]).toMatchObject({ id: res.emailId, read: false, attachments: [{ name: "Amendment 0001.txt", size: bytes.length }] });
+    expect(listed[0]).toMatchObject({ id: res.emailId, read: false, unread: true, attachments: [{ name: "Amendment 0001.txt", size: bytes.length }] });
+    // Decision 3: opening it clears it for that person; twice is harmless.
+    await markReplyOpened({ organizationId: a.organizationId, emailId: res.emailId, userId: fx.orgA.userId });
+    await markReplyOpened({ organizationId: a.organizationId, emailId: res.emailId, userId: fx.orgA.userId });
+    expect((await listReplies(a.organizationId, a.opportunityId, fx.orgA.userId))[0]?.unread).toBe(false);
+    // A row written under another tenant does not count as opened in tenant A.
+    await markReplyOpened({ organizationId: fx.orgB.organizationId, emailId: res.emailId, userId: fx.orgB.userId });
+    expect(await openedBy(a.organizationId, fx.orgB.userId, [res.emailId])).toEqual(new Set());
 
     // Tenant B, naming tenant A's opportunity and email, or its own opportunity with A's email.
     for (const b of [
@@ -187,7 +194,7 @@ describe("replies to a submission", () => {
     ]) {
       expect(await readReplyText(b)).toBeNull();
       expect(await readReplyAttachment({ ...b, index: 0 })).toBeNull();
-      expect(await listReplies(b.organizationId, b.opportunityId)).toEqual([]);
+      expect(await listReplies(b.organizationId, b.opportunityId, fx.orgB.userId)).toEqual([]);
     }
     // Tenant A's other opportunity does not see it either.
     expect(await readReplyText({ ...a, opportunityId: fx.orgB.opportunityId })).toBeNull();

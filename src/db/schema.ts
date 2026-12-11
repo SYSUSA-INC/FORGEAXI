@@ -6138,6 +6138,32 @@ export const inboundEmails = pgTable(
 
 export type InboundEmail = typeof inboundEmails.$inferSelect;
 
+/**
+ * Decision 3 (owner, 2026-12-11; drizzle/0228) — unread replies per
+ * person: one row per (reply, person) once that person opened the reply
+ * on the Deliver tab. No row means unread for that person.
+ */
+export const inboundEmailReads = pgTable(
+  "inbound_email_read",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    inboundEmailId: uuid("inbound_email_id")
+      .notNull()
+      .references(() => inboundEmails.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    readAt: timestamp("read_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    emailUserIdx: uniqueIndex("inbound_email_read_email_user_idx").on(t.inboundEmailId, t.userId),
+    orgUserIdx: index("inbound_email_read_org_user_idx").on(t.organizationId, t.userId),
+  }),
+);
+
 // ─────────────────────────────────────────────────────────────────────
 // BL-NAV-LIFECYCLE phase 2a — the Evaluate decision (drizzle/0150): GO,
 // NO-GO or PARTNER, each a record kept, with a No-Go's reason and the PWin

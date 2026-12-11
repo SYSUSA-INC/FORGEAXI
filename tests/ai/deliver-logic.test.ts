@@ -211,7 +211,7 @@ describe("Pipeline → Deliver (6d-2)", () => {
   });
 
   const at = (d: string) => new Date(`2026-11-${d}T12:00:00Z`);
-  it("reads the newest submission, the newest reply and the replies since the last message", () => {
+  it("reads the newest submission, the newest reply and the replies this person has not opened", () => {
     const sent = [
       { method: "own_email" as const, status: "recorded", sentAt: at("10"), recipients: ["old@agency.gov"], isAnswer: false },
       { method: "portal_email" as const, status: "sent", sentAt: at("12"), recipients: ["co@agency.gov"], isAnswer: false },
@@ -219,21 +219,22 @@ describe("Pipeline → Deliver (6d-2)", () => {
       { method: "portal_email" as const, status: "sent", sentAt: at("14"), recipients: ["co@agency.gov"], isAnswer: true },
     ];
     const replies = [
-      { type: "receipt", receivedAt: at("13"), read: true },
-      { type: "question", receivedAt: at("15"), read: true },
-      { type: "", receivedAt: at("16"), read: false },
+      { type: "receipt", receivedAt: at("13"), read: true, unread: false },
+      { type: "question", receivedAt: at("15"), read: true, unread: true },
+      { type: "", receivedAt: at("16"), read: false, unread: true },
     ];
     const s = deliveredSummary(sent, replies);
-    // An answer is not the submission, but it is the team's last message.
+    // An answer is not the submission.
     expect(s.submission).toEqual({ method: "portal_email", sentAt: at("12").toISOString(), recipients: ["co@agency.gov"] });
     expect(s.newestReply).toEqual({ type: "", receivedAt: at("16").toISOString() });
     expect(s.replies).toBe(3);
-    expect(s.repliesSinceLastSent).toBe(2);
-    expect(deliveredSummary(sent.slice(0, 2), replies).repliesSinceLastSent).toBe(3);
+    // Decision 3: unread is per person (not opened), not "since the team's last message".
+    expect(s.unread).toBe(2);
+    expect(deliveredSummary(sent, replies.map((r) => ({ ...r, unread: false }))).unread).toBe(0);
   });
 
   it("copes with nothing on record", () => {
-    expect(deliveredSummary([], [])).toEqual({ submission: null, newestReply: null, replies: 0, repliesSinceLastSent: 0 });
-    expect(deliveredSummary([], [{ type: "other", receivedAt: at("13"), read: true }])).toMatchObject({ submission: null, newestReply: { type: "other" }, repliesSinceLastSent: 1 });
+    expect(deliveredSummary([], [])).toEqual({ submission: null, newestReply: null, replies: 0, unread: 0 });
+    expect(deliveredSummary([], [{ type: "other", receivedAt: at("13"), read: true, unread: true }])).toMatchObject({ submission: null, newestReply: { type: "other" }, unread: 1 });
   });
 });

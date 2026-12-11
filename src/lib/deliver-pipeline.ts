@@ -4,6 +4,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { inboundEmails, opportunities, proposalReviewAssignments, proposalReviews, proposalSubmissions, proposals, users } from "@/db/schema";
 import { deliveredSummary, READY_PROPOSAL_STAGES, readySignoffLine, type DeliveredReply, type DeliveredSent, type DeliveredSummary, type SignoffRound } from "@/lib/deliver-logic";
+import { openedBy } from "@/lib/correspondence";
 import { lifecycleStage } from "@/lib/lifecycle";
 
 /**
@@ -90,8 +91,12 @@ async function roundsByProposal(organizationId: string, proposalIds: string[]): 
   return out;
 }
 
-/** The Delivered list's line per opportunity: two queries for the whole list. Opportunities of another tenant get no entry. */
-export async function deliveredSummaries(organizationId: string, opportunityIds: string[]): Promise<Map<string, DeliveredSummary>> {
+/**
+ * The Delivered list's line per opportunity: three queries for the whole
+ * list. `unread` counts the replies `userId` has not opened (decision 3).
+ * Opportunities of another tenant get no entry.
+ */
+export async function deliveredSummaries(organizationId: string, opportunityIds: string[], userId: string): Promise<Map<string, DeliveredSummary>> {
   const out = new Map<string, DeliveredSummary>();
   if (opportunityIds.length === 0) return out;
   const [sent, replies] = await Promise.all([
@@ -100,14 +105,15 @@ export async function deliveredSummaries(organizationId: string, opportunityIds:
       .from(proposalSubmissions)
       .where(and(eq(proposalSubmissions.organizationId, organizationId), inArray(proposalSubmissions.opportunityId, opportunityIds))),
     db
-      .select({ opportunityId: inboundEmails.opportunityId, type: inboundEmails.replyType, status: inboundEmails.status, receivedAt: inboundEmails.receivedAt })
+      .select({ id: inboundEmails.id, opportunityId: inboundEmails.opportunityId, type: inboundEmails.replyType, status: inboundEmails.status, receivedAt: inboundEmails.receivedAt })
       .from(inboundEmails)
       .where(and(eq(inboundEmails.organizationId, organizationId), inArray(inboundEmails.opportunityId, opportunityIds), eq(inboundEmails.kind, "proposal_reply"))),
   ]);
+  const opened = await openedBy(organizationId, userId, replies.map((r) => r.id));
   const sentBy = new Map<string, DeliveredSent[]>();
   for (const s of sent) sentBy.set(s.opportunityId, [...(sentBy.get(s.opportunityId) ?? []), { method: s.method, status: s.status, sentAt: s.sentAt, recipients: s.recipients ?? [], isAnswer: s.inReplyToEmailId !== null }]);
   const repliesBy = new Map<string, DeliveredReply[]>();
-  for (const r of replies) if (r.opportunityId) repliesBy.set(r.opportunityId, [...(repliesBy.get(r.opportunityId) ?? []), { type: r.type, receivedAt: r.receivedAt, read: r.status === "parsed" }]);
+  for (const r of replies) if (r.opportunityId) repliesBy.set(r.opportunityId, [...(repliesBy.get(r.opportunityId) ?? []), { type: r.type, receivedAt: r.receivedAt, read: r.status === "parsed", unread: !opened.has(r.id) }]);
   for (const id of new Set([...sentBy.keys(), ...repliesBy.keys()])) out.set(id, deliveredSummary(sentBy.get(id) ?? [], repliesBy.get(id) ?? []));
   return out;
 }
