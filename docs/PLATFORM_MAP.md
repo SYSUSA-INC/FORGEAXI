@@ -1327,6 +1327,15 @@ company's record of who did what.
   an item, and the six roles below admin all see the same menu. Each
   page enforces its own gate. There are three workspaces to switch
   between (work; company, for admins; platform, for staff).
+- **Platform Intelligence** (BL-NAV-INTEL, 2026-12-11) has five items:
+  Companies, Market research, Insights, Win/loss lessons, Knowledge.
+  An item may stand for several pages (`also`), shown as tabs under the
+  page header (`INTEL_TABS`, `components/intel/IntelTabs.tsx`); the
+  sidebar lights the most specific match (`lib/nav-active.ts`). The
+  add and import pages left the menu for their page buttons and ⌘K
+  (`WORK_SHORTCUTS`). No address changed. The dashboard at
+  `/intelligence` is titled Insights; its "BD intelligence" panel of
+  links to the market pages is gone (they are the Market research tabs).
 - **The palette's record search** is a plain text match over
   opportunities, proposals, solicitations, firms and knowledge
   entries, four of each, each scoped to the company.
@@ -2931,7 +2940,8 @@ to the section that has the detail.
      of use (2.10).
 109. **Labels that name the wrong thing:** the menu's "8(a) firms"
      searches every certification type; "Company Search" in the menu
-     is the firm list and the SAM.gov search is elsewhere; the
+     was the firm list and the SAM.gov search is elsewhere (fixed by
+     BL-NAV-INTEL, 2026-12-11: the item is now "Companies"); the
      database-changes page says "this tenant's database" for the one
      shared database; Help's "View on GitHub" points at a repository
      named `SYSUSA-INC/FORGE`; the page footer's "Docs · System

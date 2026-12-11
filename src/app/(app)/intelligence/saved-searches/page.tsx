@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntelTabs } from "@/components/intel/IntelTabs";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
@@ -17,15 +17,11 @@ export default async function SavedSearchesPage() {
     return (
       <>
         <PageHeader
-          eyebrow="Intelligence · BD"
+          eyebrow="Platform Intelligence · Market research"
           title="Saved searches"
           subtitle="Re-run favorite searches against awards and firms."
-          actions={
-            <Link href="/intelligence" className="aur-link">
-              ← Intelligence
-            </Link>
-          }
         />
+        <IntelTabs group="market" />
         <Panel title="Preview feature" eyebrow="Disabled by default">
           <p className="font-mono text-[12px] text-muted">
             Gated behind{" "}
@@ -44,15 +40,11 @@ export default async function SavedSearchesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Intelligence · BD"
+        eyebrow="Platform Intelligence · Market research"
         title="Saved searches"
         subtitle="Run a search again with one click. Shared ones are visible to everyone in your org."
-        actions={
-          <Link href="/intelligence" className="aur-link">
-            ← Intelligence
-          </Link>
-        }
       />
+      <IntelTabs group="market" />
       <SavedSearchesClient rows={rows} />
     </>
   );

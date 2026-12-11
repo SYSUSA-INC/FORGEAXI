@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { IntelTabs } from "@/components/intel/IntelTabs";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
@@ -43,14 +44,9 @@ export default async function LossIntelligencePage() {
   return (
     <>
       <PageHeader
-        eyebrow="Platform intelligence · Loss intelligence"
-        title="Cross-loss patterns"
+        eyebrow="Platform Intelligence · Win/loss lessons"
+        title="Loss patterns"
         subtitle="What your debriefs and outcomes say together that none of them says alone."
-        actions={
-          <Link href="/intelligence" className="aur-link">
-            ← ForgeAXI Brain
-          </Link>
-        }
         meta={[
           { label: "Decided", value: String(intel.decided) },
           {
@@ -76,6 +72,7 @@ export default async function LossIntelligencePage() {
           },
         ]}
       />
+      <IntelTabs group="lessons" />
 
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[2fr_1fr]">
         <div className="flex flex-col gap-4">

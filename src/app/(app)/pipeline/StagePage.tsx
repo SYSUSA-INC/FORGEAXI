@@ -122,7 +122,7 @@ export async function PipelineStagePage({ stageKey, searchParams }: { stageKey: 
     measure: [
       { href: "/reports", label: "Reports" },
       { href: "/intelligence/lessons", label: "Lessons" },
-      { href: "/intelligence/losses", label: "Loss intelligence" },
+      { href: "/intelligence/losses", label: "Loss patterns" },
     ],
   };
   const stageLinks = links[stage.key] ?? [];

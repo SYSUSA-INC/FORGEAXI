@@ -27,6 +27,8 @@ export type WorkspaceNavItem = {
   admin?: boolean;
   /** BL-NAV-LIFECYCLE — sub-items (the stages under Pipeline, Scout and Create under Identify). */
   children?: WorkspaceNavItem[];
+  /** BL-NAV-INTEL — other pages this item stands for (its tabs): the item stays lit on them. */
+  also?: string[];
 };
 
 export type WorkspaceNavGroup = {
@@ -136,21 +138,15 @@ const WORK_NAV: WorkspaceNavGroup[] = [
     label: "Platform Intelligence",
     icon: "◈",
     needsWorkspace: true,
+    // BL-NAV-INTEL (owner, 2026-12-11) — 14 items became 5. Pages that
+    // belong together are tabs of one item (`INTEL_TABS`); the add and
+    // import pages are buttons on their page and stay in ⌘K.
     children: [
-      { href: "/companies", label: "Company Search" },
-      { href: "/companies/new", label: "Add company" },
-      { href: "/intelligence", label: "ForgeAXI Brain" },
-      { href: "/intelligence/losses", label: "Loss intelligence" },
-      { href: "/intelligence/lessons", label: "Lessons" },
-      { href: "/intelligence/awards", label: "Awards & recompetes" },
-      { href: "/intelligence/firms", label: "8(a) firms" },
-      { href: "/intelligence/watchlist", label: "Watchlist" },
-      { href: "/intelligence/saved-searches", label: "Saved searches" },
-      { href: "/reports", label: "Reports" },
+      { href: "/companies", label: "Companies" },
+      { href: "/intelligence/awards", label: "Market research", also: ["/intelligence/firms", "/intelligence/watchlist", "/intelligence/saved-searches"] },
+      { href: "/intelligence", label: "Insights", also: ["/reports"] },
+      { href: "/intelligence/losses", label: "Win/loss lessons", also: ["/intelligence/lessons"] },
       { href: "/knowledge-base", label: "Knowledge" },
-      { href: "/knowledge-base/import", label: "Knowledge import" },
-      { href: "/knowledge-base/usaspending", label: "USAspending import" },
-      { href: "/knowledge-base/new", label: "New knowledge entry" },
     ],
   },
   {
@@ -198,11 +194,21 @@ const WORK_NAV: WorkspaceNavGroup[] = [
 
 /**
  * BL-NAV-LIFECYCLE — the old Opportunities items that are no longer
- * menu items: the imports (reached from Scout), New Solicitation (the
+ * menu items (and, BL-NAV-INTEL, the Platform Intelligence ones): the imports (reached from Scout), New Solicitation (the
  * Solicitations list folded into Evaluate in phase 2a), the proposals list (reached from Develop) and the
  * creates. ⌘K still offers them; nothing here is admin-only.
  */
 export const WORK_SHORTCUTS: WorkspaceNavItem[] = [
+  // BL-NAV-INTEL — the Platform Intelligence pages that are no longer menu items.
+  { href: "/companies/new", label: "Add company" },
+  { href: "/intelligence/firms", label: "8(a) firms" },
+  { href: "/intelligence/watchlist", label: "Watchlist" },
+  { href: "/intelligence/saved-searches", label: "Saved searches" },
+  { href: "/reports", label: "Reports" },
+  { href: "/intelligence/lessons", label: "Lessons" },
+  { href: "/knowledge-base/new", label: "New knowledge entry" },
+  { href: "/knowledge-base/import", label: "Import knowledge files" },
+  { href: "/knowledge-base/usaspending", label: "Import from USAspending" },
   { href: "/pipeline/identify?tab=scout&source=sam", label: "Import from SAM.gov" },
   { href: "/pipeline/identify?tab=scout&source=ebuy", label: "Paste from eBuy" },
   { href: "/pipeline/identify?tab=scout&source=gsa", label: "Paste GSA email" },
@@ -417,3 +423,27 @@ export function resolveWorkspace(
   }
   return chosen ?? defaultWorkspace(v);
 }
+
+/**
+ * BL-NAV-INTEL — the tabs of the Platform Intelligence items that stand
+ * for several pages. Each page keeps its own address; the strip under its
+ * header (`IntelTabs`) makes them one place. Reports is always a tab;
+ * without advanced reporting its page says so, as it did before.
+ */
+export const INTEL_TABS = {
+  market: [
+    { href: "/intelligence/awards", label: "Awards & recompetes" },
+    { href: "/intelligence/firms", label: "8(a) firms" },
+    { href: "/intelligence/watchlist", label: "Watchlist" },
+    { href: "/intelligence/saved-searches", label: "Saved searches" },
+  ],
+  insights: [
+    { href: "/intelligence", label: "Overview" },
+    { href: "/reports", label: "Reports" },
+  ],
+  lessons: [
+    { href: "/intelligence/losses", label: "Loss patterns" },
+    { href: "/intelligence/lessons", label: "Lessons" },
+  ],
+} as const satisfies Record<string, readonly { href: string; label: string }[]>;
+export type IntelTabGroup = keyof typeof INTEL_TABS;

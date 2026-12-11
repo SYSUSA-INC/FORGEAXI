@@ -27,7 +27,7 @@ export async function RecompeteAttentionPanel({ organizationId }: { organization
             href="/intelligence/losses"
             className="font-mono text-[10px] uppercase tracking-widest text-muted hover:text-text"
           >
-            Loss intelligence →
+            Loss patterns →
           </Link>
         }
       >

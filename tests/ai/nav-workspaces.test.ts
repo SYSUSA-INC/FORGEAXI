@@ -128,7 +128,7 @@ describe("BL-NAV-LIFECYCLE — Opportunity Management is the document's tree; ev
     const groups = visibleNavGroups(NAV_BY_WORKSPACE.work, member);
     const hrefs = groups.flatMap((g) => flattenNavItems(visibleNavChildren(g.children, member)).map((c) => c.href));
     expect(hrefs).toEqual(
-      expect.arrayContaining(["/contacts?owed=1", "/contacts?import=1", "/companies/new", "/intelligence/lessons", "/reports", "/knowledge-base/new", "/settings/company-model", "/notifications", "/help/user"]),
+      expect.arrayContaining(["/contacts?owed=1", "/contacts?import=1", "/companies", "/intelligence/awards", "/knowledge-base", "/settings/company-model", "/notifications", "/help/user"]),
     );
     for (const h of ["/users", "/settings/billing", "/settings/templates", "/settings/api", "/notifications/rules", "/audit-log", "/help/admin"]) {
       expect(hrefs).not.toContain(h);
