@@ -1,8 +1,11 @@
 # BL-COMPLIANCE-OPP — a compliance matrix on the opportunity: design for review
 
-**Status:** written 2026-12-02 for the owner's approval. **No code
-exists.** The questions in §5 are the owner's; each has a recommended
-answer.
+**Status:** written 2026-12-02; **updated 2026-12-11 (session FORGE
+AXI 81) to the owner's answers**: one AI run fills the capability
+matrix and the compliance matrix together, with suggested answers for
+both (§2.2, §4), and questions 3 to 6 are answered (§5). **No code
+exists.** One question is still open (§5, the name of the proposal's
+existing Compliance screen); it holds up only the last PR.
 **Asked (owner, 2026-12-02):** the words and answers are in the backlog
 entry BL-COMPLIANCE-OPP. In short: a compliance matrix is "what is
 required for submission to be accepted, and what the different
@@ -38,10 +41,13 @@ must not stay so (§2.5).
 
 A new table, `opportunity_compliance_matrix`, one row per opportunity
 (the same shape as `opportunity_capability_matrix`): `organization_id`,
-`opportunity_id` (unique), `items` (jsonb), `answers` (jsonb, the
-pre-decision answer per item), `final_answers` (jsonb, the red-review
-answer per item, with who and when), `row_comments`, `built_by`,
-`built_at`.
+`opportunity_id` (unique), `parse_version` (which reading of the
+solicitation the rows came from, as on the capability matrix), `items`
+(jsonb), `answers` (jsonb, the pre-decision answer per item),
+`suggestions` (jsonb, ForgeAXI's suggested answer per item; never
+counted until a person confirms it), `final_answers` (jsonb, the
+red-review answer per item, with who and when), `row_comments`,
+`built_by`, `built_at`.
 
 An item is: text, kind (**document or attachment**, **form or
 certification**, **volume and page limit**, **format rule**,
@@ -60,22 +66,66 @@ An item answered N/A before the decision starts red review with **no**
 final answer: the reviewer confirms it as Met (nothing was required) or
 marks it Not met. Nothing is carried over silently.
 
-### 2.2 Building it, and what a build costs
+### 2.2 Building it: one AI run for both matrices
 
-**Build** makes the rows from what ForgeAXI has already extracted, with
-**no AI request**: one row per Section L volume (with its page limit),
-per format rule, per submission rule, and per extracted requirement
-classed as Section L, de-duplicated; plus a few standing rows that
-apply to every bid and are labelled "standing: not from the document"
-(submitted by the due date and time; SAM.gov registration active;
-set-aside eligibility where the opportunity has a set-aside). People
-add, edit and delete rows by hand, as on the Capability tab. **Rebuild**
-after an amendment keeps answers on rows whose text is unchanged.
+**Decided (owner, 2026-12-02): "I need separate screens, but AI runs
+once and populates both", and "AI runs and populates both the
+Capability and Compliance Matrix."** So there is one Build, not two.
 
-What this does **not** promise: the existing extraction was not written
-to list every required attachment, form and certification, and no
-session has measured how many it catches on a real solicitation. See
-question 1 in §5 for the paid alternative.
+**How one run fills both.** Today **Build** on the Capability tab
+starts one background job. It reads the solicitation's extracted
+requirements in parts of 40, one AI request a part, and each request
+returns capability rows. After this change the **same request returns
+two lists from the same statements**: the capability rows, and the
+compliance items (what the submission must contain or obey to be
+accepted: a document, a form, a certification, a volume and its page
+limit, a format rule, a submission rule, an eligibility condition),
+each with its section and the sentence it was read from. The Build
+button sits on both tabs and does the same thing from either; the
+nightly prepare step that builds a capability matrix by itself builds
+both.
+
+- **AI requests: the same as today.** One per 40 requirements, plus
+  one for suggested answers. The compliance matrix adds **no** request
+  to a Build. (Not measured on a real solicitation: a response now
+  carries two lists, so if it is cut short the part size is lowered,
+  which raises the count. PR a reports what the test fixtures show.)
+- **Every requirement lands once.** Today a requirement that asks
+  nothing of the bidder's capability ("a form to sign, a page limit, a
+  due date") is folded into one capability row such as "Proposal
+  submitted in the required format". Those now become compliance
+  items, each on its own row, and that catch-all row leaves the
+  capability matrix. A requirement is cited by exactly one capability
+  row or one compliance item; the check that lists requirements no row
+  covers counts both lists.
+- **What needs no AI is added without it.** The volumes, page limits,
+  format rules and submission rules already extracted when the
+  solicitation was analysed (`lm_structure.sectionL`) become items
+  directly and are given to the model as "already listed", so it does
+  not repeat them. A few standing rows that apply to every bid are
+  added and labelled "standing: not from the document" (submitted by
+  the due date and time; SAM.gov registration active; set-aside
+  eligibility where the opportunity has a set-aside).
+- **The answers, suggested in the same run.** The one request that
+  today suggests capability answers also receives the compliance items
+  and suggests **Can meet / Cannot meet / N/A** with a one-line reason
+  where the company model, the knowledge base or an earlier answer
+  supports it, and suggests nothing where they do not (most forms and
+  format rules: a person answers those). As on the Capability tab, a
+  suggestion sits beside the row until a person confirms, changes or
+  dismisses it; only confirmed answers count toward Decide.
+- **By hand.** People add, edit and delete rows, and comment on them,
+  as on the Capability tab.
+- **Rebuild** (after an amendment, or pressed again) keeps the answers
+  on rows whose text is unchanged, on both matrices, as the capability
+  matrix does today.
+- **A part that fails** leaves both tabs saying "N of M parts read";
+  Build again reads the missing parts into both. Requests that failed
+  are refunded, as today.
+- **Opportunities whose capability matrix was built before this
+  ships** have no compliance matrix. Build on the Compliance tab runs
+  the joint Build again: it spends the same requests a capability
+  rebuild does, and capability answers are kept as on any rebuild.
 
 ### 2.3 Joining the Decide check
 
@@ -134,7 +184,8 @@ Three choices:
 
 ### 2.6 Migration
 
-One migration (0185, after 0184): `create table if not exists
+One migration (0230 at the time of this update, or the next free
+number): `create table if not exists
 opportunity_compliance_matrix`, and `alter table proposal_submission
 add column if not exists` for the two columns. Additive and
 idempotent: it changes and deletes nothing, and running it twice is
@@ -145,65 +196,36 @@ database, so the migration can reach production before the merge.
 
 | PR | What a user gets |
 |---|---|
-| a | The Compliance tab: Build (no AI), rows, Can meet / Cannot meet / N/A, add, edit, delete, comments; the Decide check and the Evaluate button and filter (§2.1 to §2.3); migration 0185; manual |
-| b | Red review: Met / Not met, the red flag in all four places, the sign-off blocker and the noncompliant-submission reason (§2.4) |
-| c | The rename of the proposal tab and the reworded checklist and gate messages (§2.5), if approved; Excel export of the matrix |
+| a | The joint Build (one run fills both matrices and suggests answers for both, §2.2); the Compliance tab beside Capability: rows, Can meet / Cannot meet / N/A, suggestions to confirm, add, edit, delete, comments (§2.1); the migration; manuals and the platform map. Nothing about Decide changes yet |
+| b | Decide (§2.3): the two matrices together gate Decide; the gaps and the justification; the red "cannot be met" line on the Decision panel (it does not block); the **Compliance Matrix** button and **Needs compliance** filter on Evaluate; opportunities already at Decide go back to Evaluate until their compliance matrix is answered (owner's answer 3) |
+| c | Red review (§2.4): Met / Not met from the red team stage (answer 6), the red flag in all four places, the sign-off blocker, and the reason for submitting noncompliant, asked in a pop-up and audited with the items it covered (admins and proposal managers, answer 5); Excel export of the matrix; the rename of the proposal's existing screen (§2.5) once the owner has named it |
 
 ## 4. Cost and risk
 
-- **AI:** none, as recommended. Build reads data already extracted.
+- **AI:** a Build spends what a capability Build spends today (one
+  request per 40 requirements, plus one for suggestions), counted
+  against the plan's monthly AI requests; the compliance matrix adds
+  none. Not measured on a real solicitation (§2.2).
 - **Paid services:** no SAM.gov, Stripe or storage use. One small table
   in the database.
-- **Risk:** the Build may miss required attachments or forms that the
-  existing extraction did not capture (§2.2); rows can be added by
-  hand, and the tab will say that it lists what ForgeAXI found, not
-  everything the solicitation requires.
-- **Not testable in a session:** behaviour on a real solicitation, and
-  anything behind sign-in in a browser, unless the owner tries a
-  preview.
+- **Risk:** the model may miss a required attachment or form, or class
+  a capability as a compliance item or the reverse. Rows can be added
+  and deleted by hand; the tab says it lists what ForgeAXI found, not
+  everything the solicitation requires; the requirements no row covers
+  are listed, as on the Capability tab.
+- **A visible change to the capability matrix:** rows such as "Proposal
+  submitted in the required format" stop appearing there on the next
+  Build; their requirements are on the Compliance tab.
+- **Not testable in a session:** behaviour on a real solicitation with
+  the real model (the session's AI is a stub).
 
-## 5a. The owner's answers so far (2026-12-02)
+## 5. The owner's answers, and the one question left
 
-- **Later the same day (to session 33): "AI runs and populates both
-  the Capability and Compliance Matrix."** So "both" is reading 2
-  below: one AI run builds the opportunity's capability matrix and its
-  compliance matrix together. §2.2 and §4 are to be rewritten to that
-  before any code.
-
-- To question 1 and 2 together: "2-B", then "I need separate screens,
-  but AI runs once and populates both."
-- **Taken as decided:** the screens stay **separate** (nothing is
-  removed or merged), and the build **uses AI, run once** (not the free
-  build §2.2 recommends; §2.2 and §4 change accordingly before any
-  code: a Build spends AI requests from the plan, about one per 40
-  source statements, not measured on a real solicitation).
-- **Not yet clear, asked the same day:** which two screens "both"
-  means. Reading 1: the opportunity's compliance matrix and the
-  proposal's existing Compliance screen, so the proposal's screen is
-  filled from the same AI run when the proposal is created, with no
-  second run. Reading 2: the capability matrix and the compliance
-  matrix, so one Build on an opportunity fills the two matrices. Also
-  open: whether two screens keep the one name "Compliance".
-
-## 5. Questions for the owner
-
-1. **Build without AI (recommended), or with it?** Without: free,
-   instant, from what is already extracted, and may miss attachments
-   and forms. With: an AI request reads the submission instructions
-   again and lists the required documents, forms and certifications,
-   counted against the plan's monthly AI requests (one request per 40
-   source statements, as the capability matrix; not measured on a real
-   solicitation). A middle way: build free, and add a **Find missing
-   items** button later that spends requests only when pressed.
-2. **The old proposal screen:** keep and rename to "Requirements
-   crosswalk" (recommended), replace, or carry forward (§2.5)?
-3. **Existing opportunities under Decide** go back to Evaluate until
-   their compliance matrix is done (§2.3). Accept (recommended), or
-   apply the rule only to opportunities created after the release?
-4. **"Cannot meet" before the decision:** a red line on the Decision
-   panel that does not block (recommended), or should it also raise
-   the full red flag of §2.4?
-5. **Who may submit noncompliant with a reason:** admin and proposal
-   manager, as for today's override (recommended), or admin only?
-6. **Red review answers open when** the proposal reaches the red team
-   stage (recommended), or from the moment a proposal exists?
+| # | Question | Answer |
+|---|---|---|
+| 1 | Build without AI, or with it? | **With AI, run once for both matrices** (owner, 2026-12-02: "2-B", then "I need separate screens, but AI runs once and populates both", then, to session 33, "AI runs and populates both the Capability and Compliance Matrix"). §2.2 |
+| 2 | The proposal's existing Compliance screen: keep, replace or carry forward? | **Keep, as a separate screen** (the same answers). **Its name is still open**: two screens called "Compliance" is the confusion §1 describes. Recommended: **Requirements crosswalk** (its PDF already uses the word). Needed only for PR c |
+| 3 | Opportunities already at Decide | **Go back to Evaluate** until their compliance matrix is done (owner, 2026-12-11, "Accept all four") |
+| 4 | "Cannot meet" before the decision | **A red line on the Decision panel that does not block** (same answer) |
+| 5 | Who may submit noncompliant with a reason | **Admins and proposal managers** (same answer) |
+| 6 | When red review answers open | **At the red team stage** (same answer) |
