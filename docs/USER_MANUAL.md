@@ -35,6 +35,7 @@ This manual covers what each role can do and where to find the trail ForgeAXI le
 
 A short tour of what arrived recently; each line points to the section that explains it.
 
+- **The scorecard fills itself** (December 2026) — the Evaluation tab's Qualification scorecard is now calculated from your Capability Matrix answers, your past performance and the size of contracts you usually win, and follows the matrix as you answer it. You can still move any score; on save, ForgeAXI asks why, and keeps your reason with the evaluation and in the audit log. See [5.4 Evaluation](#evaluation).
 - **Decide early** (December 2026) — while an opportunity is in Evaluate with no decision, its row of steps shows **Decide early** next to **Activity**. It opens the Decision panel before every capability is answered; you write why, and that is kept in the audit log. See [5.4 Opportunity detail](#54-opportunity-detail--steps).
 - **Partners tab headings read as titles** (December 2026) — the panel headings "Find partners", "Add a partner" and "Move to Plan" looked like buttons. They are now **Partner search**, **Your Companies** and **Next stage: Plan**; the buttons inside them are unchanged.
 - **Past performance: Settings shows the Knowledge base's list** (December 2026) — **Settings → Past performance** now lists the Knowledge base's past-performance entries, read-only, each linking to its entry, with **Add or import in the Knowledge base**. A past-performance entry's form in the Knowledge base has Settings' fields: **Customer**, **Contract / task order**, **Value**, **Period start** and **Period end**. An imported award shows its agency, award number, amount and dates in them. See [4.10 Past performance](#410-past-performance).
@@ -905,12 +906,16 @@ When **Prepare ahead** is on (§4.12), an action ForgeAXI can do itself is done 
 
 #### Evaluation
 
-A qualification scorecard with 5 weighted dimensions (0–100 sliders):
-- Strategic fit
-- Customer relationship
-- Competitive posture
-- Resource availability
-- Financial attractiveness
+A qualification scorecard with 5 weighted dimensions (0–100 sliders). Each starts at a value ForgeAXI calculates, shown under the slider with what it was read from:
+- **Strategic fit** — the share of answered capabilities you answered Yes.
+- **Customer relationship** — your past-performance records with the opportunity's agency: none 0, one 50, two 75, three or more 100.
+- **Competitive posture** — the share of answered capabilities you answered Yes and proven by past performance.
+- **Resource availability** — higher when fewer capabilities need a partner (No, a partner could cover it).
+- **Financial attractiveness** — the opportunity's value against the size of contracts you usually win (your won awards and past-performance values): 100 within half to twice that size, lower the further away it is.
+
+Capabilities answered Not applicable, and rows not answered yet, are left out. A score with nothing to read from (no matrix answers, no agency, no value) says why and keeps its saved value. There is no AI and no cost.
+
+As you answer the Capability Matrix, a saved scorecard's scores follow it. You can move any slider: it then says **Changed by hand**, and **Use calculated** puts it back. When you save, a pop-up asks why each changed score differs from its calculated value. Your reason is kept with the evaluation (the slider shows it as **Set by hand**) and in the audit log, and that score no longer follows the matrix until you put it back.
 
 ![Evaluation scorecard](docs/images/opportunity-evaluation.png)
 

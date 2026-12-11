@@ -2,6 +2,7 @@ import type { PartnerAnswer, PartnerAnswersEnteredBy, PartnerCertifications } fr
 import type { CapabilityAnswer, CapabilityQuestion, CapabilitySuggestion } from "@/lib/capability-matrix-types";
 import type { CompanyModelBody, CompanyModelSources } from "@/lib/company-model";
 import type { LessonAppliesTo } from "@/lib/lessons";
+import type { ManualScores } from "@/lib/evaluation-auto";
 import {
   bigint,
   boolean,
@@ -624,6 +625,8 @@ export const opportunityEvaluations = pgTable(
     resourceAvailability: integer("resource_availability").notNull().default(0),
     financialAttractiveness: integer("financial_attractiveness").notNull().default(0),
     rationale: text("rationale").notNull().default(""),
+    // BL-EVAL-AUTO — the scores set by hand against their calculated value, each with why (convention 16).
+    manualScores: jsonb("manual_scores").$type<ManualScores>().notNull().default({}),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => ({

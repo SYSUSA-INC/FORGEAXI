@@ -13,6 +13,15 @@ import {
 import { recordAudit } from "@/lib/audit-log";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { applyOpportunityStage } from "@/lib/opportunity-stage";
+import {
+  changedFromAuto,
+  EVALUATION_SCORE_KEYS,
+  MANUAL_REASON_MAX,
+  MANUAL_REASON_MIN,
+  type EvaluationScoreKey,
+  type ManualScores,
+} from "@/lib/evaluation-auto";
+import { loadAutoScores } from "@/lib/evaluation-auto-store";
 
 async function ownsOpportunity(
   opportunityId: string,
@@ -154,36 +163,60 @@ export async function saveEvaluationAction(input: {
   resourceAvailability: number;
   financialAttractiveness: number;
   rationale: string;
-}): Promise<{ ok: true } | { ok: false; error: string }> {
+  /** BL-EVAL-AUTO — why each score was moved away from its calculated value. */
+  reasons?: Partial<Record<EvaluationScoreKey, string>>;
+}): Promise<{ ok: true } | { ok: false; error: string; needReasons?: EvaluationScoreKey[] }> {
   const actor = await requireAuth();
   const { organizationId } = await requireCurrentOrg();
   if (!(await ownsOpportunity(input.opportunityId, organizationId))) {
     return { ok: false, error: "Opportunity not found." };
   }
 
-  const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
+  const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(Number(n) || 0)));
+  const scores = Object.fromEntries(EVALUATION_SCORE_KEYS.map((k) => [k, clamp(input[k])])) as Record<EvaluationScoreKey, number>;
+
+  // BL-EVAL-AUTO — a score moved away from its calculated value needs a reason (convention 16).
+  const [existing] = await db
+    .select({ manualScores: opportunityEvaluations.manualScores })
+    .from(opportunityEvaluations)
+    .where(and(eq(opportunityEvaluations.organizationId, organizationId), eq(opportunityEvaluations.opportunityId, input.opportunityId)))
+    .limit(1);
+  const auto = await loadAutoScores(organizationId, input.opportunityId);
+  if (!auto) return { ok: false, error: "Opportunity not found." };
+  const before: ManualScores = existing?.manualScores ?? {};
+  const changed = changedFromAuto(scores, auto, before);
+  const reasons: Partial<Record<EvaluationScoreKey, string>> = {};
+  for (const k of changed) {
+    const r = String(input.reasons?.[k] ?? "").trim().slice(0, MANUAL_REASON_MAX);
+    if (r.length < MANUAL_REASON_MIN) {
+      return { ok: false, error: "Say why each score was changed from its calculated value.", needReasons: changed };
+    }
+    reasons[k] = r;
+  }
+  const now = new Date().toISOString();
+  const manualScores: ManualScores = {};
+  for (const k of EVALUATION_SCORE_KEYS) {
+    const a = auto[k].value;
+    if (a == null || scores[k] === a) continue;
+    const r = reasons[k];
+    manualScores[k] = r ? { value: scores[k], auto: a, reason: r, at: now, byUserId: actor.id } : before[k]!;
+  }
 
   await db
     .insert(opportunityEvaluations)
     .values({
       organizationId,
       opportunityId: input.opportunityId,
-      strategicFit: clamp(input.strategicFit),
-      customerRelationship: clamp(input.customerRelationship),
-      competitivePosture: clamp(input.competitivePosture),
-      resourceAvailability: clamp(input.resourceAvailability),
-      financialAttractiveness: clamp(input.financialAttractiveness),
+      ...scores,
       rationale: input.rationale.trim(),
+      manualScores,
     })
     .onConflictDoUpdate({
       target: opportunityEvaluations.opportunityId,
       set: {
-        strategicFit: clamp(input.strategicFit),
-        customerRelationship: clamp(input.customerRelationship),
-        competitivePosture: clamp(input.competitivePosture),
-        resourceAvailability: clamp(input.resourceAvailability),
-        financialAttractiveness: clamp(input.financialAttractiveness),
+        ...scores,
         rationale: input.rationale.trim(),
+        manualScores,
         updatedAt: new Date(),
       },
       // Never overwrite another company's row (BL-TENANT-AUDIT part 2d-1).
@@ -207,11 +240,10 @@ export async function saveEvaluationAction(input: {
     resourceId: input.opportunityId,
     metadata: {
       opportunityId: input.opportunityId,
-      strategicFit: clamp(input.strategicFit),
-      customerRelationship: clamp(input.customerRelationship),
-      competitivePosture: clamp(input.competitivePosture),
-      resourceAvailability: clamp(input.resourceAvailability),
-      financialAttractiveness: clamp(input.financialAttractiveness),
+      ...scores,
+      // BL-EVAL-AUTO — each score changed by hand this save: its calculated value, the new one, and why.
+      manualChanges: Object.fromEntries(changed.map((k) => [k, { calculated: auto[k].value, value: scores[k], reason: reasons[k] }])),
+      manualScores: Object.keys(manualScores),
     },
   });
 

@@ -5,7 +5,7 @@ import type {
 import { THEME } from "@/lib/theme-colors";
 
 export const EVALUATION_DIMENSIONS: {
-  key: keyof Omit<OpportunityEvaluation, "opportunityId" | "organizationId" | "rationale" | "updatedAt">;
+  key: keyof Omit<OpportunityEvaluation, "opportunityId" | "organizationId" | "rationale" | "manualScores" | "updatedAt">;
   label: string;
   description: string;
 }[] = [

@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { companies, opportunityCapabilityMatrices } from "@/db/schema";
 import { startAiJob, type StartAiJobResult } from "@/lib/ai-jobs";
 import { recordAudit } from "@/lib/audit-log";
+import { refreshEvaluationFromMatrix } from "@/lib/evaluation-auto-store";
 import { requireAuth, requireCurrentOrg } from "@/lib/auth-helpers";
 import { log } from "@/lib/log";
 import { saveMatrixReport } from "@/lib/opportunity-report-store";
@@ -123,6 +124,7 @@ export async function clearCapabilityAnswerAction(input: { opportunityId: string
     resourceId: row.opportunityId,
     metadata: { questionId },
   });
+  await refreshEvaluationFromMatrix(organizationId, row.opportunityId, { userId: actor.id, email: actor.email });
   revalidateMatrix(row.opportunityId);
   return { ok: true };
 }
@@ -271,6 +273,7 @@ export async function answerCapabilityQuestionAction(input: {
     resourceId: input.opportunityId,
     metadata: { questionId: input.questionId, value: input.value, percent: answer.percent, partnerCompanyId, fromSuggestion: !!input.fromSuggestion },
   });
+  await refreshEvaluationFromMatrix(organizationId, input.opportunityId, { userId: actor.id, email: actor.email });
   revalidateMatrix(input.opportunityId);
   return { ok: true };
 }
@@ -346,6 +349,7 @@ export async function removeCapabilityQuestionAction(input: {
     resourceId: input.opportunityId,
     metadata: { questionId: input.questionId },
   });
+  await refreshEvaluationFromMatrix(organizationId, input.opportunityId, { userId: actor.id, email: actor.email });
   revalidateMatrix(input.opportunityId);
   return { ok: true };
 }

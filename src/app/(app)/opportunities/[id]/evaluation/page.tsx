@@ -17,6 +17,7 @@ import { LessonsThatApplyPanel } from "./LessonsThatApplyPanel";
 import Link from "next/link";
 import { computeCapabilityCoverage } from "@/lib/capability-coverage";
 import { answeredCount, threeAnswerCounts } from "@/lib/capability-matrix-types";
+import { loadAutoScores } from "@/lib/evaluation-auto-store";
 
 export const dynamic = "force-dynamic";
 
@@ -62,11 +63,14 @@ export default async function OpportunityEvaluationPage({
   // Evaluate (and its history after; it can still change in Capture, as a
   // new record); the gate panel moves it on from Capture.
   const inEvaluate = opp.stage === "identified" || opp.stage === "sources_sought";
-  const [history, suggestions, signals] = await Promise.all([
+  const [history, suggestions, signals, auto] = await Promise.all([
     decisionHistory(organizationId, params.id),
     partnerSuggestions(organizationId, params.id),
     evaluateSignals(organizationId, [params.id]),
+    // BL-EVAL-AUTO — the scorecard's calculated values.
+    loadAutoScores(organizationId, params.id),
   ]);
+  if (!auto) notFound();
   const sig = signals.get(params.id);
   const coverage = matrix ? computeCapabilityCoverage(matrix.questions, matrix.answers) : null;
   const counts = threeAnswerCounts(matrix?.questions ?? [], matrix?.answers ?? {});
@@ -76,7 +80,7 @@ export default async function OpportunityEvaluationPage({
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
       <div className="xl:col-span-2">
         <Panel title="Qualification scorecard" eyebrow="Weighted evaluation">
-          <EvaluationForm opportunityId={params.id} initial={existing ?? null} />
+          <EvaluationForm opportunityId={params.id} initial={existing ?? null} auto={auto} />
         </Panel>
       </div>
       <div className="flex flex-col gap-4">
