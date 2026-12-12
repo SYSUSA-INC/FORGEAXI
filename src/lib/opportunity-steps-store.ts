@@ -10,7 +10,7 @@ import "server-only";
 
 import { and, count, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { opportunityCompetitors, opportunityEvaluations } from "@/db/schema";
+import { opportunityComplianceMatrices, opportunityCompetitors, opportunityEvaluations } from "@/db/schema";
 import { partnerSummaries } from "@/lib/capture-store";
 import { developSummaries } from "@/lib/develop-store";
 import { lifecycleIndex } from "@/lib/lifecycle";
@@ -31,7 +31,7 @@ export async function loadStepSignals(organizationId: string, opp: Opp, now: Dat
   const answered = sig?.answered ?? 0;
   const upTo = lifecycleIndex(reachedGroup(opp.stage, matrixComplete({ questions, answered })));
   const reaches = (g: "decide" | "capture") => lifecycleIndex(g) <= upTo;
-  const [partners, scorecard, competitors, plan, develop] = await Promise.all([
+  const [partners, scorecard, competitors, plan, develop, compliance] = await Promise.all([
     safeQuery(() => partnerSummaries(organizationId, ids), new Map(), { tag: "opportunity.steps.partners" }),
     reaches("decide")
       ? safeQuery(() => db.select({ id: opportunityEvaluations.opportunityId }).from(opportunityEvaluations).where(and(eq(opportunityEvaluations.organizationId, organizationId), eq(opportunityEvaluations.opportunityId, opp.id))).limit(1), [], { tag: "opportunity.steps.scorecard" })
@@ -42,7 +42,19 @@ export async function loadStepSignals(organizationId: string, opp: Opp, now: Dat
     // Past Capture the stage itself says the plan is done; only at Plan does its content decide.
     opp.stage === "capture" ? safeQuery(() => planSummaries(organizationId, ids), new Map(), { tag: "opportunity.steps.plan" }) : new Map(),
     opp.stage === "pre_proposal" || opp.stage === "writing" ? safeQuery(() => developSummaries(organizationId, ids), new Map(), { tag: "opportunity.steps.develop" }) : new Map(),
+    // BL-COMPLIANCE-OPP a2 — the Compliance step: its rows and how many have an answer.
+    safeQuery(
+      () =>
+        db
+          .select({ items: opportunityComplianceMatrices.items, answers: opportunityComplianceMatrices.answers })
+          .from(opportunityComplianceMatrices)
+          .where(and(eq(opportunityComplianceMatrices.organizationId, organizationId), eq(opportunityComplianceMatrices.opportunityId, opp.id)))
+          .limit(1),
+      [],
+      { tag: "opportunity.steps.compliance" },
+    ),
   ]);
+  const comp = compliance[0];
   const counts = partners.get(opp.id)?.counts;
   const p = plan.get(opp.id);
   return {
@@ -52,7 +64,7 @@ export async function loadStepSignals(organizationId: string, opp: Opp, now: Dat
     analysed: !!sig?.analysed,
     questions,
     answered,
-    compliance: null,
+    compliance: { rows: comp?.items.length ?? 0, answered: comp ? comp.items.filter((i) => comp.answers[i.id]).length : 0 },
     partners: { listed: counts ? counts.candidate + counts.invited + counts.answered + counts.chosen : 0, chosen: counts?.chosen ?? 0 },
     decision: sig?.decision?.decision ?? null,
     scorecardSaved: scorecard.length > 0,

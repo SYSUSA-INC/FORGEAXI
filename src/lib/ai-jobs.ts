@@ -323,7 +323,7 @@ export async function handleCapabilityMatrixBuild(job: BackgroundJob): Promise<{
   const opportunityId = job.resourceId;
   const res = await runAsAiUser(actor.userId, () => buildCapabilityQuestions({ organizationId: job.organizationId, opportunityId, actor })).catch(asJobError);
   if (!res.ok) throw new JobPermanentError(res.error);
-  revalidate([`/opportunities/${opportunityId}/capability`, `/opportunities/${opportunityId}/evaluation`, "/pipeline/evaluate", "/pipeline/decide"]);
+  revalidate([`/opportunities/${opportunityId}/capability`, `/opportunities/${opportunityId}/compliance`, `/opportunities/${opportunityId}/evaluation`, "/pipeline/evaluate", "/pipeline/decide"]);
   return { message: capabilityBuildSummary(res), href: aiJobHref("capability_matrix_build", opportunityId) };
 }
 
@@ -345,7 +345,7 @@ export async function handleCapabilitySuggest(job: BackgroundJob): Promise<{ mes
   const opportunityId = job.resourceId;
   const res = await runAsAiUser(actor.userId, () => suggestCapabilityAnswers({ organizationId: job.organizationId, opportunityId, actor })).catch(asJobError);
   if (!res.ok) throw new JobPermanentError(res.error);
-  revalidate([`/opportunities/${opportunityId}/capability`, `/opportunities/${opportunityId}/evaluation`]);
+  revalidate([`/opportunities/${opportunityId}/capability`, `/opportunities/${opportunityId}/compliance`, `/opportunities/${opportunityId}/evaluation`]);
   return { message: capabilitySuggestSummary(res), href: aiJobHref("capability_suggest", opportunityId) };
 }
 

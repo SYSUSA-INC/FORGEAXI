@@ -38,7 +38,7 @@ export type StepSignals = {
   /** The capability matrix: its rows and how many have an answer. */
   questions: number;
   answered: number;
-  /** BL-COMPLIANCE-OPP — the opportunity's compliance matrix; null until one exists, and the step is left out. */
+  /** BL-COMPLIANCE-OPP — the opportunity's compliance matrix: its rows and how many have an answer (zero rows until it is built). Null leaves the step out. */
   compliance: { rows: number; answered: number } | null;
   partners: { listed: number; chosen: number };
   decision: EvaluateDecisionKind | null;
@@ -112,7 +112,7 @@ const ORDER: readonly { key: StepKey; label: string; path: string; hash?: string
   { key: "overview", label: "Overview", path: "", group: "evaluate" },
   { key: "analysis", label: "Analysis", path: "analysis", group: "evaluate" },
   { key: "capability", label: "Capability matrix", path: "capability", group: "evaluate" },
-  // BL-COMPLIANCE-OPP — the seam: the step appears when `compliance` is given; its page does not exist yet.
+  // BL-COMPLIANCE-OPP a2 — beside Capability. It does not gate Decide yet (PR b).
   { key: "compliance", label: "Compliance matrix", path: "compliance", group: "evaluate" },
   { key: "questionnaire", label: "Questionnaire", path: "questionnaire", group: "evaluate" },
   { key: "partners", label: "Partners", path: "partners", group: "evaluate" },
